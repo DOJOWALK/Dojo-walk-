@@ -319,6 +319,12 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
       ? old!.breed
       : 'Other';
 
+  const ageOptions = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25];
+  const customAgeValue = -1;
+  int selectedAge = ageOptions.contains(old?.age ?? 0)
+      ? (old?.age ?? 0)
+      : customAgeValue;
+
   const durationOptions = [15, 20, 30, 45, 60, 90];
   const customDurationValue = -1;
   int selectedDuration = durationOptions.contains(old?.durationMinutes ?? 30)
@@ -339,8 +345,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
     final ageValue = int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim());
     final feeValue = int.tryParse(fee.text.trim().isEmpty ? '0' : fee.text.trim());
     final durationValue = int.tryParse(duration.text.trim().isEmpty ? '30' : duration.text.trim());
-    if (name.text.trim().isEmpty || pet.text.trim().isEmpty) {
-      return hi ? 'ग्राहक और पेट का नाम भरें।' : 'Enter both customer and pet names.';
+    if (pet.text.trim().isEmpty && selectedPet == newPetValue) {
+      return hi ? 'पेट का नाम भरें।' : 'Enter the pet name.';
     }
     if (days.isEmpty) return hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one walk day.';
     if (!validTime(morning) || (evening.isNotEmpty && !validTime(evening))) {
@@ -363,7 +369,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
             : (hi ? 'ग्राहक एडिट करें' : 'Edit customer')),
         content: SizedBox(width: 420, child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            _field(name, hi ? 'ग्राहक का नाम *' : 'Customer name *'),
+            _field(name, hi ? 'ग्राहक का नाम (वैकल्पिक)' : 'Customer name (optional)'),
             _field(phone, hi ? 'फोन नंबर' : 'Phone', keyboard: TextInputType.phone),
             _field(address, hi ? 'पता' : 'Address'),
             DropdownButtonFormField<String>(
@@ -420,7 +426,38 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
             ),
             if (selectedBreed == 'Other')
               _field(breed, hi ? 'नस्ल का नाम लिखें' : 'Enter breed'),
-            _field(age, hi ? 'उम्र (साल)' : 'Age (years)', keyboard: TextInputType.number),
+            DropdownButtonFormField<int>(
+              value: selectedAge,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: hi ? 'उम्र (साल)' : 'Age (years)',
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+              items: [
+                ...ageOptions.map((value) => DropdownMenuItem(
+                  value: value,
+                  child: Text(value == 0
+                      ? (hi ? '1 साल से कम' : 'Under 1 year')
+                      : (hi ? '$value साल' : '$value years')),
+                )),
+                DropdownMenuItem(
+                  value: customAgeValue,
+                  child: Text(hi ? 'अन्य उम्र' : 'Other age'),
+                ),
+              ],
+              onChanged: (value) => refresh(() {
+                selectedAge = value ?? 0;
+                if (selectedAge == customAgeValue) {
+                  age.clear();
+                } else {
+                  age.text = selectedAge.toString();
+                }
+                error = null;
+              }),
+            ),
+            if (selectedAge == customAgeValue)
+              _field(age, hi ? 'उम्र साल में लिखें' : 'Enter age in years', keyboard: TextInputType.number),
             _timePickerField(context, time, hi ? 'सुबह की वॉक का समय' : 'Morning walk time', allowEmpty: false, onChanged: () => refresh(() => error = null)),
             _timePickerField(context, eveningTime, hi ? 'शाम की वॉक का समय (वैकल्पिक)' : 'Evening walk time (optional)', allowEmpty: true, onChanged: () => refresh(() => error = null)),
             DropdownButtonFormField<int>(
