@@ -57,7 +57,8 @@ class CustomerProfilePage extends StatelessWidget {
         ]),
         _section(context, hi ? 'वॉक शेड्यूल' : 'Walk schedule', [
           _detail(hi ? 'दिन' : 'Days', selectedDays),
-          _detail(hi ? 'समय' : 'Time', c.time),
+          _detail(hi ? 'सुबह का समय' : 'Morning time', c.time),
+          if (c.eveningTime.isNotEmpty) _detail(hi ? 'शाम का समय' : 'Evening time', c.eveningTime),
           _detail(hi ? 'अवधि' : 'Duration', '${c.durationMinutes} min'),
           _detail(hi ? 'प्रति वॉक फीस' : 'Fee per walk', '₹${c.fee}'),
         ]),
