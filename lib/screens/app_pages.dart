@@ -143,6 +143,7 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
   @override
   void initState() {
     super.initState();
+    notes.text = widget.data.activeWalk?.notes ?? '';
     _startGps();
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
@@ -227,7 +228,20 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
           Text((hi ? 'दूरी: ' : 'Distance: ') + (w.distanceMeters / 1000).toStringAsFixed(2) + ' km'),
           Text(gpsStatus),
         ]))),
-        TextField(controller: notes, maxLines: 3, decoration: InputDecoration(labelText: hi ? 'वॉक नोट्स' : 'Walk notes', border: const OutlineInputBorder())),
+        TextField(
+          controller: notes,
+          maxLines: 3,
+          onChanged: (value) {
+            unawaited(widget.data.updateActiveWalkNotes(value));
+          },
+          decoration: InputDecoration(
+            labelText: hi ? 'वॉक नोट्स' : 'Walk notes',
+            helperText: hi
+                ? 'नोट्स अपने आप सेव होते हैं।'
+                : 'Notes are saved automatically.',
+            border: const OutlineInputBorder(),
+          ),
+        ),
         const SizedBox(height: 18),
         FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: Colors.green, padding: const EdgeInsets.all(16)),
