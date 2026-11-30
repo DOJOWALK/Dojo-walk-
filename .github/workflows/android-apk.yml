@@ -43,6 +43,7 @@ jobs:
               'android.permission.WAKE_LOCK',
               'android.permission.POST_NOTIFICATIONS',
               'android.permission.RECEIVE_BOOT_COMPLETED',
+              'android.permission.SCHEDULE_EXACT_ALARM',
           ]
           pos = s.find('>', s.find('<manifest')) + 1
           block = ''.join(f'\n    <uses-permission android:name="{name}" />' for name in permissions)
