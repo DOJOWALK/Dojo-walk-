@@ -17,13 +17,13 @@ A bilingual Hindi/English Flutter Android app for managing dog-walking customers
 - Notification permission request and Android reboot/package-update receivers are configured in the manual APK workflow. Settings includes a permission button; the 1-minute missed-start alert uses exact alarms, so Android may ask the user to allow Alarms & reminders access.
 - Persistent active-walk state and an in-app live-walk return strip.
 
-## Still to implement and verify
-- Build verification and real-device testing of Android foreground GPS while the screen is locked (including battery-optimization behavior across phone brands).
-- Build verification and real-device validation of scheduled local notifications, notification permission, reboot rescheduling and battery restrictions.
-- Full route replay/navigation polish and deeper financial integration.
-- Full device testing, accessibility review and release signing.
+## Compatibility and verification
+- Android build is configured for a minimum SDK of 21 (Android 5.0) and creates a universal APK containing Flutter's standard Android ABIs.
+- The workflow uses the current Flutter stable channel and Java 17; Android compile/target SDK values are supplied by the Flutter toolchain.
+- The app requests location only when a Live Walk is started. It uses a foreground location service while the walk is active; it does not request the separate background-location permission.
+- Notification permission and exact-alarm access are optional and are requested only when the user enables walk alerts.
 
-The source now includes Geolocator-based location streaming with an Android foreground notification, location permissions configured in the manual build workflow, GPS point persistence and approximate distance accumulation. This is **not yet build-verified or device-tested**. Background behavior can vary by Android version and manufacturer battery controls. Force-stopping the app or swiping it away may terminate tracking; screen-off tracking must be verified on the target phone. Do not treat GPS capture as production-ready until that test passes.
+The GPS implementation includes a foreground notification, route-point persistence and approximate distance accumulation. This source has **not yet been build-verified or device-tested**. Android 5.0+ is the configured baseline, not a promise that every manufacturer/device will behave identically. Screen-off tracking, battery restrictions and Recent Apps swipe behavior must be tested on representative devices. Android Force Stop, power-off, or disabled Location can stop tracking.
 
 ## Build APK
 The GitHub Actions workflow is **manual-only**. It does not run on pushes.
@@ -34,9 +34,3 @@ The GitHub Actions workflow is **manual-only**. It does not run on pushes.
 
 The workflow generates Android platform files, installs Flutter dependencies and builds a release APK on GitHub-hosted Linux.
 
-
-### First-launch permission setup
-- On app launch, Walk Manager Pro shows a guided permission checklist for GPS location, notifications, and Android Alarms & reminders.
-- Each item displays its current permission status and a button to open the relevant Android permission prompt or system settings.
-- Users can refresh the status after returning from Android Settings. They can continue without granting every permission, but the related GPS or alert features will be unavailable.
-- Background location is not requested continuously: the live walk uses a foreground location service while a walk is active.
