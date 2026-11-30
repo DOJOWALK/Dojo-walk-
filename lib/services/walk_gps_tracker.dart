@@ -9,11 +9,11 @@ class WalkGpsTracker {
   StreamSubscription<Position>? _subscription;
   bool get isTracking => _subscription != null;
 
-  Future<bool> start(AppData data) async {
+  Future<bool> start(AppData data, {bool requestPermission = true}) async {
     if (_subscription != null) return true;
     if (!await Geolocator.isLocationServiceEnabled()) return false;
     var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
+    if (permission == LocationPermission.denied && requestPermission) {
       permission = await Geolocator.requestPermission();
     }
     if (permission == LocationPermission.denied ||
