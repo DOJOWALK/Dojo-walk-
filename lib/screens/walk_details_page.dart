@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
 
 class WalkDetailsPage extends StatelessWidget {
@@ -13,7 +14,14 @@ class WalkDetailsPage extends StatelessWidget {
     final date = '${started.day.toString().padLeft(2, '0')}/${started.month.toString().padLeft(2, '0')}/${started.year}';
     final time = '${_clock(started)} – ${finished == null ? '-' : _clock(finished)}';
     return Scaffold(
-      appBar: AppBar(title: Text(hi ? 'वॉक विवरण' : 'Walk details')),
+      appBar: AppBar(
+        title: Text(hi ? 'वॉक विवरण' : 'Walk details'),
+        actions: [IconButton(
+          tooltip: hi ? 'रिपोर्ट शेयर करें' : 'Share report',
+          icon: const Icon(Icons.share_outlined),
+          onPressed: () => _shareReport(context, hi),
+        )],
+      ),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
@@ -70,6 +78,21 @@ class WalkDetailsPage extends StatelessWidget {
           child: Text(walk.notes.isEmpty ? (hi ? 'कोई नोट नहीं जोड़ा गया।' : 'No notes were added.') : walk.notes))),
       ]),
     );
+  }
+
+  Future<void> _shareReport(BuildContext context, bool hi) async {
+    final started = walk.startedAt.toLocal();
+    final finished = walk.finishedAt?.toLocal();
+    final date = '${started.day.toString().padLeft(2, '0')}/${started.month.toString().padLeft(2, '0')}/${started.year}';
+    final duration = '${walk.durationSeconds ~/ 60} min';
+    final distance = '${walk.distanceMeters.toStringAsFixed(0)} m';
+    final routeLink = walk.route.isNotEmpty
+        ? 'https://www.openstreetmap.org/?mlat=${walk.route.last['lat']}&mlon=${walk.route.last['lon']}#map=16/${walk.route.last['lat']}/${walk.route.last['lon']}'
+        : '';
+    final report = hi
+      ? '🐾 वॉक रिपोर्ट\\nपेट: ${walk.petName}\\nग्राहक: ${walk.customerName}\\nतारीख: $date\\nशुरू: ${_clock(started)}\\nसमाप्त: ${finished == null ? '-' : _clock(finished)}\\nअवधि: $duration\\nदूरी: $distance\\nGPS पॉइंट: ${walk.route.length}\\nनोट्स: ${walk.notes.isEmpty ? '-' : walk.notes}${routeLink.isEmpty ? '' : '\\nअंतिम लोकेशन: $routeLink'}\\n\\nWalk Manager Pro'
+      : '🐾 Walk report\\nPet: ${walk.petName}\\nCustomer: ${walk.customerName}\\nDate: $date\\nStarted: ${_clock(started)}\\nFinished: ${finished == null ? '-' : _clock(finished)}\\nDuration: $duration\\nDistance: $distance\\nGPS points: ${walk.route.length}\\nNotes: ${walk.notes.isEmpty ? '-' : walk.notes}${routeLink.isEmpty ? '' : '\\nLast location: $routeLink'}\\n\\nWalk Manager Pro';
+    await Share.share(report, subject: hi ? 'वॉक रिपोर्ट' : 'Walk report');
   }
 
   String _clock(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
