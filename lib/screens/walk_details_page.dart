@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -126,7 +129,46 @@ class WalkDetailsPage extends StatelessWidget {
         '${startLink.isEmpty ? '' : '\n🚩 Start location: $startLink'}'
         '${finishLink.isEmpty ? '' : '\n🏁 Finish location: $finishLink'}'
         '\n\nThank you! 💛\nDOJO WALK';
-    await Share.share(report, subject: hi ? 'वॉक रिपोर्ट' : 'Walk report');
+    if (walk.route.length >= 2) {
+      final gpx = _buildGpx();
+      final safeId = walk.id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '-');
+      await Share.shareXFiles(
+        [
+          XFile.fromData(
+            Uint8List.fromList(utf8.encode(gpx)),
+            mimeType: 'application/gpx+xml',
+            name: 'DOJO-WALK-$safeId.gpx',
+          ),
+        ],
+        text: report,
+        subject: hi ? 'वॉक रिपोर्ट और पूरा GPS रूट' : 'Walk report and full GPS route',
+      );
+    } else {
+      await Share.share(report, subject: hi ? 'वॉक रिपोर्ट' : 'Walk report');
+    }
+  }
+
+
+  String _buildGpx() {
+    String xml(String value) => value
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&apos;');
+    final points = walk.route.map((point) {
+      final lat = point['lat']!.toStringAsFixed(7);
+      final lon = point['lon']!.toStringAsFixed(7);
+      return '    <trkpt lat="$lat" lon="$lon"></trkpt>';
+    }).join('\n');
+    return '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<gpx version="1.1" creator="DOJO WALK" '
+        'xmlns="http://www.topografix.com/GPX/1/1">\n'
+        '  <metadata><name>${xml(walk.petName)} - DOJO WALK</name></metadata>\n'
+        '  <trk><name>${xml(walk.petName)} walk</name><trkseg>\n'
+        '$points\n'
+        '  </trkseg></trk>\n'
+        '</gpx>';
   }
 
   Widget _line(String label, String value) => Padding(
