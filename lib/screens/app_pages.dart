@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
 import '../services/walk_gps_tracker.dart';
+import 'reports_page.dart';
 const appOrange = Color(0xFFF47B20);
 
 class DashboardPage extends StatelessWidget {
@@ -27,6 +28,12 @@ class DashboardPage extends StatelessWidget {
           Text((hi ? 'पूरी वॉक: ' : 'Completed walks: ') + data.walks.length.toString(),
             style: const TextStyle(color: Colors.white)),
         ])),
+      const SizedBox(height: 12),
+      Card(child: ListTile(leading: const Icon(Icons.analytics_outlined, color: appOrange),
+        title: Text(hi ? 'रिपोर्ट और विश्लेषण' : 'Reports & Analytics'),
+        subtitle: Text(hi ? 'वॉक, दूरी और समय का सारांश' : 'Summary of walks, distance and time'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReportsPage(data: data))))),
       const SizedBox(height: 22),
       Text(hi ? 'आज का शेड्यूल' : "Today's schedule", style: Theme.of(context).textTheme.titleLarge),
       if (data.activeWalk != null)
