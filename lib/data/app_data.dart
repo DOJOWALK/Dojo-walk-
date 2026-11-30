@@ -37,7 +37,8 @@ class WalkCustomer {
     address: address ?? this.address, petName: petName ?? this.petName,
     breed: breed ?? this.breed, notes: notes ?? this.notes,
     age: age ?? this.age, fee: fee ?? this.fee, days: days ?? this.days,
-    time: time ?? this.time, durationMinutes: durationMinutes ?? this.durationMinutes,
+    time: time ?? this.time, eveningTime: eveningTime ?? this.eveningTime,
+    durationMinutes: durationMinutes ?? this.durationMinutes,
     active: active ?? this.active,
   );
 
