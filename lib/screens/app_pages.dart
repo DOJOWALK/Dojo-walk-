@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../data/app_data.dart';\nimport '../services/walk_gps_tracker.dart';
+import '../data/app_data.dart';
+import '../services/walk_gps_tracker.dart';
 const appOrange = Color(0xFFF47B20);
 
 class DashboardPage extends StatelessWidget {
