@@ -1,0 +1,68 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+@immutable
+class FinanceEntry {
+  const FinanceEntry({required this.id, required this.title, required this.amount, required this.date, this.note = ''});
+  final String id;
+  final String title;
+  final int amount;
+  final DateTime date;
+  final String note;
+
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'amount': amount, 'date': date.toIso8601String(), 'note': note};
+  factory FinanceEntry.fromJson(Map<String, dynamic> json) => FinanceEntry(
+    id: json['id'] as String,
+    title: json['title'] as String? ?? '',
+    amount: (json['amount'] as num?)?.toInt() ?? 0,
+    date: DateTime.tryParse(json['date'] as String? ?? '') ?? DateTime.now(),
+    note: json['note'] as String? ?? '',
+  );
+}
+
+class FinanceData extends ChangeNotifier {
+  static const _paymentsKey = 'wmp_payments_v1';
+  static const _expensesKey = 'wmp_expenses_v1';
+  List<FinanceEntry> payments = [];
+  List<FinanceEntry> expenses = [];
+
+  Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    payments = _decode(prefs.getString(_paymentsKey));
+    expenses = _decode(prefs.getString(_expensesKey));
+    notifyListeners();
+  }
+
+  List<FinanceEntry> _decode(String? raw) {
+    if (raw == null) return [];
+    try {
+      return (jsonDecode(raw) as List)
+          .map((item) => FinanceEntry.fromJson(Map<String, dynamic>.from(item as Map)))
+          .toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> addPayment(FinanceEntry entry) async {
+    payments = [entry, ...payments];
+    await _save();
+  }
+
+  Future<void> addExpense(FinanceEntry entry) async {
+    expenses = [entry, ...expenses];
+    await _save();
+  }
+
+  Future<void> _save() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_paymentsKey, jsonEncode(payments.map((e) => e.toJson()).toList()));
+    await prefs.setString(_expensesKey, jsonEncode(expenses.map((e) => e.toJson()).toList()));
+    notifyListeners();
+  }
+
+  int get totalPayments => payments.fold(0, (sum, entry) => sum + entry.amount);
+  int get totalExpenses => expenses.fold(0, (sum, entry) => sum + entry.amount);
+}
