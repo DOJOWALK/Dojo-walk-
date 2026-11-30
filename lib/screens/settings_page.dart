@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../app/app_controller.dart';
 import '../app/app_localizations.dart';
+import '../services/walk_notification_service.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.controller});
@@ -24,6 +25,43 @@ class SettingsPage extends StatelessWidget {
                 _choice(context, t.followPhone, controller.locale == null, () => controller.setLanguage(null)),
                 _choice(context, t.hindi, controller.locale?.languageCode == 'hi', () => controller.setLanguage('hi')),
                 _choice(context, t.english, controller.locale?.languageCode == 'en', () => controller.setLanguage('en')),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.notifications_active_outlined),
+                  title: Text('Walk alerts'),
+                  subtitle: Text('30-minute reminder and 1-minute missed-start alert. Allow notifications and Alarms & reminders for precise timing.'),
+                ),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () async {
+                      try {
+                        await WalkNotificationService.instance.requestPermissions();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Notification permission request completed. Check Android settings if alerts remain disabled.')),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Could not open notification permissions: $e')),
+                          );
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.notifications_active),
+                    label: const Text('Enable notification alerts'),
+                  ),
+                ),
               ]),
             ),
           ),
