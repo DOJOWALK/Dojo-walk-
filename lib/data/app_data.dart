@@ -71,7 +71,8 @@ class WalkRecord {
   final DateTime scheduledAt, startedAt;
   final DateTime? finishedAt;
   final int durationSeconds;
-  final double distanceMeters;\n  final List<Map<String, double>> route;
+  final double distanceMeters;
+  final List<Map<String, double>> route;
 
   WalkRecord copyWith({DateTime? finishedAt, int? durationSeconds, double? distanceMeters, String? notes, List<Map<String, double>>? route}) =>
     WalkRecord(id: id, customerId: customerId, customerName: customerName,
