@@ -117,6 +117,7 @@ class AppData extends ChangeNotifier {
   List<WalkRecord> walks = [];
   WalkRecord? activeWalk;
   Future<void> _activeNotesWrite = Future<void>.value();
+  Future<void> _saveQueue = Future<void>.value();
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
@@ -136,13 +137,26 @@ class AppData extends ChangeNotifier {
     } catch (_) { return []; }
   }
 
-  Future<void> _save() async {
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_customersKey, jsonEncode(customers.map((e) => e.toJson()).toList()));
-    await p.setString(_walksKey, jsonEncode(walks.map((e) => e.toJson()).toList()));
-    if (activeWalk == null) { await p.remove(_activeKey); }
-    else { await p.setString(_activeKey, jsonEncode(activeWalk!.toJson())); }
-    notifyListeners();
+  Future<void> _save() {
+    // Serialize persistence writes so GPS points and note edits cannot race.
+    _saveQueue = _saveQueue
+        .catchError((Object error) {
+          debugPrint('Previous app-data save failed: $error');
+        })
+        .then((_) async {
+          final p = await SharedPreferences.getInstance();
+          await p.setString(_customersKey,
+              jsonEncode(customers.map((e) => e.toJson()).toList()));
+          await p.setString(_walksKey,
+              jsonEncode(walks.map((e) => e.toJson()).toList()));
+          if (activeWalk == null) {
+            await p.remove(_activeKey);
+          } else {
+            await p.setString(_activeKey, jsonEncode(activeWalk!.toJson()));
+          }
+          notifyListeners();
+        });
+    return _saveQueue;
   }
 
   Map<String, dynamic> exportBackup() => {
