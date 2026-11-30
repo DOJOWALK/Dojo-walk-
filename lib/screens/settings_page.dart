@@ -33,7 +33,7 @@ class SettingsPage extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const ListTile(
+                ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(Icons.notifications_active_outlined),
                   title: Text(t.locale.languageCode == 'hi' ? 'वॉक अलर्ट' : 'Walk alerts'),
@@ -83,12 +83,12 @@ class SettingsPage extends StatelessWidget {
   }
 
   Widget _choice(BuildContext context, String title, bool selected, VoidCallback onTap) =>
-      RadioListTile<bool>(
-        value: true,
-        groupValue: selected,
-        onChanged: (_) => onTap(),
+      ListTile(
+        leading: Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
+            color: selected ? Theme.of(context).colorScheme.primary : null),
         title: Text(title),
         dense: true,
         contentPadding: EdgeInsets.zero,
+        onTap: onTap,
       );
 }
