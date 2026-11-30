@@ -1,5 +1,5 @@
 name: walk_manager_pro
-description: Walk Manager Pro - Hindi dog walking management app
+description: Walk Manager Pro - bilingual dog walking management app
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -9,6 +9,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  shared_preferences: ^2.3.2
   cupertino_icons: ^1.0.8
 
 dev_dependencies:
