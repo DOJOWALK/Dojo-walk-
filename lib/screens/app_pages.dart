@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
-const brandOrange = Color(0xFFF47B20);
+const appOrange = Color(0xFFF47B20);
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key, required this.data, required this.start});
@@ -13,7 +13,7 @@ class DashboardPage extends StatelessWidget {
     final items = data.upcoming(daysAhead: 1);
     return ListView(padding: const EdgeInsets.all(16), children: [
       Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(
-        color: brandOrange, borderRadius: BorderRadius.circular(22)),
+        color: appOrange, borderRadius: BorderRadius.circular(22)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(hi ? 'नमस्ते! आपका दिन कैसा चल रहा है?' : 'Ready for a great walk?',
             style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
@@ -47,7 +47,7 @@ class CustomersPage extends StatelessWidget {
     return Scaffold(backgroundColor: Colors.transparent,
       body: data.customers.isEmpty ? _empty(hi ? 'अभी कोई ग्राहक नहीं है' : 'No customers yet')
       : ListView(padding: const EdgeInsets.all(12), children: data.customers.map((c) => Card(
-        child: ListTile(leading: const CircleAvatar(child: Icon(Icons.pets, color: brandOrange)),
+        child: ListTile(leading: const CircleAvatar(child: Icon(Icons.pets, color: appOrange)),
           title: Text(c.name), subtitle: Text(c.petName + ' • ' + c.phone),
           onTap: () => _edit(context, data, c),
           trailing: PopupMenuButton<String>(onSelected: (v) {
@@ -57,7 +57,7 @@ class CustomersPage extends StatelessWidget {
             PopupMenuItem(value: 'edit', child: Text(hi ? 'एडिट' : 'Edit')),
             PopupMenuItem(value: 'toggle', child: Text(c.active ? (hi ? 'सेवा रोकें' : 'Stop service') : (hi ? 'फिर शुरू करें' : 'Rejoin'))),
           ])))) .toList()),
-      floatingActionButton: FloatingActionButton.extended(backgroundColor: brandOrange, foregroundColor: Colors.white,
+      floatingActionButton: FloatingActionButton.extended(backgroundColor: appOrange, foregroundColor: Colors.white,
         onPressed: () => _edit(context, data, null), icon: const Icon(Icons.add),
         label: Text(hi ? 'ग्राहक जोड़ें' : 'Add customer')));
   }
@@ -121,7 +121,7 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
       (d.inMinutes % 60).toString().padLeft(2, '0') + ':' + (d.inSeconds % 60).toString().padLeft(2, '0');
     return Scaffold(appBar: AppBar(title: Text(hi ? 'लाइव वॉक' : 'Live walk')),
       body: ListView(padding: const EdgeInsets.all(20), children: [
-        Container(padding: const EdgeInsets.all(24), decoration: BoxDecoration(color: brandOrange, borderRadius: BorderRadius.circular(24)),
+        Container(padding: const EdgeInsets.all(24), decoration: BoxDecoration(color: appOrange, borderRadius: BorderRadius.circular(24)),
           child: Column(children: [
             const Icon(Icons.pets, color: Colors.white, size: 38),
             Text(w.petName, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
@@ -152,10 +152,10 @@ class _WalkTile extends StatelessWidget {
     final c = item.customer; final at = item.at;
     final date = DateUtils.isSameDay(at, DateTime.now()) ? (hi ? 'आज' : 'Today') : at.day.toString() + '/' + at.month.toString();
     final clock = at.hour.toString().padLeft(2, '0') + ':' + at.minute.toString().padLeft(2, '0');
-    return Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.pets, color: brandOrange)),
+    return Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.pets, color: appOrange)),
       title: Text(c.petName.isEmpty ? c.name : c.petName),
       subtitle: Text(c.name + ' • ' + date + ' • ' + clock),
-      trailing: IconButton(onPressed: start, icon: const Icon(Icons.play_circle_fill, color: brandOrange, size: 32)),
+      trailing: IconButton(onPressed: start, icon: const Icon(Icons.play_circle_fill, color: appOrange, size: 32)),
       onTap: start));
   }
 }
