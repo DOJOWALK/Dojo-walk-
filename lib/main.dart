@@ -5,6 +5,7 @@ import 'app/app_localizations.dart';
 import 'data/app_data.dart';
 import 'screens/app_pages.dart';
 import 'screens/settings_page.dart';
+import 'screens/notifications_page.dart';
 import 'services/walk_gps_tracker.dart';
 
 const brandOrange = Color(0xFFF47B20);
@@ -108,6 +109,19 @@ class _HomeShellState extends State<HomeShell> {
           appBar: AppBar(
             title: const Text('Walk Manager Pro', style: TextStyle(fontWeight: FontWeight.w800)),
             actions: [
+              IconButton(
+                tooltip: t.locale.languageCode == 'hi' ? 'नोटिफिकेशन' : 'Notifications',
+                icon: Stack(clipBehavior: Clip.none, children: [
+                  const Icon(Icons.notifications_none),
+                  if (widget.data.upcoming(daysAhead: 7).isNotEmpty || widget.data.activeWalk != null)
+                    Positioned(right: -2, top: -2, child: Container(
+                      width: 9, height: 9,
+                      decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                    )),
+                ]),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => NotificationsPage(data: widget.data))),
+              ),
               IconButton(
                 tooltip: t.settings,
                 icon: const Icon(Icons.settings_outlined),
