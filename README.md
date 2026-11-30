@@ -13,13 +13,13 @@ A bilingual Hindi/English Flutter Android app for managing dog-walking customers
 - Persistent active-walk state and an in-app live-walk return strip.
 
 ## Still to implement and verify
-- Android foreground location service and background GPS tracking.
-- Route capture, distance calculation and OpenStreetMap route display.
+- Build verification and real-device testing of Android foreground GPS while the screen is locked (including battery-optimization behavior across phone brands).
+- OpenStreetMap route display and map-based history view.
 - SQLite migration/backup and data export.
 - WhatsApp walk report sharing and notification scheduling.
 - Full device testing, accessibility review and release signing.
 
-The current walk timer records a session, but it does **not** yet claim GPS route or distance tracking.
+The source now includes Geolocator-based location streaming with an Android foreground notification, location permissions configured in the manual build workflow, GPS point persistence and approximate distance accumulation. This is **not yet build-verified or device-tested**. Background behavior can vary by Android version and manufacturer battery controls. Force-stopping the app or swiping it away may terminate tracking; screen-off tracking must be verified on the target phone. Do not treat GPS capture as production-ready until that test passes.
 
 ## Build APK
 The GitHub Actions workflow is **manual-only**. It does not run on pushes.
