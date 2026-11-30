@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
 
@@ -45,11 +47,17 @@ class WalkDetailsPage extends StatelessWidget {
           child: Text(hi ? 'रिकॉर्ड किया गया रूट' : 'Recorded route', style: Theme.of(context).textTheme.titleLarge)),
         Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
           if (walk.route.length >= 2)
-            SizedBox(height: 220, width: double.infinity,
-              child: CustomPaint(painter: _RoutePainter(walk.route))),
+            SizedBox(
+              height: 280,
+              width: double.infinity,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: _WalkRouteMap(points: walk.route),
+              ),
+            ),
           if (walk.route.length < 2)
             SizedBox(height: 150, child: Center(child: Text(
-              hi ? 'रूट दिखाने के लिए पर्याप्त GPS पॉइंट नहीं हैं' : 'Not enough GPS points to draw a route'))),
+              hi ? 'मैप दिखाने के लिए पर्याप्त GPS पॉइंट नहीं हैं' : 'Not enough GPS points to show the map'))),
           const SizedBox(height: 8),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             const Icon(Icons.trip_origin, size: 14, color: Colors.green),
@@ -106,40 +114,47 @@ class WalkDetailsPage extends StatelessWidget {
   );
 }
 
-class _RoutePainter extends CustomPainter {
-  const _RoutePainter(this.points);
+class _WalkRouteMap extends StatelessWidget {
+  const _WalkRouteMap({required this.points});
   final List<Map<String, double>> points;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    if (points.length < 2) return;
-    final lats = points.map((p) => p['lat']!).toList();
-    final lons = points.map((p) => p['lon']!).toList();
-    final minLat = lats.reduce((a, b) => a < b ? a : b);
-    final maxLat = lats.reduce((a, b) => a > b ? a : b);
-    final minLon = lons.reduce((a, b) => a < b ? a : b);
-    final maxLon = lons.reduce((a, b) => a > b ? a : b);
-    final latSpan = (maxLat - minLat).abs();
-    final lonSpan = (maxLon - minLon).abs();
-    final scale = (size.width - 36) / (lonSpan > latSpan ? (lonSpan == 0 ? 1 : lonSpan) : (latSpan == 0 ? 1 : latSpan));
-    final usableW = lonSpan * scale;
-    final usableH = latSpan * scale;
-    final left = (size.width - usableW) / 2;
-    final top = (size.height - usableH) / 2;
-    final path = Path();
-    for (var i = 0; i < points.length; i++) {
-      final x = left + (lons[i] - minLon) * scale;
-      final y = size.height - top - (lats[i] - minLat) * scale;
-      if (i == 0) { path.moveTo(x, y); } else { path.lineTo(x, y); }
-    }
-    final paint = Paint()..color = const Color(0xFFF47B20)..style = PaintingStyle.stroke..strokeWidth = 4..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round;
-    canvas.drawPath(path, paint);
-    final start = Offset(left + (lons.first - minLon) * scale, size.height - top - (lats.first - minLat) * scale);
-    final end = Offset(left + (lons.last - minLon) * scale, size.height - top - (lats.last - minLat) * scale);
-    canvas.drawCircle(start, 7, Paint()..color = Colors.green);
-    canvas.drawCircle(end, 7, Paint()..color = Colors.red);
+  Widget build(BuildContext context) {
+    final locations = points
+        .map((p) => LatLng(p['lat']!, p['lon']!))
+        .toList(growable: false);
+    final center = LatLng(
+      locations.map((p) => p.latitude).reduce((a, b) => a + b) / locations.length,
+      locations.map((p) => p.longitude).reduce((a, b) => a + b) / locations.length,
+    );
+    return FlutterMap(
+      options: MapOptions(initialCenter: center, initialZoom: 16),
+      children: [
+        TileLayer(
+          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          userAgentPackageName: 'com.dojowalk.walk_manager_pro',
+        ),
+        PolylineLayer(polylines: [
+          Polyline(points: locations, color: const Color(0xFFF47B20), strokeWidth: 5),
+        ]),
+        MarkerLayer(markers: [
+          Marker(
+            point: locations.first,
+            width: 42,
+            height: 42,
+            child: const Icon(Icons.trip_origin, color: Colors.green, size: 30),
+          ),
+          Marker(
+            point: locations.last,
+            width: 42,
+            height: 42,
+            child: const Icon(Icons.location_on, color: Colors.red, size: 36),
+          ),
+        ]),
+        const RichAttributionWidget(
+          attributions: [TextSourceAttribution('© OpenStreetMap contributors')],
+        ),
+      ],
+    );
   }
-
-  @override
-  bool shouldRepaint(covariant _RoutePainter oldDelegate) => oldDelegate.points != points;
 }
