@@ -5,6 +5,7 @@ import 'app/app_localizations.dart';
 import 'data/app_data.dart';
 import 'screens/app_pages.dart';
 import 'screens/settings_page.dart';
+import 'services/walk_gps_tracker.dart';
 
 const brandOrange = Color(0xFFF47B20);
 
@@ -14,6 +15,7 @@ Future<void> main() async {
   final data = AppData();
   await controller.load();
   await data.load();
+  if (data.activeWalk != null) { WalkGpsTracker.instance.start(data); }
   runApp(WalkManagerProApp(controller: controller, data: data));
 }
 
