@@ -1,8 +1,6 @@
 name: Build Walk Manager Pro APK
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
