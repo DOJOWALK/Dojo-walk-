@@ -36,7 +36,7 @@ class _BackupPageState extends State<BackupPage> {
     try {
       await financeReady;
       final backup = {
-        'app': 'Walk Manager Pro',
+        'app': 'DOJO WALK',
         'schemaVersion': 1,
         'createdAt': DateTime.now().toIso8601String(),
         'appData': widget.data.exportBackup(),
@@ -48,7 +48,7 @@ class _BackupPageState extends State<BackupPage> {
       await Share.shareXFiles([
         XFile.fromData(bytes, mimeType: 'application/json',
             name: 'walk_manager_pro_backup.json'),
-      ], subject: 'Walk Manager Pro backup');
+      ], subject: 'DOJO WALK backup');
     } catch (e) {
       _message('Backup export failed: $e');
     } finally {
@@ -88,11 +88,11 @@ class _BackupPageState extends State<BackupPage> {
       if (bytes == null) throw const FormatException('Could not read selected file');
       final decoded = jsonDecode(utf8.decode(bytes));
       if (decoded is! Map<String, dynamic> ||
-          decoded['app'] != 'Walk Manager Pro' ||
+          !['DOJO WALK', 'Walk Manager Pro'].contains(decoded['app']) ||
           decoded['schemaVersion'] != 1 ||
           decoded['appData'] is! Map ||
           decoded['financeData'] is! Map) {
-        throw const FormatException('This is not a supported Walk Manager Pro backup');
+        throw const FormatException('This is not a supported DOJO WALK backup');
       }
       final appBackup = Map<String, dynamic>.from(decoded['appData'] as Map);
       final financeBackup = Map<String, dynamic>.from(decoded['financeData'] as Map);
