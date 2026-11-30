@@ -28,6 +28,19 @@ jobs:
       - name: Generate Android platform files
         run: flutter create --platforms=android --org com.dojowalk .
 
+      - name: Set Android app display name
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          s, count = re.subn(r'android:label="[^"]*"', 'android:label="DOJO WALK"', s, count=1)
+          if count != 1:
+              raise SystemExit('Could not set Android app label to DOJO WALK')
+          p.write_text(s)
+          PY
+
       - name: Configure Android permissions
         run: |
           python3 - <<'PY'
