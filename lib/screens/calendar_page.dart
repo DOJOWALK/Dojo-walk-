@@ -1,0 +1,104 @@
+import 'package:flutter/material.dart';
+import '../data/app_data.dart';
+
+class CalendarPage extends StatefulWidget {
+  const CalendarPage({super.key, required this.data});
+  final AppData data;
+  @override
+  State<CalendarPage> createState() => _CalendarPageState();
+}
+
+class _CalendarPageState extends State<CalendarPage> {
+  late DateTime month;
+  DateTime? selected;
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    month = DateTime(now.year, now.month);
+    selected = DateUtils.dateOnly(now);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    final first = DateTime(month.year, month.month, 1);
+    final days = DateTime(month.year, month.month + 1, 0).day;
+    final offset = first.weekday - 1;
+    final all = widget.data.upcoming(daysAhead: 45);
+    final byDay = <DateTime, List<({WalkCustomer customer, DateTime at})>>{};
+    for (final item in all) {
+      final key = DateUtils.dateOnly(item.at);
+      if (key.year == month.year && key.month == month.month) {
+        byDay.putIfAbsent(key, () => []).add(item);
+      }
+    }
+    final chosen = selected == null ? <({WalkCustomer customer, DateTime at})>[] :
+      all.where((e) => DateUtils.isSameDay(e.at, selected)).toList();
+    final labels = hi ? ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    final title = hi
+      ? '${_monthsHi[month.month - 1]} ${month.year}'
+      : '${_monthsEn[month.month - 1]} ${month.year}';
+    return Scaffold(
+      appBar: AppBar(title: Text(hi ? 'कैलेंडर' : 'Calendar')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Row(children: [
+          IconButton(onPressed: () => setState(() => month = DateTime(month.year, month.month - 1)), icon: const Icon(Icons.chevron_left)),
+          Expanded(child: Center(child: Text(title, style: Theme.of(context).textTheme.titleLarge))),
+          IconButton(onPressed: () => setState(() => month = DateTime(month.year, month.month + 1)), icon: const Icon(Icons.chevron_right)),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: labels.map((e) => Expanded(child: Center(child: Text(e, style: Theme.of(context).textTheme.labelSmall)))).toList()),
+        const SizedBox(height: 8),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: ((offset + days + 6) ~/ 7) * 7,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 7, mainAxisSpacing: 6, crossAxisSpacing: 6),
+          itemBuilder: (context, index) {
+            final number = index - offset + 1;
+            if (number < 1 || number > days) return const SizedBox.shrink();
+            final date = DateTime(month.year, month.month, number);
+            final count = byDay[date]?.length ?? 0;
+            final isSelected = selected != null && DateUtils.isSameDay(date, selected);
+            return InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => setState(() => selected = date),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: isSelected ? const Color(0xFFF47B20) : Theme.of(context).colorScheme.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: isSelected ? const Color(0xFFF47B20) : Theme.of(context).dividerColor),
+                ),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text('$number', style: TextStyle(fontWeight: FontWeight.w700, color: isSelected ? Colors.white : null)),
+                  if (count > 0) Container(
+                    margin: const EdgeInsets.only(top: 3),
+                    width: 6, height: 6,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: isSelected ? Colors.white : const Color(0xFFF47B20)),
+                  ),
+                ]),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 20),
+        Text(selected == null ? (hi ? 'दिन चुनें' : 'Select a day') :
+          (hi ? '${selected!.day} ${_monthsHi[selected!.month - 1]} की वॉक' : 'Walks on ${_monthsEn[selected!.month - 1]} ${selected!.day}'),
+          style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        if (chosen.isEmpty)
+          Card(child: Padding(padding: const EdgeInsets.all(18), child: Text(hi ? 'इस दिन कोई आगामी वॉक नहीं है।' : 'No upcoming walks on this day.')))
+        else
+          ...chosen.map((item) => Card(child: ListTile(
+            leading: const Icon(Icons.pets, color: Color(0xFFF47B20)),
+            title: Text(item.customer.petName.isEmpty ? item.customer.name : item.customer.petName),
+            subtitle: Text('${item.customer.name} • ${item.at.hour.toString().padLeft(2, '0')}:${item.at.minute.toString().padLeft(2, '0')}'),
+          ))),
+      ]),
+    );
+  }
+}
+
+const _monthsEn = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const _monthsHi = ['जनवरी','फ़रवरी','मार्च','अप्रैल','मई','जून','जुलाई','अगस्त','सितंबर','अक्टूबर','नवंबर','दिसंबर'];
