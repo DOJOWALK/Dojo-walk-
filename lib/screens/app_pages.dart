@@ -364,7 +364,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
         content: SizedBox(width: 420, child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             _field(name, hi ? 'ग्राहक का नाम *' : 'Customer name *'),
-            _field(phone, hi ? 'फोन नंबर' : 'Phone'),
+            _field(phone, hi ? 'फोन नंबर' : 'Phone', keyboard: TextInputType.phone),
             _field(address, hi ? 'पता' : 'Address'),
             DropdownButtonFormField<String>(
               value: selectedPet,
@@ -434,7 +434,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
               items: [
                 ...durationOptions.map((value) => DropdownMenuItem(
                   value: value,
-                  child: Text('$value minutes'),
+                  child: Text(hi ? '$value मिनट' : '$value minutes'),
                 )),
                 DropdownMenuItem(
                   value: customDurationValue,
