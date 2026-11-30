@@ -23,6 +23,8 @@ class WalkNotificationService {
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     await android?.requestNotificationsPermission();
+    // Android may require the user to allow exact alarms in Special App Access.
+    await android?.requestExactAlarmsPermission();
     _ready = true;
   }
 
@@ -59,7 +61,7 @@ class WalkNotificationService {
       final at = item.at;
       final key = _key(customer, at);
       final reminderAt = at.subtract(const Duration(minutes: 30));
-      final missedAt = at.add(const Duration(minutes: 10));
+      final missedAt = at.add(const Duration(minutes: 1));
       final pet = customer.petName.isEmpty ? customer.name : customer.petName;
 
       if (reminderAt.isAfter(DateTime.now())) {
@@ -69,7 +71,7 @@ class WalkNotificationService {
           '$pet • ${customer.name}',
           tz.TZDateTime.from(reminderAt, tz.local),
           _details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           payload: key,
         );
       }
@@ -77,8 +79,8 @@ class WalkNotificationService {
       if (missedAt.isAfter(DateTime.now())) {
         await _plugin.zonedSchedule(
           _id(key, 2),
-          'Walk not started yet',
-          '$pet की वॉक शुरू नहीं हुई है। ऐप खोलकर वॉक शुरू करें।',
+          'Walk not started',
+          '$pet की वॉक 1 मिनट पहले शुरू होनी थी। अभी तक शुरू नहीं हुई है।',
           tz.TZDateTime.from(missedAt, tz.local),
           _details,
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
