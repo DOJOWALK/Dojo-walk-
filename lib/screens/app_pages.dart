@@ -225,6 +225,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
   final breed = TextEditingController(text: old?.breed ?? '');
   final age = TextEditingController(text: old == null ? '' : old.age.toString());
   final time = TextEditingController(text: old?.time ?? '07:00');
+  final eveningTime = TextEditingController(text: old?.eveningTime ?? '');
   final fee = TextEditingController(text: old == null ? '' : old.fee.toString());
   final duration = TextEditingController(text: old == null ? '30' : old.durationMinutes.toString());
   final notes = TextEditingController(text: old?.notes ?? '');
@@ -238,7 +239,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
         _field(pet, hi ? 'पेट का नाम *' : 'Pet name *'),
         _field(breed, hi ? 'नस्ल' : 'Breed'),
         _field(age, hi ? 'उम्र' : 'Age', keyboard: TextInputType.number),
-        _field(time, hi ? 'समय (HH:MM)' : 'Time (HH:MM)'),
+        _field(time, hi ? 'सुबह की वॉक का समय (HH:MM)' : 'Morning walk time (HH:MM)'),
+        _field(eveningTime, hi ? 'शाम की वॉक का समय (वैकल्पिक)' : 'Evening walk time (optional, HH:MM)'),
         _field(duration, hi ? 'वॉक मिनट' : 'Walk minutes', keyboard: TextInputType.number),
         _field(fee, hi ? 'फीस ₹' : 'Fee ₹', keyboard: TextInputType.number),
         _field(notes, hi ? 'नोट्स' : 'Notes'),
@@ -258,10 +260,11 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
       petName: pet.text.trim(), breed: breed.text.trim(), age: int.tryParse(age.text) ?? 0,
       notes: notes.text.trim(), fee: int.tryParse(fee.text) ?? 0,
       days: days.toList()..sort(), time: time.text.trim().isEmpty ? '07:00' : time.text.trim(),
+      eveningTime: eveningTime.text.trim(),
       durationMinutes: int.tryParse(duration.text) ?? 30, active: old?.active ?? true,
     ));
   }
-  for (final c in [name, phone, address, pet, breed, age, time, fee, duration, notes]) { c.dispose(); }
+  for (final c in [name, phone, address, pet, breed, age, time, eveningTime, fee, duration, notes]) { c.dispose(); }
 }
 Widget _field(TextEditingController c, String label, {TextInputType? keyboard}) => Padding(
   padding: const EdgeInsets.only(top: 8), child: TextField(controller: c, keyboardType: keyboard,
