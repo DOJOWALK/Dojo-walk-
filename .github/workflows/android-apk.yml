@@ -77,17 +77,17 @@ jobs:
           if 'compileOptions {' not in s:
               raise SystemExit('compileOptions block not found in Android app Gradle file')
           if is_kts:
-              s = s.replace('compileOptions {', 'compileOptions {\\n        isCoreLibraryDesugaringEnabled = true', 1)
+              s = s.replace('compileOptions {', 'compileOptions {\n        isCoreLibraryDesugaringEnabled = true', 1)
               dep = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
           else:
-              s = s.replace('compileOptions {', 'compileOptions {\\n        coreLibraryDesugaringEnabled true', 1)
+              s = s.replace('compileOptions {', 'compileOptions {\n        coreLibraryDesugaringEnabled true', 1)
               dep = "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
           if dep not in s:
-              match = re.search(r'(?m)^dependencies\\s*\\{', s)
+              match = re.search(r'(?m)^dependencies\s*\{', s)
               if not match:
                   raise SystemExit('dependencies block not found in Android app Gradle file')
               insert_at = match.end()
-              s = s[:insert_at] + '\\n    ' + dep + s[insert_at:]
+              s = s[:insert_at] + '\n    ' + dep + s[insert_at:]
           p.write_text(s)
           PY
 
