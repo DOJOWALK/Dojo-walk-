@@ -12,6 +12,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   shared_preferences: ^2.3.2
+  geolocator: ^13.0.4
   cupertino_icons: ^1.0.8
 
 dev_dependencies:
