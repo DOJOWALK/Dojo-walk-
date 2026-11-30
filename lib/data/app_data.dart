@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';\nimport 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:geolocator/geolocator.dart';
 
 @immutable
 class WalkCustomer {
@@ -184,7 +185,21 @@ class AppData extends ChangeNotifier {
     await _save();
   }
 
-  Future<void> addGpsPoint(double latitude, double longitude, double accuracy) async {\n    final current = activeWalk;\n    if (current == null) return;\n    final points = [...current.route, {'lat': latitude, 'lon': longitude, 'accuracy': accuracy}];\n    var distance = current.distanceMeters;\n    if (current.route.isNotEmpty) {\n      final last = current.route.last;\n      final meters = Geolocator.distanceBetween(last['lat']!, last['lon']!, latitude, longitude);\n      if (meters >= 2 && meters <= 100) distance += meters;\n    }\n    activeWalk = current.copyWith(route: points, distanceMeters: distance);\n    await _save();\n  }\n\n  Future<void> finishWalk({String notes = ''}) async {
+  Future<void> addGpsPoint(double latitude, double longitude, double accuracy) async {
+    final current = activeWalk;
+    if (current == null) return;
+    final points = [...current.route, {'lat': latitude, 'lon': longitude, 'accuracy': accuracy}];
+    var distance = current.distanceMeters;
+    if (current.route.isNotEmpty) {
+      final last = current.route.last;
+      final meters = Geolocator.distanceBetween(last['lat']!, last['lon']!, latitude, longitude);
+      if (meters >= 2 && meters <= 100) distance += meters;
+    }
+    activeWalk = current.copyWith(route: points, distanceMeters: distance);
+    await _save();
+  }
+
+  Future<void> finishWalk({String notes = ''}) async {
     final current = activeWalk;
     if (current == null) return;
     final ended = DateTime.now();
