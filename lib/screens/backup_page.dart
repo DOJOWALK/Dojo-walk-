@@ -1,0 +1,169 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
+import '../data/app_data.dart';
+import '../data/finance_data.dart';
+
+class BackupPage extends StatefulWidget {
+  const BackupPage({super.key, required this.data});
+  final AppData data;
+
+  @override
+  State<BackupPage> createState() => _BackupPageState();
+}
+
+class _BackupPageState extends State<BackupPage> {
+  final finance = FinanceData();
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    finance.load();
+  }
+
+  @override
+  void dispose() {
+    finance.dispose();
+    super.dispose();
+  }
+
+  Future<void> _export() async {
+    setState(() => busy = true);
+    try {
+      final backup = {
+        'app': 'Walk Manager Pro',
+        'schemaVersion': 1,
+        'createdAt': DateTime.now().toIso8601String(),
+        'appData': widget.data.exportBackup(),
+        'financeData': finance.exportBackup(),
+      };
+      final bytes = Uint8List.fromList(utf8.encode(
+        const JsonEncoder.withIndent('  ').convert(backup),
+      ));
+      await Share.shareXFiles([
+        XFile.fromData(bytes, mimeType: 'application/json',
+            name: 'walk_manager_pro_backup.json'),
+      ], subject: 'Walk Manager Pro backup');
+    } catch (e) {
+      _message('Backup export failed: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _restore() async {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(hi ? 'बैकअप रीस्टोर करें?' : 'Restore backup?'),
+        content: Text(hi
+            ? 'रीस्टोर करने पर इस फोन का मौजूदा ग्राहक, वॉक, पेमेंट और खर्च डेटा बैकअप से बदल जाएगा। पहले मौजूदा डेटा का बैकअप लें।'
+            : 'Restoring replaces the current customers, walks, payments and expenses on this phone. Export a backup of current data first.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false),
+              child: Text(hi ? 'रद्द करें' : 'Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true),
+              child: Text(hi ? 'आगे बढ़ें' : 'Continue')),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+
+    setState(() => busy = true);
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        withData: true,
+      );
+      if (result == null) return;
+      final bytes = result.files.single.bytes;
+      if (bytes == null) throw const FormatException('Could not read selected file');
+      final decoded = jsonDecode(utf8.decode(bytes));
+      if (decoded is! Map<String, dynamic> ||
+          decoded['app'] != 'Walk Manager Pro' ||
+          decoded['schemaVersion'] != 1 ||
+          decoded['appData'] is! Map ||
+          decoded['financeData'] is! Map) {
+        throw const FormatException('This is not a supported Walk Manager Pro backup');
+      }
+      final appBackup = Map<String, dynamic>.from(decoded['appData'] as Map);
+      final financeBackup = Map<String, dynamic>.from(decoded['financeData'] as Map);
+      if (appBackup['customers'] is! List ||
+          appBackup['walks'] is! List ||
+          financeBackup['payments'] is! List ||
+          financeBackup['expenses'] is! List) {
+        throw const FormatException('Backup file is incomplete');
+      }
+      await widget.data.restoreBackup(appBackup);
+      await finance.restoreBackup(financeBackup);
+      if (mounted) _message(hi ? 'बैकअप सफलतापूर्वक रीस्टोर हुआ।' : 'Backup restored successfully.');
+    } catch (e) {
+      _message((hi ? 'रीस्टोर नहीं हुआ: ' : 'Restore failed: ') + e.toString());
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  void _message(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    return Scaffold(
+      appBar: AppBar(title: Text(hi ? 'बैकअप और रीस्टोर' : 'Backup & Restore')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.cloud_upload_outlined, size: 38, color: Color(0xFFF47B20)),
+                const SizedBox(height: 12),
+                Text(hi ? 'अपने डेटा की सुरक्षित कॉपी रखें' : 'Keep a safe copy of your data',
+                    style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Text(hi
+                    ? 'बैकअप में ग्राहक, शेड्यूल से जुड़ी वॉक हिस्ट्री, सक्रिय वॉक, पेमेंट और खर्च शामिल हैं।'
+                    : 'The backup includes customers, walk history, active walk, payments and expenses.'),
+                const SizedBox(height: 8),
+                Text(hi
+                    ? 'बैकअप JSON फाइल के रूप में शेयर होगी। इसे सुरक्षित जगह पर सेव रखें।'
+                    : 'The backup is shared as a JSON file. Store it somewhere safe.'),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: busy ? null : _export,
+            icon: const Icon(Icons.save_alt),
+            label: Text(hi ? 'बैकअप एक्सपोर्ट करें' : 'Export backup'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: busy ? null : _restore,
+            icon: const Icon(Icons.restore),
+            label: Text(hi ? 'JSON बैकअप रीस्टोर करें' : 'Restore JSON backup'),
+          ),
+          if (busy) const Padding(
+            padding: EdgeInsets.all(20),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          const SizedBox(height: 16),
+          Text(hi
+              ? 'ध्यान दें: रीस्टोर करने से मौजूदा डेटा बदल जाता है। बैकअप फाइल किसी भरोसेमंद और सुरक्षित जगह रखें।'
+              : 'Important: Restore replaces existing app data. Keep backup files in a trusted, secure location.',
+              style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+}
