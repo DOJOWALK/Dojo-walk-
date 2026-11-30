@@ -1,0 +1,207 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../data/app_data.dart';
+import '../main.dart' show brandOrange;
+
+class DashboardPage extends StatelessWidget {
+  const DashboardPage({super.key, required this.data, required this.start});
+  final AppData data;
+  final void Function(WalkCustomer, DateTime) start;
+  @override
+  Widget build(BuildContext context) {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    final items = data.upcoming(daysAhead: 1);
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(
+        color: brandOrange, borderRadius: BorderRadius.circular(22)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(hi ? 'नमस्ते! आपका दिन कैसा चल रहा है?' : 'Ready for a great walk?',
+            style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Text(hi ? 'आज की वॉक और ग्राहकों का काम एक जगह मैनेज करें।' : 'Manage your walks and customers in one place.',
+            style: const TextStyle(color: Colors.white70)),
+          const SizedBox(height: 18),
+          Text((hi ? 'सक्रिय ग्राहक: ' : 'Active customers: ') + data.customers.where((c) => c.active).length.toString(),
+            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+          Text((hi ? 'पूरी वॉक: ' : 'Completed walks: ') + data.walks.length.toString(),
+            style: const TextStyle(color: Colors.white)),
+        ])),
+      const SizedBox(height: 22),
+      Text(hi ? 'आज का शेड्यूल' : "Today's schedule", style: Theme.of(context).textTheme.titleLarge),
+      if (data.activeWalk != null)
+        Card(child: ListTile(leading: const Icon(Icons.directions_walk, color: Colors.green),
+          title: Text(data.activeWalk!.petName), subtitle: Text(hi ? 'वॉक जारी है' : 'Walk in progress'),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LiveWalkPage(data: data))))),
+      if (items.isEmpty) _empty(hi ? 'आज कोई वॉक बाकी नहीं है' : 'No more walks scheduled today')
+      else ...items.map((e) => _WalkTile(item: e, start: () => start(e.customer, e.at))),
+    ]);
+  }
+}
+
+class CustomersPage extends StatelessWidget {
+  const CustomersPage({super.key, required this.data});
+  final AppData data;
+  @override
+  Widget build(BuildContext context) {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    return Scaffold(backgroundColor: Colors.transparent,
+      body: data.customers.isEmpty ? _empty(hi ? 'अभी कोई ग्राहक नहीं है' : 'No customers yet')
+      : ListView(padding: const EdgeInsets.all(12), children: data.customers.map((c) => Card(
+        child: ListTile(leading: const CircleAvatar(child: Icon(Icons.pets, color: brandOrange)),
+          title: Text(c.name), subtitle: Text(c.petName + ' • ' + c.phone),
+          onTap: () => _edit(context, data, c),
+          trailing: PopupMenuButton<String>(onSelected: (v) {
+            if (v == 'edit') _edit(context, data, c);
+            if (v == 'toggle') data.setCustomerActive(c.id, !c.active);
+          }, itemBuilder: (_) => [
+            PopupMenuItem(value: 'edit', child: Text(hi ? 'एडिट' : 'Edit')),
+            PopupMenuItem(value: 'toggle', child: Text(c.active ? (hi ? 'सेवा रोकें' : 'Stop service') : (hi ? 'फिर शुरू करें' : 'Rejoin'))),
+          ])))) .toList()),
+      floatingActionButton: FloatingActionButton.extended(backgroundColor: brandOrange, foregroundColor: Colors.white,
+        onPressed: () => _edit(context, data, null), icon: const Icon(Icons.add),
+        label: Text(hi ? 'ग्राहक जोड़ें' : 'Add customer')));
+  }
+}
+
+class SchedulePage extends StatelessWidget {
+  const SchedulePage({super.key, required this.data, required this.start});
+  final AppData data;
+  final void Function(WalkCustomer, DateTime) start;
+  @override
+  Widget build(BuildContext context) {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    final items = data.upcoming();
+    return ListView(padding: const EdgeInsets.all(12), children: [
+      Text(hi ? 'अगले 7 दिनों का शेड्यूल' : 'Next 7 days', style: Theme.of(context).textTheme.titleLarge),
+      if (items.isEmpty) _empty(hi ? 'शेड्यूल बनाने के लिए ग्राहक जोड़ें' : 'Add customers to create a schedule'),
+      ...items.map((e) => _WalkTile(item: e, start: () => start(e.customer, e.at))),
+    ]);
+  }
+}
+
+class HistoryPage extends StatelessWidget {
+  const HistoryPage({super.key, required this.data});
+  final AppData data;
+  @override
+  Widget build(BuildContext context) {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    if (data.walks.isEmpty) return _empty(hi ? 'अभी कोई पूरी हुई वॉक नहीं है' : 'Completed walks will appear here');
+    return ListView(padding: const EdgeInsets.all(12), children: data.walks.map((w) => Card(
+      child: ListTile(leading: const Icon(Icons.check_circle, color: Colors.green),
+        title: Text(w.petName + ' • ' + w.customerName),
+        subtitle: Text(w.startedAt.toLocal().toString().substring(0, 16) + ' • ' + (w.durationSeconds ~/ 60).toString() + ' min'),
+        onTap: () => showDialog(context: context, builder: (_) => AlertDialog(
+          title: Text(w.petName), content: Text((hi ? 'ग्राहक: ' : 'Customer: ') + w.customerName + '\n' +
+            (hi ? 'नोट्स: ' : 'Notes: ') + w.notes),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(hi ? 'बंद करें' : 'Close'))],
+        ))))).toList());
+  }
+}
+
+class LiveWalkPage extends StatefulWidget {
+  const LiveWalkPage({super.key, required this.data});
+  final AppData data;
+  @override
+  State<LiveWalkPage> createState() => _LiveWalkPageState();
+}
+class _LiveWalkPageState extends State<LiveWalkPage> {
+  Timer? timer;
+  final notes = TextEditingController();
+  @override
+  void initState() { super.initState(); timer = Timer.periodic(const Duration(seconds: 1), (_) { if (mounted) setState(() {}); }); }
+  @override
+  void dispose() { timer?.cancel(); notes.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    final w = widget.data.activeWalk;
+    if (w == null) return Scaffold(body: Center(child: Text(hi ? 'कोई सक्रिय वॉक नहीं' : 'No active walk')));
+    final d = DateTime.now().difference(w.startedAt);
+    final clock = d.inHours.toString().padLeft(2, '0') + ':' +
+      (d.inMinutes % 60).toString().padLeft(2, '0') + ':' + (d.inSeconds % 60).toString().padLeft(2, '0');
+    return Scaffold(appBar: AppBar(title: Text(hi ? 'लाइव वॉक' : 'Live walk')),
+      body: ListView(padding: const EdgeInsets.all(20), children: [
+        Container(padding: const EdgeInsets.all(24), decoration: BoxDecoration(color: brandOrange, borderRadius: BorderRadius.circular(24)),
+          child: Column(children: [
+            const Icon(Icons.pets, color: Colors.white, size: 38),
+            Text(w.petName, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
+            Text(w.customerName, style: const TextStyle(color: Colors.white70)),
+            const SizedBox(height: 20),
+            Text(clock, style: const TextStyle(color: Colors.white, fontSize: 42, fontWeight: FontWeight.w800)),
+          ])),
+        const SizedBox(height: 16),
+        Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(hi
+          ? 'GPS रूट और दूरी ट्रैकिंग अभी लागू नहीं है। फिलहाल टाइमर और वॉक रिकॉर्ड सेव हो रहे हैं।'
+          : 'GPS route and distance tracking are not implemented yet. The timer and walk record are currently saved.'))),
+        TextField(controller: notes, maxLines: 3, decoration: InputDecoration(labelText: hi ? 'वॉक नोट्स' : 'Walk notes', border: const OutlineInputBorder())),
+        const SizedBox(height: 18),
+        FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: Colors.green, padding: const EdgeInsets.all(16)),
+          onPressed: () async { await widget.data.finishWalk(notes: notes.text.trim()); if (mounted) Navigator.pop(context); },
+          icon: const Icon(Icons.check_circle), label: Text(hi ? 'वॉक पूरी करें' : 'Finish walk')),
+      ]));
+  }
+}
+
+class _WalkTile extends StatelessWidget {
+  const _WalkTile({required this.item, required this.start});
+  final ({WalkCustomer customer, DateTime at}) item;
+  final VoidCallback start;
+  @override
+  Widget build(BuildContext context) {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    final c = item.customer; final at = item.at;
+    final date = DateUtils.isSameDay(at, DateTime.now()) ? (hi ? 'आज' : 'Today') : at.day.toString() + '/' + at.month.toString();
+    final clock = at.hour.toString().padLeft(2, '0') + ':' + at.minute.toString().padLeft(2, '0');
+    return Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.pets, color: brandOrange)),
+      title: Text(c.petName.isEmpty ? c.name : c.petName),
+      subtitle: Text(c.name + ' • ' + date + ' • ' + clock),
+      trailing: IconButton(onPressed: start, icon: const Icon(Icons.play_circle_fill, color: brandOrange, size: 32)),
+      onTap: start));
+  }
+}
+
+Widget _empty(String message) => Card(child: Padding(padding: const EdgeInsets.all(28),
+  child: Center(child: Column(children: [const Icon(Icons.event_note, size: 38), const SizedBox(height: 10), Text(message)]))));
+
+Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async {
+  final hi = Localizations.localeOf(context).languageCode == 'hi';
+  final name = TextEditingController(text: old?.name ?? '');
+  final phone = TextEditingController(text: old?.phone ?? '');
+  final address = TextEditingController(text: old?.address ?? '');
+  final pet = TextEditingController(text: old?.petName ?? '');
+  final time = TextEditingController(text: old?.time ?? '07:00');
+  final fee = TextEditingController(text: old == null ? '' : old.fee.toString());
+  final days = <int>{...(old?.days ?? [1,2,3,4,5,6,7])};
+  final result = await showDialog<bool>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (context, refresh) =>
+    AlertDialog(title: Text(old == null ? (hi ? 'नया ग्राहक' : 'New customer') : (hi ? 'ग्राहक एडिट करें' : 'Edit customer')),
+      content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        _field(name, hi ? 'ग्राहक का नाम *' : 'Customer name *'),
+        _field(phone, hi ? 'फोन नंबर' : 'Phone'),
+        _field(address, hi ? 'पता' : 'Address'),
+        _field(pet, hi ? 'पेट का नाम *' : 'Pet name *'),
+        _field(time, hi ? 'समय (HH:MM)' : 'Time (HH:MM)'),
+        _field(fee, hi ? 'फीस ₹' : 'Fee ₹', keyboard: TextInputType.number),
+        Align(alignment: Alignment.centerLeft, child: Text(hi ? 'वॉक के दिन' : 'Walk days')),
+        Wrap(spacing: 2, children: List.generate(7, (i) => FilterChip(
+          label: Text((hi ? ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'])[i]),
+          selected: days.contains(i+1), onSelected: (v) => refresh(() => v ? days.add(i+1) : days.remove(i+1))))),
+      ]))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(hi ? 'रद्द करें' : 'Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(hi ? 'सेव करें' : 'Save')),
+      ])));
+  if (result == true && name.text.trim().isNotEmpty && pet.text.trim().isNotEmpty && days.isNotEmpty) {
+    await data.saveCustomer(WalkCustomer(
+      id: old?.id ?? 'customer-' + DateTime.now().microsecondsSinceEpoch.toString(),
+      name: name.text.trim(), phone: phone.text.trim(), address: address.text.trim(),
+      petName: pet.text.trim(), breed: old?.breed ?? '', age: old?.age ?? 0,
+      notes: old?.notes ?? '', fee: int.tryParse(fee.text) ?? 0,
+      days: days.toList()..sort(), time: time.text.trim().isEmpty ? '07:00' : time.text.trim(),
+      durationMinutes: old?.durationMinutes ?? 30, active: old?.active ?? true,
+    ));
+  }
+  for (final c in [name, phone, address, pet, time, fee]) { c.dispose(); }
+}
+Widget _field(TextEditingController c, String label, {TextInputType? keyboard}) => Padding(
+  padding: const EdgeInsets.only(top: 8), child: TextField(controller: c, keyboardType: keyboard,
+    decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true)));
