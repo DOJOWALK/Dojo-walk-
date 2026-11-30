@@ -98,8 +98,8 @@ class WalkDetailsPage extends StatelessWidget {
         ? 'https://www.openstreetmap.org/?mlat=${walk.route.last['lat']}&mlon=${walk.route.last['lon']}#map=16/${walk.route.last['lat']}/${walk.route.last['lon']}'
         : '';
     final report = hi
-      ? '🐾 वॉक रिपोर्ट\\nपेट: ${walk.petName}\\nग्राहक: ${walk.customerName}\\nतारीख: $date\\nशुरू: ${_clock(started)}\\nसमाप्त: ${finished == null ? '-' : _clock(finished)}\\nअवधि: $duration\\nदूरी: $distance\\nGPS पॉइंट: ${walk.route.length}\\nनोट्स: ${walk.notes.isEmpty ? '-' : walk.notes}${routeLink.isEmpty ? '' : '\\nअंतिम लोकेशन: $routeLink'}\\n\\nWalk Manager Pro'
-      : '🐾 Walk report\\nPet: ${walk.petName}\\nCustomer: ${walk.customerName}\\nDate: $date\\nStarted: ${_clock(started)}\\nFinished: ${finished == null ? '-' : _clock(finished)}\\nDuration: $duration\\nDistance: $distance\\nGPS points: ${walk.route.length}\\nNotes: ${walk.notes.isEmpty ? '-' : walk.notes}${routeLink.isEmpty ? '' : '\\nLast location: $routeLink'}\\n\\nWalk Manager Pro';
+      ? '🐾 वॉक रिपोर्ट\nपेट: ${walk.petName}\nग्राहक: ${walk.customerName}\nतारीख: $date\nशुरू: ${_clock(started)}\nसमाप्त: ${finished == null ? '-' : _clock(finished)}\nअवधि: $duration\nदूरी: $distance\nGPS पॉइंट: ${walk.route.length}\nनोट्स: ${walk.notes.isEmpty ? '-' : walk.notes}${routeLink.isEmpty ? '' : '\nअंतिम लोकेशन: $routeLink'}\n\nDOJO WALK'
+      : '🐾 Walk report\nPet: ${walk.petName}\nCustomer: ${walk.customerName}\nDate: $date\nStarted: ${_clock(started)}\nFinished: ${finished == null ? '-' : _clock(finished)}\nDuration: $duration\nDistance: $distance\nGPS points: ${walk.route.length}\nNotes: ${walk.notes.isEmpty ? '-' : walk.notes}${routeLink.isEmpty ? '' : '\nLast location: $routeLink'}\n\nDOJO WALK';
     await Share.share(report, subject: hi ? 'वॉक रिपोर्ट' : 'Walk report');
   }
 
