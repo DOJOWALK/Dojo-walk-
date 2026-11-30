@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
+import '../utils/time_format.dart';
 
 class CustomerProfilePage extends StatelessWidget {
   const CustomerProfilePage({super.key, required this.data, required this.customer, required this.onEdit});
@@ -57,8 +58,8 @@ class CustomerProfilePage extends StatelessWidget {
         ]),
         _section(context, hi ? 'वॉक शेड्यूल' : 'Walk schedule', [
           _detail(hi ? 'दिन' : 'Days', selectedDays),
-          _detail(hi ? 'सुबह का समय' : 'Morning time', c.time),
-          if (c.eveningTime.isNotEmpty) _detail(hi ? 'शाम का समय' : 'Evening time', c.eveningTime),
+          _detail(hi ? 'सुबह का समय' : 'Morning time', formatStoredTime(c.time)),
+          if (c.eveningTime.isNotEmpty) _detail(hi ? 'शाम का समय' : 'Evening time', formatStoredTime(c.eveningTime)),
           _detail(hi ? 'अवधि' : 'Duration', '${c.durationMinutes} min'),
           _detail(hi ? 'प्रति वॉक फीस' : 'Fee per walk', '₹${c.fee}'),
         ]),
@@ -69,13 +70,13 @@ class CustomerProfilePage extends StatelessWidget {
         else ...history.map((w) => Card(child: ListTile(
           leading: const Icon(Icons.check_circle_outline, color: Colors.green),
           title: Text(w.petName),
-          subtitle: Text('${w.startedAt.toLocal().toString().substring(0, 16)} • ${w.durationSeconds ~/ 60} min • ${(w.distanceMeters / 1000).toStringAsFixed(2)} km'),
+          subtitle: Text('${formatDateTime(w.startedAt)} • ${w.durationSeconds ~/ 60} min • ${(w.distanceMeters / 1000).toStringAsFixed(2)} km'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => showDialog(context: context, builder: (ctx) => AlertDialog(
             title: Text(hi ? 'वॉक विवरण' : 'Walk details'),
             content: SingleChildScrollView(child: Text(
-              (hi ? 'शुरू: ' : 'Started: ') + w.startedAt.toLocal().toString() + '\n' +
-              (hi ? 'समाप्त: ' : 'Finished: ') + (w.finishedAt?.toLocal().toString() ?? '-') + '\n' +
+              (hi ? 'शुरू: ' : 'Started: ') + formatDateTime(w.startedAt) + '\n' +
+              (hi ? 'समाप्त: ' : 'Finished: ') + (w.finishedAt == null ? '-' : formatDateTime(w.finishedAt!)) + '\n' +
               (hi ? 'अवधि: ' : 'Duration: ') + '${w.durationSeconds ~/ 60} min\n' +
               (hi ? 'दूरी: ' : 'Distance: ') + '${w.distanceMeters.toStringAsFixed(0)} m\n' +
               (hi ? 'GPS पॉइंट: ' : 'GPS points: ') + '${w.route.length}\n' +
