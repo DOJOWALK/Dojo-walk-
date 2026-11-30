@@ -1,4 +1,4 @@
-# Walk Manager Pro
+# DOJO WALK
 
 A bilingual Hindi/English Flutter Android app for managing dog-walking customers, recurring schedules, active walks and walk history.
 
@@ -28,9 +28,9 @@ The GPS implementation includes a foreground notification, route-point persisten
 ## Build APK
 The GitHub Actions workflow is **manual-only**. It does not run on pushes.
 1. Open the repository's Actions tab.
-2. Select **Build Walk Manager Pro APK**.
+2. Select **Build DOJO WALK APK**.
 3. Press **Run workflow**.
-4. Download the `WalkManagerPro-APK` artifact when the run completes.
+4. Download the `DOJO-WALK` artifact when the run completes.
 
 The workflow generates Android platform files, installs Flutter dependencies and builds a release APK on GitHub-hosted Linux.
 
