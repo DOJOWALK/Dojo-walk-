@@ -39,7 +39,7 @@ class WalkGpsTracker {
       distanceFilter: 5,
       intervalDuration: const Duration(seconds: 5),
       foregroundNotificationConfig: const ForegroundNotificationConfig(
-        notificationTitle: 'Walk Manager Pro • Live walk',
+        notificationTitle: 'DOJO WALK • Live Walk',
         notificationText: 'GPS route tracking is active. Tap to return to your walk.',
         notificationChannelName: 'Live walk location',
         enableWakeLock: true,
