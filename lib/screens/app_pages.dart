@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/app_data.dart';
 import '../services/walk_gps_tracker.dart';
 import 'reports_page.dart';
+import 'calendar_page.dart';
 const appOrange = Color(0xFFF47B20);
 
 class DashboardPage extends StatelessWidget {
@@ -34,6 +35,11 @@ class DashboardPage extends StatelessWidget {
         subtitle: Text(hi ? 'वॉक, दूरी और समय का सारांश' : 'Summary of walks, distance and time'),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReportsPage(data: data))))),
+      Card(child: ListTile(leading: const Icon(Icons.calendar_month, color: appOrange),
+        title: Text(hi ? 'महीने का कैलेंडर' : 'Monthly calendar'),
+        subtitle: Text(hi ? 'तारीख के अनुसार आगामी वॉक देखें' : 'View upcoming walks by date'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data))))),
       const SizedBox(height: 22),
       Text(hi ? 'आज का शेड्यूल' : "Today's schedule", style: Theme.of(context).textTheme.titleLarge),
       if (data.activeWalk != null)
