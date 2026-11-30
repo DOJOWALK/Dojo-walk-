@@ -18,7 +18,7 @@ Future<void> main() async {
   final data = AppData();
   await controller.load();
   await data.load();
-  if (data.activeWalk != null) { WalkGpsTracker.instance.start(data); }
+  if (data.activeWalk != null) { WalkGpsTracker.instance.start(data, requestPermission: false); }
   await WalkNotificationService.instance.sync(data);
   runApp(WalkManagerProApp(controller: controller, data: data));
 }
