@@ -38,9 +38,12 @@ class _PermissionSetupGateState extends State<PermissionSetupGate> {
       final notifications = await WalkNotificationService.instance.notificationsEnabled();
       final exact = await WalkNotificationService.instance.exactAlarmsEnabled();
       if (!mounted) return;
+      final locationGranted = location == LocationPermission.whileInUse ||
+          location == LocationPermission.always;
+      final allReady = locationGranted && serviceOn && notifications && exact;
       setState(() {
-        _locationGranted = location == LocationPermission.whileInUse ||
-            location == LocationPermission.always;
+        _showHome = allReady;
+        _locationGranted = locationGranted;
         _locationServiceOn = serviceOn;
         _notificationsGranted = notifications;
         _exactAlarmsGranted = exact;
