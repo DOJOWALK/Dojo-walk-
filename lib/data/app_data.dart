@@ -64,7 +64,7 @@ class WalkRecord {
     required this.id, required this.customerId, required this.customerName,
     required this.petName, required this.scheduledAt, required this.startedAt,
     this.finishedAt, this.durationSeconds = 0, this.distanceMeters = 0,
-    this.notes = '',
+    this.notes = '', this.route = const [],
   });
 
   final String id, customerId, customerName, petName, notes;
@@ -98,6 +98,7 @@ class WalkRecord {
     durationSeconds: (j['durationSeconds'] as num?)?.toInt() ?? 0,
     distanceMeters: (j['distanceMeters'] as num?)?.toDouble() ?? 0,
     notes: j['notes'] as String? ?? '',
+    route: (j['route'] as List? ?? const []).map((e) => Map<String, double>.from((e as Map).map((k, v) => MapEntry(k as String, (v as num).toDouble())))).toList(),
   );
 }
 
