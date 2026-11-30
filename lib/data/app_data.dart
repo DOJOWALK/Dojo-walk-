@@ -205,10 +205,8 @@ class AppData extends ChangeNotifier {
             activeWalk!.scheduledAt.hour == at.hour &&
             activeWalk!.scheduledAt.minute == at.minute;
           if (!alreadyRecorded && !currentlyActive) {
-            // Keep today's past slots so a missed-start alert can be shown when the app reopens.
-            if (offset > 0 || at.isAfter(now) || day.day == now.day) {
-              result.add((customer: customer, at: at));
-            }
+            // Include today's past slots so a missed-start alert can appear when the app reopens.
+            result.add((customer: customer, at: at));
           }
         }
       }
