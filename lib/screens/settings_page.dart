@@ -36,8 +36,8 @@ class SettingsPage extends StatelessWidget {
                 const ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(Icons.notifications_active_outlined),
-                  title: Text('Walk alerts'),
-                  subtitle: Text('30-minute reminder and 1-minute missed-start alert. Allow notifications and Alarms & reminders for precise timing.'),
+                  title: Text(t.locale.languageCode == 'hi' ? 'वॉक अलर्ट' : 'Walk alerts'),
+                  subtitle: Text(t.locale.languageCode == 'hi' ? 'वॉक से 30 मिनट पहले और शुरू न होने पर 1 मिनट बाद अलर्ट। सही समय के लिए Notifications और Alarms & reminders की अनुमति दें।' : '30-minute reminder and 1-minute missed-start alert. Allow Notifications and Alarms & reminders for precise timing.'),
                 ),
                 SizedBox(
                   width: double.infinity,
@@ -47,7 +47,7 @@ class SettingsPage extends StatelessWidget {
                         await WalkNotificationService.instance.requestPermissions();
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Notification permission request completed. Check Android settings if alerts remain disabled.')),
+                            SnackBar(content: Text(t.locale.languageCode == 'hi' ? 'अनुमति का अनुरोध किया गया। अलर्ट बंद हों तो Android Settings में अनुमति जाँचें।' : 'Permission request completed. Check Android Settings if alerts remain disabled.')),
                           );
                         }
                       } catch (e) {
@@ -59,7 +59,7 @@ class SettingsPage extends StatelessWidget {
                       }
                     },
                     icon: const Icon(Icons.notifications_active),
-                    label: const Text('Enable notification alerts'),
+                    label: Text(t.locale.languageCode == 'hi' ? 'नोटिफिकेशन अलर्ट चालू करें' : 'Enable notification alerts'),
                   ),
                 ),
               ]),
