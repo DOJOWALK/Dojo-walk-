@@ -140,6 +140,29 @@ class AppData extends ChangeNotifier {
     notifyListeners();
   }
 
+  Map<String, dynamic> exportBackup() => {
+    'customers': customers.map((e) => e.toJson()).toList(),
+    'walks': walks.map((e) => e.toJson()).toList(),
+    'activeWalk': activeWalk?.toJson(),
+  };
+
+  Future<void> restoreBackup(Map<String, dynamic> backup) async {
+    final nextCustomers = (backup['customers'] as List)
+        .map((e) => WalkCustomer.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    final nextWalks = (backup['walks'] as List)
+        .map((e) => WalkRecord.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    final active = backup['activeWalk'];
+    final nextActive = active == null
+        ? null
+        : WalkRecord.fromJson(Map<String, dynamic>.from(active as Map));
+    customers = nextCustomers;
+    walks = nextWalks;
+    activeWalk = nextActive;
+    await _save();
+  }
+
   Future<void> saveCustomer(WalkCustomer customer) async {
     final i = customers.indexWhere((e) => e.id == customer.id);
     if (i < 0) { customers = [...customers, customer]; }
