@@ -19,11 +19,15 @@ class WalkCustomer {
     required this.days,
     required this.time,
     this.eveningTime = '',
+    this.walkSession = 'morning',
     required this.durationMinutes,
     required this.active,
   });
 
-  final String id, name, phone, address, petName, breed, notes, time, eveningTime;
+  final String id, name, phone, address, petName, breed, notes, time, eveningTime, walkSession;
+  List<String> get scheduleTimes => walkSession == 'both'
+      ? [time, eveningTime]
+      : walkSession == 'evening' ? [time] : [time];
   final int age, fee, durationMinutes;
   final List<int> days;
   final bool active;
@@ -31,13 +35,14 @@ class WalkCustomer {
   WalkCustomer copyWith({
     String? name, String? phone, String? address, String? petName,
     String? breed, String? notes, int? age, int? fee, List<int>? days,
-    String? time, String? eveningTime, int? durationMinutes, bool? active,
+    String? time, String? eveningTime, String? walkSession, int? durationMinutes, bool? active,
   }) => WalkCustomer(
     id: id, name: name ?? this.name, phone: phone ?? this.phone,
     address: address ?? this.address, petName: petName ?? this.petName,
     breed: breed ?? this.breed, notes: notes ?? this.notes,
     age: age ?? this.age, fee: fee ?? this.fee, days: days ?? this.days,
     time: time ?? this.time, eveningTime: eveningTime ?? this.eveningTime,
+    walkSession: walkSession ?? this.walkSession,
     durationMinutes: durationMinutes ?? this.durationMinutes,
     active: active ?? this.active,
   );
@@ -46,6 +51,7 @@ class WalkCustomer {
     'id': id, 'name': name, 'phone': phone, 'address': address,
     'petName': petName, 'breed': breed, 'age': age, 'notes': notes,
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
+    'walkSession': walkSession,
     'durationMinutes': durationMinutes, 'active': active,
   };
 
@@ -58,6 +64,8 @@ class WalkCustomer {
     days: (j['days'] as List? ?? const []).map((e) => (e as num).toInt()).toList(),
     time: j['time'] as String? ?? '07:00',
     eveningTime: j['eveningTime'] as String? ?? '',
+    walkSession: j['walkSession'] as String? ??
+        ((j['eveningTime'] as String? ?? '').trim().isNotEmpty ? 'both' : 'morning'),
     durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
     active: j['active'] as bool? ?? true,
   );
@@ -212,7 +220,7 @@ class AppData extends ChangeNotifier {
       for (var offset = 0; offset < daysAhead; offset++) {
         final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
         if (!customer.days.contains(day.weekday)) continue;
-        final slots = [customer.time, if (customer.eveningTime.trim().isNotEmpty) customer.eveningTime];
+        final slots = customer.scheduleTimes;
         for (final slot in slots) {
           final at = _scheduledTime(day, slot);
           if (at == null) continue;
@@ -245,7 +253,7 @@ class AppData extends ChangeNotifier {
       for (var offset = 0; offset < daysAhead; offset++) {
         final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
         if (!c.days.contains(day.weekday)) continue;
-        final slots = [c.time, if (c.eveningTime.trim().isNotEmpty) c.eveningTime];
+        final slots = c.scheduleTimes;
         for (final slot in slots) {
           final at = _scheduledTime(day, slot);
           if (at == null) continue;
