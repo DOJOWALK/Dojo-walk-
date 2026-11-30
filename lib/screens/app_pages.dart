@@ -138,6 +138,7 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
   Timer? timer;
   final notes = TextEditingController();
   String gpsStatus = 'GPS status not checked';
+  bool _finishing = false;
 
   @override
   void initState() {
@@ -158,6 +159,46 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
           : (hi ? 'GPS शुरू नहीं हुआ। Location चालू करें और ऐप को Location permission दें।' : 'GPS did not start. Turn on Location and grant the app location permission.');
     });
   }
+  Future<void> _confirmFinish() async {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(hi ? 'वॉक पूरी करें?' : 'Finish this walk?'),
+        content: Text(hi
+            ? 'वॉक का समय, दूरी और GPS रूट हिस्ट्री में सेव हो जाएगा।'
+            : 'The walk time, distance and GPS route will be saved to History.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(hi ? 'वापस जाएँ' : 'Keep walking'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(hi ? 'हाँ, पूरी करें' : 'Finish walk'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || _finishing) return;
+
+    setState(() => _finishing = true);
+    try {
+      await WalkGpsTracker.instance.stop();
+      await widget.data.finishWalk(notes: notes.text.trim());
+      if (mounted) Navigator.pop(context);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _finishing = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(hi
+            ? 'वॉक सेव नहीं हुई। दोबारा कोशिश करें।'
+            : 'The walk could not be saved. Please try again.'),
+      ));
+      await _startGps();
+    }
+  }
+
   @override
   void dispose() { timer?.cancel(); notes.dispose(); super.dispose(); }
   @override
@@ -188,9 +229,16 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
         ]))),
         TextField(controller: notes, maxLines: 3, decoration: InputDecoration(labelText: hi ? 'वॉक नोट्स' : 'Walk notes', border: const OutlineInputBorder())),
         const SizedBox(height: 18),
-        FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: Colors.green, padding: const EdgeInsets.all(16)),
-          onPressed: () async { await WalkGpsTracker.instance.stop(); await widget.data.finishWalk(notes: notes.text.trim()); if (mounted) Navigator.pop(context); },
-          icon: const Icon(Icons.check_circle), label: Text(hi ? 'वॉक पूरी करें' : 'Finish walk')),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: Colors.green, padding: const EdgeInsets.all(16)),
+          onPressed: _finishing ? null : _confirmFinish,
+          icon: _finishing
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : const Icon(Icons.check_circle),
+          label: Text(_finishing
+              ? (hi ? 'सेव हो रहा है…' : 'Saving…')
+              : (hi ? 'वॉक पूरी करें' : 'Finish walk')),
+        ),
       ]));
   }
 }
