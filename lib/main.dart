@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:geolocator/geolocator.dart';
 import 'app/app_controller.dart';
 import 'app/app_localizations.dart';
 import 'data/app_data.dart';
 import 'screens/app_pages.dart';
 import 'screens/settings_page.dart';
 import 'screens/notifications_page.dart';
-import 'screens/permissions_setup_page.dart';
 import 'services/walk_gps_tracker.dart';
 import 'services/walk_notification_service.dart';
 
@@ -54,11 +54,7 @@ class WalkManagerProApp extends StatelessWidget {
       themeMode: controller.themeMode,
       theme: _buildTheme(Brightness.light),
       darkTheme: _buildTheme(Brightness.dark),
-      home: PermissionSetupGate(
-        controller: controller,
-        data: data,
-        homeBuilder: () => HomeShell(controller: controller, data: data),
-      ),
+      home: HomeShell(controller: controller, data: data),
     ),
   );
 
@@ -93,10 +89,75 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int index = 0;
 
-  void _start(WalkCustomer customer, DateTime at) async {
+  Future<void> _start(WalkCustomer customer, DateTime at) async {
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      if (!mounted) return;
+      final openSettings = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Turn on Location'),
+          content: const Text(
+            'Live Walk needs your phone location. Turn on Location in Android Settings, then return to the app.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Not now'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Open Settings'),
+            ),
+          ],
+        ),
+      );
+      if (openSettings == true) {
+        await Geolocator.openLocationSettings();
+      }
+      return;
+    }
+
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      if (!mounted) return;
+      final openSettings = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Location permission needed'),
+          content: Text(
+            permission == LocationPermission.deniedForever
+                ? 'To record the walk route, open Android Settings > Apps > Walk Manager Pro > Permissions > Location, then choose “Allow only while using the app”.'
+                : 'Allow Location when Android asks so Walk Manager Pro can record this walk.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Not now'),
+            ),
+            if (permission == LocationPermission.deniedForever)
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Open Settings'),
+              ),
+          ],
+        ),
+      );
+      if (openSettings == true) {
+        await Geolocator.openAppSettings();
+      }
+      return;
+    }
+
     await widget.data.startWalk(customer, at);
     if (!mounted) return;
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => LiveWalkPage(data: widget.data)));
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => LiveWalkPage(data: widget.data)),
+    );
   }
 
   @override
