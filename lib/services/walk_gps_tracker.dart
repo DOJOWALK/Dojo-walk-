@@ -7,7 +7,22 @@ class WalkGpsTracker {
   WalkGpsTracker._();
   static final WalkGpsTracker instance = WalkGpsTracker._();
   StreamSubscription<Position>? _subscription;
+  Future<void> _pendingPointWrites = Future<void>.value();
   bool get isTracking => _subscription != null;
+
+  void _queuePoint(AppData data, Position position) {
+    // Keep SharedPreferences writes in GPS order; stream callbacks must not
+    // overlap and overwrite a newer route snapshot with an older one.
+    _pendingPointWrites = _pendingPointWrites.then((_) async {
+      await data.addGpsPoint(
+        position.latitude,
+        position.longitude,
+        position.accuracy,
+      );
+    }).catchError((Object error) {
+      debugPrint('Unable to save walk GPS point: $error');
+    });
+  }
 
   Future<bool> start(AppData data, {bool requestPermission = true}) async {
     if (_subscription != null) return true;
@@ -35,7 +50,7 @@ class WalkGpsTracker {
       _subscription = Geolocator.getPositionStream(locationSettings: settings).listen(
         (position) {
           if (position.accuracy <= 50) {
-            data.addGpsPoint(position.latitude, position.longitude, position.accuracy);
+            _queuePoint(data, position);
           }
         },
         onError: (Object error) {
@@ -53,5 +68,6 @@ class WalkGpsTracker {
   Future<void> stop() async {
     await _subscription?.cancel();
     _subscription = null;
+    await _pendingPointWrites;
   }
 }
