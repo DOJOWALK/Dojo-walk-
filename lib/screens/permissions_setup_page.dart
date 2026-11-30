@@ -4,12 +4,12 @@ import 'package:geolocator/geolocator.dart';
 import '../app/app_controller.dart';
 import '../data/app_data.dart';
 import '../services/walk_notification_service.dart';
-import 'app_pages.dart';
 
 class PermissionSetupGate extends StatefulWidget {
-  const PermissionSetupGate({super.key, required this.controller, required this.data});
+  const PermissionSetupGate({super.key, required this.controller, required this.data, required this.homeBuilder});
   final AppController controller;
   final AppData data;
+  final Widget Function() homeBuilder;
 
   @override
   State<PermissionSetupGate> createState() => _PermissionSetupGateState();
@@ -128,7 +128,7 @@ class _PermissionSetupGateState extends State<PermissionSetupGate> {
   @override
   Widget build(BuildContext context) {
     if (_showHome) {
-      return HomeShell(controller: widget.controller, data: widget.data);
+      return widget.homeBuilder();
     }
     final allReady = _locationGranted && _locationServiceOn &&
         _notificationsGranted && _exactAlarmsGranted;
