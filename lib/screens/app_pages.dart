@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../data/app_data.dart';
+import '../data/app_data.dart';\nimport '../services/walk_gps_tracker.dart';
 const appOrange = Color(0xFFF47B20);
 
 class DashboardPage extends StatelessWidget {
@@ -108,7 +108,7 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
   Timer? timer;
   final notes = TextEditingController();
   @override
-  void initState() { super.initState(); timer = Timer.periodic(const Duration(seconds: 1), (_) { if (mounted) setState(() {}); }); }
+  void initState() { super.initState(); WalkGpsTracker.instance.start(widget.data); timer = Timer.periodic(const Duration(seconds: 1), (_) { if (mounted) setState(() {}); }); }
   @override
   void dispose() { timer?.cancel(); notes.dispose(); super.dispose(); }
   @override
@@ -136,7 +136,7 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
         TextField(controller: notes, maxLines: 3, decoration: InputDecoration(labelText: hi ? 'वॉक नोट्स' : 'Walk notes', border: const OutlineInputBorder())),
         const SizedBox(height: 18),
         FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: Colors.green, padding: const EdgeInsets.all(16)),
-          onPressed: () async { await widget.data.finishWalk(notes: notes.text.trim()); if (mounted) Navigator.pop(context); },
+          onPressed: () async { await WalkGpsTracker.instance.stop(); await widget.data.finishWalk(notes: notes.text.trim()); if (mounted) Navigator.pop(context); },
           icon: const Icon(Icons.check_circle), label: Text(hi ? 'वॉक पूरी करें' : 'Finish walk')),
       ]));
   }
