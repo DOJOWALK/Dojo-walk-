@@ -291,77 +291,109 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
   final fee = TextEditingController(text: old == null ? '' : old.fee.toString());
   final duration = TextEditingController(text: old == null ? '30' : old.durationMinutes.toString());
   final notes = TextEditingController(text: old?.notes ?? '');
-  final days = <int>{...(old?.days ?? [1,2,3,4,5,6,7])};
-  final result = await showDialog<bool>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (context, refresh) =>
-    AlertDialog(title: Text(old == null ? (hi ? 'नया ग्राहक' : 'New customer') : (hi ? 'ग्राहक एडिट करें' : 'Edit customer')),
-      content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        _field(name, hi ? 'ग्राहक का नाम *' : 'Customer name *'),
-        _field(phone, hi ? 'फोन नंबर' : 'Phone'),
-        _field(address, hi ? 'पता' : 'Address'),
-        _field(pet, hi ? 'पेट का नाम *' : 'Pet name *'),
-        _field(breed, hi ? 'नस्ल' : 'Breed'),
-        _field(age, hi ? 'उम्र' : 'Age', keyboard: TextInputType.number),
-        _field(time, hi ? 'सुबह की वॉक का समय (HH:MM)' : 'Morning walk time (HH:MM)'),
-        _field(eveningTime, hi ? 'शाम की वॉक का समय (वैकल्पिक)' : 'Evening walk time (optional, HH:MM)'),
-        _field(duration, hi ? 'वॉक मिनट' : 'Walk minutes', keyboard: TextInputType.number),
-        _field(fee, hi ? 'फीस ₹' : 'Fee ₹', keyboard: TextInputType.number),
-        _field(notes, hi ? 'नोट्स' : 'Notes'),
-        Align(alignment: Alignment.centerLeft, child: Text(hi ? 'वॉक के दिन' : 'Walk days')),
-        Wrap(spacing: 2, children: List.generate(7, (i) => FilterChip(
-          label: Text((hi ? ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'])[i]),
-          selected: days.contains(i+1), onSelected: (v) => refresh(() => v ? days.add(i+1) : days.remove(i+1))))),
-      ]))),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(hi ? 'रद्द करें' : 'Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(hi ? 'सेव करें' : 'Save')),
-      ])));
-  if (result == true) {
-    bool validTime(String value) {
-      final match = RegExp(r'^(\\d{2}):(\\d{2})
-  for (final c in [name, phone, address, pet, breed, age, time, eveningTime, fee, duration, notes]) { c.dispose(); }
-}
-Widget _field(TextEditingController c, String label, {TextInputType? keyboard}) => Padding(
-  padding: const EdgeInsets.only(top: 8), child: TextField(controller: c, keyboardType: keyboard,
-    decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true)));
-).firstMatch(value);
-      if (match == null) return false;
-      final hour = int.parse(match.group(1)!);
-      final minute = int.parse(match.group(2)!);
-      return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
-    }
+  final days = <int>{...(old?.days ?? [1, 2, 3, 4, 5, 6, 7])};
 
+  bool validTime(String value) {
+    final match = RegExp(r'^(\d{2}):(\d{2})$').firstMatch(value);
+    if (match == null) return false;
+    final hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
+  }
+
+  String? validate() {
     final morning = time.text.trim().isEmpty ? '07:00' : time.text.trim();
     final evening = eveningTime.text.trim();
-    final ageValue = int.tryParse(age.text.trim()) ?? 0;
-    final feeValue = int.tryParse(fee.text.trim()) ?? 0;
-    final durationValue = int.tryParse(duration.text.trim()) ?? 30;
-    final valid = name.text.trim().isNotEmpty &&
-        pet.text.trim().isNotEmpty &&
-        days.isNotEmpty &&
-        validTime(morning) &&
-        (evening.isEmpty || validTime(evening)) &&
-        ageValue >= 0 && feeValue >= 0 && durationValue > 0;
-
-    if (!valid) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(hi
-            ? 'नाम, पेट का नाम और दिन भरें। समय HH:MM में दें; उम्र/फीस शून्य या अधिक और अवधि 1 मिनट से अधिक होनी चाहिए।'
-            : 'Enter customer and pet names, select days, use valid HH:MM times, and enter non-negative age/fee and a duration above zero.'),
-      ));
-    } else {
-      await data.saveCustomer(WalkCustomer(
-        id: old?.id ?? 'customer-' + DateTime.now().microsecondsSinceEpoch.toString(),
-        name: name.text.trim(), phone: phone.text.trim(), address: address.text.trim(),
-        petName: pet.text.trim(), breed: breed.text.trim(), age: ageValue,
-        notes: notes.text.trim(), fee: feeValue,
-        days: days.toList()..sort(), time: morning,
-        eveningTime: evening,
-        durationMinutes: durationValue, active: old?.active ?? true,
-      ));
+    final ageValue = int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim());
+    final feeValue = int.tryParse(fee.text.trim().isEmpty ? '0' : fee.text.trim());
+    final durationValue = int.tryParse(duration.text.trim().isEmpty ? '30' : duration.text.trim());
+    if (name.text.trim().isEmpty || pet.text.trim().isEmpty) {
+      return hi ? 'ग्राहक और पेट का नाम भरें।' : 'Enter both customer and pet names.';
     }
+    if (days.isEmpty) return hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one walk day.';
+    if (!validTime(morning) || (evening.isNotEmpty && !validTime(evening))) {
+      return hi ? 'समय सही HH:MM फॉर्मेट में भरें।' : 'Enter times in valid HH:MM format.';
+    }
+    if (ageValue == null || ageValue < 0 || feeValue == null || feeValue < 0 ||
+        durationValue == null || durationValue <= 0) {
+      return hi ? 'उम्र/फीस शून्य या अधिक और अवधि 1 मिनट से अधिक होनी चाहिए।'
+          : 'Age and fee must be zero or more; duration must be above zero.';
+    }
+    return null;
   }
-  for (final c in [name, phone, address, pet, breed, age, time, eveningTime, fee, duration, notes]) { c.dispose(); }
+
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) {
+      String? error;
+      return StatefulBuilder(builder: (context, refresh) => AlertDialog(
+        title: Text(old == null ? (hi ? 'नया ग्राहक' : 'New customer')
+            : (hi ? 'ग्राहक एडिट करें' : 'Edit customer')),
+        content: SizedBox(width: 420, child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            _field(name, hi ? 'ग्राहक का नाम *' : 'Customer name *'),
+            _field(phone, hi ? 'फोन नंबर' : 'Phone'),
+            _field(address, hi ? 'पता' : 'Address'),
+            _field(pet, hi ? 'पेट का नाम *' : 'Pet name *'),
+            _field(breed, hi ? 'नस्ल' : 'Breed'),
+            _field(age, hi ? 'उम्र' : 'Age', keyboard: TextInputType.number),
+            _field(time, hi ? 'सुबह की वॉक का समय (HH:MM)' : 'Morning walk time (HH:MM)'),
+            _field(eveningTime, hi ? 'शाम की वॉक का समय (वैकल्पिक)' : 'Evening walk time (optional, HH:MM)'),
+            _field(duration, hi ? 'वॉक मिनट' : 'Walk minutes', keyboard: TextInputType.number),
+            _field(fee, hi ? 'फीस ₹' : 'Fee ₹', keyboard: TextInputType.number),
+            _field(notes, hi ? 'नोट्स' : 'Notes'),
+            Align(alignment: Alignment.centerLeft, child: Text(hi ? 'वॉक के दिन' : 'Walk days')),
+            Wrap(spacing: 2, children: List.generate(7, (i) => FilterChip(
+              label: Text((hi
+                  ? ['सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि', 'रवि']
+                  : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])[i]),
+              selected: days.contains(i + 1),
+              onSelected: (v) => refresh(() {
+                if (v) { days.add(i + 1); } else { days.remove(i + 1); }
+                error = null;
+              }),
+            ))),
+            if (error != null) ...[
+              const SizedBox(height: 10),
+              Align(alignment: Alignment.centerLeft,
+                child: Text(error!, style: const TextStyle(color: Colors.red))),
+            ],
+          ]),
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(hi ? 'रद्द करें' : 'Cancel')),
+          FilledButton(onPressed: () {
+            final problem = validate();
+            if (problem != null) { refresh(() => error = problem); return; }
+            Navigator.pop(dialogContext, true);
+          }, child: Text(hi ? 'सेव करें' : 'Save')),
+        ],
+      ));
+    },
+  );
+
+  if (result == true) {
+    final morning = time.text.trim().isEmpty ? '07:00' : time.text.trim();
+    await data.saveCustomer(WalkCustomer(
+      id: old?.id ?? 'customer-' + DateTime.now().microsecondsSinceEpoch.toString(),
+      name: name.text.trim(), phone: phone.text.trim(), address: address.text.trim(),
+      petName: pet.text.trim(), breed: breed.text.trim(),
+      age: int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim()) ?? 0,
+      notes: notes.text.trim(),
+      fee: int.tryParse(fee.text.trim().isEmpty ? '0' : fee.text.trim()) ?? 0,
+      days: days.toList()..sort(), time: morning,
+      eveningTime: eveningTime.text.trim(),
+      durationMinutes: int.tryParse(duration.text.trim().isEmpty ? '30' : duration.text.trim()) ?? 30,
+      active: old?.active ?? true,
+    ));
+  }
+
+  for (final c in [name, phone, address, pet, breed, age, time,
+    eveningTime, fee, duration, notes]) { c.dispose(); }
 }
+
 Widget _field(TextEditingController c, String label, {TextInputType? keyboard}) => Padding(
-  padding: const EdgeInsets.only(top: 8), child: TextField(controller: c, keyboardType: keyboard,
+  padding: const EdgeInsets.only(top: 8),
+  child: TextField(controller: c, keyboardType: keyboard,
     decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true)));
