@@ -33,3 +33,10 @@ The GitHub Actions workflow is **manual-only**. It does not run on pushes.
 4. Download the `WalkManagerPro-APK` artifact when the run completes.
 
 The workflow generates Android platform files, installs Flutter dependencies and builds a release APK on GitHub-hosted Linux.
+
+
+### First-launch permission setup
+- On app launch, Walk Manager Pro shows a guided permission checklist for GPS location, notifications, and Android Alarms & reminders.
+- Each item displays its current permission status and a button to open the relevant Android permission prompt or system settings.
+- Users can refresh the status after returning from Android Settings. They can continue without granting every permission, but the related GPS or alert features will be unavailable.
+- Background location is not requested continuously: the live walk uses a foreground location service while a walk is active.
