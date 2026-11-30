@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
-import '../main.dart' show brandOrange;
+const brandOrange = Color(0xFFF47B20);
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key, required this.data, required this.start});
