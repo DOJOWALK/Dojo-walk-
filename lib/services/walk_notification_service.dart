@@ -22,9 +22,6 @@ class WalkNotificationService {
     await _plugin.initialize(settings);
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
-    await android?.requestNotificationsPermission();
-    // Android may require the user to allow exact alarms in Special App Access.
-    await android?.requestExactAlarmsPermission();
     _ready = true;
   }
 
@@ -59,6 +56,7 @@ class WalkNotificationService {
   );
 
   Future<void> sync(AppData data) async {
+    try {
     await initialize();
     final prefs = await SharedPreferences.getInstance();
     // This service owns the app's scheduled reminders; rebuild them from current schedules.
@@ -110,6 +108,38 @@ class WalkNotificationService {
         }
       }
     }
+    } catch (error) {
+      // A denied Android permission must never prevent the main app from opening.
+      // The permission setup screen lets the user retry after changing system settings.
+    }
+  }
+
+  Future<bool> notificationsEnabled() async {
+    await initialize();
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    return await android?.areNotificationsEnabled() ?? true;
+  }
+
+  Future<bool> exactAlarmsEnabled() async {
+    await initialize();
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    return await android?.canScheduleExactNotifications() ?? true;
+  }
+
+  Future<void> requestNotificationPermission() async {
+    await initialize();
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    await android?.requestNotificationsPermission();
+  }
+
+  Future<void> requestExactAlarmPermission() async {
+    await initialize();
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    await android?.requestExactAlarmsPermission();
   }
 
   Future<void> cancelForWalk(WalkCustomer customer, DateTime at) async {
