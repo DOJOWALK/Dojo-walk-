@@ -7,6 +7,7 @@ import 'calendar_page.dart';
 import 'finance_page.dart';
 import 'customer_profile_page.dart';
 import 'walk_details_page.dart';
+import 'backup_page.dart';
 const appOrange = Color(0xFFF47B20);
 
 class DashboardPage extends StatelessWidget {
@@ -48,6 +49,11 @@ class DashboardPage extends StatelessWidget {
         subtitle: Text(hi ? 'तारीख के अनुसार आगामी वॉक देखें' : 'View upcoming walks by date'),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data))))),
+      Card(child: ListTile(leading: const Icon(Icons.backup_outlined, color: appOrange),
+        title: Text(hi ? 'बैकअप और रीस्टोर' : 'Backup & Restore'),
+        subtitle: Text(hi ? 'ग्राहक, वॉक और वित्तीय डेटा सुरक्षित रखें' : 'Export or restore app data'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BackupPage(data: data))))),
       const SizedBox(height: 22),
       Text(hi ? 'आज का शेड्यूल' : "Today's schedule", style: Theme.of(context).textTheme.titleLarge),
       if (data.activeWalk != null)
