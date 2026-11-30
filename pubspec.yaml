@@ -18,6 +18,8 @@ dependencies:
   flutter_map: ^8.1.1
   latlong2: ^0.9.1
   file_picker: ^8.1.7
+  flutter_local_notifications: ^19.4.2
+  timezone: ^0.10.1
 
 dev_dependencies:
   flutter_test:
