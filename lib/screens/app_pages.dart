@@ -352,7 +352,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
     if (!validTime(morning) || (evening.isNotEmpty && !validTime(evening))) {
       return hi ? 'कृपया समय चुनें।' : 'Please choose a valid time.';
     }
-    if (ageValue == null || ageValue < 0 || feeValue == null || feeValue < 0 ||
+    if ((selectedAge == customAgeValue && age.text.trim().isEmpty) ||
+        ageValue == null || ageValue < 0 || feeValue == null || feeValue < 0 ||
         durationValue == null || durationValue <= 0) {
       return hi ? 'उम्र/फीस शून्य या अधिक और अवधि 1 मिनट से अधिक होनी चाहिए।'
           : 'Age and fee must be zero or more; duration must be above zero.';
