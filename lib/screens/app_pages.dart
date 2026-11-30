@@ -392,7 +392,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
               value: selectedPet,
               isExpanded: true,
               decoration: InputDecoration(
-                labelText: hi ? 'पहले से सेव पेट चुनें' : 'Choose saved pet',
+                labelText: hi ? 'पेट का नाम * (चुनें या नया जोड़ें)' : 'Pet name * (select or add new)',
+                helperText: hi ? 'ड्रॉपडाउन से सेव नाम चुनें या नया नाम जोड़ें।' : 'Choose a saved name or add a new one from the dropdown.',
                 border: const OutlineInputBorder(),
                 isDense: true,
               ),
