@@ -1,4 +1,4 @@
-name: Build Walk Manager Pro APK
+name: Build DOJO WALK APK
 
 on:
   workflow_dispatch:
@@ -113,12 +113,12 @@ jobs:
         run: flutter build apk --release
 
       - name: Rename the single universal APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk Walk-Manager-Pro.apk
+        run: cp build/app/outputs/flutter-apk/app-release.apk DOJO-WALK.apk
 
       - name: Upload the single APK
         uses: actions/upload-artifact@v4
         with:
-          name: Walk-Manager-Pro
-          path: Walk-Manager-Pro.apk
+          name: DOJO-WALK
+          path: DOJO-WALK.apk
           if-no-files-found: error
           retention-days: 7
