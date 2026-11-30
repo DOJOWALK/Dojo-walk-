@@ -313,7 +313,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
     }
     if (days.isEmpty) return hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one walk day.';
     if (!validTime(morning) || (evening.isNotEmpty && !validTime(evening))) {
-      return hi ? 'समय सही HH:MM फॉर्मेट में भरें।' : 'Enter times in valid HH:MM format.';
+      return hi ? 'कृपया समय चुनें।' : 'Please choose a valid time.';
     }
     if (ageValue == null || ageValue < 0 || feeValue == null || feeValue < 0 ||
         durationValue == null || durationValue <= 0) {
