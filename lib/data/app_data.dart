@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
+import '../services/walk_notification_service.dart';
 
 @immutable
 class WalkCustomer {
@@ -163,6 +164,7 @@ class AppData extends ChangeNotifier {
     walks = nextWalks;
     activeWalk = nextActive;
     await _save();
+    await WalkNotificationService.instance.sync(this);
   }
 
   Future<void> saveCustomer(WalkCustomer customer) async {
@@ -170,11 +172,12 @@ class AppData extends ChangeNotifier {
     if (i < 0) { customers = [...customers, customer]; }
     else { customers = [...customers]..[i] = customer; }
     await _save();
+    await WalkNotificationService.instance.sync(this);
   }
 
   Future<void> setCustomerActive(String id, bool active) async {
     final i = customers.indexWhere((e) => e.id == id);
-    if (i >= 0) { customers = [...customers]..[i] = customers[i].copyWith(active: active); await _save(); }
+    if (i >= 0) { customers = [...customers]..[i] = customers[i].copyWith(active: active); await _save(); await WalkNotificationService.instance.sync(this); }
   }
 
   List<({WalkCustomer customer, DateTime at})> upcoming({int daysAhead = 7}) {
@@ -206,6 +209,7 @@ class AppData extends ChangeNotifier {
   Future<void> startWalk(WalkCustomer customer, DateTime scheduledAt) async {
     if (activeWalk != null) return;
     final now = DateTime.now();
+    await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
     activeWalk = WalkRecord(
       id: 'walk-${now.microsecondsSinceEpoch}', customerId: customer.id,
       customerName: customer.name, petName: customer.petName,
