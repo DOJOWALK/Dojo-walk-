@@ -131,7 +131,7 @@ jobs:
       - name: Upload the single APK
         uses: actions/upload-artifact@v4
         with:
-          name: DOJO-WALK
+          name: DOJO-WALK-APK
           path: DOJO-WALK.apk
           if-no-files-found: error
           retention-days: 7
