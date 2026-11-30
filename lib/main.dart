@@ -90,24 +90,25 @@ class _HomeShellState extends State<HomeShell> {
   int index = 0;
 
   Future<void> _start(WalkCustomer customer, DateTime at) async {
+    final hi = AppLocalizations.of(context).locale.languageCode == 'hi';
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       if (!mounted) return;
       final openSettings = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Turn on Location'),
-          content: const Text(
-            'Live Walk needs your phone location. Turn on Location in Android Settings, then return to the app.',
-          ),
+          title: Text(hi ? 'लोकेशन चालू करें' : 'Turn on Location'),
+          content: Text(hi
+              ? 'लाइव वॉक के लिए फोन की लोकेशन जरूरी है। Android Settings में Location चालू करें और फिर ऐप पर लौटें।'
+              : 'Live Walk needs your phone location. Turn on Location in Android Settings, then return to the app.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Not now'),
+              child: Text(hi ? 'अभी नहीं' : 'Not now'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Open Settings'),
+              child: Text(hi ? 'सेटिंग खोलें' : 'Open Settings'),
             ),
           ],
         ),
@@ -128,21 +129,23 @@ class _HomeShellState extends State<HomeShell> {
       final openSettings = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Location permission needed'),
-          content: Text(
-            permission == LocationPermission.deniedForever
-                ? 'To record the walk route, open Android Settings > Apps > Walk Manager Pro > Permissions > Location, then choose “Allow only while using the app”.'
-                : 'Allow Location when Android asks so Walk Manager Pro can record this walk.',
-          ),
+          title: Text(hi ? 'लोकेशन अनुमति जरूरी है' : 'Location permission needed'),
+          content: Text(permission == LocationPermission.deniedForever
+              ? (hi
+                  ? 'वॉक का रूट रिकॉर्ड करने के लिए Android Settings > Apps > Walk Manager Pro > Permissions > Location खोलें और “Allow only while using the app” चुनें।'
+                  : 'To record the walk route, open Android Settings > Apps > Walk Manager Pro > Permissions > Location, then choose “Allow only while using the app”.')
+              : (hi
+                  ? 'Walk Manager Pro को यह वॉक रिकॉर्ड करने देने के लिए Android के पूछने पर Location की अनुमति दें।'
+                  : 'Allow Location when Android asks so Walk Manager Pro can record this walk.')),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Not now'),
+              child: Text(hi ? 'अभी नहीं' : 'Not now'),
             ),
             if (permission == LocationPermission.deniedForever)
               FilledButton(
                 onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Open Settings'),
+                child: Text(hi ? 'सेटिंग खोलें' : 'Open Settings'),
               ),
           ],
         ),
