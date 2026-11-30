@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
+import '../utils/time_format.dart';
 
 class WalkDetailsPage extends StatelessWidget {
   const WalkDetailsPage({super.key, required this.walk});
@@ -14,7 +15,7 @@ class WalkDetailsPage extends StatelessWidget {
     final started = walk.startedAt.toLocal();
     final finished = walk.finishedAt?.toLocal();
     final date = '${started.day.toString().padLeft(2, '0')}/${started.month.toString().padLeft(2, '0')}/${started.year}';
-    final time = '${_clock(started)} – ${finished == null ? '-' : _clock(finished)}';
+    final time = '${formatClock(started)} – ${finished == null ? '-' : formatClock(finished)}';
     return Scaffold(
       appBar: AppBar(
         title: Text(hi ? 'वॉक विवरण' : 'Walk details'),
@@ -98,12 +99,10 @@ class WalkDetailsPage extends StatelessWidget {
         ? 'https://www.openstreetmap.org/?mlat=${walk.route.last['lat']}&mlon=${walk.route.last['lon']}#map=16/${walk.route.last['lat']}/${walk.route.last['lon']}'
         : '';
     final report = hi
-      ? '🐾 वॉक रिपोर्ट\nपेट: ${walk.petName}\nग्राहक: ${walk.customerName}\nतारीख: $date\nशुरू: ${_clock(started)}\nसमाप्त: ${finished == null ? '-' : _clock(finished)}\nअवधि: $duration\nदूरी: $distance\nGPS पॉइंट: ${walk.route.length}\nनोट्स: ${walk.notes.isEmpty ? '-' : walk.notes}${routeLink.isEmpty ? '' : '\nअंतिम लोकेशन: $routeLink'}\n\nDOJO WALK'
+      ? '🐾 वॉक रिपोर्ट\nपेट: ${walk.petName}\nग्राहक: ${walk.customerName}\nतारीख: $date\nशुरू: ${formatClock(started)}\nसमाप्त: ${finished == null ? '-' : formatClock(finished)}\nअवधि: $duration\nदूरी: $distance\nGPS पॉइंट: ${walk.route.length}\nनोट्स: ${walk.notes.isEmpty ? '-' : walk.notes}${routeLink.isEmpty ? '' : '\nअंतिम लोकेशन: $routeLink'}\n\nDOJO WALK'
       : '🐾 Walk report\nPet: ${walk.petName}\nCustomer: ${walk.customerName}\nDate: $date\nStarted: ${_clock(started)}\nFinished: ${finished == null ? '-' : _clock(finished)}\nDuration: $duration\nDistance: $distance\nGPS points: ${walk.route.length}\nNotes: ${walk.notes.isEmpty ? '-' : walk.notes}${routeLink.isEmpty ? '' : '\nLast location: $routeLink'}\n\nDOJO WALK';
     await Share.share(report, subject: hi ? 'वॉक रिपोर्ट' : 'Walk report');
   }
-
-  String _clock(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
   Widget _line(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 5),
