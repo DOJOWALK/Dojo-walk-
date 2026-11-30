@@ -429,7 +429,7 @@ class AppData extends ChangeNotifier {
       for (var offset = 0; offset < daysAhead; offset++) {
         final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
         if (!customer.days.contains(day.weekday)) continue;
-        final slots = [customer.time, if (customer.eveningTime.trim().isNotEmpty) customer.eveningTime];
+        final slots = customer.scheduleTimes;
         for (final slot in slots) {
           final parts = slot.split(':');
           final at = DateTime(day.year, day.month, day.day,
@@ -464,7 +464,7 @@ class AppData extends ChangeNotifier {
       for (var offset = 0; offset < daysAhead; offset++) {
         final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
         if (!c.days.contains(day.weekday)) continue;
-        final slots = [c.time, if (c.eveningTime.trim().isNotEmpty) c.eveningTime];
+        final slots = c.scheduleTimes;
         for (final slot in slots) {
           final parts = slot.split(':');
           final at = DateTime(day.year, day.month, day.day,
