@@ -53,6 +53,43 @@ class WalkNotificationService {
     ),
   );
 
+  Future<void> _scheduleReminder({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime scheduledAt,
+    required String payload,
+  }) async {
+    final when = tz.TZDateTime.from(scheduledAt, tz.local);
+    try {
+      await _plugin.zonedSchedule(
+        id,
+        title,
+        body,
+        when,
+        _details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        payload: payload,
+      );
+    } catch (_) {
+      // Exact-alarm access is optional. Keep reminders working with Android's
+      // inexact scheduler rather than silently losing every reminder.
+      try {
+        await _plugin.zonedSchedule(
+          id,
+          title,
+          body,
+          when,
+          _details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          payload: payload,
+        );
+      } catch (_) {
+        // Notification delivery can still be unavailable if Android blocks it.
+      }
+    }
+  }
+
   Future<void> sync(AppData data) async {
     try {
     await initialize();
@@ -69,25 +106,21 @@ class WalkNotificationService {
       final pet = customer.petName.isEmpty ? customer.name : customer.petName;
 
       if (reminderAt.isAfter(DateTime.now())) {
-        await _plugin.zonedSchedule(
-          _id(key, 1),
-          'Walk in 30 minutes',
-          '$pet • ${customer.name}',
-          tz.TZDateTime.from(reminderAt, tz.local),
-          _details,
-          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        await _scheduleReminder(
+          id: _id(key, 1),
+          title: 'Walk in 30 minutes',
+          body: '$pet • ${customer.name}',
+          scheduledAt: reminderAt,
           payload: key,
         );
       }
 
       if (missedAt.isAfter(DateTime.now())) {
-        await _plugin.zonedSchedule(
-          _id(key, 2),
-          'Walk not started',
-          '$pet की वॉक 1 मिनट पहले शुरू होनी थी। अभी तक शुरू नहीं हुई है।',
-          tz.TZDateTime.from(missedAt, tz.local),
-          _details,
-          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        await _scheduleReminder(
+          id: _id(key, 2),
+          title: 'Walk not started',
+          body: '$pet की वॉक 1 मिनट पहले शुरू होनी थी। अभी तक शुरू नहीं हुई है।',
+          scheduledAt: missedAt,
           payload: key,
         );
       } else if (at.year == DateTime.now().year &&
