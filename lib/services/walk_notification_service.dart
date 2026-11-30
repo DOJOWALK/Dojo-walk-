@@ -28,6 +28,14 @@ class WalkNotificationService {
     _ready = true;
   }
 
+  Future<void> requestPermissions() async {
+    await initialize();
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    await android?.requestNotificationsPermission();
+    await android?.requestExactAlarmsPermission();
+  }
+
   int _id(String value, int suffix) {
     var hash = 0x811c9dc5;
     for (final unit in value.codeUnits) {
@@ -83,7 +91,7 @@ class WalkNotificationService {
           '$pet की वॉक 1 मिनट पहले शुरू होनी थी। अभी तक शुरू नहीं हुई है।',
           tz.TZDateTime.from(missedAt, tz.local),
           _details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           payload: key,
         );
       } else if (at.year == DateTime.now().year &&
