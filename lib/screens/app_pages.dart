@@ -287,8 +287,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
   final pet = TextEditingController(text: old?.petName ?? '');
   final breed = TextEditingController(text: old?.breed ?? '');
   final age = TextEditingController(text: old == null ? '' : old.age.toString());
+  String selectedSession = old?.walkSession ?? ((old?.eveningTime.trim().isNotEmpty ?? false) ? 'both' : 'morning');
   final time = TextEditingController(text: old?.time ?? '07:00');
-  final eveningTime = TextEditingController(text: old?.eveningTime ?? '');
+  final eveningTime = TextEditingController(text: old?.eveningTime ?? '18:00');
   final fee = TextEditingController(text: old == null ? '' : old.fee.toString());
   final duration = TextEditingController(text: old == null ? '30' : old.durationMinutes.toString());
   final notes = TextEditingController(text: old?.notes ?? '');
@@ -340,7 +341,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
   }
 
   String? validate() {
-    final morning = time.text.trim().isEmpty ? '07:00' : time.text.trim();
+    final morning = time.text.trim();
     final evening = eveningTime.text.trim();
     final ageValue = int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim());
     final feeValue = int.tryParse(fee.text.trim());
@@ -361,8 +362,10 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
       return hi ? 'वॉक की फीस भरें (₹0 भी डाल सकते हैं)।' : 'Enter the walk fee (₹0 is allowed).';
     }
     if (days.isEmpty) return hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one walk day.';
-    if (!validTime(morning) || (evening.isNotEmpty && !validTime(evening))) {
-      return hi ? 'कृपया समय चुनें।' : 'Please choose a valid time.';
+    if ((selectedSession != 'evening' && !validTime(morning)) ||
+        (selectedSession == 'evening' && !validTime(evening)) ||
+        (selectedSession == 'both' && !validTime(evening))) {
+      return hi ? 'चुने गए वॉक समय भरें।' : 'Set the time for each selected walk session.';
     }
     if ((selectedAge == customAgeValue && age.text.trim().isEmpty) ||
         ageValue == null || ageValue < 0 ||
@@ -471,8 +474,28 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
             ),
             if (selectedAge == customAgeValue)
               _field(age, hi ? 'उम्र साल में लिखें' : 'Enter age in years', keyboard: TextInputType.number),
-            _timePickerField(context, time, hi ? 'सुबह की वॉक का समय' : 'Morning walk time', allowEmpty: false, onChanged: () => refresh(() => error = null)),
-            _timePickerField(context, eveningTime, hi ? 'शाम की वॉक का समय (वैकल्पिक)' : 'Evening walk time (optional)', allowEmpty: true, onChanged: () => refresh(() => error = null)),
+            DropdownButtonFormField<String>(
+              value: selectedSession,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: hi ? 'वॉक का समय चुनें' : 'Choose walk session',
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+              items: [
+                DropdownMenuItem(value: 'morning', child: Text(hi ? 'सिर्फ सुबह' : 'Only Morning')),
+                DropdownMenuItem(value: 'evening', child: Text(hi ? 'सिर्फ शाम' : 'Only Evening')),
+                DropdownMenuItem(value: 'both', child: Text(hi ? 'सुबह और शाम दोनों' : 'Both Morning & Evening')),
+              ],
+              onChanged: (value) => refresh(() {
+                selectedSession = value ?? 'morning';
+                error = null;
+              }),
+            ),
+            if (selectedSession != 'evening')
+              _timePickerField(context, time, hi ? 'सुबह की वॉक का समय' : 'Morning walk time', allowEmpty: false, onChanged: () => refresh(() => error = null)),
+            if (selectedSession != 'morning')
+              _timePickerField(context, eveningTime, hi ? 'शाम की वॉक का समय' : 'Evening walk time', allowEmpty: false, onChanged: () => refresh(() => error = null)),
             DropdownButtonFormField<int>(
               value: selectedDuration,
               isExpanded: true,
@@ -537,7 +560,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
   );
 
   if (result == true) {
-    final morning = time.text.trim().isEmpty ? '07:00' : time.text.trim();
+    final savedMorning = selectedSession == 'evening' ? eveningTime.text.trim() : time.text.trim();
+    final savedEvening = selectedSession == 'both' ? eveningTime.text.trim() : '';
     await data.saveCustomer(WalkCustomer(
       id: old?.id ?? 'customer-' + DateTime.now().microsecondsSinceEpoch.toString(),
       name: name.text.trim(), phone: phone.text.trim(), address: address.text.trim(),
@@ -546,8 +570,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
       age: int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim()) ?? 0,
       notes: notes.text.trim(),
       fee: int.tryParse(fee.text.trim().isEmpty ? '0' : fee.text.trim()) ?? 0,
-      days: days.toList()..sort(), time: morning,
-      eveningTime: eveningTime.text.trim(),
+      days: days.toList()..sort(), time: savedMorning,
+      eveningTime: savedEvening, walkSession: selectedSession,
       durationMinutes: int.tryParse(duration.text.trim().isEmpty ? '30' : duration.text.trim()) ?? 30,
       active: old?.active ?? true,
     ));
