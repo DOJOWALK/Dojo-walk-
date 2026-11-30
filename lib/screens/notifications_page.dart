@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
+import '../utils/time_format.dart';
 import 'walk_details_page.dart';
 
 const _orange = Color(0xFFF47B20);
@@ -31,7 +32,7 @@ class NotificationsPage extends StatelessWidget {
         else ...upcoming.map((item) {
           final at = item.at;
           final date = DateUtils.isSameDay(at, DateTime.now()) ? (hi ? 'आज' : 'Today') : '${at.day.toString().padLeft(2, '0')}/${at.month.toString().padLeft(2, '0')}';
-          final time = '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+          final time = formatClock(at);
           return Card(child: ListTile(
             leading: const CircleAvatar(backgroundColor: Color(0x22F47B20), child: Icon(Icons.notifications_active_outlined, color: _orange)),
             title: Text(item.customer.petName.isEmpty ? item.customer.name : item.customer.petName),
@@ -45,7 +46,7 @@ class NotificationsPage extends StatelessWidget {
         else ...recent.map((walk) => Card(child: ListTile(
           leading: const CircleAvatar(backgroundColor: Color(0x2234A853), child: Icon(Icons.check_circle_outline, color: Colors.green)),
           title: Text('${walk.petName} • ${walk.customerName}'),
-          subtitle: Text('${walk.startedAt.toLocal().toString().substring(0, 16)} • ${walk.durationSeconds ~/ 60} ${hi ? 'मिनट' : 'min'}'),
+          subtitle: Text('${formatDateTime(walk.startedAt)} • ${walk.durationSeconds ~/ 60} ${hi ? 'मिनट' : 'min'}'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: walk))),
         ))),
