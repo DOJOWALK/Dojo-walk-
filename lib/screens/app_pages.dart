@@ -6,6 +6,7 @@ import 'reports_page.dart';
 import 'calendar_page.dart';
 import 'finance_page.dart';
 import 'customer_profile_page.dart';
+import 'walk_details_page.dart';
 const appOrange = Color(0xFFF47B20);
 
 class DashboardPage extends StatelessWidget {
@@ -111,11 +112,7 @@ class HistoryPage extends StatelessWidget {
       child: ListTile(leading: const Icon(Icons.check_circle, color: Colors.green),
         title: Text(w.petName + ' • ' + w.customerName),
         subtitle: Text(w.startedAt.toLocal().toString().substring(0, 16) + ' • ' + (w.durationSeconds ~/ 60).toString() + ' min'),
-        onTap: () => showDialog(context: context, builder: (_) => AlertDialog(
-          title: Text(w.petName), content: Text((hi ? 'ग्राहक: ' : 'Customer: ') + w.customerName + '\n' +
-            (hi ? 'नोट्स: ' : 'Notes: ') + w.notes),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(hi ? 'बंद करें' : 'Close'))],
-        ))))).toList());
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: w)))))).toList());
   }
 }
 
