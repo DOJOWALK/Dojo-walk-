@@ -253,16 +253,50 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
         TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(hi ? 'रद्द करें' : 'Cancel')),
         FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(hi ? 'सेव करें' : 'Save')),
       ])));
-  if (result == true && name.text.trim().isNotEmpty && pet.text.trim().isNotEmpty && days.isNotEmpty) {
-    await data.saveCustomer(WalkCustomer(
-      id: old?.id ?? 'customer-' + DateTime.now().microsecondsSinceEpoch.toString(),
-      name: name.text.trim(), phone: phone.text.trim(), address: address.text.trim(),
-      petName: pet.text.trim(), breed: breed.text.trim(), age: int.tryParse(age.text) ?? 0,
-      notes: notes.text.trim(), fee: int.tryParse(fee.text) ?? 0,
-      days: days.toList()..sort(), time: time.text.trim().isEmpty ? '07:00' : time.text.trim(),
-      eveningTime: eveningTime.text.trim(),
-      durationMinutes: int.tryParse(duration.text) ?? 30, active: old?.active ?? true,
-    ));
+  if (result == true) {
+    bool validTime(String value) {
+      final match = RegExp(r'^(\\d{2}):(\\d{2})
+  for (final c in [name, phone, address, pet, breed, age, time, eveningTime, fee, duration, notes]) { c.dispose(); }
+}
+Widget _field(TextEditingController c, String label, {TextInputType? keyboard}) => Padding(
+  padding: const EdgeInsets.only(top: 8), child: TextField(controller: c, keyboardType: keyboard,
+    decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true)));
+).firstMatch(value);
+      if (match == null) return false;
+      final hour = int.parse(match.group(1)!);
+      final minute = int.parse(match.group(2)!);
+      return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
+    }
+
+    final morning = time.text.trim().isEmpty ? '07:00' : time.text.trim();
+    final evening = eveningTime.text.trim();
+    final ageValue = int.tryParse(age.text.trim()) ?? 0;
+    final feeValue = int.tryParse(fee.text.trim()) ?? 0;
+    final durationValue = int.tryParse(duration.text.trim()) ?? 30;
+    final valid = name.text.trim().isNotEmpty &&
+        pet.text.trim().isNotEmpty &&
+        days.isNotEmpty &&
+        validTime(morning) &&
+        (evening.isEmpty || validTime(evening)) &&
+        ageValue >= 0 && feeValue >= 0 && durationValue > 0;
+
+    if (!valid) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(hi
+            ? 'नाम, पेट का नाम और दिन भरें। समय HH:MM में दें; उम्र/फीस शून्य या अधिक और अवधि 1 मिनट से अधिक होनी चाहिए।'
+            : 'Enter customer and pet names, select days, use valid HH:MM times, and enter non-negative age/fee and a duration above zero.'),
+      ));
+    } else {
+      await data.saveCustomer(WalkCustomer(
+        id: old?.id ?? 'customer-' + DateTime.now().microsecondsSinceEpoch.toString(),
+        name: name.text.trim(), phone: phone.text.trim(), address: address.text.trim(),
+        petName: pet.text.trim(), breed: breed.text.trim(), age: ageValue,
+        notes: notes.text.trim(), fee: feeValue,
+        days: days.toList()..sort(), time: morning,
+        eveningTime: evening,
+        durationMinutes: durationValue, active: old?.active ?? true,
+      ));
+    }
   }
   for (final c in [name, phone, address, pet, breed, age, time, eveningTime, fee, duration, notes]) { c.dispose(); }
 }
