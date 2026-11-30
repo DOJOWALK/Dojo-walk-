@@ -103,6 +103,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Analyze Dart and Flutter source
+        run: flutter analyze
+
       - name: Build universal release APK
         run: flutter build apk --release
 
