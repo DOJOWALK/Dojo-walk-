@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
 import 'walk_details_page.dart';
-import 'app_pages.dart' show LiveWalkPage;
 
 const _orange = Color(0xFFF47B20);
 
@@ -23,9 +22,8 @@ class NotificationsPage extends StatelessWidget {
           Card(child: ListTile(
             leading: const CircleAvatar(backgroundColor: Color(0x2228A745), child: Icon(Icons.directions_walk, color: Colors.green)),
             title: Text(active.petName.isEmpty ? active.customerName : active.petName),
-            subtitle: Text(hi ? 'वॉक अभी जारी है' : 'Walk is currently in progress'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LiveWalkPage(data: data))),
+            subtitle: Text(hi ? 'वॉक जारी है • वापस जाने के लिए लाइव वॉक पट्टी टैप करें' : 'Walk in progress • Tap the Live Walk strip to return'),
+            trailing: const Icon(Icons.radio_button_checked, color: Colors.green),
           )),
         ],
         _sectionTitle(context, hi ? 'आने वाली वॉक रिमाइंडर' : 'Upcoming walk reminders'),
