@@ -180,6 +180,43 @@ class AppData extends ChangeNotifier {
     if (i >= 0) { customers = [...customers]..[i] = customers[i].copyWith(active: active); await _save(); await WalkNotificationService.instance.sync(this); }
   }
 
+  List<({WalkCustomer customer, DateTime at})> notificationCandidates({int daysAhead = 7}) {
+    final now = DateTime.now();
+    final result = <({WalkCustomer customer, DateTime at})>[];
+    for (final customer in customers.where((e) => e.active)) {
+      for (var offset = 0; offset < daysAhead; offset++) {
+        final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
+        if (!customer.days.contains(day.weekday)) continue;
+        final slots = [customer.time, if (customer.eveningTime.trim().isNotEmpty) customer.eveningTime];
+        for (final slot in slots) {
+          final parts = slot.split(':');
+          final at = DateTime(day.year, day.month, day.day,
+            int.tryParse(parts.first) ?? 7,
+            parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0);
+          final alreadyRecorded = walks.any((walk) => walk.customerId == customer.id &&
+            walk.scheduledAt.year == at.year && walk.scheduledAt.month == at.month &&
+            walk.scheduledAt.day == at.day && walk.scheduledAt.hour == at.hour &&
+            walk.scheduledAt.minute == at.minute);
+          final currentlyActive = activeWalk != null &&
+            activeWalk!.customerId == customer.id &&
+            activeWalk!.scheduledAt.year == at.year &&
+            activeWalk!.scheduledAt.month == at.month &&
+            activeWalk!.scheduledAt.day == at.day &&
+            activeWalk!.scheduledAt.hour == at.hour &&
+            activeWalk!.scheduledAt.minute == at.minute;
+          if (!alreadyRecorded && !currentlyActive) {
+            // Keep today's past slots so a missed-start alert can be shown when the app reopens.
+            if (offset > 0 || at.isAfter(now) || day.day == now.day) {
+              result.add((customer: customer, at: at));
+            }
+          }
+        }
+      }
+    }
+    result.sort((a, b) => a.at.compareTo(b.at));
+    return result;
+  }
+
   List<({WalkCustomer customer, DateTime at})> upcoming({int daysAhead = 7}) {
     final now = DateTime.now();
     final result = <({WalkCustomer customer, DateTime at})>[];
