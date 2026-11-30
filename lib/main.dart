@@ -1,252 +1,147 @@
 import 'package:flutter/material.dart';
-
-void main() => runApp(const WalkManagerProApp());
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'app/app_controller.dart';
+import 'app/app_localizations.dart';
+import 'screens/settings_page.dart';
 
 const brandOrange = Color(0xFFF47B20);
 
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final controller = AppController();
+  await controller.load();
+  runApp(WalkManagerProApp(controller: controller));
+}
+
 class WalkManagerProApp extends StatelessWidget {
-  const WalkManagerProApp({super.key});
+  const WalkManagerProApp({super.key, required this.controller});
+  final AppController controller;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Walk Manager Pro',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: brandOrange),
-        scaffoldBackgroundColor: const Color(0xFFF7F7F7),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.white,
-          foregroundColor: Color(0xFF222222),
-          elevation: 0,
-        ),
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) => MaterialApp(
+        title: 'Walk Manager Pro',
+        debugShowCheckedModeBanner: false,
+        locale: controller.locale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        localeResolutionCallback: (deviceLocale, supported) {
+          if (controller.locale != null) return controller.locale;
+          if (deviceLocale != null) {
+            for (final locale in supported) {
+              if (locale.languageCode == deviceLocale.languageCode) return locale;
+            }
+          }
+          return const Locale('en');
+        },
+        themeMode: controller.themeMode,
+        theme: _buildTheme(Brightness.light),
+        darkTheme: _buildTheme(Brightness.dark),
+        home: HomeShell(controller: controller),
       ),
-      home: const MainShell(),
+    );
+  }
+
+  ThemeData _buildTheme(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    final scheme = ColorScheme.fromSeed(
+      seedColor: brandOrange,
+      brightness: brightness,
+    );
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: dark ? const Color(0xFF121212) : const Color(0xFFF7F7F7),
+      appBarTheme: AppBarTheme(
+        backgroundColor: dark ? const Color(0xFF1E1E1E) : Colors.white,
+        foregroundColor: dark ? Colors.white : const Color(0xFF222222),
+        elevation: 0,
+      ),
+      cardTheme: CardThemeData(
+        color: dark ? const Color(0xFF1E1E1E) : Colors.white,
+        elevation: dark ? 0 : 1,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
     );
   }
 }
 
-class MainShell extends StatefulWidget {
-  const MainShell({super.key});
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key, required this.controller});
+  final AppController controller;
 
   @override
-  State<MainShell> createState() => _MainShellState();
+  State<HomeShell> createState() => _HomeShellState();
 }
 
-class _MainShellState extends State<MainShell> {
-  int selectedIndex = 0;
-
-  static const pages = <Widget>[
-    DashboardScreen(),
-    CustomersScreen(),
-    ScheduleScreen(),
-    HistoryScreen(),
-  ];
+class _HomeShellState extends State<HomeShell> {
+  int index = 0;
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final pages = [
+      _SimplePage(icon: Icons.dashboard_outlined, title: t.home, description: t.dashboardDescription),
+      _SimplePage(icon: Icons.people_outline, title: t.customers, description: t.customersDescription),
+      _SimplePage(icon: Icons.calendar_month_outlined, title: t.schedule, description: t.scheduleDescription),
+      _SimplePage(icon: Icons.history, title: t.history, description: t.historyDescription),
+    ];
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: brandOrange,
-                borderRadius: BorderRadius.circular(12),
+        title: const Text('Walk Manager Pro', style: TextStyle(fontWeight: FontWeight.w800)),
+        actions: [
+          IconButton(
+            tooltip: t.settings,
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => SettingsPage(controller: widget.controller),
               ),
-              child: const Icon(Icons.pets, color: Colors.white),
             ),
-            const SizedBox(width: 10),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Walk Manager Pro',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-                Text('आपका वॉक मैनेजर',
-                    style: TextStyle(fontSize: 11, color: Colors.grey)),
-              ],
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 6),
+        ],
       ),
-      body: pages[selectedIndex],
+      body: pages[index],
       bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: (value) =>
-            setState(() => selectedIndex = value),
-        indicatorColor: brandOrange.withValues(alpha: 0.14),
-        destinations: const [
-          NavigationDestination(
-              icon: Icon(Icons.dashboard_outlined), label: 'होम'),
-          NavigationDestination(
-              icon: Icon(Icons.people_outline), label: 'ग्राहक'),
-          NavigationDestination(
-              icon: Icon(Icons.calendar_month_outlined), label: 'शेड्यूल'),
-          NavigationDestination(icon: Icon(Icons.history), label: 'इतिहास'),
+        selectedIndex: index,
+        onDestinationSelected: (value) => setState(() => index = value),
+        destinations: [
+          NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: t.home),
+          NavigationDestination(icon: const Icon(Icons.people_outline), label: t.customers),
+          NavigationDestination(icon: const Icon(Icons.calendar_month_outlined), label: t.schedule),
+          NavigationDestination(icon: const Icon(Icons.history), label: t.history),
         ],
       ),
     );
   }
 }
 
-class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-                colors: [brandOrange, Color(0xFFFFA34D)]),
-            borderRadius: BorderRadius.circular(22),
-          ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('नमस्ते! 👋',
-                  style: TextStyle(color: Colors.white, fontSize: 16)),
-              SizedBox(height: 5),
-              Text('आज की वॉक तैयार हैं?',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold)),
-              SizedBox(height: 12),
-              Text('अपने ग्राहकों और वॉक को एक जगह मैनेज करें।',
-                  style: TextStyle(color: Colors.white)),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        const Row(
-          children: [
-            Expanded(child: _StatCard(label: 'आज की वॉक', value: '0')),
-            SizedBox(width: 12),
-            Expanded(child: _StatCard(label: 'कुल ग्राहक', value: '0')),
-          ],
-        ),
-        const SizedBox(height: 22),
-        const Text('आज का शेड्यूल',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 10),
-        const Card(
-          child: Padding(
-            padding: EdgeInsets.all(22),
-            child: Column(
-              children: [
-                Icon(Icons.event_available, size: 42, color: brandOrange),
-                SizedBox(height: 10),
-                Text('अभी कोई वॉक शेड्यूल नहीं है',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-                SizedBox(height: 5),
-                Text('ग्राहक जोड़ने के बाद उनकी वॉक यहाँ दिखाई देगी।',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey)),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  const _StatCard({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.pets, color: brandOrange),
-              const SizedBox(height: 10),
-              Text(value,
-                  style: const TextStyle(
-                      fontSize: 26, fontWeight: FontWeight.bold)),
-              Text(label, style: const TextStyle(color: Colors.grey)),
-            ],
-          ),
-        ),
-      );
-}
-
-class CustomersScreen extends StatelessWidget {
-  const CustomersScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) => const _EmptyScreen(
-        icon: Icons.people_alt_outlined,
-        title: 'ग्राहक',
-        description:
-            'यहाँ ग्राहक का नाम, मोबाइल, पता, पेट डिटेल और सेवा शेड्यूल मैनेज होगा।',
-      );
-}
-
-class ScheduleScreen extends StatelessWidget {
-  const ScheduleScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) => const _EmptyScreen(
-        icon: Icons.calendar_month,
-        title: 'वॉक शेड्यूल',
-        description:
-            'सुबह / शाम की recurring वॉक और सप्ताह के दिन यहाँ दिखेंगे।',
-      );
-}
-
-class HistoryScreen extends StatelessWidget {
-  const HistoryScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) => const _EmptyScreen(
-        icon: Icons.history,
-        title: 'वॉक इतिहास',
-        description:
-            'पूरी हुई वॉक, समय, दूरी, GPS रूट और WhatsApp रिपोर्ट यहाँ आएँगे।',
-      );
-}
-
-class _EmptyScreen extends StatelessWidget {
-  const _EmptyScreen({
-    required this.icon,
-    required this.title,
-    required this.description,
-  });
-
+class _SimplePage extends StatelessWidget {
+  const _SimplePage({required this.icon, required this.title, required this.description});
   final IconData icon;
   final String title;
   final String description;
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 54, color: brandOrange),
-              const SizedBox(height: 14),
-              Text(title,
-                  style: const TextStyle(
-                      fontSize: 21, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Text(description,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.grey)),
-            ],
-          ),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 54, color: brandOrange),
+        const SizedBox(height: 14),
+        Text(title, style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 8),
+        Text(description, textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      ]),
+    ),
+  );
 }
