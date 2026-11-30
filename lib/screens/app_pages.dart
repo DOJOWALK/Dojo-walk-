@@ -108,8 +108,27 @@ class LiveWalkPage extends StatefulWidget {
 class _LiveWalkPageState extends State<LiveWalkPage> {
   Timer? timer;
   final notes = TextEditingController();
+  String gpsStatus = 'GPS status not checked';
+
   @override
-  void initState() { super.initState(); WalkGpsTracker.instance.start(widget.data); timer = Timer.periodic(const Duration(seconds: 1), (_) { if (mounted) setState(() {}); }); }
+  void initState() {
+    super.initState();
+    _startGps();
+    timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  Future<void> _startGps() async {
+    final started = await WalkGpsTracker.instance.start(widget.data);
+    if (!mounted) return;
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    setState(() {
+      gpsStatus = started
+          ? (hi ? 'GPS ट्रैकिंग शुरू है। Android की स्थायी notification दिखनी चाहिए।' : 'GPS tracking started. The Android ongoing notification should be visible.')
+          : (hi ? 'GPS शुरू नहीं हुआ। Location चालू करें और ऐप को Location permission दें।' : 'GPS did not start. Turn on Location and grant the app location permission.');
+    });
+  }
   @override
   void dispose() { timer?.cancel(); notes.dispose(); super.dispose(); }
   @override
@@ -136,7 +155,7 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
           const SizedBox(height: 6),
           Text((hi ? 'GPS पॉइंट: ' : 'GPS points: ') + w.route.length.toString()),
           Text((hi ? 'दूरी: ' : 'Distance: ') + (w.distanceMeters / 1000).toStringAsFixed(2) + ' km'),
-          Text(hi ? 'फोन लॉक होने पर भी GPS चालू रखने के लिए notification दिखाई देगी।' : 'A persistent notification stays visible while GPS runs with the screen locked.'),
+          Text(gpsStatus),
         ]))),
         TextField(controller: notes, maxLines: 3, decoration: InputDecoration(labelText: hi ? 'वॉक नोट्स' : 'Walk notes', border: const OutlineInputBorder())),
         const SizedBox(height: 18),
