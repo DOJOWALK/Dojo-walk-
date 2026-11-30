@@ -169,8 +169,12 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
   final phone = TextEditingController(text: old?.phone ?? '');
   final address = TextEditingController(text: old?.address ?? '');
   final pet = TextEditingController(text: old?.petName ?? '');
+  final breed = TextEditingController(text: old?.breed ?? '');
+  final age = TextEditingController(text: old == null ? '' : old.age.toString());
   final time = TextEditingController(text: old?.time ?? '07:00');
   final fee = TextEditingController(text: old == null ? '' : old.fee.toString());
+  final duration = TextEditingController(text: old == null ? '30' : old.durationMinutes.toString());
+  final notes = TextEditingController(text: old?.notes ?? '');
   final days = <int>{...(old?.days ?? [1,2,3,4,5,6,7])};
   final result = await showDialog<bool>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (context, refresh) =>
     AlertDialog(title: Text(old == null ? (hi ? 'नया ग्राहक' : 'New customer') : (hi ? 'ग्राहक एडिट करें' : 'Edit customer')),
@@ -179,8 +183,12 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
         _field(phone, hi ? 'फोन नंबर' : 'Phone'),
         _field(address, hi ? 'पता' : 'Address'),
         _field(pet, hi ? 'पेट का नाम *' : 'Pet name *'),
+        _field(breed, hi ? 'नस्ल' : 'Breed'),
+        _field(age, hi ? 'उम्र' : 'Age', keyboard: TextInputType.number),
         _field(time, hi ? 'समय (HH:MM)' : 'Time (HH:MM)'),
+        _field(duration, hi ? 'वॉक मिनट' : 'Walk minutes', keyboard: TextInputType.number),
         _field(fee, hi ? 'फीस ₹' : 'Fee ₹', keyboard: TextInputType.number),
+        _field(notes, hi ? 'नोट्स' : 'Notes'),
         Align(alignment: Alignment.centerLeft, child: Text(hi ? 'वॉक के दिन' : 'Walk days')),
         Wrap(spacing: 2, children: List.generate(7, (i) => FilterChip(
           label: Text((hi ? ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'])[i]),
@@ -194,13 +202,13 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
     await data.saveCustomer(WalkCustomer(
       id: old?.id ?? 'customer-' + DateTime.now().microsecondsSinceEpoch.toString(),
       name: name.text.trim(), phone: phone.text.trim(), address: address.text.trim(),
-      petName: pet.text.trim(), breed: old?.breed ?? '', age: old?.age ?? 0,
-      notes: old?.notes ?? '', fee: int.tryParse(fee.text) ?? 0,
+      petName: pet.text.trim(), breed: breed.text.trim(), age: int.tryParse(age.text) ?? 0,
+      notes: notes.text.trim(), fee: int.tryParse(fee.text) ?? 0,
       days: days.toList()..sort(), time: time.text.trim().isEmpty ? '07:00' : time.text.trim(),
-      durationMinutes: old?.durationMinutes ?? 30, active: old?.active ?? true,
+      durationMinutes: int.tryParse(duration.text) ?? 30, active: old?.active ?? true,
     ));
   }
-  for (final c in [name, phone, address, pet, time, fee]) { c.dispose(); }
+  for (final c in [name, phone, address, pet, breed, age, time, fee, duration, notes]) { c.dispose(); }
 }
 Widget _field(TextEditingController c, String label, {TextInputType? keyboard}) => Padding(
   padding: const EdgeInsets.only(top: 8), child: TextField(controller: c, keyboardType: keyboard,
