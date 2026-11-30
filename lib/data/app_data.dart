@@ -109,7 +109,15 @@ class WalkRecord {
 }
 
 DateTime? _scheduledTime(DateTime day, String value) {
-  final match = RegExp(r'^(\\d{2}):(\\d{2})
+  final parts = value.trim().split(':');
+  if (parts.length != 2) return null;
+  final hour = int.tryParse(parts[0]);
+  final minute = int.tryParse(parts[1]);
+  if (hour == null || minute == null || hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+  return DateTime(day.year, day.month, day.day, hour, minute);
+}
+
+class AppData extends ChangeNotifier {
   static const _customersKey = 'wmp_customers_v1';
   static const _walksKey = 'wmp_walks_v1';
   static const _activeKey = 'wmp_active_walk_v1';
