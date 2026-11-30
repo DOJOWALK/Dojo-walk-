@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'app/app_controller.dart';
 import 'app/app_localizations.dart';
+import 'data/app_data.dart';
+import 'screens/app_pages.dart';
 import 'screens/settings_page.dart';
 
 const brandOrange = Color(0xFFF47B20);
@@ -9,55 +11,52 @@ const brandOrange = Color(0xFFF47B20);
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final controller = AppController();
+  final data = AppData();
   await controller.load();
-  runApp(WalkManagerProApp(controller: controller));
+  await data.load();
+  runApp(WalkManagerProApp(controller: controller, data: data));
 }
 
 class WalkManagerProApp extends StatelessWidget {
-  const WalkManagerProApp({super.key, required this.controller});
+  const WalkManagerProApp({super.key, required this.controller, required this.data});
   final AppController controller;
+  final AppData data;
 
   @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) => MaterialApp(
-        title: 'Walk Manager Pro',
-        debugShowCheckedModeBanner: false,
-        locale: controller.locale,
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        localeResolutionCallback: (deviceLocale, supported) {
-          if (controller.locale != null) return controller.locale;
-          if (deviceLocale != null) {
-            for (final locale in supported) {
-              if (locale.languageCode == deviceLocale.languageCode) return locale;
-            }
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: controller,
+    builder: (context, _) => MaterialApp(
+      title: 'Walk Manager Pro',
+      debugShowCheckedModeBanner: false,
+      locale: controller.locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      localeResolutionCallback: (deviceLocale, supported) {
+        if (controller.locale != null) return controller.locale;
+        if (deviceLocale != null) {
+          for (final locale in supported) {
+            if (locale.languageCode == deviceLocale.languageCode) return locale;
           }
-          return const Locale('en');
-        },
-        themeMode: controller.themeMode,
-        theme: _buildTheme(Brightness.light),
-        darkTheme: _buildTheme(Brightness.dark),
-        home: HomeShell(controller: controller),
-      ),
-    );
-  }
+        }
+        return const Locale('en');
+      },
+      themeMode: controller.themeMode,
+      theme: _buildTheme(Brightness.light),
+      darkTheme: _buildTheme(Brightness.dark),
+      home: HomeShell(controller: controller, data: data),
+    ),
+  );
 
   ThemeData _buildTheme(Brightness brightness) {
     final dark = brightness == Brightness.dark;
-    final scheme = ColorScheme.fromSeed(
-      seedColor: brandOrange,
-      brightness: brightness,
-    );
     return ThemeData(
       useMaterial3: true,
-      colorScheme: scheme,
+      colorScheme: ColorScheme.fromSeed(seedColor: brandOrange, brightness: brightness),
       scaffoldBackgroundColor: dark ? const Color(0xFF121212) : const Color(0xFFF7F7F7),
       appBarTheme: AppBarTheme(
         backgroundColor: dark ? const Color(0xFF1E1E1E) : Colors.white,
@@ -74,9 +73,9 @@ class WalkManagerProApp extends StatelessWidget {
 }
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.controller});
+  const HomeShell({super.key, required this.controller, required this.data});
   final AppController controller;
-
+  final AppData data;
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
@@ -84,64 +83,78 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int index = 0;
 
+  void _start(WalkCustomer customer, DateTime at) async {
+    await widget.data.startWalk(customer, at);
+    if (!mounted) return;
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => LiveWalkPage(data: widget.data)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final pages = [
-      _SimplePage(icon: Icons.dashboard_outlined, title: t.home, description: t.dashboardDescription),
-      _SimplePage(icon: Icons.people_outline, title: t.customers, description: t.customersDescription),
-      _SimplePage(icon: Icons.calendar_month_outlined, title: t.schedule, description: t.scheduleDescription),
-      _SimplePage(icon: Icons.history, title: t.history, description: t.historyDescription),
-    ];
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Walk Manager Pro', style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: [
-          IconButton(
-            tooltip: t.settings,
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => SettingsPage(controller: widget.controller),
+    return AnimatedBuilder(
+      animation: widget.data,
+      builder: (context, _) {
+        final pages = [
+          DashboardPage(data: widget.data, start: _start),
+          CustomersPage(data: widget.data),
+          SchedulePage(data: widget.data, start: _start),
+          HistoryPage(data: widget.data),
+        ];
+        final active = widget.data.activeWalk;
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Walk Manager Pro', style: TextStyle(fontWeight: FontWeight.w800)),
+            actions: [
+              IconButton(
+                tooltip: t.settings,
+                icon: const Icon(Icons.settings_outlined),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => SettingsPage(controller: widget.controller))),
               ),
-            ),
+              const SizedBox(width: 6),
+            ],
           ),
-          const SizedBox(width: 6),
-        ],
-      ),
-      body: pages[index],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (value) => setState(() => index = value),
-        destinations: [
-          NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: t.home),
-          NavigationDestination(icon: const Icon(Icons.people_outline), label: t.customers),
-          NavigationDestination(icon: const Icon(Icons.calendar_month_outlined), label: t.schedule),
-          NavigationDestination(icon: const Icon(Icons.history), label: t.history),
-        ],
-      ),
+          body: Column(children: [
+            Expanded(child: IndexedStack(index: index, children: pages)),
+            if (active != null)
+              Material(
+                color: Theme.of(context).colorScheme.surface,
+                child: InkWell(
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => LiveWalkPage(data: widget.data))),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                    decoration: const BoxDecoration(
+                      border: Border(top: BorderSide(color: Color(0x33777777)))),
+                    child: Row(children: [
+                      const Icon(Icons.circle, color: Colors.green, size: 12),
+                      const SizedBox(width: 10),
+                      const Icon(Icons.directions_walk, color: brandOrange),
+                      const SizedBox(width: 10),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(active.petName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(t.locale.languageCode == 'hi' ? 'लाइव वॉक • वापस जाने के लिए टैप करें' : 'Live walk • Tap to return',
+                          style: Theme.of(context).textTheme.bodySmall),
+                      ])),
+                      const Icon(Icons.chevron_right),
+                    ]),
+                  ),
+                ),
+              ),
+          ]),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: index,
+            onDestinationSelected: (value) => setState(() => index = value),
+            destinations: [
+              NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: t.home),
+              NavigationDestination(icon: const Icon(Icons.people_outline), label: t.customers),
+              NavigationDestination(icon: const Icon(Icons.calendar_month_outlined), label: t.schedule),
+              NavigationDestination(icon: const Icon(Icons.history), label: t.history),
+            ],
+          ),
+        );
+      },
     );
   }
-}
-
-class _SimplePage extends StatelessWidget {
-  const _SimplePage({required this.icon, required this.title, required this.description});
-  final IconData icon;
-  final String title;
-  final String description;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 54, color: brandOrange),
-        const SizedBox(height: 14),
-        Text(title, style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 8),
-        Text(description, textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-      ]),
-    ),
-  );
 }
