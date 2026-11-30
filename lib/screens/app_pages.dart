@@ -5,6 +5,7 @@ import '../services/walk_gps_tracker.dart';
 import 'reports_page.dart';
 import 'calendar_page.dart';
 import 'finance_page.dart';
+import 'customer_profile_page.dart';
 const appOrange = Color(0xFFF47B20);
 
 class DashboardPage extends StatelessWidget {
@@ -69,7 +70,7 @@ class CustomersPage extends StatelessWidget {
       : ListView(padding: const EdgeInsets.all(12), children: data.customers.map((c) => Card(
         child: ListTile(leading: const CircleAvatar(child: Icon(Icons.pets, color: appOrange)),
           title: Text(c.name), subtitle: Text(c.petName + ' • ' + c.phone),
-          onTap: () => _edit(context, data, c),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerProfilePage(data: data, customer: c, onEdit: () => _edit(context, data, c)))),
           trailing: PopupMenuButton<String>(onSelected: (v) {
             if (v == 'edit') _edit(context, data, c);
             if (v == 'toggle') data.setCustomerActive(c.id, !c.active);
