@@ -37,7 +37,6 @@ jobs:
           permissions = [
               'android.permission.ACCESS_COARSE_LOCATION',
               'android.permission.ACCESS_FINE_LOCATION',
-              'android.permission.ACCESS_BACKGROUND_LOCATION',
               'android.permission.FOREGROUND_SERVICE',
               'android.permission.FOREGROUND_SERVICE_LOCATION',
               'android.permission.WAKE_LOCK',
@@ -75,6 +74,71 @@ jobs:
               raise SystemExit('Android app Gradle file not found')
           s = p.read_text()
           is_kts = p.suffix == '.kts'
+          # Keep the APK installable on Flutter's supported Android 5.0+ devices.
+          if is_kts:
+              s, count = re.subn(r'(?m)^(\\s*)minSdk\\s*=.*          if 'compileOptions {' not in s:
+              raise SystemExit('compileOptions block not found in Android app Gradle file')
+          if is_kts:
+              s = s.replace('compileOptions {', 'compileOptions {\n        isCoreLibraryDesugaringEnabled = true', 1)
+              dep = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
+          else:
+              s = s.replace('compileOptions {', 'compileOptions {\n        coreLibraryDesugaringEnabled true', 1)
+              dep = "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
+          if dep not in s:
+              match = re.search(r'(?m)^dependencies\s*\{', s)
+              if not match:
+                  raise SystemExit('dependencies block not found in Android app Gradle file')
+              insert_at = match.end()
+              s = s[:insert_at] + '\n    ' + dep + s[insert_at:]
+          p.write_text(s)
+          PY
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WalkManagerPro-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7
+, r'\\g<1>minSdk = 21', s, count=1)
+          else:
+              s, count = re.subn(r'(?m)^(\\s*)minSdkVersion\\s+.*          if 'compileOptions {' not in s:
+              raise SystemExit('compileOptions block not found in Android app Gradle file')
+          if is_kts:
+              s = s.replace('compileOptions {', 'compileOptions {\n        isCoreLibraryDesugaringEnabled = true', 1)
+              dep = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
+          else:
+              s = s.replace('compileOptions {', 'compileOptions {\n        coreLibraryDesugaringEnabled true', 1)
+              dep = "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
+          if dep not in s:
+              match = re.search(r'(?m)^dependencies\s*\{', s)
+              if not match:
+                  raise SystemExit('dependencies block not found in Android app Gradle file')
+              insert_at = match.end()
+              s = s[:insert_at] + '\n    ' + dep + s[insert_at:]
+          p.write_text(s)
+          PY
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WalkManagerPro-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7
+, r'\\g<1>minSdkVersion 21', s, count=1)
+          if count != 1:
+              raise SystemExit('Could not set Android minSdkVersion to 21')
           if 'compileOptions {' not in s:
               raise SystemExit('compileOptions block not found in Android app Gradle file')
           if is_kts:
