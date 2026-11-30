@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
+import '../utils/time_format.dart';
 import '../services/walk_gps_tracker.dart';
 import 'reports_page.dart';
 import 'calendar_page.dart';
@@ -123,7 +124,7 @@ class HistoryPage extends StatelessWidget {
     return ListView(padding: const EdgeInsets.all(12), children: data.walks.map((w) => Card(
       child: ListTile(leading: const Icon(Icons.check_circle, color: Colors.green),
         title: Text(w.petName + ' • ' + w.customerName),
-        subtitle: Text(w.startedAt.toLocal().toString().substring(0, 16) + ' • ' + (w.durationSeconds ~/ 60).toString() + ' min'),
+        subtitle: Text(formatDateTime(w.startedAt) + ' • ' + (w.durationSeconds ~/ 60).toString() + ' min'),
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: w)))))).toList());
   }
 }
@@ -266,7 +267,7 @@ class _WalkTile extends StatelessWidget {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final c = item.customer; final at = item.at;
     final date = DateUtils.isSameDay(at, DateTime.now()) ? (hi ? 'आज' : 'Today') : at.day.toString() + '/' + at.month.toString();
-    final clock = at.hour.toString().padLeft(2, '0') + ':' + at.minute.toString().padLeft(2, '0');
+    final clock = formatClock(at);
     return Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.pets, color: appOrange)),
       title: Text(c.petName.isEmpty ? c.name : c.petName),
       subtitle: Text(c.name + ' • ' + date + ' • ' + clock),
@@ -337,8 +338,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
             _field(pet, hi ? 'पेट का नाम *' : 'Pet name *'),
             _field(breed, hi ? 'नस्ल' : 'Breed'),
             _field(age, hi ? 'उम्र' : 'Age', keyboard: TextInputType.number),
-            _field(time, hi ? 'सुबह की वॉक का समय (HH:MM)' : 'Morning walk time (HH:MM)'),
-            _field(eveningTime, hi ? 'शाम की वॉक का समय (वैकल्पिक)' : 'Evening walk time (optional, HH:MM)'),
+            _timePickerField(context, time, hi ? 'सुबह की वॉक का समय' : 'Morning walk time', allowEmpty: false, onChanged: () => refresh(() => error = null)),
+            _timePickerField(context, eveningTime, hi ? 'शाम की वॉक का समय (वैकल्पिक)' : 'Evening walk time (optional)', allowEmpty: true, onChanged: () => refresh(() => error = null)),
             _field(duration, hi ? 'वॉक मिनट' : 'Walk minutes', keyboard: TextInputType.number),
             _field(fee, hi ? 'फीस ₹' : 'Fee ₹', keyboard: TextInputType.number),
             _field(notes, hi ? 'नोट्स' : 'Notes'),
@@ -391,6 +392,67 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
 
   for (final c in [name, phone, address, pet, breed, age, time,
     eveningTime, fee, duration, notes]) { c.dispose(); }
+}
+
+
+Widget _timePickerField(
+  BuildContext context,
+  TextEditingController controller,
+  String label, {
+  required bool allowEmpty,
+  required VoidCallback onChanged,
+}) {
+  final parts = controller.text.split(':');
+  final hour = parts.length == 2 ? int.tryParse(parts[0]) : null;
+  final minute = parts.length == 2 ? int.tryParse(parts[1]) : null;
+  final initial = hour != null && minute != null && hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59
+      ? TimeOfDay(hour: hour, minute: minute)
+      : const TimeOfDay(hour: 7, minute: 0);
+  return Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: InputDecorator(
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+        isDense: true,
+        suffixIcon: allowEmpty && controller.text.isNotEmpty
+            ? IconButton(
+                tooltip: 'Clear time',
+                icon: const Icon(Icons.clear),
+                onPressed: () {
+                  controller.clear();
+                  onChanged();
+                },
+              )
+            : null,
+      ),
+      child: InkWell(
+        onTap: () async {
+          final selected = await showTimePicker(
+            context: context,
+            initialTime: initial,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: false),
+              child: child!,
+            ),
+          );
+          if (selected == null) return;
+          controller.text = '${selected.hour.toString().padLeft(2, '0')}:${selected.minute.toString().padLeft(2, '0')}';
+          onChanged();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              const Icon(Icons.access_time, size: 20),
+              const SizedBox(width: 10),
+              Text(controller.text.isEmpty ? '—' : formatStoredTime(controller.text)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 Widget _field(TextEditingController c, String label, {TextInputType? keyboard}) => Padding(
