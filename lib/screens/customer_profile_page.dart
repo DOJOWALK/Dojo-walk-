@@ -1,0 +1,114 @@
+import 'package:flutter/material.dart';
+import '../data/app_data.dart';
+
+class CustomerProfilePage extends StatelessWidget {
+  const CustomerProfilePage({super.key, required this.data, required this.customer, required this.onEdit});
+  final AppData data;
+  final WalkCustomer customer;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    final c = data.customers.firstWhere((item) => item.id == customer.id, orElse: () => customer);
+    final history = data.walks.where((w) => w.customerId == c.id).toList()
+      ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    final count = history.length;
+    final distance = history.fold<double>(0, (sum, w) => sum + w.distanceMeters);
+    final minutes = history.fold<int>(0, (sum, w) => sum + w.durationSeconds) ~/ 60;
+    final dayNames = hi
+      ? ['सोमवार','मंगलवार','बुधवार','गुरुवार','शुक्रवार','शनिवार','रविवार']
+      : ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+    final selectedDays = c.days.map((d) => dayNames[d - 1]).join(', ');
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(hi ? 'ग्राहक प्रोफाइल' : 'Customer profile'),
+        actions: [IconButton(tooltip: hi ? 'एडिट' : 'Edit', onPressed: onEdit, icon: const Icon(Icons.edit_outlined))],
+      ),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Card(child: Padding(padding: const EdgeInsets.all(18), child: Row(children: [
+          const CircleAvatar(radius: 30, backgroundColor: Color(0x1FF47B20),
+            child: Icon(Icons.pets, color: Color(0xFFF47B20), size: 30)),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(c.name, style: Theme.of(context).textTheme.titleLarge),
+            Text(c.petName + (c.breed.isEmpty ? '' : ' • ${c.breed}')),
+            const SizedBox(height: 5),
+            Text(c.active ? (hi ? 'सेवा सक्रिय' : 'Service active') : (hi ? 'सेवा रोकी गई' : 'Service paused'),
+              style: TextStyle(color: c.active ? Colors.green : Colors.orange, fontWeight: FontWeight.w600)),
+          ])),
+        ]))),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: _stat(hi ? 'कुल वॉक' : 'Walks', '$count', Icons.directions_walk)),
+          Expanded(child: _stat(hi ? 'कुल समय' : 'Total time', '${minutes} min', Icons.timer_outlined)),
+          Expanded(child: _stat(hi ? 'दूरी' : 'Distance', '${(distance / 1000).toStringAsFixed(2)} km', Icons.route)),
+        ]),
+        const SizedBox(height: 12),
+        _section(context, hi ? 'संपर्क जानकारी' : 'Contact details', [
+          _detail(hi ? 'फोन' : 'Phone', c.phone),
+          _detail(hi ? 'पता' : 'Address', c.address),
+          _detail(hi ? 'उम्र' : 'Age', c.age > 0 ? '${c.age}' : ''),
+        ]),
+        _section(context, hi ? 'पेट की जानकारी' : 'Pet details', [
+          _detail(hi ? 'पेट का नाम' : 'Pet name', c.petName),
+          _detail(hi ? 'नस्ल' : 'Breed', c.breed),
+          _detail(hi ? 'नोट्स' : 'Notes', c.notes),
+        ]),
+        _section(context, hi ? 'वॉक शेड्यूल' : 'Walk schedule', [
+          _detail(hi ? 'दिन' : 'Days', selectedDays),
+          _detail(hi ? 'समय' : 'Time', c.time),
+          _detail(hi ? 'अवधि' : 'Duration', '${c.durationMinutes} min'),
+          _detail(hi ? 'प्रति वॉक फीस' : 'Fee per walk', '₹${c.fee}'),
+        ]),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+          child: Text(hi ? 'वॉक हिस्ट्री' : 'Walk history', style: Theme.of(context).textTheme.titleLarge)),
+        if (history.isEmpty)
+          Card(child: Padding(padding: const EdgeInsets.all(20), child: Text(hi ? 'इस ग्राहक की वॉक हिस्ट्री अभी खाली है' : 'No walk history for this customer yet')))
+        else ...history.map((w) => Card(child: ListTile(
+          leading: const Icon(Icons.check_circle_outline, color: Colors.green),
+          title: Text(w.petName),
+          subtitle: Text('${w.startedAt.toLocal().toString().substring(0, 16)} • ${w.durationSeconds ~/ 60} min • ${(w.distanceMeters / 1000).toStringAsFixed(2)} km'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => showDialog(context: context, builder: (ctx) => AlertDialog(
+            title: Text(hi ? 'वॉक विवरण' : 'Walk details'),
+            content: SingleChildScrollView(child: Text(
+              (hi ? 'शुरू: ' : 'Started: ') + w.startedAt.toLocal().toString() + '\n' +
+              (hi ? 'समाप्त: ' : 'Finished: ') + (w.finishedAt?.toLocal().toString() ?? '-') + '\n' +
+              (hi ? 'अवधि: ' : 'Duration: ') + '${w.durationSeconds ~/ 60} min\n' +
+              (hi ? 'दूरी: ' : 'Distance: ') + '${w.distanceMeters.toStringAsFixed(0)} m\n' +
+              (hi ? 'GPS पॉइंट: ' : 'GPS points: ') + '${w.route.length}\n' +
+              (hi ? 'नोट्स: ' : 'Notes: ') + w.notes)),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(hi ? 'बंद करें' : 'Close'))],
+          )),
+        ))),
+      ]),
+    );
+  }
+
+  Widget _stat(String label, String value, IconData icon) => Card(
+    child: Padding(padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+      child: Column(children: [
+        Icon(icon, color: const Color(0xFFF47B20)),
+        const SizedBox(height: 5),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
+        Text(label, style: const TextStyle(fontSize: 11), textAlign: TextAlign.center),
+      ])),
+  );
+
+  Widget _section(BuildContext context, String title, List<Widget> children) => Card(
+    child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8),
+      ...children,
+    ])),
+  );
+
+  Widget _detail(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(width: 112, child: Text(label, style: const TextStyle(color: Colors.grey))),
+      Expanded(child: Text(value.isEmpty ? '-' : value)),
+    ]),
+  );
+}
