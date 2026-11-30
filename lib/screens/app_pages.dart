@@ -130,9 +130,13 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
             Text(clock, style: const TextStyle(color: Colors.white, fontSize: 42, fontWeight: FontWeight.w800)),
           ])),
         const SizedBox(height: 16),
-        Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(hi
-          ? 'GPS रूट और दूरी ट्रैकिंग अभी लागू नहीं है। फिलहाल टाइमर और वॉक रिकॉर्ड सेव हो रहे हैं।'
-          : 'GPS route and distance tracking are not implemented yet. The timer and walk record are currently saved.'))),
+        Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(hi ? 'GPS बैकग्राउंड ट्रैकिंग' : 'Background GPS tracking', style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Text((hi ? 'GPS पॉइंट: ' : 'GPS points: ') + w.route.length.toString()),
+          Text((hi ? 'दूरी: ' : 'Distance: ') + (w.distanceMeters / 1000).toStringAsFixed(2) + ' km'),
+          Text(hi ? 'फोन लॉक होने पर भी GPS चालू रखने के लिए notification दिखाई देगी।' : 'A persistent notification stays visible while GPS runs with the screen locked.'),
+        ]))),
         TextField(controller: notes, maxLines: 3, decoration: InputDecoration(labelText: hi ? 'वॉक नोट्स' : 'Walk notes', border: const OutlineInputBorder())),
         const SizedBox(height: 18),
         FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: Colors.green, padding: const EdgeInsets.all(16)),
