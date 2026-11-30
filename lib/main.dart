@@ -32,7 +32,7 @@ class WalkManagerProApp extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: controller,
     builder: (context, _) => MaterialApp(
-      title: 'Walk Manager Pro',
+      title: 'DOJO WALK',
       debugShowCheckedModeBanner: false,
       locale: controller.locale,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -132,11 +132,11 @@ class _HomeShellState extends State<HomeShell> {
           title: Text(hi ? 'लोकेशन अनुमति जरूरी है' : 'Location permission needed'),
           content: Text(permission == LocationPermission.deniedForever
               ? (hi
-                  ? 'वॉक का रूट रिकॉर्ड करने के लिए Android Settings > Apps > Walk Manager Pro > Permissions > Location खोलें और “Allow only while using the app” चुनें।'
-                  : 'To record the walk route, open Android Settings > Apps > Walk Manager Pro > Permissions > Location, then choose “Allow only while using the app”.')
+                  ? 'वॉक का रूट रिकॉर्ड करने के लिए Android Settings > Apps > DOJO WALK > Permissions > Location खोलें और “Allow only while using the app” चुनें।'
+                  : 'To record the walk route, open Android Settings > Apps > DOJO WALK > Permissions > Location, then choose “Allow only while using the app”.')
               : (hi
-                  ? 'Walk Manager Pro को यह वॉक रिकॉर्ड करने देने के लिए Android के पूछने पर Location की अनुमति दें।'
-                  : 'Allow Location when Android asks so Walk Manager Pro can record this walk.')),
+                  ? 'DOJO WALK को यह वॉक रिकॉर्ड करने देने के लिए Android के पूछने पर Location की अनुमति दें।'
+                  : 'Allow Location when Android asks so DOJO WALK can record this walk.')),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
@@ -178,7 +178,7 @@ class _HomeShellState extends State<HomeShell> {
         final active = widget.data.activeWalk;
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Walk Manager Pro', style: TextStyle(fontWeight: FontWeight.w800)),
+            title: const Text('DOJO WALK', style: TextStyle(fontWeight: FontWeight.w800)),
             actions: [
               IconButton(
                 tooltip: t.locale.languageCode == 'hi' ? 'नोटिफिकेशन' : 'Notifications',
