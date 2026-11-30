@@ -386,8 +386,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
         content: SizedBox(width: 420, child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             _field(name, hi ? 'ग्राहक का नाम (वैकल्पिक)' : 'Customer name (optional)'),
-            _field(phone, hi ? 'फोन नंबर' : 'Phone', keyboard: TextInputType.phone),
-            _field(address, hi ? 'पता' : 'Address'),
+            _field(phone, hi ? 'फोन नंबर *' : 'Phone number *', keyboard: TextInputType.phone),
+            _field(address, hi ? 'पता *' : 'Address *'),
             DropdownButtonFormField<String>(
               value: selectedPet,
               isExpanded: true,
@@ -493,9 +493,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
               }),
             ),
             if (selectedSession != 'evening')
-              _timePickerField(context, time, hi ? 'सुबह की वॉक का समय' : 'Morning walk time', allowEmpty: false, onChanged: () => refresh(() => error = null)),
+              _timePickerField(context, time, hi ? 'सुबह की वॉक का समय *' : 'Morning walk time *', allowEmpty: false, onChanged: () => refresh(() => error = null)),
             if (selectedSession != 'morning')
-              _timePickerField(context, eveningTime, hi ? 'शाम की वॉक का समय' : 'Evening walk time', allowEmpty: false, onChanged: () => refresh(() => error = null)),
+              _timePickerField(context, eveningTime, hi ? 'शाम की वॉक का समय *' : 'Evening walk time *', allowEmpty: false, onChanged: () => refresh(() => error = null)),
             DropdownButtonFormField<int>(
               value: selectedDuration,
               isExpanded: true,
