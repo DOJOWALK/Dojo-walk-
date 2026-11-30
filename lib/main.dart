@@ -6,6 +6,7 @@ import 'data/app_data.dart';
 import 'screens/app_pages.dart';
 import 'screens/settings_page.dart';
 import 'screens/notifications_page.dart';
+import 'screens/permissions_setup_page.dart';
 import 'services/walk_gps_tracker.dart';
 import 'services/walk_notification_service.dart';
 
@@ -53,7 +54,11 @@ class WalkManagerProApp extends StatelessWidget {
       themeMode: controller.themeMode,
       theme: _buildTheme(Brightness.light),
       darkTheme: _buildTheme(Brightness.dark),
-      home: HomeShell(controller: controller, data: data),
+      home: PermissionSetupGate(
+        controller: controller,
+        data: data,
+        homeBuilder: () => HomeShell(controller: controller, data: data),
+      ),
     ),
   );
 
