@@ -116,6 +116,7 @@ class AppData extends ChangeNotifier {
   List<WalkCustomer> customers = [];
   List<WalkRecord> walks = [];
   WalkRecord? activeWalk;
+  Future<void> _activeNotesWrite = Future<void>.value();
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
@@ -242,6 +243,21 @@ class AppData extends ChangeNotifier {
     return result;
   }
 
+  Future<void> updateActiveWalkNotes(String value) {
+    final current = activeWalk;
+    if (current == null) return Future<void>.value();
+    activeWalk = current.copyWith(notes: value);
+    _activeNotesWrite = _activeNotesWrite
+        .catchError((Object error) {
+          debugPrint('Previous live-walk note save failed: $error');
+        })
+        .then((_) => _save())
+        .catchError((Object error) {
+          debugPrint('Live-walk note save failed: $error');
+        });
+    return _activeNotesWrite;
+  }
+
   Future<void> startWalk(WalkCustomer customer, DateTime scheduledAt) async {
     if (activeWalk != null) return;
     final now = DateTime.now();
@@ -269,6 +285,7 @@ class AppData extends ChangeNotifier {
   }
 
   Future<void> finishWalk({String notes = ''}) async {
+    await _activeNotesWrite;
     final current = activeWalk;
     if (current == null) return;
     final ended = DateTime.now();
