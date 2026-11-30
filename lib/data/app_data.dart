@@ -108,6 +108,216 @@ class WalkRecord {
   );
 }
 
+DateTime? _scheduledTime(DateTime day, String value) {
+  final match = RegExp(r'^(\\d{2}):(\\d{2})
+  static const _customersKey = 'wmp_customers_v1';
+  static const _walksKey = 'wmp_walks_v1';
+  static const _activeKey = 'wmp_active_walk_v1';
+
+  List<WalkCustomer> customers = [];
+  List<WalkRecord> walks = [];
+  WalkRecord? activeWalk;
+  Future<void> _activeNotesWrite = Future<void>.value();
+  Future<void> _saveQueue = Future<void>.value();
+
+  Future<void> load() async {
+    final p = await SharedPreferences.getInstance();
+    customers = _decodeList(p.getString(_customersKey), WalkCustomer.fromJson);
+    walks = _decodeList(p.getString(_walksKey), WalkRecord.fromJson);
+    final active = p.getString(_activeKey);
+    if (active != null) {
+      try { activeWalk = WalkRecord.fromJson(jsonDecode(active) as Map<String, dynamic>); }
+      catch (_) { activeWalk = null; }
+    }
+  }
+
+  List<T> _decodeList<T>(String? raw, T Function(Map<String, dynamic>) fromJson) {
+    if (raw == null) return [];
+    try {
+      return (jsonDecode(raw) as List).map((e) => fromJson(Map<String, dynamic>.from(e as Map))).toList();
+    } catch (_) { return []; }
+  }
+
+  Future<void> _save() {
+    // Serialize persistence writes so GPS points and note edits cannot race.
+    _saveQueue = _saveQueue
+        .catchError((Object error) {
+          debugPrint('Previous app-data save failed: $error');
+        })
+        .then((_) async {
+          final p = await SharedPreferences.getInstance();
+          await p.setString(_customersKey,
+              jsonEncode(customers.map((e) => e.toJson()).toList()));
+          await p.setString(_walksKey,
+              jsonEncode(walks.map((e) => e.toJson()).toList()));
+          if (activeWalk == null) {
+            await p.remove(_activeKey);
+          } else {
+            await p.setString(_activeKey, jsonEncode(activeWalk!.toJson()));
+          }
+          notifyListeners();
+        });
+    return _saveQueue;
+  }
+
+  Map<String, dynamic> exportBackup() => {
+    'customers': customers.map((e) => e.toJson()).toList(),
+    'walks': walks.map((e) => e.toJson()).toList(),
+    'activeWalk': activeWalk?.toJson(),
+  };
+
+  Future<void> restoreBackup(Map<String, dynamic> backup) async {
+    final nextCustomers = (backup['customers'] as List)
+        .map((e) => WalkCustomer.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    final nextWalks = (backup['walks'] as List)
+        .map((e) => WalkRecord.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    final active = backup['activeWalk'];
+    final nextActive = active == null
+        ? null
+        : WalkRecord.fromJson(Map<String, dynamic>.from(active as Map));
+    customers = nextCustomers;
+    walks = nextWalks;
+    activeWalk = nextActive;
+    await _save();
+    await WalkNotificationService.instance.sync(this);
+  }
+
+  Future<void> saveCustomer(WalkCustomer customer) async {
+    final i = customers.indexWhere((e) => e.id == customer.id);
+    if (i < 0) { customers = [...customers, customer]; }
+    else { customers = [...customers]..[i] = customer; }
+    await _save();
+    await WalkNotificationService.instance.sync(this);
+  }
+
+  Future<void> setCustomerActive(String id, bool active) async {
+    final i = customers.indexWhere((e) => e.id == id);
+    if (i >= 0) { customers = [...customers]..[i] = customers[i].copyWith(active: active); await _save(); await WalkNotificationService.instance.sync(this); }
+  }
+
+  List<({WalkCustomer customer, DateTime at})> notificationCandidates({int daysAhead = 7}) {
+    final now = DateTime.now();
+    final result = <({WalkCustomer customer, DateTime at})>[];
+    for (final customer in customers.where((e) => e.active)) {
+      for (var offset = 0; offset < daysAhead; offset++) {
+        final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
+        if (!customer.days.contains(day.weekday)) continue;
+        final slots = [customer.time, if (customer.eveningTime.trim().isNotEmpty) customer.eveningTime];
+        for (final slot in slots) {
+          final at = _scheduledTime(day, slot);
+          if (at == null) continue;
+          final alreadyRecorded = walks.any((walk) => walk.customerId == customer.id &&
+            walk.scheduledAt.year == at.year && walk.scheduledAt.month == at.month &&
+            walk.scheduledAt.day == at.day && walk.scheduledAt.hour == at.hour &&
+            walk.scheduledAt.minute == at.minute);
+          final currentlyActive = activeWalk != null &&
+            activeWalk!.customerId == customer.id &&
+            activeWalk!.scheduledAt.year == at.year &&
+            activeWalk!.scheduledAt.month == at.month &&
+            activeWalk!.scheduledAt.day == at.day &&
+            activeWalk!.scheduledAt.hour == at.hour &&
+            activeWalk!.scheduledAt.minute == at.minute;
+          if (!alreadyRecorded && !currentlyActive) {
+            // Include today's past slots so a missed-start alert can appear when the app reopens.
+            result.add((customer: customer, at: at));
+          }
+        }
+      }
+    }
+    result.sort((a, b) => a.at.compareTo(b.at));
+    return result;
+  }
+
+  List<({WalkCustomer customer, DateTime at})> upcoming({int daysAhead = 7}) {
+    final now = DateTime.now();
+    final result = <({WalkCustomer customer, DateTime at})>[];
+    for (final c in customers.where((e) => e.active)) {
+      for (var offset = 0; offset < daysAhead; offset++) {
+        final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
+        if (!c.days.contains(day.weekday)) continue;
+        final slots = [c.time, if (c.eveningTime.trim().isNotEmpty) c.eveningTime];
+        for (final slot in slots) {
+          final at = _scheduledTime(day, slot);
+          if (at == null) continue;
+          if (at.isBefore(now) && offset == 0) continue;
+          final already = walks.any((w) => w.customerId == c.id &&
+            w.scheduledAt.year == at.year && w.scheduledAt.month == at.month &&
+            w.scheduledAt.day == at.day && w.scheduledAt.hour == at.hour &&
+            w.scheduledAt.minute == at.minute);
+          if (!already) result.add((customer: c, at: at));
+        }
+      }
+    }
+    result.sort((a,b) => a.at.compareTo(b.at));
+    return result;
+  }
+
+  Future<void> updateActiveWalkNotes(String value) {
+    final current = activeWalk;
+    if (current == null) return Future<void>.value();
+    activeWalk = current.copyWith(notes: value);
+    _activeNotesWrite = _activeNotesWrite
+        .catchError((Object error) {
+          debugPrint('Previous live-walk note save failed: $error');
+        })
+        .then((_) => _save())
+        .catchError((Object error) {
+          debugPrint('Live-walk note save failed: $error');
+        });
+    return _activeNotesWrite;
+  }
+
+  Future<void> startWalk(WalkCustomer customer, DateTime scheduledAt) async {
+    if (activeWalk != null) return;
+    final now = DateTime.now();
+    await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
+    activeWalk = WalkRecord(
+      id: 'walk-${now.microsecondsSinceEpoch}', customerId: customer.id,
+      customerName: customer.name, petName: customer.petName,
+      scheduledAt: scheduledAt, startedAt: now,
+    );
+    await _save();
+  }
+
+  Future<void> addGpsPoint(double latitude, double longitude, double accuracy) async {
+    final current = activeWalk;
+    if (current == null) return;
+    final points = [...current.route, {'lat': latitude, 'lon': longitude, 'accuracy': accuracy}];
+    var distance = current.distanceMeters;
+    if (current.route.isNotEmpty) {
+      final last = current.route.last;
+      final meters = Geolocator.distanceBetween(last['lat']!, last['lon']!, latitude, longitude);
+      if (meters >= 2 && meters <= 100) distance += meters;
+    }
+    activeWalk = current.copyWith(route: points, distanceMeters: distance);
+    await _save();
+  }
+
+  Future<void> finishWalk({String notes = ''}) async {
+    await _activeNotesWrite;
+    final current = activeWalk;
+    if (current == null) return;
+    final ended = DateTime.now();
+    final done = current.copyWith(
+      finishedAt: ended,
+      durationSeconds: ended.difference(current.startedAt).inSeconds,
+      notes: notes,
+    );
+    walks = [done, ...walks];
+    activeWalk = null;
+    await _save();
+  }
+}
+).firstMatch(value.trim());
+  if (match == null) return null;
+  final hour = int.parse(match.group(1)!);
+  final minute = int.parse(match.group(2)!);
+  if (hour > 23 || minute > 59) return null;
+  return DateTime(day.year, day.month, day.day, hour, minute);
+}
+
 class AppData extends ChangeNotifier {
   static const _customersKey = 'wmp_customers_v1';
   static const _walksKey = 'wmp_walks_v1';
