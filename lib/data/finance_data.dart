@@ -46,6 +46,23 @@ class FinanceData extends ChangeNotifier {
     }
   }
 
+  Map<String, dynamic> exportBackup() => {
+    'payments': payments.map((e) => e.toJson()).toList(),
+    'expenses': expenses.map((e) => e.toJson()).toList(),
+  };
+
+  Future<void> restoreBackup(Map<String, dynamic> backup) async {
+    final nextPayments = (backup['payments'] as List)
+        .map((e) => FinanceEntry.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    final nextExpenses = (backup['expenses'] as List)
+        .map((e) => FinanceEntry.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    payments = nextPayments;
+    expenses = nextExpenses;
+    await _save();
+  }
+
   Future<void> addPayment(FinanceEntry entry) async {
     payments = [entry, ...payments];
     await _save();
