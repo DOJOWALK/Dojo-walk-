@@ -289,7 +289,15 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
   final age = TextEditingController(text: old == null ? '' : old.age.toString());
   String selectedSession = old?.walkSession ?? ((old?.eveningTime.trim().isNotEmpty ?? false) ? 'both' : 'morning');
   final time = TextEditingController(text: old?.time ?? '07:00');
-  final eveningTime = TextEditingController(text: old?.eveningTime ?? '18:00');
+  // Evening-only customers store their selected evening clock in the time field.
+  // Restore it into the visible evening picker when editing.
+  final eveningTime = TextEditingController(
+    text: old == null
+        ? '18:00'
+        : selectedSession == 'evening'
+            ? old.time
+            : (old.eveningTime.trim().isNotEmpty ? old.eveningTime : '18:00'),
+  );
   final fee = TextEditingController(text: old == null ? '' : old.fee.toString());
   final duration = TextEditingController(text: old == null ? '30' : old.durationMinutes.toString());
   final notes = TextEditingController(text: old?.notes ?? '');
