@@ -112,9 +112,13 @@ jobs:
       - name: Build universal release APK
         run: flutter build apk --release
 
-      - name: Upload APK artifact
+      - name: Rename the single universal APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk Walk-Manager-Pro.apk
+
+      - name: Upload the single APK
         uses: actions/upload-artifact@v4
         with:
-          name: WalkManagerPro-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: Walk-Manager-Pro
+          path: Walk-Manager-Pro.apk
+          if-no-files-found: error
           retention-days: 7
