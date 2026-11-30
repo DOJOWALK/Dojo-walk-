@@ -343,20 +343,32 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
     final morning = time.text.trim().isEmpty ? '07:00' : time.text.trim();
     final evening = eveningTime.text.trim();
     final ageValue = int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim());
-    final feeValue = int.tryParse(fee.text.trim().isEmpty ? '0' : fee.text.trim());
+    final feeValue = int.tryParse(fee.text.trim());
     final durationValue = int.tryParse(duration.text.trim().isEmpty ? '30' : duration.text.trim());
     if (pet.text.trim().isEmpty && selectedPet == newPetValue) {
       return hi ? 'पेट का नाम भरें।' : 'Enter the pet name.';
+    }
+    if (phone.text.trim().isEmpty) {
+      return hi ? 'फोन नंबर भरें।' : 'Enter the phone number.';
+    }
+    if (address.text.trim().isEmpty) {
+      return hi ? 'पता भरें।' : 'Enter the address.';
+    }
+    if (selectedBreed == 'Other' && breed.text.trim().isEmpty) {
+      return hi ? 'कुत्ते की नस्ल भरें।' : 'Enter the dog breed.';
+    }
+    if (fee.text.trim().isEmpty || feeValue == null || feeValue < 0) {
+      return hi ? 'वॉक की फीस भरें (₹0 भी डाल सकते हैं)।' : 'Enter the walk fee (₹0 is allowed).';
     }
     if (days.isEmpty) return hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one walk day.';
     if (!validTime(morning) || (evening.isNotEmpty && !validTime(evening))) {
       return hi ? 'कृपया समय चुनें।' : 'Please choose a valid time.';
     }
     if ((selectedAge == customAgeValue && age.text.trim().isEmpty) ||
-        ageValue == null || ageValue < 0 || feeValue == null || feeValue < 0 ||
+        ageValue == null || ageValue < 0 ||
         durationValue == null || durationValue <= 0) {
-      return hi ? 'उम्र/फीस शून्य या अधिक और अवधि 1 मिनट से अधिक होनी चाहिए।'
-          : 'Age and fee must be zero or more; duration must be above zero.';
+      return hi ? 'कृपया सही उम्र और वॉक अवधि चुनें।'
+          : 'Choose a valid age and walk duration.';
     }
     return null;
   }
