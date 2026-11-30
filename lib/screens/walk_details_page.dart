@@ -193,8 +193,21 @@ class _WalkRouteMap extends StatelessWidget {
       locations.map((p) => p.latitude).reduce((a, b) => a + b) / locations.length,
       locations.map((p) => p.longitude).reduce((a, b) => a + b) / locations.length,
     );
+    final bounds = LatLngBounds.fromPoints(locations);
+    final hasRouteExtent = locations.any((point) =>
+        (point.latitude - locations.first.latitude).abs() > 0.00001 ||
+        (point.longitude - locations.first.longitude).abs() > 0.00001);
     return FlutterMap(
-      options: MapOptions(initialCenter: center, initialZoom: 16),
+      options: hasRouteExtent
+          ? MapOptions(
+              initialCenter: center,
+              initialZoom: 16,
+              initialCameraFit: CameraFit.bounds(
+                bounds: bounds,
+                padding: const EdgeInsets.all(36),
+              ),
+            )
+          : MapOptions(initialCenter: center, initialZoom: 16),
       children: [
         TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
