@@ -41,10 +41,26 @@ jobs:
               'android.permission.FOREGROUND_SERVICE',
               'android.permission.FOREGROUND_SERVICE_LOCATION',
               'android.permission.WAKE_LOCK',
+              'android.permission.POST_NOTIFICATIONS',
+              'android.permission.RECEIVE_BOOT_COMPLETED',
           ]
           pos = s.find('>', s.find('<manifest')) + 1
           block = ''.join(f'\n    <uses-permission android:name="{name}" />' for name in permissions)
           p.write_text(s[:pos] + block + s[pos:])
+          s = p.read_text()
+          app_close = s.rfind('</application>')
+          receivers = '''
+              <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+              <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+                  <intent-filter>
+                      <action android:name="android.intent.action.BOOT_COMPLETED" />
+                      <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                      <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                  </intent-filter>
+              </receiver>
+          '''
+          if 'ScheduledNotificationBootReceiver' not in s:
+              p.write_text(s[:app_close] + receivers + s[app_close:])
           PY
 
       - name: Install dependencies
