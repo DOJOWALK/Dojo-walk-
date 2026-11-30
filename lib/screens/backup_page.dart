@@ -17,11 +17,12 @@ class BackupPage extends StatefulWidget {
 class _BackupPageState extends State<BackupPage> {
   final finance = FinanceData();
   bool busy = false;
+  late final Future<void> financeReady;
 
   @override
   void initState() {
     super.initState();
-    finance.load();
+    financeReady = finance.load();
   }
 
   @override
@@ -33,6 +34,7 @@ class _BackupPageState extends State<BackupPage> {
   Future<void> _export() async {
     setState(() => busy = true);
     try {
+      await financeReady;
       final backup = {
         'app': 'Walk Manager Pro',
         'schemaVersion': 1,
@@ -75,6 +77,7 @@ class _BackupPageState extends State<BackupPage> {
 
     setState(() => busy = true);
     try {
+      await financeReady;
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['json'],
