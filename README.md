@@ -12,12 +12,14 @@ A bilingual Hindi/English Flutter Android app for managing dog-walking customers
 - Start/finish walk session, elapsed-time display, saved history and notes.
 - OpenStreetMap route view for saved walks with GPS points, start/end markers and route polyline.
 - JSON backup export and restore for customers, walk history, active walk, payments and expenses.
-- In-app notification center showing active walk, upcoming 7-day walk reminders and recent completed walks; no push provider required.
+- In-app notification center showing active walk, upcoming 7-day walk reminders and recent completed walks.
+- Free Android local notifications without Firebase/OneSignal: a reminder 30 minutes before each scheduled walk and a missed-start alert 10 minutes after the scheduled time if the walk has not started. Today's missed walks can also trigger an alert when the app is reopened.
+- Notification permission request and Android reboot/package-update receivers are configured in the manual APK workflow; scheduled alerts use inexact alarms to avoid requiring exact-alarm access.
 - Persistent active-walk state and an in-app live-walk return strip.
 
 ## Still to implement and verify
 - Build verification and real-device testing of Android foreground GPS while the screen is locked (including battery-optimization behavior across phone brands).
-- SQLite migration and optional Android local notifications for alerts while the app is not open.
+- Build verification and real-device validation of scheduled local notifications, notification permission, reboot rescheduling and battery restrictions.
 - Full route replay/navigation polish and deeper financial integration.
 - Full device testing, accessibility review and release signing.
 
