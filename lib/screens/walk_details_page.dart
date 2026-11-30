@@ -95,12 +95,37 @@ class WalkDetailsPage extends StatelessWidget {
     final date = '${started.day.toString().padLeft(2, '0')}/${started.month.toString().padLeft(2, '0')}/${started.year}';
     final duration = '${walk.durationSeconds ~/ 60} min';
     final distance = '${walk.distanceMeters.toStringAsFixed(0)} m';
-    final routeLink = walk.route.isNotEmpty
-        ? 'https://www.openstreetmap.org/?mlat=${walk.route.last['lat']}&mlon=${walk.route.last['lon']}#map=16/${walk.route.last['lat']}/${walk.route.last['lon']}'
-        : '';
+    String mapLink(Map<String, double> point) =>
+        'https://www.openstreetmap.org/?mlat=\${point['lat']}&mlon=\${point['lon']}#map=17/\${point['lat']}/\${point['lon']}';
+    final startLink = walk.route.isNotEmpty ? mapLink(walk.route.first) : '';
+    final finishLink = walk.route.isNotEmpty ? mapLink(walk.route.last) : '';
     final report = hi
-      ? '🐾 वॉक रिपोर्ट\nपेट: ${walk.petName}\nग्राहक: ${walk.customerName}\nतारीख: $date\nशुरू: ${formatClock(started)}\nसमाप्त: ${finished == null ? '-' : formatClock(finished)}\nअवधि: $duration\nदूरी: $distance\nGPS पॉइंट: ${walk.route.length}\nनोट्स: ${walk.notes.isEmpty ? '-' : walk.notes}${routeLink.isEmpty ? '' : '\nअंतिम लोकेशन: $routeLink'}\n\nDOJO WALK'
-      : '🐾 Walk report\nPet: ${walk.petName}\nCustomer: ${walk.customerName}\nDate: $date\nStarted: ${formatClock(started)}\nFinished: ${finished == null ? '-' : formatClock(finished)}\nDuration: $duration\nDistance: $distance\nGPS points: ${walk.route.length}\nNotes: ${walk.notes.isEmpty ? '-' : walk.notes}${routeLink.isEmpty ? '' : '\nLast location: $routeLink'}\n\nDOJO WALK';
+      ? '🐾✨ DOJO WALK – वॉक रिपोर्ट ✨🐾\n'
+        '🐶 पेट: \${walk.petName}\n'
+        '👤 ग्राहक: \${walk.customerName}\n'
+        '📅 तारीख: $date\n'
+        '🟢 शुरू: \${formatClock(started)}\n'
+        '🔴 समाप्त: \${finished == null ? '-' : formatClock(finished)}\n'
+        '⏱️ अवधि: $duration\n'
+        '📏 दूरी: $distance\n'
+        '📍 GPS पॉइंट: \${walk.route.length}\n'
+        '📝 नोट्स: \${walk.notes.isEmpty ? '-' : walk.notes}'
+        '\${startLink.isEmpty ? '' : '\n🚩 Start location: $startLink'}'
+        '\${finishLink.isEmpty ? '' : '\n🏁 Finish location: $finishLink'}'
+        '\n\nधन्यवाद! 💛\nDOJO WALK'
+      : '🐾✨ DOJO WALK – WALK REPORT ✨🐾\n'
+        '🐶 Pet: \${walk.petName}\n'
+        '👤 Customer: \${walk.customerName}\n'
+        '📅 Date: $date\n'
+        '🟢 Started: \${formatClock(started)}\n'
+        '🔴 Finished: \${finished == null ? '-' : formatClock(finished)}\n'
+        '⏱️ Duration: $duration\n'
+        '📏 Distance: $distance\n'
+        '📍 GPS points: \${walk.route.length}\n'
+        '📝 Notes: \${walk.notes.isEmpty ? '-' : walk.notes}'
+        '\${startLink.isEmpty ? '' : '\n🚩 Start location: $startLink'}'
+        '\${finishLink.isEmpty ? '' : '\n🏁 Finish location: $finishLink'}'
+        '\n\nThank you! 💛\nDOJO WALK';
     await Share.share(report, subject: hi ? 'वॉक रिपोर्ट' : 'Walk report');
   }
 
