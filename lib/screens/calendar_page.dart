@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
+import '../utils/time_format.dart';
 
 class CalendarPage extends StatefulWidget {
   const CalendarPage({super.key, required this.data});
@@ -93,7 +94,7 @@ class _CalendarPageState extends State<CalendarPage> {
           ...chosen.map((item) => Card(child: ListTile(
             leading: const Icon(Icons.pets, color: Color(0xFFF47B20)),
             title: Text(item.customer.petName.isEmpty ? item.customer.name : item.customer.petName),
-            subtitle: Text('${item.customer.name} • ${item.at.hour.toString().padLeft(2, '0')}:${item.at.minute.toString().padLeft(2, '0')}'),
+            subtitle: Text('${item.customer.name} • ${formatClock(item.at)}'),
           ))),
       ]),
     );
