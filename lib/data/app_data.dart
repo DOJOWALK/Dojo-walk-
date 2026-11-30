@@ -17,11 +17,12 @@ class WalkCustomer {
     required this.fee,
     required this.days,
     required this.time,
+    this.eveningTime = '',
     required this.durationMinutes,
     required this.active,
   });
 
-  final String id, name, phone, address, petName, breed, notes, time;
+  final String id, name, phone, address, petName, breed, notes, time, eveningTime;
   final int age, fee, durationMinutes;
   final List<int> days;
   final bool active;
@@ -29,7 +30,7 @@ class WalkCustomer {
   WalkCustomer copyWith({
     String? name, String? phone, String? address, String? petName,
     String? breed, String? notes, int? age, int? fee, List<int>? days,
-    String? time, int? durationMinutes, bool? active,
+    String? time, String? eveningTime, int? durationMinutes, bool? active,
   }) => WalkCustomer(
     id: id, name: name ?? this.name, phone: phone ?? this.phone,
     address: address ?? this.address, petName: petName ?? this.petName,
@@ -42,7 +43,7 @@ class WalkCustomer {
   Map<String, dynamic> toJson() => {
     'id': id, 'name': name, 'phone': phone, 'address': address,
     'petName': petName, 'breed': breed, 'age': age, 'notes': notes,
-    'fee': fee, 'days': days, 'time': time,
+    'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
     'durationMinutes': durationMinutes, 'active': active,
   };
 
@@ -54,6 +55,7 @@ class WalkCustomer {
     fee: (j['fee'] as num?)?.toInt() ?? 0,
     days: (j['days'] as List? ?? const []).map((e) => (e as num).toInt()).toList(),
     time: j['time'] as String? ?? '07:00',
+    eveningTime: j['eveningTime'] as String? ?? '',
     durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
     active: j['active'] as bool? ?? true,
   );
@@ -182,15 +184,19 @@ class AppData extends ChangeNotifier {
       for (var offset = 0; offset < daysAhead; offset++) {
         final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
         if (!c.days.contains(day.weekday)) continue;
-        final parts = c.time.split(':');
-        final at = DateTime(day.year, day.month, day.day,
-          int.tryParse(parts.first) ?? 7,
-          parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0);
-        if (at.isBefore(now) && offset == 0) continue;
-        final already = walks.any((w) => w.customerId == c.id &&
-          w.scheduledAt.year == at.year && w.scheduledAt.month == at.month &&
-          w.scheduledAt.day == at.day && w.scheduledAt.hour == at.hour);
-        if (!already) result.add((customer: c, at: at));
+        final slots = [c.time, if (c.eveningTime.trim().isNotEmpty) c.eveningTime];
+        for (final slot in slots) {
+          final parts = slot.split(':');
+          final at = DateTime(day.year, day.month, day.day,
+            int.tryParse(parts.first) ?? 7,
+            parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0);
+          if (at.isBefore(now) && offset == 0) continue;
+          final already = walks.any((w) => w.customerId == c.id &&
+            w.scheduledAt.year == at.year && w.scheduledAt.month == at.month &&
+            w.scheduledAt.day == at.day && w.scheduledAt.hour == at.hour &&
+            w.scheduledAt.minute == at.minute);
+          if (!already) result.add((customer: c, at: at));
+        }
       }
     }
     result.sort((a,b) => a.at.compareTo(b.at));
