@@ -294,6 +294,37 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
   final notes = TextEditingController(text: old?.notes ?? '');
   final days = <int>{...(old?.days ?? [1, 2, 3, 4, 5, 6, 7])};
 
+  final knownPetNames = data.customers
+      .map((customer) => customer.petName.trim())
+      .where((value) => value.isNotEmpty)
+      .toSet()
+      .toList()
+    ..sort();
+  if (old != null && old.petName.trim().isNotEmpty &&
+      !knownPetNames.contains(old.petName.trim())) {
+    knownPetNames.add(old.petName.trim());
+  }
+  const newPetValue = '__new_pet__';
+  String selectedPet = old?.petName.trim().isNotEmpty == true
+      ? old!.petName.trim()
+      : newPetValue;
+
+  const breedOptions = [
+    'Labrador Retriever', 'Golden Retriever', 'German Shepherd',
+    'Pomeranian', 'Beagle', 'Shih Tzu', 'Pug', 'Rottweiler',
+    'Doberman', 'Indian Pariah / Indie', 'Husky', 'Boxer',
+    'Cocker Spaniel', 'Dachshund', 'Other',
+  ];
+  String selectedBreed = breedOptions.contains(old?.breed)
+      ? old!.breed
+      : 'Other';
+
+  const durationOptions = [15, 20, 30, 45, 60, 90];
+  const customDurationValue = -1;
+  int selectedDuration = durationOptions.contains(old?.durationMinutes ?? 30)
+      ? (old?.durationMinutes ?? 30)
+      : customDurationValue;
+
   bool validTime(String value) {
     final match = RegExp(r'^(\d{2}):(\d{2})$').firstMatch(value);
     if (match == null) return false;
@@ -335,12 +366,93 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
             _field(name, hi ? 'ग्राहक का नाम *' : 'Customer name *'),
             _field(phone, hi ? 'फोन नंबर' : 'Phone'),
             _field(address, hi ? 'पता' : 'Address'),
-            _field(pet, hi ? 'पेट का नाम *' : 'Pet name *'),
-            _field(breed, hi ? 'नस्ल' : 'Breed'),
-            _field(age, hi ? 'उम्र' : 'Age', keyboard: TextInputType.number),
+            DropdownButtonFormField<String>(
+              value: selectedPet,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: hi ? 'पहले से सेव पेट चुनें' : 'Choose saved pet',
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+              items: [
+                DropdownMenuItem(
+                  value: newPetValue,
+                  child: Text(hi ? '+ नया पेट नाम लिखें' : '+ Enter a new pet name'),
+                ),
+                ...knownPetNames.map((value) => DropdownMenuItem(
+                  value: value,
+                  child: Text(value, overflow: TextOverflow.ellipsis),
+                )),
+              ],
+              onChanged: (value) => refresh(() {
+                selectedPet = value ?? newPetValue;
+                if (selectedPet == newPetValue) {
+                  pet.clear();
+                } else {
+                  pet.text = selectedPet;
+                }
+                error = null;
+              }),
+            ),
+            if (selectedPet == newPetValue)
+              _field(pet, hi ? 'पेट का नाम *' : 'Pet name *'),
+            DropdownButtonFormField<String>(
+              value: selectedBreed,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: hi ? 'नस्ल चुनें' : 'Choose breed',
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+              items: breedOptions.map((value) => DropdownMenuItem(
+                value: value,
+                child: Text(value),
+              )).toList(),
+              onChanged: (value) => refresh(() {
+                selectedBreed = value ?? 'Other';
+                if (selectedBreed == 'Other') {
+                  breed.clear();
+                } else {
+                  breed.text = selectedBreed;
+                }
+                error = null;
+              }),
+            ),
+            if (selectedBreed == 'Other')
+              _field(breed, hi ? 'नस्ल का नाम लिखें' : 'Enter breed'),
+            _field(age, hi ? 'उम्र (साल)' : 'Age (years)', keyboard: TextInputType.number),
             _timePickerField(context, time, hi ? 'सुबह की वॉक का समय' : 'Morning walk time', allowEmpty: false, onChanged: () => refresh(() => error = null)),
             _timePickerField(context, eveningTime, hi ? 'शाम की वॉक का समय (वैकल्पिक)' : 'Evening walk time (optional)', allowEmpty: true, onChanged: () => refresh(() => error = null)),
-            _field(duration, hi ? 'वॉक मिनट' : 'Walk minutes', keyboard: TextInputType.number),
+            DropdownButtonFormField<int>(
+              value: selectedDuration,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: hi ? 'वॉक की अवधि' : 'Walk duration',
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+              items: [
+                ...durationOptions.map((value) => DropdownMenuItem(
+                  value: value,
+                  child: Text('$value minutes'),
+                )),
+                DropdownMenuItem(
+                  value: customDurationValue,
+                  child: Text(hi ? 'अन्य अवधि' : 'Custom duration'),
+                ),
+              ],
+              onChanged: (value) => refresh(() {
+                selectedDuration = value ?? 30;
+                if (selectedDuration == customDurationValue) {
+                  duration.clear();
+                } else {
+                  duration.text = selectedDuration.toString();
+                }
+                error = null;
+              }),
+            ),
+            if (selectedDuration == customDurationValue)
+              _field(duration, hi ? 'अवधि मिनट में लिखें' : 'Enter duration in minutes', keyboard: TextInputType.number),
             _field(fee, hi ? 'फीस ₹' : 'Fee ₹', keyboard: TextInputType.number),
             _field(notes, hi ? 'नोट्स' : 'Notes'),
             Align(alignment: Alignment.centerLeft, child: Text(hi ? 'वॉक के दिन' : 'Walk days')),
@@ -379,7 +491,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
     await data.saveCustomer(WalkCustomer(
       id: old?.id ?? 'customer-' + DateTime.now().microsecondsSinceEpoch.toString(),
       name: name.text.trim(), phone: phone.text.trim(), address: address.text.trim(),
-      petName: pet.text.trim(), breed: breed.text.trim(),
+      petName: selectedPet == newPetValue ? pet.text.trim() : selectedPet,
+      breed: selectedBreed == 'Other' ? breed.text.trim() : selectedBreed,
       age: int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim()) ?? 0,
       notes: notes.text.trim(),
       fee: int.tryParse(fee.text.trim().isEmpty ? '0' : fee.text.trim()) ?? 0,
