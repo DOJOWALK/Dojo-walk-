@@ -32,9 +32,13 @@ class WalkCustomer {
       : walkSession == 'evening' ? [time] : [time];
   List<String> scheduleTimesFor(DateTime day) {
     if (day.weekday == DateTime.sunday && sundaySession != 'off') {
-      return sundaySession == 'both'
-          ? [time, eveningTime]
-          : sundaySession == 'evening' ? [eveningTime] : [time];
+      if (sundaySession == 'both') {
+        return walkSession == 'both' ? [time, eveningTime] : [time];
+      }
+      if (sundaySession == 'evening') {
+        return walkSession == 'both' ? [eveningTime] : [time];
+      }
+      return [time];
     }
     return scheduleTimes;
   }
@@ -372,7 +376,10 @@ class AppData extends ChangeNotifier {
             activeWalk!.scheduledAt.day == at.day &&
             activeWalk!.scheduledAt.hour == at.hour &&
             activeWalk!.scheduledAt.minute == at.minute;
-          if (!alreadyRecorded && !currentlyActive) {
+          final alreadyQueued = result.any((item) => item.customer.id == customer.id &&
+            item.at.year == at.year && item.at.month == at.month && item.at.day == at.day &&
+            item.at.hour == at.hour && item.at.minute == at.minute);
+          if (!alreadyRecorded && !currentlyActive && !alreadyQueued) {
             // Include today's past slots so a missed-start alert can appear when the app reopens.
             result.add((customer: customer, at: at));
           }
@@ -401,7 +408,10 @@ class AppData extends ChangeNotifier {
             w.scheduledAt.year == at.year && w.scheduledAt.month == at.month &&
             w.scheduledAt.day == at.day && w.scheduledAt.hour == at.hour &&
             w.scheduledAt.minute == at.minute);
-          if (!already) result.add((customer: c, at: at));
+          final alreadyQueued = result.any((item) => item.customer.id == c.id &&
+            item.at.year == at.year && item.at.month == at.month && item.at.day == at.day &&
+            item.at.hour == at.hour && item.at.minute == at.minute);
+          if (!already && !alreadyQueued) result.add((customer: c, at: at));
         }
       }
     }
