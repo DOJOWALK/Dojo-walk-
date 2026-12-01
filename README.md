@@ -16,6 +16,8 @@ A bilingual Hindi/English Flutter Android app for managing dog-walking customers
 - Free Android local notifications without Firebase/OneSignal: a reminder 30 minutes before each scheduled walk and a missed-start alert 1 minute after the scheduled time if the walk has not started. Today's missed walks can also trigger an alert when the app is reopened.
 - Notification permission request and Android reboot/package-update receivers are configured in the manual APK workflow. Settings includes a permission button; the 1-minute missed-start alert uses exact alarms, so Android may ask the user to allow Alarms & reminders access.
 - Persistent active-walk state and an in-app live-walk return strip.
+- Secure cloud-account sign-in foundation: HTTPS Worker URL supplied at build time, password login, device-bound sessions, encrypted token storage, startup session validation, logout, active-device listing and remote revocation of other devices.
+- Cloudflare D1 schema and authenticated Worker API scaffold for customers, walks, GPS route points and finance records (R2-free).
 
 ## Compatibility and verification
 - Android build is configured for a minimum SDK of 21 (Android 5.0) and creates a universal APK containing Flutter's standard Android ABIs.
@@ -24,6 +26,13 @@ A bilingual Hindi/English Flutter Android app for managing dog-walking customers
 - Notification permission and exact-alarm access are optional and are requested only when the user enables walk alerts.
 
 The GPS implementation includes a foreground notification, route-point persistence and approximate distance accumulation. This source has **not yet been build-verified or device-tested**. Android 5.0+ is the configured baseline, not a promise that every manufacturer/device will behave identically. Screen-off tracking, battery restrictions and Recent Apps swipe behavior must be tested on representative devices. Android Force Stop, power-off, or disabled Location can stop tracking.
+
+## Cloud storage status
+- The `dojo-walk-main` Cloudflare D1 database and authentication tables have been created/applied.
+- Worker code and Android login/device-security UI are committed, but the Worker has **not** been deployed and the owner account has **not** been created.
+- The Android app remains in local-only mode until a real HTTPS Worker URL is configured with `--dart-define=DOJO_API_URL=...`.
+- Full automatic cloud sync is not connected yet. Local data must remain on the phone until a future sync reports successful server confirmation. No local records are automatically deleted.
+- No R2 bucket is required for this current D1-based foundation.
 
 ## Build APK
 The GitHub Actions workflow is **manual-only**. It does not run on pushes.
