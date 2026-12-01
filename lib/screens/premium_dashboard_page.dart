@@ -5,7 +5,6 @@ import 'app_pages.dart';
 import 'calendar_page.dart';
 import 'finance_page.dart';
 import 'reports_page.dart';
-import 'backup_page.dart';
 
 const _orange = Color(0xFFF47B20);
 const _ink = Color(0xFF202536);
@@ -93,7 +92,7 @@ class PremiumDashboardPage extends StatelessWidget {
             _quick(context, hi ? 'रिपोर्ट' : 'Reports', Icons.bar_chart_rounded, () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReportsPage(data: data)))),
             _quick(context, hi ? 'पेमेंट और खर्च' : 'Payments', Icons.account_balance_wallet_outlined, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FinancePage()))),
             _quick(context, hi ? 'कैलेंडर' : 'Calendar', Icons.calendar_month_rounded, () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data)))),
-            _quick(context, hi ? 'बैकअप' : 'Backup', Icons.cloud_upload_outlined, () => Navigator.push(context, MaterialPageRoute(builder: (_) => BackupPage(data: data)))),
+            _quick(context, hi ? 'बुकिंग्स' : 'Bookings', Icons.event_note_rounded, () => Navigator.push(context, MaterialPageRoute(builder: (_) => BookingsPage(data: data)))),
           ],
         ),
       ],
