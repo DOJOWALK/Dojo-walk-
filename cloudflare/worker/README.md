@@ -16,29 +16,30 @@ Authenticated API for the DOJO WALK D1 database. No R2 dependency.
 - `POST /v1/auth/setup`: one-time owner setup; header `x-setup-secret`.
 - `POST /v1/auth/login`: email/password/deviceId/deviceName; returns session token.
 - `GET /v1/auth/me`: validate session.
+- `GET /v1/auth/devices`: list the account's active devices, marking the current device.
 - `POST /v1/auth/logout`: revoke current session.
-- `POST /v1/auth/revoke-device`: revoke a device ID and its sessions.
+- `POST /v1/auth/revoke-device`: revoke another device ID and all its sessions; the current device must use logout.
 - `POST /v1/sync`: authenticated batch upsert of customers, walks, GPS points and finance data.
 
 ## Required D1 migration
 Apply `cloudflare/d1/migrations/0002_auth.sql` to `dojo-walk-main` before using these endpoints. `schema.sql` also includes the full schema for fresh setup.
 
 ## Safe first-time setup (manual)
-1. The migration has been applied to the live `dojo-walk-main` database and the three authentication tables were verified.
+1. The base schema and authentication migration have been applied to the live `dojo-walk-main` database; the auth tables were verified.
 2. Set a long random `BOOTSTRAP_SECRET` as a Worker secret in Cloudflare.
 3. Deploy the Worker manually.
 4. Call the setup endpoint once from a trusted private environment using the secret header. Never put the secret in the app, GitHub, or chat.
 5. Remove the `BOOTSTRAP_SECRET` Worker secret immediately after owner creation.
-6. Keep the password and session token private. Store the session token on Android using Android Keystore-backed secure storage.
+6. Keep the password and session token private. The Android client stores the session token in encrypted secure storage.
 
 The setup endpoint refuses to create another owner once an account exists. Do not enable public sign-up without adding email verification and abuse controls.
 
 ## Important status
-This is backend authentication code only. The migration has not been applied, Worker has not been deployed, and Flutter login/device screens are not connected yet. Do not delete phone data until a later authenticated sync has confirmed every record.
+The database schema and auth migration are applied, but the Worker is not deployed, `BOOTSTRAP_SECRET` is not configured, and the owner account has not been created. The Flutter login, session gate, logout, and device-management UI are committed but have not been compiled or device-tested. Do not delete phone data until authenticated sync confirms every record.
 
 
 ## Flutter client
-The Android client now includes a login screen, a persistent random device ID, Android device name reporting, encrypted session-token storage, session validation at app startup, and logout API support in the auth service. The client does not contain the bootstrap secret or a static API token.
+The Android client includes a login screen, persistent random device ID, Android device name reporting, encrypted session-token storage, startup session validation, logout, active-device listing, and remote revocation of other devices. If the server cannot be reached temporarily, the app keeps the local session token so locally stored records remain accessible; cloud operations still require server validation. The client does not contain the bootstrap secret or a static API token.
 
 Configure the deployed HTTPS Worker URL at build time with:
 `--dart-define=DOJO_API_URL=https://YOUR-WORKER-DOMAIN`
