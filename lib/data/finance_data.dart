@@ -29,6 +29,26 @@ class FinanceEntry {
 }
 
 class FinanceData extends ChangeNotifier {
+  static final ValueNotifier<int> _storageRevision = ValueNotifier<int>(0);
+  late int _observedRevision;
+
+  FinanceData() {
+    _observedRevision = _storageRevision.value;
+    _storageRevision.addListener(_handleExternalSave);
+  }
+
+  void _handleExternalSave() {
+    if (_storageRevision.value == _observedRevision) return;
+    _observedRevision = _storageRevision.value;
+    load();
+  }
+
+  @override
+  void dispose() {
+    _storageRevision.removeListener(_handleExternalSave);
+    super.dispose();
+  }
+
   static const _paymentsKey = 'wmp_payments_v1';
   static const _expensesKey = 'wmp_expenses_v1';
   List<FinanceEntry> payments = [];
@@ -101,6 +121,8 @@ class FinanceData extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_paymentsKey, jsonEncode(payments.map((e) => e.toJson()).toList()));
     await prefs.setString(_expensesKey, jsonEncode(expenses.map((e) => e.toJson()).toList()));
+    _observedRevision = _storageRevision.value + 1;
+    _storageRevision.value++;
     notifyListeners();
   }
 
