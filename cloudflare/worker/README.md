@@ -58,3 +58,8 @@ Application records are written only to `cloud_customers`, `cloud_bookings`, `cl
 
 ## Download / restore
 The authenticated `GET /v1/sync/download` endpoint returns customers, bookings, walks and reconstructed GPS routes, payments and expenses. The Android client performs a non-destructive ID-based merge; local records win same-ID conflicts. This is not field-level conflict resolution. The endpoint pages customers, bookings, walks and finance records in groups of 100, and GPS route points in groups of 5,000. The Android client fetches all pages before applying the merge. Offset pagination is intended for a stable dataset; avoid writing to the account during a restore.
+
+
+## Login abuse protection
+
+The login endpoint uses durable D1-backed throttling. Failed login requests are counted in a rolling 15-minute window using hashed source-IP and source-IP-plus-account buckets. More than 8 attempts for one account/source pair or more than 30 attempts from one source IP are temporarily rejected with HTTP 429. Raw IP addresses and email addresses are not stored in the throttle table. Apply migration `0005_login_rate_limits.sql` before deploying this Worker version.
