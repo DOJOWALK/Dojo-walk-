@@ -5,13 +5,14 @@ import 'auth_service.dart';
 class CloudSyncSummary {
   const CloudSyncSummary({
     required this.customers,
+    required this.bookings,
     required this.walks,
     required this.routePoints,
     required this.payments,
     required this.expenses,
     required this.batches,
   });
-  final int customers, walks, routePoints, payments, expenses, batches;
+  final int customers, bookings, walks, routePoints, payments, expenses, batches;
 }
 
 class CloudSyncService {
@@ -91,6 +92,7 @@ class CloudSyncService {
 
       return CloudSyncSummary(
         customers: customers.length,
+        bookings: bookings.length,
         walks: walks.length,
         routePoints: routePoints,
         payments: payments.length,
