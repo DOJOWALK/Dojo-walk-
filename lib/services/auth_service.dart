@@ -153,6 +153,27 @@ class AuthService {
     return body;
   }
 
+  Future<Map<String, dynamic>> downloadAll() async {
+    final token = await _requireToken();
+    final response = await http.get(
+      Uri.parse('$_baseUrl/v1/sync/download'),
+      headers: _headers(token),
+    ).timeout(const Duration(seconds: 60));
+    Map<String, dynamic> body;
+    try {
+      body = jsonDecode(response.body) as Map<String, dynamic>;
+    } catch (_) {
+      throw Exception('Cloud Restore का जवाब सही नहीं है।');
+    }
+    if (response.statusCode != 200 || body['ok'] != true) {
+      throw Exception(body['error'] ?? 'Cloud से डेटा डाउनलोड नहीं हुआ।');
+    }
+    for (final key in const ['customers', 'bookings', 'walks', 'payments', 'expenses']) {
+      if (body[key] is! List) throw Exception('Cloud Restore में $key डेटा अधूरा है।');
+    }
+    return body;
+  }
+
   Future<void> logout() async {
     final token = await _storage.read(key: _tokenKey);
     if (token != null && isConfigured) {
