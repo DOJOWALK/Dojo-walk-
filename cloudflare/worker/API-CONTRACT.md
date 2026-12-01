@@ -16,6 +16,18 @@ Body:
   "customers": [
     { "id": "customer-id", "name": "Customer", "petName": "Pet" }
   ],
+  "bookings": [
+    {
+      "id": "booking-id",
+      "customerId": "customer-id",
+      "billingPlan": "custom",
+      "startDate": "2026-12-01T00:00:00.000",
+      "days": [1, 2, 3, 4, 5, 6],
+      "customTimes": ["07:00", "13:00", "18:00"],
+      "durationMinutes": 30,
+      "fee": 4500
+    }
+  ],
   "walks": [
     {
       "id": "walk-id",
@@ -35,14 +47,14 @@ Body:
 }
 ```
 
-The `route` array is stored in the normalized `route_points` table, not duplicated in the walk JSON payload. The other walk fields remain in `walks.payload`.
+Bookings are stored in the tenant-scoped `cloud_bookings` table. Apply migration `0004_bookings.sql` before deploying the Worker version that accepts booking records. Sync status includes a `bookings` count.\n\nThe `route` array is stored in the normalized `route_points` table, not duplicated in the walk JSON payload. The other walk fields remain in `walks.payload`.
 
 ## Success
 
 The API returns `ok: true`, accepted record counts, and `syncedAt`. The client must compare accepted counts to the submitted counts before marking its local records as synced.
 
 ## Important limitations before production
-- This API is not deployed yet.
+- The Worker source and D1 migration are maintained in this repository; deploying the Worker and applying pending migrations are separate manual steps.
 - The current bearer token is suitable only for protected server-to-server testing. A token embedded in an Android APK is extractable and must never be used as the app's permanent authentication method.
 - Implement a user/device login flow and short-lived access tokens before connecting the Android app.
 - The current API only uploads/upserts. It does not download cloud records, resolve concurrent edits, or delete records.
