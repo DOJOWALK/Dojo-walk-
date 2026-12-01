@@ -370,6 +370,7 @@ class AppData extends ChangeNotifier {
           fee: booking.fee, days: booking.days, time: booking.time,
           eveningTime: booking.eveningTime, walkSession: booking.walkSession,
           billingPlan: booking.billingPlan, sundaySession: booking.sundaySession,
+          customTimes: booking.customTimes, bookingId: booking.id,
           durationMinutes: booking.durationMinutes, active: true,
         ), startDate: booking.startDate));
       }
