@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../app/app_controller.dart';
 import '../app/app_localizations.dart';
 import '../services/walk_notification_service.dart';
+import '../services/auth_service.dart';
+import 'login_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.controller});
@@ -63,6 +65,19 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
               ]),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.lock_outline, color: Color(0xFFF47B20)),
+              title: Text(t.locale.languageCode == 'hi' ? 'Cloud अकाउंट Login' : 'Cloud account login'),
+              subtitle: Text(AuthService.instance.isConfigured
+                  ? (t.locale.languageCode == 'hi' ? 'सुरक्षित सर्वर Login' : 'Secure server sign-in')
+                  : (t.locale.languageCode == 'hi' ? 'सर्वर Deploy होने के बाद उपलब्ध होगा' : 'Available after the secure server is deployed')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const LoginPage())),
             ),
           ),
           const SizedBox(height: 16),
