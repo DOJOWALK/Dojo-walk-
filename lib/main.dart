@@ -94,6 +94,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int index = 0;
+  final Map<int, int> _tabVisits = {0: 0, 1: 0, 3: 0, 4: 0, 5: 0};
 
   Future<void> _start(WalkCustomer customer, DateTime at) async {
     final hi = AppLocalizations.of(context).locale.languageCode == 'hi';
@@ -225,7 +226,19 @@ class _HomeShellState extends State<HomeShell> {
             ],
           ) : null,
           body: Column(children: [
-            Expanded(child: IndexedStack(index: index, children: pages)),
+            Expanded(child: IndexedStack(
+              index: index,
+              children: [
+                for (var i = 0; i < pages.length; i++)
+                  if (pages[i] != null)
+                    KeyedSubtree(
+                      key: ValueKey('tab-$i-${_tabVisits[i] ?? 0}'),
+                      child: pages[i]!,
+                    )
+                  else
+                    const SizedBox.shrink(),
+              ],
+            )),
             if (active != null)
               Material(
                 color: Theme.of(context).colorScheme.surface,
@@ -263,7 +276,10 @@ class _HomeShellState extends State<HomeShell> {
               if (value == 2) {
                 openAddCustomerSearch(context, widget.data);
               } else {
-                setState(() => index = value);
+                setState(() {
+                  index = value;
+                  _tabVisits[value] = (_tabVisits[value] ?? 0) + 1;
+                });
               }
             },
             destinations: [
