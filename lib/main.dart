@@ -192,13 +192,13 @@ class _HomeShellState extends State<HomeShell> {
         final pages = [
           PremiumDashboardPage(data: widget.data, start: _start),
           CustomersPage(data: widget.data),
+          null,
           HistoryPage(data: widget.data),
           const FinancePage(),
-          SettingsPage(controller: widget.controller, data: widget.data),
         ];
         final active = widget.data.activeWalk;
         return Scaffold(
-          appBar: index < 3 ? AppBar(
+          appBar: index != 4 ? AppBar(
             title: const Text('DOJO WALK', style: TextStyle(fontWeight: FontWeight.w800)),
             actions: [
               IconButton(
@@ -252,14 +252,21 @@ class _HomeShellState extends State<HomeShell> {
               ),
           ]),
           bottomNavigationBar: NavigationBar(
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             selectedIndex: index,
-            onDestinationSelected: (value) => setState(() => index = value),
+            onDestinationSelected: (value) {
+              if (value == 2) {
+                openAddCustomerSearch(context, widget.data);
+              } else {
+                setState(() => index = value > 2 ? value - 1 : value);
+              }
+            },
             destinations: [
               NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: t.home),
-              NavigationDestination(icon: const Icon(Icons.people_outline), label: t.customers),
+              NavigationDestination(icon: const Icon(Icons.people_outline), selectedIcon: const Icon(Icons.people), label: t.customers),
+              NavigationDestination(icon: const Icon(Icons.person_add_alt_1_outlined), selectedIcon: const Icon(Icons.person_add_alt_1), label: t.locale.languageCode == 'hi' ? 'जोड़ें' : 'Add'),
               NavigationDestination(icon: const Icon(Icons.pets_outlined), selectedIcon: const Icon(Icons.pets), label: t.locale.languageCode == 'hi' ? 'वॉक' : 'Walks'),
               NavigationDestination(icon: const Icon(Icons.account_balance_wallet_outlined), selectedIcon: const Icon(Icons.account_balance_wallet), label: t.locale.languageCode == 'hi' ? 'फाइनेंस' : 'Finance'),
-              NavigationDestination(icon: const Icon(Icons.settings_outlined), selectedIcon: const Icon(Icons.settings), label: t.settings),
             ],
           ),
         );
