@@ -22,18 +22,29 @@ class WalkCustomer {
     this.walkSession = 'morning',
     this.billingPlan = 'custom',
     this.sundaySession = 'off',
+    this.customTimes = const [],
     required this.durationMinutes,
     required this.active,
   });
 
   final String id, name, phone, address, petName, breed, notes, time, eveningTime, walkSession, billingPlan, sundaySession;
-  List<String> get scheduleTimes => walkSession == 'both'
+  final List<String> customTimes;
+  List<String> get scheduleTimes => customTimes.isNotEmpty ? customTimes : walkSession == 'both'
       ? [time, eveningTime]
       : walkSession == 'evening' ? [time] : [time];
   List<String> scheduleTimesFor(DateTime day) {
     if (day.weekday == DateTime.sunday && sundaySession != 'off') {
       if (sundaySession == 'both') {
-        return walkSession == 'both' ? [time, eveningTime] : [time];
+        if (customTimes.isNotEmpty) {
+      if (day.weekday == DateTime.sunday && sundaySession != 'off') {
+        final split = (customTimes.length + 1) ~/ 2;
+        final morning = customTimes.take(split).toList();
+        final evening = customTimes.skip(split).toList();
+        return sundaySession == 'both' ? customTimes : sundaySession == 'evening' ? (evening.isNotEmpty ? evening : [customTimes.last]) : morning;
+      }
+      return customTimes;
+    }
+    return walkSession == 'both' ? [time, eveningTime] : [time];
       }
       if (sundaySession == 'evening') {
         return walkSession == 'both' ? [eveningTime] : [time];
@@ -49,7 +60,7 @@ class WalkCustomer {
   WalkCustomer copyWith({
     String? name, String? phone, String? address, String? petName,
     String? breed, String? notes, int? age, int? fee, List<int>? days,
-    String? time, String? eveningTime, String? walkSession, String? billingPlan, String? sundaySession, int? durationMinutes, bool? active,
+    String? time, String? eveningTime, String? walkSession, String? billingPlan, String? sundaySession, List<String>? customTimes, int? durationMinutes, bool? active,
   }) => WalkCustomer(
     id: id, name: name ?? this.name, phone: phone ?? this.phone,
     address: address ?? this.address, petName: petName ?? this.petName,
@@ -59,6 +70,7 @@ class WalkCustomer {
     walkSession: walkSession ?? this.walkSession,
     billingPlan: billingPlan ?? this.billingPlan,
     sundaySession: sundaySession ?? this.sundaySession,
+    customTimes: customTimes ?? this.customTimes,
     durationMinutes: durationMinutes ?? this.durationMinutes,
     active: active ?? this.active,
   );
@@ -68,7 +80,7 @@ class WalkCustomer {
     'petName': petName, 'breed': breed, 'age': age, 'notes': notes,
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
     'walkSession': walkSession, 'billingPlan': billingPlan,
-    'sundaySession': sundaySession,
+    'sundaySession': sundaySession, 'customTimes': customTimes,
     'durationMinutes': durationMinutes, 'active': active,
   };
 
@@ -85,6 +97,7 @@ class WalkCustomer {
         ((j['eveningTime'] as String? ?? '').trim().isNotEmpty ? 'both' : 'morning'),
     billingPlan: j['billingPlan'] as String? ?? 'custom',
     sundaySession: j['sundaySession'] as String? ?? 'off',
+    customTimes: (j['customTimes'] as List? ?? const []).map((e) => e.toString()).toList(),
     durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
     active: j['active'] as bool? ?? true,
   );
@@ -141,7 +154,7 @@ class WalkBooking {
     required this.id, required this.customerId, required this.billingPlan,
     required this.startDate, required this.fee, required this.days,
     required this.time, this.eveningTime = '', this.walkSession = 'morning',
-    this.sundaySession = 'off', this.durationMinutes = 30, this.closedAt,
+    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.closedAt,
   });
 
   final String id, customerId, billingPlan, time, eveningTime, walkSession, sundaySession;
@@ -149,6 +162,7 @@ class WalkBooking {
   final DateTime? closedAt;
   final int fee, durationMinutes;
   final List<int> days;
+  final List<String> customTimes;
 
   bool get isOpen => closedAt == null;
   List<String> scheduleTimesFor(DateTime day) {
@@ -163,7 +177,7 @@ class WalkBooking {
     id: id, customerId: customerId, billingPlan: billingPlan,
     startDate: startDate, fee: fee, days: days, time: time,
     eveningTime: eveningTime, walkSession: walkSession,
-    sundaySession: sundaySession, durationMinutes: durationMinutes,
+    sundaySession: sundaySession, durationMinutes: durationMinutes, customTimes: customTimes,
     closedAt: at,
   );
 
@@ -172,7 +186,7 @@ class WalkBooking {
     'startDate': startDate.toIso8601String(), 'closedAt': closedAt?.toIso8601String(),
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
     'walkSession': walkSession, 'sundaySession': sundaySession,
-    'durationMinutes': durationMinutes,
+    'customTimes': customTimes, 'durationMinutes': durationMinutes,
   };
 
   factory WalkBooking.fromJson(Map<String, dynamic> j) => WalkBooking(
@@ -186,6 +200,7 @@ class WalkBooking {
     eveningTime: j['eveningTime'] as String? ?? '',
     walkSession: j['walkSession'] as String? ?? 'morning',
     sundaySession: j['sundaySession'] as String? ?? 'off',
+    customTimes: (j['customTimes'] as List? ?? const []).map((e) => e.toString()).toList(),
     durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
   );
 }
