@@ -302,7 +302,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
   final fee = TextEditingController(text: old == null ? '' : old.fee.toString());
   final duration = TextEditingController(text: old == null ? '30' : old.durationMinutes.toString());
   final notes = TextEditingController(text: old?.notes ?? '');
-  final days = <int>{...(old?.days ?? [1, 2, 3, 4, 5, 6])};
+  final days = <int>{...(old?.days ?? [1, 2, 3, 4, 5, 6])}..remove(7);
 
   final knownPetNames = data.customers
       .map((customer) => customer.petName.trim())
