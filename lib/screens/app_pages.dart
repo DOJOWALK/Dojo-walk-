@@ -74,28 +74,107 @@ class DashboardPage extends StatelessWidget {
   }
 }
 
-class CustomersPage extends StatelessWidget {
+class CustomersPage extends StatefulWidget {
   const CustomersPage({super.key, required this.data});
   final AppData data;
+
+  @override
+  State<CustomersPage> createState() => _CustomersPageState();
+}
+
+class _CustomersPageState extends State<CustomersPage> {
+  final TextEditingController _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
-    return Scaffold(backgroundColor: Colors.transparent,
-      body: data.customers.isEmpty ? _empty(hi ? 'अभी कोई ग्राहक नहीं है' : 'No customers yet')
-      : ListView(padding: const EdgeInsets.all(12), children: data.customers.map((c) => Card(
-        child: ListTile(leading: const CircleAvatar(child: Icon(Icons.pets, color: appOrange)),
-          title: Text(c.name), subtitle: Text(c.petName + ' • ' + c.phone),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerProfilePage(data: data, customer: c, onEdit: () => _edit(context, data, c)))),
-          trailing: PopupMenuButton<String>(onSelected: (v) {
-            if (v == 'edit') _edit(context, data, c);
-            if (v == 'toggle') data.setCustomerActive(c.id, !c.active);
-          }, itemBuilder: (_) => [
-            PopupMenuItem(value: 'edit', child: Text(hi ? 'एडिट' : 'Edit')),
-            PopupMenuItem(value: 'toggle', child: Text(c.active ? (hi ? 'सेवा रोकें' : 'Stop service') : (hi ? 'फिर शुरू करें' : 'Rejoin'))),
-          ])))) .toList()),
-      floatingActionButton: FloatingActionButton.extended(backgroundColor: appOrange, foregroundColor: Colors.white,
-        onPressed: () => openAddCustomerSearch(context, data), icon: const Icon(Icons.add),
-        label: Text(hi ? 'ग्राहक जोड़ें' : 'Add customer')));
+    final query = _search.text.trim().toLowerCase();
+    final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
+    final customers = widget.data.customers.where((c) {
+      if (query.isEmpty) return true;
+      return c.name.toLowerCase().contains(query) ||
+          c.petName.toLowerCase().contains(query) ||
+          (digits.isNotEmpty && c.phone.replaceAll(RegExp(r'[^0-9]'), '').contains(digits));
+    }).toList();
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+          child: TextField(
+            controller: _search,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              hintText: hi
+                  ? 'डॉग नाम, ग्राहक नाम या मोबाइल नंबर खोजें'
+                  : 'Search dog name, customer name or mobile number',
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.clear),
+                      tooltip: hi ? 'खोज हटाएँ' : 'Clear search',
+                      onPressed: () {
+                        _search.clear();
+                        setState(() {});
+                      },
+                    ),
+              border: const OutlineInputBorder(),
+              filled: true,
+            ),
+          ),
+        ),
+        Expanded(
+          child: widget.data.customers.isEmpty
+              ? _empty(hi ? 'अभी कोई ग्राहक नहीं है' : 'No customers yet')
+              : customers.isEmpty
+                  ? _empty(hi ? 'कोई ग्राहक नहीं मिला' : 'No matching customers found')
+                  : ListView(
+                      padding: const EdgeInsets.all(12),
+                      children: customers.map((c) => Card(
+                        child: ListTile(
+                          leading: const CircleAvatar(child: Icon(Icons.pets, color: appOrange)),
+                          title: Text(c.name),
+                          subtitle: Text(c.petName + ' • ' + c.phone),
+                          onTap: () => Navigator.push(context, MaterialPageRoute(
+                            builder: (_) => CustomerProfilePage(
+                              data: widget.data,
+                              customer: c,
+                              onEdit: () => _edit(context, widget.data, c),
+                            ),
+                          )),
+                          trailing: PopupMenuButton<String>(
+                            onSelected: (v) {
+                              if (v == 'edit') _edit(context, widget.data, c);
+                              if (v == 'toggle') widget.data.setCustomerActive(c.id, !c.active);
+                            },
+                            itemBuilder: (_) => [
+                              PopupMenuItem(value: 'edit', child: Text(hi ? 'एडिट' : 'Edit')),
+                              PopupMenuItem(value: 'toggle', child: Text(c.active
+                                  ? (hi ? 'सेवा रोकें' : 'Stop service')
+                                  : (hi ? 'फिर शुरू करें' : 'Rejoin'))),
+                            ],
+                          ),
+                        ),
+                      )).toList(),
+                    ),
+        ),
+      ]),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: appOrange,
+        foregroundColor: Colors.white,
+        onPressed: () => openAddCustomerSearch(context, widget.data),
+        icon: const Icon(Icons.add),
+        label: Text(hi ? 'ग्राहक जोड़ें' : 'Add customer'),
+      ),
+    );
   }
 }
 
