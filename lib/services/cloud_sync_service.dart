@@ -1,6 +1,7 @@
 import '../data/app_data.dart';
 import '../data/finance_data.dart';
 import 'auth_service.dart';
+import 'walk_gps_tracker.dart';
 
 class CloudSyncSummary {
   const CloudSyncSummary({
@@ -32,7 +33,11 @@ class CloudSyncService {
     try {
       await finance.load();
       final cloud = await AuthService.instance.downloadAll();
+      final hadActiveWalk = appData.activeWalk != null;
       await appData.mergeCloudData(cloud);
+      if (!hadActiveWalk && appData.activeWalk != null) {
+        await WalkGpsTracker.instance.start(appData, requestPermission: false);
+      }
       await finance.mergeCloudData(cloud);
       return {
         'customers': (cloud['customers'] as List).length,
