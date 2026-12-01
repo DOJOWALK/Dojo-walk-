@@ -84,10 +84,23 @@ class CloudSyncService {
       if (batches.isEmpty) batches.add(<String, dynamic>{});
 
       for (var i = 0; i < batches.length; i++) {
-        await AuthService.instance.syncBatch({
-          ...batches[i],
+        final batch = batches[i];
+        final response = await AuthService.instance.syncBatch({
+          ...batch,
           'complete': i == batches.length - 1,
         });
+        final accepted = response['accepted'];
+        if (accepted is! Map) {
+          throw Exception('Cloud ने रिकॉर्ड स्वीकार करने की पुष्टि नहीं की।');
+        }
+        for (final type in const ['customers', 'bookings', 'walks', 'payments', 'expenses']) {
+          final submitted = (batch[type] as List?)?.length ?? 0;
+          if (submitted == 0) continue;
+          final received = accepted[type];
+          if (received is! num || received.toInt() != submitted) {
+            throw Exception('Cloud Sync अधूरा: ' + type + ' के ' + submitted.toString() + ' में से ' + (received ?? 0).toString() + ' रिकॉर्ड स्वीकार हुए।');
+          }
+        }
       }
 
       return CloudSyncSummary(
