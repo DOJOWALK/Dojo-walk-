@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:geolocator/geolocator.dart';
@@ -95,7 +94,6 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int index = 0;
-  final Map<int, int> _tabVisits = {0: 0, 1: 0, 3: 0, 4: 0, 5: 0};
 
   Future<void> _start(WalkCustomer customer, DateTime at) async {
     final hi = AppLocalizations.of(context).locale.languageCode == 'hi';
@@ -229,16 +227,7 @@ class _HomeShellState extends State<HomeShell> {
           body: Column(children: [
             Expanded(child: IndexedStack(
               index: index,
-              children: [
-                for (var i = 0; i < pages.length; i++)
-                  if (pages[i] != null)
-                    KeyedSubtree(
-                      key: ValueKey('tab-$i-${_tabVisits[i] ?? 0}'),
-                      child: pages[i]!,
-                    )
-                  else
-                    const SizedBox.shrink(),
-              ],
+              children: pages.map((page) => page ?? const SizedBox.shrink()).toList(),
             )),
             if (active != null)
               Material(
@@ -277,13 +266,7 @@ class _HomeShellState extends State<HomeShell> {
               if (value == 2) {
                 openAddCustomerSearch(context, widget.data);
               } else {
-                setState(() {
-                  index = value;
-                  _tabVisits[value] = (_tabVisits[value] ?? 0) + 1;
-                });
-                // Refresh persisted customer, booking and walk data whenever
-                // the user returns to a main tab.
-                unawaited(widget.data.load());
+                setState(() => index = value);
               }
             },
             destinations: [
