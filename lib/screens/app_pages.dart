@@ -178,6 +178,103 @@ class _CustomersPageState extends State<CustomersPage> {
   }
 }
 
+class BookingsPage extends StatefulWidget {
+  const BookingsPage({super.key, required this.data});
+  final AppData data;
+
+  @override
+  State<BookingsPage> createState() => _BookingsPageState();
+}
+
+class _BookingsPageState extends State<BookingsPage> {
+  final TextEditingController _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    final query = _search.text.trim().toLowerCase();
+    final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
+    final entries = widget.data.bookings.map((booking) {
+      final matches = widget.data.customers.where((c) => c.id == booking.customerId);
+      return (booking: booking, customer: matches.isEmpty ? null : matches.first);
+    }).where((entry) {
+      final customer = entry.customer;
+      if (query.isEmpty) return true;
+      if (customer == null) return false;
+      return customer.name.toLowerCase().contains(query) ||
+          customer.petName.toLowerCase().contains(query) ||
+          (digits.isNotEmpty &&
+              customer.phone.replaceAll(RegExp(r'[^0-9]'), '').contains(digits));
+    }).toList()
+      ..sort((a, b) => b.booking.startDate.compareTo(a.booking.startDate));
+
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+        child: TextField(
+          controller: _search,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search),
+            hintText: hi
+                ? 'डॉग नाम, ग्राहक नाम या मोबाइल नंबर खोजें'
+                : 'Search dog name, customer name or mobile number',
+            suffixIcon: _search.text.isEmpty ? null : IconButton(
+              icon: const Icon(Icons.clear),
+              tooltip: hi ? 'खोज हटाएँ' : 'Clear search',
+              onPressed: () { _search.clear(); setState(() {}); },
+            ),
+            border: const OutlineInputBorder(),
+            filled: true,
+          ),
+        ),
+      ),
+      Expanded(
+        child: entries.isEmpty
+            ? _empty(query.isEmpty
+                ? (hi ? 'अभी कोई Booking नहीं है' : 'No bookings yet')
+                : (hi ? 'कोई Booking नहीं मिली' : 'No matching bookings found'))
+            : ListView(
+                padding: const EdgeInsets.all(12),
+                children: entries.map((entry) {
+                  final booking = entry.booking;
+                  final customer = entry.customer;
+                  final title = customer == null
+                      ? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer unavailable')
+                      : (customer.petName.isEmpty ? customer.name : customer.petName);
+                  final subtitle = customer == null ? booking.customerId :
+                      '${customer.name} • ${customer.phone}\n'
+                      '${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year} • '
+                      '${booking.isOpen ? (hi ? 'चालू' : 'Open') : (hi ? 'बंद' : 'Closed')}';
+                  return Card(child: ListTile(
+                    leading: Icon(
+                      booking.isOpen ? Icons.event_available : Icons.event_busy,
+                      color: booking.isOpen ? Colors.green : Colors.grey,
+                    ),
+                    title: Text(title),
+                    subtitle: Text(subtitle),
+                    isThreeLine: true,
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: customer == null ? null : () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => BookingDetailsPage(
+                        data: widget.data, customer: customer, booking: booking,
+                      )),
+                    ),
+                  ));
+                }).toList(),
+              ),
+      ),
+    ]);
+  }
+}
+
 class SchedulePage extends StatelessWidget {
   const SchedulePage({super.key, required this.data, required this.start});
   final AppData data;
