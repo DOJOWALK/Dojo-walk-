@@ -97,6 +97,20 @@ class _HomeShellState extends State<HomeShell> {
 
   Future<void> _start(WalkCustomer customer, DateTime at) async {
     final hi = AppLocalizations.of(context).locale.languageCode == 'hi';
+    if (widget.data.activeWalk != null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(hi
+            ? 'पहले मौजूदा वॉक पूरी करें, फिर दूसरी वॉक शुरू कर सकते हैं।'
+            : 'Finish the current walk before starting another one.'),
+        action: SnackBarAction(
+          label: hi ? 'मौजूदा वॉक खोलें' : 'Open walk',
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => LiveWalkPage(data: widget.data))),
+        ),
+      ));
+      return;
+    }
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       if (!mounted) return;
