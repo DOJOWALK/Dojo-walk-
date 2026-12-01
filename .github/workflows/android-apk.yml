@@ -126,23 +126,49 @@ jobs:
 
           # Flutter plugins are separate Android library modules. Set their
           # compile SDK too, not only android/app, so AAR metadata checks pass.
-          root = Path('android/build.gradle')
-          if not root.exists():
+          root_candidates = [Path('android/build.gradle.kts'), Path('android/build.gradle')]
+          root = next((x for x in root_candidates if x.exists()), None)
+          if root is None:
               raise SystemExit('Android root Gradle file not found')
           root_text = root.read_text()
-          gradle_block = (
-              "\n// DOJO WALK: keep every Android plugin module on API 36.\n"
-              "subprojects { pluginProject ->\n"
-              "    pluginProject.plugins.withId('com.android.library') {\n"
-              "        pluginProject.extensions.getByName('android').compileSdkVersion(36)\n"
-              "    }\n"
-              "    pluginProject.plugins.withId('com.android.application') {\n"
-              "        pluginProject.extensions.getByName('android').compileSdkVersion(36)\n"
-              "    }\n"
-              "}\n"
-          )
+          if root.suffix == '.kts':
+              gradle_block = """
+// DOJO WALK: keep every Android plugin module on API 36.
+subprojects {
+    plugins.withId("com.android.library") {
+        val androidExtension = extensions.getByName("android")
+        val setter = androidExtension.javaClass.methods.firstOrNull {
+            it.name == "setCompileSdk" && it.parameterCount == 1
+        } ?: androidExtension.javaClass.methods.first {
+            it.name == "compileSdkVersion" && it.parameterCount == 1
+        }
+        setter.invoke(androidExtension, 36)
+    }
+    plugins.withId("com.android.application") {
+        val androidExtension = extensions.getByName("android")
+        val setter = androidExtension.javaClass.methods.firstOrNull {
+            it.name == "setCompileSdk" && it.parameterCount == 1
+        } ?: androidExtension.javaClass.methods.first {
+            it.name == "compileSdkVersion" && it.parameterCount == 1
+        }
+        setter.invoke(androidExtension, 36)
+    }
+}
+"""
+          else:
+              gradle_block = """
+// DOJO WALK: keep every Android plugin module on API 36.
+subprojects { pluginProject ->
+    pluginProject.plugins.withId('com.android.library') {
+        pluginProject.extensions.getByName('android').compileSdkVersion(36)
+    }
+    pluginProject.plugins.withId('com.android.application') {
+        pluginProject.extensions.getByName('android').compileSdkVersion(36)
+    }
+}
+"""
           if 'DOJO WALK: keep every Android plugin module on API 36' not in root_text:
-              root.write_text(root_text.rstrip() + gradle_block)
+              root.write_text(root_text.rstrip() + '\\n' + gradle_block)
           PY
 
       - name: Remove generated Flutter sample widget test
