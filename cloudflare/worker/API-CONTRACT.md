@@ -60,3 +60,7 @@ The API returns `ok: true`, accepted record counts (including `bookings`), and `
 - The current API only uploads/upserts. It does not download cloud records, resolve concurrent edits, or delete records.
 - Never clear local app data just because a request was sent. Retain it until server acknowledgement and a tested restore path exist.
 - No secrets belong in GitHub source files or chat messages.
+
+## Download and merge restore
+
+Authenticated `GET /v1/sync/download` returns the account's customers, bookings, walks with reconstructed GPS routes, payments and expenses. The Android app merges records by ID: existing local records win ID conflicts and cloud-only records are added. This is a non-destructive merge, not field-level conflict resolution or deletion synchronization. Large-account pagination is not implemented yet.
