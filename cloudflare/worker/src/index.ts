@@ -157,11 +157,23 @@ export default {
       await env.DB.prepare("UPDATE auth_sessions SET revoked_at=? WHERE id=?").bind(new Date().toISOString(),session.session_id).run();
       return json({ok:true});
     }
+    if(request.method==="GET"&&url.pathname==="/v1/auth/devices"){
+      const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
+      const rows=await env.DB.prepare(
+        "SELECT device_id,device_name,created_at,last_seen_at FROM auth_devices " +
+        "WHERE user_id=? AND revoked_at IS NULL ORDER BY last_seen_at DESC"
+      ).bind(session.user_id).all<{device_id:string;device_name:string;created_at:string;last_seen_at:string}>();
+      return json({ok:true,currentDeviceId:session.device_id,devices:(rows.results??[]).map(row=>({
+        id:row.device_id,name:row.device_name,createdAt:row.created_at,lastSeenAt:row.last_seen_at,
+        current:row.device_id===session.device_id
+      }))});
+    }
     if(request.method==="POST"&&url.pathname==="/v1/auth/revoke-device"){
       const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
       try{
         const body:unknown=await request.json();if(!isRecord(body))return json({error:"Invalid payload"},400);
         const deviceId=requiredString(body.deviceId,"device id",128);
+        if(deviceId===session.device_id)return json({error:"Use logout to sign out this device"},400);
         await env.DB.batch([
           env.DB.prepare("UPDATE auth_devices SET revoked_at=? WHERE user_id=? AND device_id=?").bind(new Date().toISOString(),session.user_id,deviceId),
           env.DB.prepare("UPDATE auth_sessions SET revoked_at=? WHERE user_id=? AND device_id=? AND revoked_at IS NULL").bind(new Date().toISOString(),session.user_id,deviceId)
