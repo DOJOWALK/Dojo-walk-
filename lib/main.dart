@@ -9,6 +9,8 @@ import 'screens/settings_page.dart';
 import 'screens/notifications_page.dart';
 import 'services/walk_gps_tracker.dart';
 import 'services/walk_notification_service.dart';
+import 'services/auth_service.dart';
+import 'screens/login_page.dart';
 
 const brandOrange = Color(0xFFF47B20);
 
@@ -54,7 +56,7 @@ class WalkManagerProApp extends StatelessWidget {
       themeMode: controller.themeMode,
       theme: _buildTheme(Brightness.light),
       darkTheme: _buildTheme(Brightness.dark),
-      home: HomeShell(controller: controller, data: data),
+      home: AuthGate(controller: controller, data: data),
     ),
   );
 
@@ -241,6 +243,41 @@ class _HomeShellState extends State<HomeShell> {
             ],
           ),
         );
+      },
+    );
+  }
+}
+
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key, required this.controller, required this.data});
+  final AppController controller;
+  final AppData data;
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+class _AuthGateState extends State<AuthGate> {
+  late Future<bool> _session;
+  @override
+  void initState() {
+    super.initState();
+    _session = AuthService.instance.hasValidSession();
+  }
+  void _signedIn() => setState(() { _session = Future.value(true); });
+  @override
+  Widget build(BuildContext context) {
+    if (!AuthService.instance.isConfigured) {
+      return HomeShell(controller: widget.controller, data: widget.data);
+    }
+    return FutureBuilder<bool>(
+      future: _session,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        if (snapshot.data == true) {
+          return HomeShell(controller: widget.controller, data: widget.data);
+        }
+        return LoginPage(onSuccess: _signedIn);
       },
     );
   }
