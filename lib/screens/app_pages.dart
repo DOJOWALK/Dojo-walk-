@@ -397,14 +397,22 @@ class _AddCustomerSearchPageState extends State<AddCustomerSearchPage> {
     final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
     if (query.isEmpty) return [];
     return widget.data.customers.where((customer) {
-      final nameMatch = customer.name.toLowerCase().contains(query);
+      final customerName = customer.name.trim().toLowerCase();
+      final dogName = customer.petName.trim().toLowerCase();
       final phoneDigits = customer.phone.replaceAll(RegExp(r'[^0-9]'), '');
-      return nameMatch || (digits.isNotEmpty && phoneDigits.contains(digits));
+      final customerNameMatch = customerName.contains(query);
+      final dogNameMatch = dogName.isNotEmpty && dogName.contains(query);
+      final phoneMatch = digits.isNotEmpty && phoneDigits.contains(digits);
+      return customerNameMatch || dogNameMatch || phoneMatch;
     }).toList();
   }
 
   void _addNew() {
-    _edit(context, widget.data, null, initialPhone: search.text.trim());
+    final raw = search.text.trim();
+    final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    final hasLetters = RegExp(r'[a-zA-Z\\u0900-\\u097F]').hasMatch(raw);
+    _edit(context, widget.data, null,
+      initialPhone: !hasLetters && digits.length >= 6 ? raw : '');
   }
 
   @override
@@ -420,15 +428,15 @@ class _AddCustomerSearchPageState extends State<AddCustomerSearchPage> {
           autofocus: true,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
-            labelText: hi ? 'नाम या मोबाइल नंबर खोजें' : 'Search name or mobile number',
-            hintText: hi ? 'नाम या फोन नंबर' : 'Name or phone number',
+            labelText: hi ? 'मोबाइल नंबर, ग्राहक का नाम या डॉग का नाम खोजें' : 'Search mobile number, customer name or dog name',
+            hintText: hi ? 'मोबाइल नंबर / ग्राहक का नाम / डॉग का नाम' : 'Mobile number / customer name / dog name',
             prefixIcon: const Icon(Icons.search),
             border: const OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 14),
         if (query.isEmpty)
-          Text(hi ? 'पुराने ग्राहक को खोजने के लिए नाम या मोबाइल नंबर लिखें।' : 'Enter a name or mobile number to find an existing customer.')
+          Text(hi ? 'ग्राहक का मोबाइल नंबर, ग्राहक का नाम या डॉग का नाम लिखें।' : 'Enter a mobile number, customer name or dog name to find an existing customer.')
         else if (results.isEmpty)
           Card(child: Padding(
             padding: const EdgeInsets.all(18),
