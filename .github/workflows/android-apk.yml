@@ -141,65 +141,8 @@ jobs:
           p.write_text(s)
           PY
 
-      - name: Configure permanent Android release signing
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          for name in ANDROID_KEYSTORE_BASE64 ANDROID_STORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
-            if [ -z "${!name}" ]; then
-              echo "::error::Missing GitHub Actions secret: $name. Configure the permanent release signing key before building the installable APK."
-              exit 1
-            fi
-          done
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/dojo-walk-release.jks
-          test -s android/app/dojo-walk-release.jks
-          echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/android/app/dojo-walk-release.jks" >> "$GITHUB_ENV"
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          candidates = [Path('android/app/build.gradle.kts'), Path('android/app/build.gradle')]
-          p = next((x for x in candidates if x.exists()), None)
-          if p is None:
-              raise SystemExit('Android app Gradle file not found')
-          s = p.read_text()
-          if p.suffix == '.kts':
-              block = '''
-              signingConfigs {
-                  create("release") {
-                      storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH"))
-                      storePassword = System.getenv("ANDROID_STORE_PASSWORD")
-                      keyAlias = System.getenv("ANDROID_KEY_ALIAS")
-                      keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
-                  }
-              }
-          '''
-              s, count = re.subn(r'(?m)^\s*buildTypes\s*\{', block + '\n        buildTypes {', s, count=1)
-              if count != 1:
-                  raise SystemExit('Could not add release signing configuration')
-              s, count = re.subn(r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)', 'signingConfig = signingConfigs.getByName("release")', s, count=1)
-          else:
-              block = '''
-              signingConfigs {
-                  release {
-                      storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
-                      storePassword System.getenv("ANDROID_STORE_PASSWORD")
-                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
-                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
-                  }
-              }
-          '''
-              s, count = re.subn(r'(?m)^\s*buildTypes\s*\{', block + '\n    buildTypes {', s, count=1)
-              if count != 1:
-                  raise SystemExit('Could not add release signing configuration')
-              s, count = re.subn(r'signingConfig\s+signingConfigs\.debug', 'signingConfig signingConfigs.release', s, count=1)
-          if count != 1:
-              raise SystemExit('Could not switch release build to permanent signing')
-          p.write_text(s)
-          PY
+      # For a no-secret test build, Flutter's generated release config uses
+      # the runner's debug keystore. This is not a permanent Play Store key.
 
       - name: Remove generated Flutter sample widget test
         run: rm -f test/widget_test.dart
@@ -260,11 +203,6 @@ jobs:
         run: flutter analyze --no-fatal-infos
 
       - name: Build universal release APK
-        env:
-          ANDROID_KEYSTORE_PATH: ${{ env.ANDROID_KEYSTORE_PATH }}
-          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: flutter build apk --release --dart-define=DOJO_API_URL=https://dojo-walk-api.dojowalkadmin.workers.dev
 
       - name: Rename the single universal APK
