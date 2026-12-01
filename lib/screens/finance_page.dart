@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';\nimport 'package:share_plus/share_plus.dart';
+import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import '../data/finance_data.dart';
 
 class FinancePage extends StatefulWidget {
