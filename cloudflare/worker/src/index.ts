@@ -185,6 +185,21 @@ export default {
         return json({ok:true});
       }catch(error){return json({error:error instanceof Error?error.message:"Revoke failed"},400);}
     }
+    if(request.method==="GET"&&url.pathname==="/v1/sync/status"){
+      const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
+      const [customers,walks,points,payments,expenses,lastSync]=await Promise.all([
+        env.DB.prepare("SELECT COUNT(*) AS count FROM customers").first<{count:number}>(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM walks").first<{count:number}>(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM route_points").first<{count:number}>(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM finance_records WHERE record_type='payment'").first<{count:number}>(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM finance_records WHERE record_type='expense'").first<{count:number}>(),
+        env.DB.prepare("SELECT value FROM sync_metadata WHERE key='last_successful_sync'").first<{value:string}>()
+      ]);
+      return json({ok:true,counts:{
+        customers:customers?.count??0,walks:walks?.count??0,routePoints:points?.count??0,
+        payments:payments?.count??0,expenses:expenses?.count??0
+      },lastCompleteSync:lastSync?.value??null});
+    }
     if(request.method==="POST"&&url.pathname==="/v1/sync"){
       const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
       return syncData(request,env);
