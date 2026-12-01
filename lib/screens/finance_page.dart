@@ -180,9 +180,9 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
             decoration: InputDecoration(labelText: hi ? 'Booking चुनें (वैकल्पिक)' : 'Select booking (optional)'),
             items: [
               DropdownMenuItem(value: '', child: Text(hi ? 'सिर्फ ग्राहक से लिंक करें' : 'Link to customer only')),
-              ...appData.bookings.where((b) => b.customerId == selectedCustomerId).map((booking) => DropdownMenuItem(
+              ...appData.bookings.where((b) => b.customerId == selectedCustomerId && b.isOpen).map((booking) => DropdownMenuItem(
                 value: booking.id,
-                child: Text('${booking.billingPlan} • ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}${booking.isOpen ? '' : ' • Closed'}'),
+                child: Text('${booking.billingPlan} • ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'),
               )),
             ],
             onChanged: (value) => refreshDialog(() => selectedBookingId = value ?? ''),
