@@ -25,7 +25,7 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
       (entry.bookingId == booking.id ||
        (customerBookings.length == 1 && entry.bookingId == null && entry.customerId == customer.id)))
       .fold<int>(0, (sum, entry) => sum + entry.amount);
-  final due = charge - received;
+  final due = (charge - received).clamp(0, 1 << 31);
   final amount = TextEditingController();
   String status = 'advance';
   String method = 'cash';
