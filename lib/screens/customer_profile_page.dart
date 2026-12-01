@@ -19,9 +19,12 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
       : booking.billingPlan == 'monthly_once' ? 1999
       : booking.billingPlan == 'temporary' ? completedWalks * 75
       : booking.fee;
+  final customerBookings = appData.bookings.where((item) => item.customerId == customer.id).toList();
   final received = finance.payments.where((entry) =>
-      entry.bookingId == booking.id && entry.date.year == now.year &&
-      entry.date.month == now.month).fold<int>(0, (sum, entry) => sum + entry.amount);
+      entry.date.year == now.year && entry.date.month == now.month &&
+      (entry.bookingId == booking.id ||
+       (customerBookings.length == 1 && entry.bookingId == null && entry.customerId == customer.id)))
+      .fold<int>(0, (sum, entry) => sum + entry.amount);
   final due = charge - received;
   final amount = TextEditingController();
   String status = 'advance';
