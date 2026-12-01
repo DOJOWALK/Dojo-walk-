@@ -29,11 +29,11 @@ A bilingual Hindi/English Flutter Android app for managing dog-walking customers
 The GPS implementation includes a foreground notification, route-point persistence and approximate distance accumulation. This source has **not yet been build-verified or device-tested**. Android 5.0+ is the configured baseline, not a promise that every manufacturer/device will behave identically. Screen-off tracking, battery restrictions and Recent Apps swipe behavior must be tested on representative devices. Android Force Stop, power-off, or disabled Location can stop tracking.
 
 ## Cloud storage status
-- The `dojo-walk-main` Cloudflare D1 database, authentication tables and account-isolated application tables have been created/applied.
-- Worker code and Android login/device-security UI are committed, but the Worker has **not** been deployed and the owner account has **not** been created.
-- The Android app remains in local-only mode until a real HTTPS Worker URL is configured with `--dart-define=DOJO_API_URL=...`.
-- Cloud transfer currently runs manually from Settings after a valid cloud login; automatic background sync and downloading/restoring cloud records are not implemented yet. A successful manual run requires every batch to be accepted by the Worker. Local data is retained and no local records are automatically deleted.
-- No R2 bucket is required for this current D1-based foundation.
+- The Cloudflare Worker is deployed at `https://dojo-walk-api.dojowalkadmin.workers.dev`; the owner account has been created and the one-time bootstrap secret was removed after setup.
+- D1 authentication and tenant-isolation migrations (`0002_auth.sql` and `0003_tenant_isolation.sql`) have been applied. The bookings migration (`0004_bookings.sql`) is a separate pending deployment step and must be applied before relying on cloud booking storage.
+- The authenticated Worker API accepts customers, bookings, walks, GPS route points, payments and expenses. Account records are isolated by authenticated user.
+- Android Cloud Sync is manual and upload-only. It retains local data and checks the server's accepted record counts. Cloud-to-phone restore and automatic/background sync are not implemented.
+- Build the Android app with `--dart-define=DOJO_API_URL=https://dojo-walk-api.dojowalkadmin.workers.dev` to enable cloud login. A build or device test has not yet been completed.
 
 ## Build APK
 The GitHub Actions workflow is **manual-only**. It does not run on pushes.
