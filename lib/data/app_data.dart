@@ -274,6 +274,7 @@ class AppData extends ChangeNotifier {
         : WalkRecord.fromJson(Map<String, dynamic>.from(active as Map));
     customers = nextCustomers;
     walks = nextWalks;
+    bookings = nextBookings;
     activeWalk = nextActive;
     await _save();
     await WalkNotificationService.instance.sync(this);
