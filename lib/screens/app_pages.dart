@@ -513,9 +513,10 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
               items: [
                 DropdownMenuItem(value: 'morning', child: Text(hi ? 'सिर्फ सुबह' : 'Only Morning')),
                 DropdownMenuItem(value: 'evening', child: Text(hi ? 'सिर्फ शाम' : 'Only Evening')),
-                DropdownMenuItem(value: 'both', child: Text(hi ? 'सुबह और शाम दोनों' : 'Both Morning & Evening')),
+                if (selectedBillingPlan != 'monthly_once')
+                  DropdownMenuItem(value: 'both', child: Text(hi ? 'सुबह और शाम दोनों' : 'Both Morning & Evening')),
               ],
-              onChanged: (value) => refresh(() {
+              onChanged: selectedBillingPlan == 'monthly_both' ? null : (value) => refresh(() {
                 selectedSession = value ?? 'morning';
                 error = null;
               }),
