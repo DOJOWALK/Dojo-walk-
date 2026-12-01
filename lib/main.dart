@@ -69,14 +69,16 @@ class WalkManagerProApp extends StatelessWidget {
       colorScheme: ColorScheme.fromSeed(seedColor: brandOrange, brightness: brightness),
       scaffoldBackgroundColor: dark ? const Color(0xFF121820) : const Color(0xFFF5F6F8),
       appBarTheme: AppBarTheme(
-        backgroundColor: dark ? const Color(0xFF1E1E1E) : Colors.white,
-        foregroundColor: dark ? Colors.white : const Color(0xFF222222),
+        backgroundColor: brandOrange,
+        foregroundColor: Colors.white,
         elevation: 0,
+        centerTitle: false,
       ),
       cardTheme: CardThemeData(
-        color: dark ? const Color(0xFF1E1E1E) : Colors.white,
-        elevation: dark ? 0 : 1,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        color: dark ? const Color(0xFF202A35) : Colors.white,
+        elevation: 0,
+        margin: const EdgeInsets.symmetric(vertical: 5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: dark ? Colors.white10 : const Color(0xFFE9EBEF))),
       ),
     );
   }
@@ -174,14 +176,15 @@ class _HomeShellState extends State<HomeShell> {
       animation: widget.data,
       builder: (context, _) {
         final pages = [
-          DashboardPage(data: widget.data, start: _start),
+          PremiumDashboardPage(data: widget.data, start: _start),
           CustomersPage(data: widget.data),
-          SchedulePage(data: widget.data, start: _start),
           HistoryPage(data: widget.data),
+          const FinancePage(),
+          SettingsPage(controller: widget.controller, data: widget.data),
         ];
         final active = widget.data.activeWalk;
         return Scaffold(
-          appBar: AppBar(
+          appBar: index < 3 ? AppBar(
             title: const Text('DOJO WALK', style: TextStyle(fontWeight: FontWeight.w800)),
             actions: [
               IconButton(
@@ -200,13 +203,12 @@ class _HomeShellState extends State<HomeShell> {
               IconButton(
                 tooltip: t.settings,
                 icon: const Icon(Icons.settings_outlined),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => SettingsPage(controller: widget.controller, data: widget.data, onLogout: _logout))),
+                onPressed: () => setState(() => index = 4),
               ),
               const SizedBox(width: 6),
             ],
-          ),
-          body: Column(children: [
+          ) : null,
+          body: index >= 3 ? IndexedStack(index: index, children: pages) : Column(children: [
             Expanded(child: IndexedStack(index: index, children: pages)),
             if (active != null)
               Material(
@@ -240,8 +242,9 @@ class _HomeShellState extends State<HomeShell> {
             destinations: [
               NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: t.home),
               NavigationDestination(icon: const Icon(Icons.people_outline), label: t.customers),
-              NavigationDestination(icon: const Icon(Icons.calendar_month_outlined), label: t.schedule),
-              NavigationDestination(icon: const Icon(Icons.history), label: t.history),
+              NavigationDestination(icon: const Icon(Icons.pets_outlined), selectedIcon: const Icon(Icons.pets), label: t.locale.languageCode == 'hi' ? 'वॉक' : 'Walks'),
+              NavigationDestination(icon: const Icon(Icons.account_balance_wallet_outlined), selectedIcon: const Icon(Icons.account_balance_wallet), label: t.locale.languageCode == 'hi' ? 'फाइनेंस' : 'Finance'),
+              NavigationDestination(icon: const Icon(Icons.settings_outlined), selectedIcon: const Icon(Icons.settings), label: t.settings),
             ],
           ),
         );
