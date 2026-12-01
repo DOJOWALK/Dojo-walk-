@@ -228,8 +228,8 @@ class SettingsPage extends StatelessWidget {
               final body = snapshot.data ?? {};
               final counts = body['counts'] is Map ? Map<String, dynamic>.from(body['counts'] as Map) : <String, dynamic>{};
               final labels = hindi
-                ? <String, String>{'customers':'ग्राहक','walks':'वॉक','routePoints':'GPS पॉइंट','payments':'पेमेंट','expenses':'खर्च'}
-                : <String, String>{'customers':'Customers','walks':'Walks','routePoints':'GPS points','payments':'Payments','expenses':'Expenses'};
+                ? <String, String>{'customers':'ग्राहक','bookings':'बुकिंग्स','walks':'वॉक','routePoints':'GPS पॉइंट','payments':'पेमेंट','expenses':'खर्च'}
+                : <String, String>{'customers':'Customers','bookings':'Bookings','walks':'Walks','routePoints':'GPS points','payments':'Payments','expenses':'Expenses'};
               final last = body['lastCompleteSync']?.toString();
               return Column(
                 mainAxisSize: MainAxisSize.min,
