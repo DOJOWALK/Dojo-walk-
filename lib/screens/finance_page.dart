@@ -54,7 +54,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
          (customerBookings.length == 1 && entry.bookingId == null &&
           entry.customerId == booking.customerId)))
         .fold<int>(0, (sum, entry) => sum + entry.amount);
-    return charge - received;
+    return (charge - received).clamp(0, 1 << 31);
   }
 
   int _customerChargeThisMonth(WalkCustomer customer) {
@@ -188,6 +188,22 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
             ],
             onChanged: (value) => refreshDialog(() => selectedBookingId = value ?? ''),
           ),
+          if (payment && selectedBookingId.isNotEmpty)
+            Builder(builder: (context) {
+              final booking = appData.bookings.firstWhere((item) => item.id == selectedBookingId);
+              final due = _bookingDueThisMonth(booking);
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    hi ? 'इस महीने बाकी रकम: ₹$due' : 'Remaining due this month: ₹$due',
+                    style: TextStyle(fontWeight: FontWeight.w700,
+                      color: due > 0 ? Colors.deepOrange : Colors.green),
+                  ),
+                ),
+              );
+            }),
           if (payment) DropdownButtonFormField<String>(
             value: selectedPaymentStatus,
             decoration: InputDecoration(labelText: hi ? 'पेमेंट स्थिति' : 'Payment status'),
