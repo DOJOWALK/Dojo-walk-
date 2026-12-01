@@ -116,6 +116,25 @@ class AuthService {
     }
   }
 
+  Future<Map<String, dynamic>> syncBatch(Map<String, dynamic> payload) async {
+    final token = await _requireToken();
+    final response = await http.post(
+      Uri.parse('$_baseUrl/v1/sync'),
+      headers: _headers(token),
+      body: jsonEncode(payload),
+    ).timeout(const Duration(seconds: 45));
+    Map<String, dynamic> body;
+    try {
+      body = jsonDecode(response.body) as Map<String, dynamic>;
+    } catch (_) {
+      throw Exception('सर्वर से सही Sync जवाब नहीं मिला।');
+    }
+    if (response.statusCode != 200 || body['ok'] != true) {
+      throw Exception(body['error'] ?? 'Cloud Sync असफल हुआ।');
+    }
+    return body;
+  }
+
   Future<void> logout() async {
     final token = await _storage.read(key: _tokenKey);
     if (token != null && isConfigured) {
