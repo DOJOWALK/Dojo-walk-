@@ -211,17 +211,20 @@ class CustomerProfilePage extends StatelessWidget {
             + (booking.customTimes.isNotEmpty ? '\n${booking.customTimes.join(' • ')} • ${booking.durationMinutes} min • ₹${booking.fee}' : '')),
           onTap: () => Navigator.push(context, MaterialPageRoute(
             builder: (_) => BookingDetailsPage(data: data, customer: c, booking: booking))),
-          trailing: booking.isOpen ? TextButton(onPressed: () async {
-            final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-              title: Text(hi ? 'पुरानी Booking बंद करें?' : 'Close this booking?'),
-              content: Text(hi ? 'यह Booking बंद हो जाएगी। वॉक हिस्ट्री सुरक्षित रहेगी।' : 'This booking will be closed. Walk history will remain saved.'),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(hi ? 'रद्द करें' : 'Cancel')),
-                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(hi ? 'बंद करें' : 'Close booking')),
-              ],
-            ));
-            if (confirm == true) await data.closeBooking(booking.id);
-          }, child: Text(hi ? 'बंद करें' : 'Close')) : null,
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (booking.isOpen) TextButton(onPressed: () async {
+              final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+                title: Text(hi ? 'पुरानी Booking बंद करें?' : 'Close this booking?'),
+                content: Text(hi ? 'यह Booking बंद हो जाएगी। वॉक हिस्ट्री सुरक्षित रहेगी।' : 'This booking will be closed. Walk history will remain saved.'),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(hi ? 'रद्द करें' : 'Cancel')),
+                  FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(hi ? 'बंद करें' : 'Close booking')),
+                ],
+              ));
+              if (confirm == true) await data.closeBooking(booking.id);
+            }, child: Text(hi ? 'बंद करें' : 'Close')),
+            const Icon(Icons.chevron_right),
+          ]),
           ),
         ]))),
         Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
