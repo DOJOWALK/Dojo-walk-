@@ -314,10 +314,6 @@ class _AuthGateState extends State<AuthGate> {
     _session = AuthService.instance.hasValidSession();
   }
   void _signedIn() => setState(() { _session = Future.value(true); });
-  Future<void> _logout() async {
-    await AuthService.instance.logout();
-    if (mounted) setState(() { _session = Future.value(false); });
-  }
   @override
   Widget build(BuildContext context) {
     if (!AuthService.instance.isConfigured) {
