@@ -101,6 +101,16 @@ class SettingsPage extends StatelessWidget {
           if (AuthService.instance.isConfigured)
             Card(
               child: ListTile(
+                leading: const Icon(Icons.cloud_download_outlined, color: Color(0xFFF47B20)),
+                title: Text(t.locale.languageCode == 'hi' ? 'Cloud से डेटा Restore करें' : 'Restore data from cloud'),
+                subtitle: Text(t.locale.languageCode == 'hi' ? 'Cloud के नए रिकॉर्ड फोन में जोड़ें। पुराने फोन के रिकॉर्ड सुरक्षित रहेंगे।' : 'Merge cloud records into this phone. Existing local records are kept.'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _restoreCloudNow(context, t.locale.languageCode == 'hi'),
+              ),
+            ),
+          if (AuthService.instance.isConfigured)
+            Card(
+              child: ListTile(
                 leading: const Icon(Icons.cloud_done_outlined, color: Color(0xFFF47B20)),
                 title: Text(t.locale.languageCode == 'hi' ? 'Cloud डेटा स्थिति' : 'Cloud data status'),
                 subtitle: Text(t.locale.languageCode == 'hi' ? 'सर्वर पर मौजूद रिकॉर्ड और आखिरी सफल Sync देखें' : 'View server record counts and last completed sync'),
@@ -207,6 +217,54 @@ class SettingsPage extends StatelessWidget {
     }
   }
 
+
+  Future<void> _restoreCloudNow(BuildContext context, bool hindi) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(hindi ? 'Cloud से Merge Restore?' : 'Merge restore from cloud?'),
+        content: Text(hindi
+          ? 'Cloud के नए रिकॉर्ड इस फोन में जुड़ेंगे। पहले से मौजूद फोन के रिकॉर्ड नहीं मिटेंगे। एक ही ID वाले रिकॉर्ड में फोन वाला रिकॉर्ड रखा जाएगा।'
+          : 'New cloud records will be added to this phone. Existing phone records will not be deleted. If an ID exists in both places, the phone copy is kept.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(hindi ? 'रद्द करें' : 'Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(hindi ? 'Merge Restore' : 'Merge restore')),
+        ],
+      ),
+    );
+    if (confirm != true || !context.mounted) return;
+    final dialog = showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        content: Row(children: [
+          const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
+          const SizedBox(width: 16),
+          Expanded(child: Text(hindi ? 'Cloud डेटा डाउनलोड और Merge हो रहा है…' : 'Downloading and merging cloud data…')),
+        ]),
+      ),
+    );
+    try {
+      final counts = await CloudSyncService.instance.restoreMerge(data);
+      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+      await dialog;
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(hindi
+          ? 'Restore पूरा: ${counts['customers']} ग्राहक, ${counts['bookings']} बुकिंग्स, ${counts['walks']} वॉक, ${counts['payments']} पेमेंट, ${counts['expenses']} खर्च डाउनलोड हुए।'
+          : 'Restore complete: ${counts['customers']} customers, ${counts['bookings']} bookings, ${counts['walks']} walks, ${counts['payments']} payments, ${counts['expenses']} expenses downloaded.'),
+        duration: const Duration(seconds: 6),
+      ));
+    } catch (error) {
+      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+      await dialog;
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('${hindi ? 'Cloud Restore असफल' : 'Cloud restore failed'}: $error'),
+        duration: const Duration(seconds: 6),
+      ));
+    }
+  }
 
   Future<void> _showCloudStatus(BuildContext context, bool hindi) async {
     final future = AuthService.instance.syncStatus();
