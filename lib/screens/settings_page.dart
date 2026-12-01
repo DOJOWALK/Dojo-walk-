@@ -7,6 +7,7 @@ import '../services/walk_notification_service.dart';
 import '../services/auth_service.dart';
 import '../services/cloud_sync_service.dart';
 import 'login_page.dart';
+import 'backup_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.controller, required this.data, this.onLogout});
@@ -139,6 +140,20 @@ class SettingsPage extends StatelessWidget {
                 },
               ),
             ),
+          const SizedBox(height: 16),
+          Text(t.locale.languageCode == 'hi' ? 'डेटा और बैकअप' : 'Data & Backup',
+              style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.cloud_upload_outlined, color: Color(0xFFF47B20)),
+              title: Text(t.locale.languageCode == 'hi' ? 'बैकअप और Restore' : 'Backup & Restore'),
+              subtitle: Text(t.locale.languageCode == 'hi' ? 'डेटा का बैकअप बनाएँ या वापस Restore करें' : 'Create a data backup or restore your data'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => BackupPage(data: data))),
+            ),
+          ),
           const SizedBox(height: 16),
           Card(
             child: Padding(
