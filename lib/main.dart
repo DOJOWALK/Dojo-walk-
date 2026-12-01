@@ -195,6 +195,7 @@ class _HomeShellState extends State<HomeShell> {
           null,
           HistoryPage(data: widget.data),
           const FinancePage(),
+          BookingsPage(data: widget.data),
         ];
         final active = widget.data.activeWalk;
         return Scaffold(
@@ -286,6 +287,7 @@ class _HomeShellState extends State<HomeShell> {
               ),
               NavigationDestination(icon: const Icon(Icons.pets_outlined), selectedIcon: const Icon(Icons.pets), label: t.locale.languageCode == 'hi' ? 'वॉक' : 'Walks'),
               NavigationDestination(icon: const Icon(Icons.account_balance_wallet_outlined), selectedIcon: const Icon(Icons.account_balance_wallet), label: t.locale.languageCode == 'hi' ? 'फाइनेंस' : 'Finance'),
+              NavigationDestination(icon: const Icon(Icons.event_note_outlined), selectedIcon: const Icon(Icons.event_note), label: t.locale.languageCode == 'hi' ? 'बुकिंग' : 'Bookings'),
             ],
           ),
         );
