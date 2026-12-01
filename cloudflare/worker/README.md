@@ -13,6 +13,7 @@ Authenticated API for the DOJO WALK D1 database. No R2 dependency.
 
 ## Endpoints
 - `GET /health`: liveness check.
+- `GET /setup`: mobile-friendly one-time owner setup page; requires `BOOTSTRAP_SECRET` to be configured first.
 - `POST /v1/auth/setup`: one-time owner setup; header `x-setup-secret`.
 - `POST /v1/auth/login`: email/password/deviceId/deviceName; returns session token.
 - `GET /v1/auth/me`: validate session.
@@ -28,15 +29,14 @@ Apply `cloudflare/d1/migrations/0002_auth.sql` to `dojo-walk-main` before using 
 ## Safe first-time setup (manual)
 1. The base schema and authentication migration have been applied to the live `dojo-walk-main` database; the auth tables were verified.
 2. Set a long random `BOOTSTRAP_SECRET` as a Worker secret in Cloudflare.
-3. The Worker has been deployed. For future code changes, deploy the updated `cloudflare/worker/src/index.ts` module manually.
-4. Call the setup endpoint once from a trusted private environment using the secret header. Never put the secret in the app, GitHub, or chat.
-5. Remove the `BOOTSTRAP_SECRET` Worker secret immediately after owner creation.
-6. Keep the password and session token private. The Android client stores the session token in encrypted secure storage.
+3. Open `https://dojo-walk-api.dojowalkadmin.workers.dev/setup` on a trusted device, enter the secret, owner email and a strong password, then submit. The page sends the details over HTTPS and does not store the secret or password.
+4. Remove the `BOOTSTRAP_SECRET` Worker secret immediately after owner creation.
+5. Keep the password and session token private. The Android client stores the session token in encrypted secure storage.
 
 The setup endpoint refuses to create another owner once an account exists. Do not enable public sign-up without adding email verification and abuse controls.
 
 ## Important status
-The Worker `dojo-walk-api` is deployed to `https://dojo-walk-api.dojowalkadmin.workers.dev` and its workers.dev subdomain is enabled. The D1 schema, auth migration, and tenant-isolation migration are applied. `BOOTSTRAP_SECRET` is not configured and the owner account has not been created. The Flutter login, session gate, logout, and device-management UI are committed but have not been compiled or device-tested. The Android app still needs to be built with `--dart-define=DOJO_API_URL=https://dojo-walk-api.dojowalkadmin.workers.dev`. Do not delete phone data until authenticated sync confirms every record.
+The Worker `dojo-walk-api` is deployed to `https://dojo-walk-api.dojowalkadmin.workers.dev` and its workers.dev subdomain is enabled. The mobile setup page is deployed at `/setup`. The D1 schema, auth migration, and tenant-isolation migration are applied. `BOOTSTRAP_SECRET` is not configured and the owner account has not been created. The Flutter login, session gate, logout, and device-management UI are committed but have not been compiled or device-tested. The Android app still needs to be built with `--dart-define=DOJO_API_URL=https://dojo-walk-api.dojowalkadmin.workers.dev`. Do not delete phone data until authenticated sync confirms every record.
 
 
 ## Flutter client
