@@ -14,6 +14,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
   final FinanceData data = FinanceData();
   final AppData appData = AppData();
   String selectedCustomerId = '';
+  String selectedBookingId = '';
   bool loading = true;
 
   @override
@@ -111,24 +112,51 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     final amount = TextEditingController();
     final note = TextEditingController();
     selectedCustomerId = '';
+    selectedBookingId = '';
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(payment ? (hi ? 'पेमेंट जोड़ें' : 'Add payment') : (hi ? 'खर्च जोड़ें' : 'Add expense')),
-        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        content: StatefulBuilder(builder: (context, refreshDialog) => SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (payment) DropdownButtonFormField<String>(
             value: selectedCustomerId,
             isExpanded: true,
             decoration: InputDecoration(labelText: hi ? 'ग्राहक चुनें' : 'Select customer'),
             items: [DropdownMenuItem(value: '', child: Text(hi ? 'बिना लिंक की एंट्री' : 'Unlinked payment')), ...appData.customers.map((customer) => DropdownMenuItem(value: customer.id, child: Text('${customer.name} • ${customer.petName}')))],
-            onChanged: (value) { selectedCustomerId = value ?? ''; final match = appData.customers.where((item) => item.id == selectedCustomerId); if (match.isNotEmpty) title.text = match.first.name; },
+            onChanged: (value) {
+              refreshDialog(() {
+                selectedCustomerId = value ?? '';
+                final match = appData.customers.where((item) => item.id == selectedCustomerId);
+                if (match.isNotEmpty) {
+                  title.text = match.first.name;
+                  final open = appData.bookings.where((b) => b.customerId == selectedCustomerId && b.isOpen).toList()
+                    ..sort((a, b) => b.startDate.compareTo(a.startDate));
+                  selectedBookingId = open.isEmpty ? '' : open.first.id;
+                } else {
+                  selectedBookingId = '';
+                }
+              });
+            },
+          ),
+          if (payment && selectedCustomerId.isNotEmpty) DropdownButtonFormField<String>(
+            value: selectedBookingId,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: hi ? 'Booking चुनें (वैकल्पिक)' : 'Select booking (optional)'),
+            items: [
+              DropdownMenuItem(value: '', child: Text(hi ? 'सिर्फ ग्राहक से लिंक करें' : 'Link to customer only')),
+              ...appData.bookings.where((b) => b.customerId == selectedCustomerId).map((booking) => DropdownMenuItem(
+                value: booking.id,
+                child: Text('${booking.billingPlan} • ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}${booking.isOpen ? '' : ' • Closed'}'),
+              )),
+            ],
+            onChanged: (value) => refreshDialog(() => selectedBookingId = value ?? ''),
           ),
           TextField(controller: title, textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(labelText: payment ? (hi ? 'ग्राहक का नाम' : 'Customer name') : (hi ? 'खर्च का नाम' : 'Expense title'))),
           TextField(controller: amount, keyboardType: TextInputType.number,
             decoration: InputDecoration(labelText: hi ? 'राशि (₹)' : 'Amount (₹)')),
           TextField(controller: note, decoration: InputDecoration(labelText: hi ? 'नोट (वैकल्पिक)' : 'Note (optional)')),
-        ])),
+        ]))),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(hi ? 'रद्द करें' : 'Cancel')),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(hi ? 'सेव करें' : 'Save')),
@@ -144,7 +172,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
         date: DateTime.now(),
         note: note.text.trim(),
         customerId: payment && selectedCustomerId.isNotEmpty ? selectedCustomerId : null,
-        bookingId: payment && selectedCustomerId.isNotEmpty ? (appData.bookings.where((b) => b.customerId == selectedCustomerId && b.isOpen).isNotEmpty ? appData.bookings.lastWhere((b) => b.customerId == selectedCustomerId && b.isOpen).id : null) : null,
+        bookingId: payment && selectedBookingId.isNotEmpty ? selectedBookingId : null,
       );
       if (payment) {
         await data.addPayment(entry);
