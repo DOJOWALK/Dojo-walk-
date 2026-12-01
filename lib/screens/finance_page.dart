@@ -67,7 +67,8 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
 
   int _customerPaymentsThisMonth(String customerId) {
     final now = DateTime.now();
-    final customer = appData.customers.where((item) => item.id == customerId).firstOrNull;
+    final customerMatches = appData.customers.where((item) => item.id == customerId).toList();
+    final customer = customerMatches.isEmpty ? null : customerMatches.first;
     return data.payments.where((entry) => (entry.customerId == customerId ||
       (entry.customerId == null && customer != null && entry.title.trim().toLowerCase() == customer.name.trim().toLowerCase())) &&
       entry.date.year == now.year && entry.date.month == now.month)
