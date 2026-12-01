@@ -16,6 +16,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
   String selectedCustomerId = '';
   String selectedBookingId = '';
   String selectedPaymentMethod = 'cash';
+  String selectedPaymentStatus = 'advance';
   bool loading = true;
 
   @override
@@ -71,10 +72,16 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     final now = DateTime.now();
     final customerMatches = appData.customers.where((item) => item.id == customerId).toList();
     final customer = customerMatches.isEmpty ? null : customerMatches.first;
-    return data.payments.where((entry) => (entry.customerId == customerId ||
-      (entry.customerId == null && customer != null && entry.title.trim().toLowerCase() == customer.name.trim().toLowerCase())) &&
-      entry.date.year == now.year && entry.date.month == now.month)
-      .fold(0, (sum, entry) => sum + entry.amount);
+    final customerBookings = appData.bookings.where((booking) =>
+      booking.customerId == customerId && booking.startDate.isBefore(DateTime(now.year, now.month + 1)) &&
+      (booking.closedAt == null || booking.closedAt!.isAfter(DateTime(now.year, now.month)))).toList();
+    final bookingIds = customerBookings.map((booking) => booking.id).toSet();
+    return data.payments.where((entry) {
+      if (entry.date.year != now.year || entry.date.month != now.month) return false;
+      if (customerBookings.isNotEmpty) return entry.bookingId != null && bookingIds.contains(entry.bookingId);
+      return entry.customerId == customerId ||
+        (entry.customerId == null && customer != null && entry.title.trim().toLowerCase() == customer.name.trim().toLowerCase());
+    }).fold(0, (sum, entry) => sum + entry.amount);
   }
 
   Widget _customerDuesCard(bool hi) {
@@ -115,6 +122,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     selectedCustomerId = '';
     selectedBookingId = '';
     selectedPaymentMethod = 'cash';
+    selectedPaymentStatus = 'advance';
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -154,6 +162,15 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
             onChanged: (value) => refreshDialog(() => selectedBookingId = value ?? ''),
           ),
           if (payment) DropdownButtonFormField<String>(
+            value: selectedPaymentStatus,
+            decoration: InputDecoration(labelText: hi ? 'पेमेंट स्थिति' : 'Payment status'),
+            items: [
+              DropdownMenuItem(value: 'advance', child: Text(hi ? 'Advance' : 'Advance')),
+              DropdownMenuItem(value: 'paid', child: Text(hi ? 'Paid' : 'Paid')),
+            ],
+            onChanged: (value) => refreshDialog(() => selectedPaymentStatus = value ?? 'advance'),
+          ),
+          if (payment) DropdownButtonFormField<String>(
             value: selectedPaymentMethod,
             decoration: InputDecoration(labelText: hi ? 'पेमेंट का तरीका' : 'Payment method'),
             items: [
@@ -185,6 +202,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
         customerId: payment && selectedCustomerId.isNotEmpty ? selectedCustomerId : null,
         bookingId: payment && selectedBookingId.isNotEmpty ? selectedBookingId : null,
         paymentMethod: payment ? selectedPaymentMethod : 'cash',
+        paymentStatus: payment ? selectedPaymentStatus : 'advance',
       );
       if (payment) {
         await data.addPayment(entry);
