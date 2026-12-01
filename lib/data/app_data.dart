@@ -238,6 +238,10 @@ class AppData extends ChangeNotifier {
   Future<void> _saveQueue = Future<void>.value();
 
   Future<void> load() async {
+    // Finish queued writes before re-reading storage so a tab refresh cannot
+    // replace newer in-memory GPS or customer changes with an older snapshot.
+    await _saveQueue;
+    await _activeNotesWrite;
     final p = await SharedPreferences.getInstance();
     customers = _decodeList(p.getString(_customersKey), WalkCustomer.fromJson);
     walks = _decodeList(p.getString(_walksKey), WalkRecord.fromJson);
@@ -246,7 +250,10 @@ class AppData extends ChangeNotifier {
     if (active != null) {
       try { activeWalk = WalkRecord.fromJson(jsonDecode(active) as Map<String, dynamic>); }
       catch (_) { activeWalk = null; }
+    } else {
+      activeWalk = null;
     }
+    notifyListeners();
   }
 
   List<T> _decodeList<T>(String? raw, T Function(Map<String, dynamic>) fromJson) {
