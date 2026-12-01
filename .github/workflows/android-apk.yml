@@ -118,6 +118,9 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Remove generated Flutter sample widget test
+        run: rm -f test/widget_test.dart
+
       - name: Install dependencies
         run: flutter pub get
 
