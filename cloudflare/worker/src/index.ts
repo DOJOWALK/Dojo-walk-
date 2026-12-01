@@ -144,6 +144,7 @@ export default {
 
         // Durable D1-backed login throttling. Store only hashed bucket identifiers.
         const nowMs=Date.now(),windowMs=15*60*1000;
+        await env.DB.prepare("DELETE FROM auth_login_attempts WHERE updated_at<?").bind(nowMs-24*60*60*1000).run();
         const sourceIp=request.headers.get("CF-Connecting-IP")??"unknown";
         const ipBucket="ip:"+await sha256(sourceIp);
         const accountBucket="account:"+await sha256(sourceIp+"|"+email);
