@@ -199,7 +199,7 @@ class _HomeShellState extends State<HomeShell> {
                 tooltip: t.settings,
                 icon: const Icon(Icons.settings_outlined),
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => SettingsPage(controller: widget.controller, onLogout: _logout))),
+                  builder: (_) => SettingsPage(controller: widget.controller, data: widget.data, onLogout: _logout))),
               ),
               const SizedBox(width: 6),
             ],
