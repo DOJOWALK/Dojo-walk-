@@ -41,60 +41,6 @@ jobs:
           p.write_text(s)
           PY
 
-      - name: Configure proper orange adaptive launcher icon
-        run: |
-          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/mipmap android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/values
-          cat > android/app/src/main/res/values/dojo_icon_background.xml <<'EOF'
-          <resources>
-              <color name="dojo_icon_background">#FF7900</color>
-          </resources>
-          EOF
-          cat > android/app/src/main/res/drawable/dojo_walk_icon_foreground.xml <<'EOF'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp"
-              android:height="108dp"
-              android:viewportWidth="108"
-              android:viewportHeight="108">
-              <path android:fillColor="#FFFFFFFF" android:pathData="M57,18a8,8 0,1 0,0 16a8,8 0,1 0,0 -16"/>
-              <path android:fillColor="#FFFFFFFF" android:pathData="M51,38c4,-2 9,-1 12,3l8,12 12,7c3,2 4,6 2,9c-2,3 -6,4 -9,2l-14,-8 -7,-9 -4,14 10,12c2,3 2,7 -1,9c-3,2 -7,2 -9,-1L39,74c-2,-2 -3,-5 -2,-8l5,-18 -8,10c-2,3 -6,4 -9,2c-3,-2 -4,-6 -2,-9l15,-19c3,-3 7,-5 13,-4z"/>
-              <path android:fillColor="#FFFFFFFF" android:pathData="M28,34h15c2,0 3,1 3,3s-1,3 -3,3h-15c-2,0 -3,-1 -3,-3s1,-3 3,-3z"/>
-              <path android:fillColor="#FFFFFFFF" android:pathData="M20,44h15c2,0 3,1 3,3s-1,3 -3,3h-15c-2,0 -3,-1 -3,-3s1,-3 3,-3z"/>
-          </vector>
-          EOF
-          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@color/dojo_icon_background"/>
-              <foreground android:drawable="@drawable/dojo_walk_icon_foreground"/>
-          </adaptive-icon>
-          EOF
-          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml <<'EOF'
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@color/dojo_icon_background"/>
-              <foreground android:drawable="@drawable/dojo_walk_icon_foreground"/>
-          </adaptive-icon>
-          EOF
-          cat > android/app/src/main/res/mipmap/ic_launcher.xml <<'EOF'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#FF7900" android:pathData="M0,0h108v108h-108z"/>
-              <path android:fillColor="#FFFFFFFF" android:pathData="M57,18a8,8 0,1 0,0 16a8,8 0,1 0,0 -16"/>
-              <path android:fillColor="#FFFFFFFF" android:pathData="M51,38c4,-2 9,-1 12,3l8,12 12,7c3,2 4,6 2,9c-2,3 -6,4 -9,2l-14,-8 -7,-9 -4,14 10,12c2,3 2,7 -1,9c-3,2 -7,2 -9,-1L39,74c-2,-2 -3,-5 -2,-8l5,-18 -8,10c-2,3 -6,4 -9,2c-3,-2 -4,-6 -2,-9l15,-19c3,-3 7,-5 13,-4z"/>
-          </vector>
-          EOF
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          p = Path('android/app/src/main/AndroidManifest.xml')
-          s = p.read_text()
-          s = re.sub(r'\s+android:icon="[^"]*"', '', s, count=1)
-          s = re.sub(r'\s+android:roundIcon="[^"]*"', '', s, count=1)
-          s, count = re.subn(r'<application\b', '<application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"', s, count=1)
-          if count != 1:
-              raise SystemExit('Could not set Android launcher icon')
-          p.write_text(s)
-          PY
-
       - name: Configure Android permissions
         run: |
           python3 - <<'PY'
@@ -169,6 +115,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Generate Android launcher icons from the repository PNG
+        run: dart run flutter_launcher_icons
 
       - name: Run Flutter tests
         run: flutter test
