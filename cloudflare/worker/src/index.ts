@@ -192,8 +192,9 @@ export default {
     }
     if(request.method==="GET"&&url.pathname==="/v1/sync/status"){
       const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
-      const [customers,walks,points,payments,expenses,lastSync]=await Promise.all([
+      const [customers,bookings,walks,points,payments,expenses,lastSync]=await Promise.all([
         env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_customers WHERE user_id=?").bind(session.user_id).first(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_bookings WHERE user_id=?").bind(session.user_id).first(),
         env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_walks WHERE user_id=?").bind(session.user_id).first(),
         env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_route_points WHERE user_id=?").bind(session.user_id).first(),
         env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_finance_records WHERE user_id=? AND record_type='payment'").bind(session.user_id).first(),
@@ -201,7 +202,7 @@ export default {
         env.DB.prepare("SELECT value FROM sync_metadata WHERE key=?").bind(`last_successful_sync:${session.user_id}`).first()
       ]);
       return json({ok:true,counts:{
-        customers:customers?.count??0,walks:walks?.count??0,routePoints:points?.count??0,
+        customers:customers?.count??0,bookings:bookings?.count??0,walks:walks?.count??0,routePoints:points?.count??0,
         payments:payments?.count??0,expenses:expenses?.count??0
       },lastCompleteSync:lastSync?.value??null});
     }
