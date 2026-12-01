@@ -252,10 +252,11 @@ class _HomeShellState extends State<HomeShell> {
               ),
           ]),
           bottomNavigationBar: NavigationBar(
-            height: 76,
+            height: 84,
+            labelTextStyle: WidgetStateProperty.resolveWith((states) => const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             indicatorColor: Colors.transparent,
-            selectedIndex: index,
+            selectedIndex: index == 4 ? 4 : (index <= 1 ? index : index + 1),
             onDestinationSelected: (value) {
               if (value == 2) {
                 openAddCustomerSearch(context, widget.data);
