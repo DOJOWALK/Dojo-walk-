@@ -985,8 +985,11 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   if (result == true) {
     final savedMorning = selectedSession == 'evening' ? eveningTime.text.trim() : time.text.trim();
     final savedEvening = selectedSession == 'both' ? eveningTime.text.trim() : '';
+    final savedCustomerId = old?.id ?? 'customer-' + DateTime.now().microsecondsSinceEpoch.toString();
+    final initialBookingId = old?.bookingId.isNotEmpty == true
+        ? old!.bookingId : 'legacy-$savedCustomerId';
     final savedCustomer = WalkCustomer(
-      id: old?.id ?? 'customer-' + DateTime.now().microsecondsSinceEpoch.toString(),
+      id: savedCustomerId,
       name: name.text.trim(), phone: phone.text.trim(), address: address.text.trim(),
       petName: selectedPet == newPetValue ? pet.text.trim() : selectedPet,
       breed: selectedBreed == 'Other' ? breed.text.trim() : selectedBreed,
@@ -997,10 +1000,27 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       eveningTime: savedEvening, walkSession: selectedSession,
       billingPlan: selectedBillingPlan,
       sundaySession: selectedSundaySession,
+      bookingId: initialBookingId,
       durationMinutes: int.tryParse(duration.text.trim().isEmpty ? '30' : duration.text.trim()) ?? 30,
       active: old?.active ?? true,
     );
     await data.saveCustomer(savedCustomer);
+    if (old == null) {
+      await data.saveBooking(WalkBooking(
+        id: initialBookingId,
+        customerId: savedCustomer.id,
+        billingPlan: savedCustomer.billingPlan,
+        startDate: DateTime.now(),
+        fee: savedCustomer.fee,
+        days: savedCustomer.days,
+        time: savedCustomer.time,
+        eveningTime: savedCustomer.eveningTime,
+        walkSession: savedCustomer.walkSession,
+        sundaySession: savedCustomer.sundaySession,
+        durationMinutes: savedCustomer.durationMinutes,
+        customTimes: savedCustomer.customTimes,
+      ));
+    }
     final received = initialPaymentStatus == 'pay_later' ? 0 : (int.tryParse(initialPaidAmount.text.trim()) ?? 0);
     final charge = selectedBillingPlan == 'monthly_both' ? 2999
         : selectedBillingPlan == 'monthly_once' ? 1999
@@ -1014,8 +1034,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       await finance.addPayment(FinanceEntry(
         id: 'finance-${DateTime.now().microsecondsSinceEpoch}',
         title: savedCustomer.name, amount: received, date: DateTime.now(),
-        note: 'Initial customer payment',
+        note: 'Initial booking payment',
         customerId: savedCustomer.id,
+        bookingId: initialBookingId,
         paymentMethod: initialPaymentMethod,
         paymentStatus: 'paid',
       ));
