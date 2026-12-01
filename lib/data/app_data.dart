@@ -301,10 +301,23 @@ class AppData extends ChangeNotifier {
     }
     final nextCustomers = mergeById(customers, cloud['customers'] as List, WalkCustomer.fromJson, 'customer');
     final nextBookings = mergeById(bookings, cloud['bookings'] as List, WalkBooking.fromJson, 'booking');
-    final nextWalks = mergeById(walks, cloud['walks'] as List, WalkRecord.fromJson, 'walk');
+    final incomingWalks = (cloud['walks'] as List)
+        .map((raw) {
+          if (raw is! Map) throw const FormatException('Invalid cloud walk record');
+          return WalkRecord.fromJson(Map<String, dynamic>.from(raw));
+        }).toList();
+    final completedWalks = incomingWalks.where((walk) => walk.finishedAt != null).toList();
+    final unfinishedWalks = incomingWalks.where((walk) => walk.finishedAt == null).toList();
+    final nextWalks = mergeById(walks, completedWalks.map((walk) => walk.toJson()).toList(), WalkRecord.fromJson, 'walk');
+    var nextActiveWalk = activeWalk;
+    if (nextActiveWalk == null && unfinishedWalks.isNotEmpty) {
+      unfinishedWalks.sort((a, b) => b.startedAt.compareTo(a.startedAt));
+      nextActiveWalk = unfinishedWalks.first;
+    }
     customers = nextCustomers;
     bookings = nextBookings;
     walks = nextWalks;
+    activeWalk = nextActiveWalk;
     await _save();
     await WalkNotificationService.instance.sync(this);
   }
