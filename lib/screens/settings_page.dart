@@ -97,6 +97,16 @@ class SettingsPage extends StatelessWidget {
           if (AuthService.instance.isConfigured)
             Card(
               child: ListTile(
+                leading: const Icon(Icons.cloud_done_outlined, color: Color(0xFFF47B20)),
+                title: Text(t.locale.languageCode == 'hi' ? 'Cloud डेटा स्थिति' : 'Cloud data status'),
+                subtitle: Text(t.locale.languageCode == 'hi' ? 'सर्वर पर मौजूद रिकॉर्ड और आखिरी सफल Sync देखें' : 'View server record counts and last completed sync'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _showCloudStatus(context, t.locale.languageCode == 'hi'),
+              ),
+            ),
+          if (AuthService.instance.isConfigured)
+            Card(
+              child: ListTile(
                 leading: const Icon(Icons.devices_other, color: Color(0xFFF47B20)),
                 title: Text(t.locale.languageCode == 'hi' ? 'डिवाइस सुरक्षा' : 'Device security'),
                 subtitle: Text(t.locale.languageCode == 'hi' ? 'Login किए हुए डिवाइस देखें और पुराने डिवाइस हटाएँ' : 'View signed-in devices and revoke old devices'),
@@ -177,6 +187,58 @@ class SettingsPage extends StatelessWidget {
         duration: const Duration(seconds: 6),
       ));
     }
+  }
+
+
+  Future<void> _showCloudStatus(BuildContext context, bool hindi) async {
+    final future = AuthService.instance.syncStatus();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(hindi ? 'Cloud डेटा स्थिति' : 'Cloud data status'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: FutureBuilder<Map<String, dynamic>>(
+            future: future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
+              }
+              if (snapshot.hasError) {
+                return Text('${hindi ? 'स्थिति नहीं मिली' : 'Could not load status'}: ${snapshot.error}');
+              }
+              final body = snapshot.data ?? {};
+              final counts = body['counts'] is Map ? Map<String, dynamic>.from(body['counts'] as Map) : <String, dynamic>{};
+              final labels = hindi
+                ? <String, String>{'customers':'ग्राहक','walks':'वॉक','routePoints':'GPS पॉइंट','payments':'पेमेंट','expenses':'खर्च'}
+                : <String, String>{'customers':'Customers','walks':'Walks','routePoints':'GPS points','payments':'Payments','expenses':'Expenses'};
+              final last = body['lastCompleteSync']?.toString();
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ...labels.entries.map((entry) => ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(entry.value),
+                    trailing: Text('${counts[entry.key] ?? 0}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  )),
+                  const Divider(),
+                  Text(
+                    last == null || last.isEmpty
+                      ? (hindi ? 'अभी तक कोई पूरा Sync नहीं हुआ।' : 'No completed sync recorded yet.')
+                      : '${hindi ? 'आखिरी सफल Sync' : 'Last completed sync'}: $last',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(hindi ? 'बंद करें' : 'Close')),
+        ],
+      ),
+    );
   }
 
   Future<void> _showDevices(BuildContext context, bool hindi) async {
