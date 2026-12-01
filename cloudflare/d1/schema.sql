@@ -129,3 +129,14 @@ CREATE TABLE IF NOT EXISTS cloud_finance_records (
 );
 CREATE INDEX IF NOT EXISTS idx_cloud_finance_owner_type_date
   ON cloud_finance_records(user_id, record_type, occurred_at);
+
+
+-- Durable login throttling buckets. Keys are hashes; raw IP/email are never stored.
+CREATE TABLE IF NOT EXISTS auth_login_attempts (
+  bucket_key TEXT PRIMARY KEY,
+  window_started_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_auth_login_attempts_updated_at
+  ON auth_login_attempts(updated_at);
