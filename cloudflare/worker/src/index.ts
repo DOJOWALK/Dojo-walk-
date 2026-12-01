@@ -99,7 +99,7 @@ async function syncData(request: Request, env: Env, userId: string): Promise<Res
     addFinance(payments,"payment"); addFinance(expenses,"expense");
     for(let offset=0;offset<statements.length;offset+=100) await env.DB.batch(statements.slice(offset,offset+100));
     if (body.complete === true) {
-      await env.DB.prepare("INSERT INTO sync_metadata (key,value,updated_at) undefined").bind(`last_successful_sync:${userId}`,now,now).run();
+      await env.DB.prepare("INSERT INTO sync_metadata (key,value,updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(`last_successful_sync:${userId}`,now,now).run();
     }
     return json({ok:true,complete:body.complete===true,accepted:{customers:customers.length,walks:walks.length,payments:payments.length,expenses:expenses.length},syncedAt:now});
   } catch(error) { return json({error:error instanceof Error?error.message:"Invalid sync request"},400); }
@@ -193,7 +193,7 @@ export default {
         env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_route_points WHERE user_id=?").bind(session.user_id).first<{count:number}>(),
         env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_finance_records WHERE user_id=? AND record_type='payment'").bind(session.user_id).first<{count:number}>(),
         env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_finance_records WHERE user_id=? AND record_type='expense'").bind(session.user_id).first<{count:number}>(),
-        env.DB.prepare("undefined").bind(`last_successful_sync:${session.user_id}`).first<{value:string}>()
+        env.DB.prepare("SELECT value FROM sync_metadata WHERE key=?").bind(`last_successful_sync:${session.user_id}`).first<{value:string}>()
       ]);
       return json({ok:true,counts:{
         customers:customers?.count??0,walks:walks?.count??0,routePoints:points?.count??0,
