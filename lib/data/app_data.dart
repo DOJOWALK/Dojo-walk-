@@ -34,21 +34,16 @@ class WalkCustomer {
       : walkSession == 'evening' ? [time] : [time];
   List<String> scheduleTimesFor(DateTime day) {
     if (day.weekday == DateTime.sunday && sundaySession != 'off') {
-      if (sundaySession == 'both') {
-        if (customTimes.isNotEmpty) {
-      if (day.weekday == DateTime.sunday && sundaySession != 'off') {
+      if (customTimes.isNotEmpty) {
         final split = (customTimes.length + 1) ~/ 2;
         final morning = customTimes.take(split).toList();
         final evening = customTimes.skip(split).toList();
-        return sundaySession == 'both' ? customTimes : sundaySession == 'evening' ? (evening.isNotEmpty ? evening : [customTimes.last]) : morning;
+        if (sundaySession == 'both') return customTimes;
+        if (sundaySession == 'evening') return evening.isNotEmpty ? evening : [customTimes.last];
+        return morning;
       }
-      return customTimes;
-    }
-    return walkSession == 'both' ? [time, eveningTime] : [time];
-      }
-      if (sundaySession == 'evening') {
-        return walkSession == 'both' ? [eveningTime] : [time];
-      }
+      if (sundaySession == 'both') return walkSession == 'both' ? [time, eveningTime] : [time];
+      if (sundaySession == 'evening') return walkSession == 'both' ? [eveningTime] : [time];
       return [time];
     }
     return scheduleTimes;
