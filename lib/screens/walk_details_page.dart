@@ -20,75 +20,155 @@ class WalkDetailsPage extends StatelessWidget {
     final date = '${started.day.toString().padLeft(2, '0')}/${started.month.toString().padLeft(2, '0')}/${started.year}';
     final time = '${formatClock(started)} – ${finished == null ? '-' : formatClock(finished)}';
     return Scaffold(
-      appBar: AppBar(
-        title: Text(hi ? 'वॉक विवरण' : 'Walk details'),
-        actions: [IconButton(
-          tooltip: hi ? 'रिपोर्ट शेयर करें' : 'Share report',
-          icon: const Icon(Icons.share_outlined),
-          onPressed: () => _shareReport(context, hi),
-        )],
-      ),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            const CircleAvatar(backgroundColor: Color(0x1FF47B20), child: Icon(Icons.pets, color: Color(0xFFF47B20))),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(walk.petName, style: Theme.of(context).textTheme.titleLarge),
-              Text(walk.customerName),
-            ])),
-            const Icon(Icons.check_circle, color: Colors.green),
-          ]),
-          const Divider(height: 26),
-          _line(hi ? 'तारीख' : 'Date', date),
-          _line(hi ? 'समय' : 'Time', time),
-          _line(hi ? 'अवधि' : 'Duration', '${walk.durationSeconds ~/ 3600}h ${(walk.durationSeconds ~/ 60) % 60}m'),
-          _line(hi ? 'दूरी' : 'Distance', '${walk.distanceMeters.toStringAsFixed(0)} m'),
-          _line(hi ? 'GPS पॉइंट' : 'GPS points', '${walk.route.length}'),
-          _line(hi ? 'Walk ID' : 'Walk ID', walk.id),
-        ]))),
-        Padding(padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-          child: Text(hi ? 'रिकॉर्ड किया गया रूट' : 'Recorded route', style: Theme.of(context).textTheme.titleLarge)),
-        Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
-          if (walk.route.length >= 2)
-            SizedBox(
-              height: 280,
-              width: double.infinity,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: _WalkRouteMap(points: walk.route),
+      extendBodyBehindAppBar: true,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: walk.route.length >= 2
+                ? _WalkRouteMap(points: walk.route)
+                : Container(
+                    color: const Color(0xFFE8E8E8),
+                    child: Center(
+                      child: Text(hi
+                          ? 'मैप दिखाने के लिए पर्याप्त GPS पॉइंट नहीं हैं'
+                          : 'Not enough GPS points to show the map'),
+                    ),
+                  ),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                child: Row(
+                  children: [
+                    Material(
+                      color: Colors.white,
+                      shape: const CircleBorder(),
+                      elevation: 3,
+                      child: IconButton(
+                        tooltip: hi ? 'वापस' : 'Back',
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8)],
+                        ),
+                        child: Text(
+                          hi ? 'वॉक का पूरा रूट' : 'Full walk route',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Material(
+                      color: Colors.white,
+                      shape: const CircleBorder(),
+                      elevation: 3,
+                      child: IconButton(
+                        tooltip: hi ? 'रिपोर्ट शेयर करें' : 'Share report',
+                        icon: const Icon(Icons.share_outlined),
+                        onPressed: () => _shareReport(context, hi),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          if (walk.route.length < 2)
-            SizedBox(height: 150, child: Center(child: Text(
-              hi ? 'मैप दिखाने के लिए पर्याप्त GPS पॉइंट नहीं हैं' : 'Not enough GPS points to show the map'))),
-          const SizedBox(height: 8),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            const Icon(Icons.trip_origin, size: 14, color: Colors.green),
-            const SizedBox(width: 5),
-            Text(hi ? 'शुरुआत' : 'Start'),
-            const SizedBox(width: 18),
-            const Icon(Icons.location_on, size: 14, color: Colors.red),
-            const SizedBox(width: 5),
-            Text(hi ? 'अंत' : 'Finish'),
-          ]),
-          if (walk.route.isNotEmpty) ...[
-            const Divider(height: 22),
-            Align(alignment: Alignment.centerLeft, child: Text(
-              (hi ? 'पहला GPS: ' : 'First GPS: ') +
-              '${walk.route.first['lat']!.toStringAsFixed(5)}, ${walk.route.first['lon']!.toStringAsFixed(5)}',
-              style: const TextStyle(fontSize: 12))),
-            Align(alignment: Alignment.centerLeft, child: Text(
-              (hi ? 'आखिरी GPS: ' : 'Last GPS: ') +
-              '${walk.route.last['lat']!.toStringAsFixed(5)}, ${walk.route.last['lon']!.toStringAsFixed(5)}',
-              style: const TextStyle(fontSize: 12))),
-          ],
-        ]))),
-        Padding(padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-          child: Text(hi ? 'वॉक नोट्स' : 'Walk notes', style: Theme.of(context).textTheme.titleLarge)),
-        Card(child: Padding(padding: const EdgeInsets.all(16),
-          child: Text(walk.notes.isEmpty ? (hi ? 'कोई नोट नहीं जोड़ा गया।' : 'No notes were added.') : walk.notes))),
-      ]),
+          ),
+          DraggableScrollableSheet(
+            initialChildSize: 0.32,
+            minChildSize: 0.19,
+            maxChildSize: 0.88,
+            snap: true,
+            snapSizes: const [0.32, 0.62, 0.88],
+            builder: (context, scrollController) {
+              return Container(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                  boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 14, offset: Offset(0, -3))],
+                ),
+                child: ListView(
+                  controller: scrollController,
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 30),
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 42,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade400,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(children: [
+                      const CircleAvatar(
+                        backgroundColor: Color(0x1FF47B20),
+                        child: Icon(Icons.pets, color: Color(0xFFF47B20)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(walk.petName, style: Theme.of(context).textTheme.titleLarge),
+                          Text(walk.customerName, style: const TextStyle(color: Colors.grey)),
+                        ],
+                      )),
+                      const Icon(Icons.check_circle, color: Colors.green),
+                    ]),
+                    const Divider(height: 26),
+                    Text(hi ? 'वॉक की जानकारी' : 'Walk information',
+                        style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    _line(hi ? 'तारीख' : 'Date', date),
+                    _line(hi ? 'समय' : 'Time', time),
+                    _line(hi ? 'अवधि' : 'Duration', '${walk.durationSeconds ~/ 3600}h ${(walk.durationSeconds ~/ 60) % 60}m'),
+                    _line(hi ? 'दूरी' : 'Distance', '${walk.distanceMeters.toStringAsFixed(0)} m'),
+                    _line(hi ? 'GPS पॉइंट' : 'GPS points', '${walk.route.length}'),
+                    _line(hi ? 'Walk ID' : 'Walk ID', walk.id),
+                    const Divider(height: 26),
+                    Text(hi ? 'रिकॉर्ड किया गया रूट' : 'Recorded route',
+                        style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    _line(hi ? 'शुरुआती GPS' : 'Start GPS', walk.route.isEmpty
+                        ? '-' : '${walk.route.first['lat']!.toStringAsFixed(5)}, ${walk.route.first['lon']!.toStringAsFixed(5)}'),
+                    _line(hi ? 'आखिरी GPS' : 'Finish GPS', walk.route.isEmpty
+                        ? '-' : '${walk.route.last['lat']!.toStringAsFixed(5)}, ${walk.route.last['lon']!.toStringAsFixed(5)}'),
+                    const Divider(height: 26),
+                    Text(hi ? 'वॉक नोट्स' : 'Walk notes',
+                        style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    Text(walk.notes.isEmpty
+                        ? (hi ? 'कोई नोट नहीं जोड़ा गया।' : 'No notes were added.')
+                        : walk.notes),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _shareReport(context, hi),
+                        icon: const Icon(Icons.share_outlined),
+                        label: Text(hi ? 'वॉक रिपोर्ट शेयर करें' : 'Share walk report'),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 
