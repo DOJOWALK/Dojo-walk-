@@ -29,6 +29,9 @@ class _ReportsPageState extends State<ReportsPage> {
 
   @override
   Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([widget.data, finance]),
+      builder: (context, _) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final completed = widget.data.walks.where((w) => w.finishedAt != null).toList();
     final totalSeconds = completed.fold<int>(0, (sum, w) => sum + w.durationSeconds);
@@ -71,6 +74,7 @@ class _ReportsPageState extends State<ReportsPage> {
         ),
       ),
     );
+      });
   }
 }
 
