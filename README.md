@@ -18,7 +18,7 @@ A bilingual Hindi/English Flutter Android app for managing dog-walking customers
 - Persistent active-walk state and an in-app live-walk return strip.
 - Secure cloud-account sign-in foundation: HTTPS Worker URL supplied at build time, password login, device-bound sessions, encrypted token storage, startup session validation, logout, active-device listing and remote revocation of other devices.
 - Cloudflare D1 schema and authenticated Worker API scaffold for customers, walks, GPS route points and finance records (R2-free).
-- Manual authenticated Cloud Sync sends customer profiles, completed and active walks, GPS route points, payments and expenses in retry-safe chunks. The app retains all local data.
+- Manual authenticated Cloud Sync sends customer profiles, completed and active walks, GPS route points, payments and expenses in retry-safe chunks. Settings also shows server-side record counts and the last fully completed sync. The app retains all local data.
 
 ## Compatibility and verification
 - Android build is configured for a minimum SDK of 21 (Android 5.0) and creates a universal APK containing Flutter's standard Android ABIs.
