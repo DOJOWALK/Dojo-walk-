@@ -206,6 +206,31 @@ export default {
         payments:payments?.count??0,expenses:expenses?.count??0
       },lastCompleteSync:lastSync?.value??null});
     }
+    if(request.method==="GET"&&url.pathname==="/v1/sync/download"){
+      const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
+      try{
+        const [customers,bookings,walkRows,routeRows,financeRows]=await Promise.all([
+          env.DB.prepare("SELECT payload FROM cloud_customers WHERE user_id=? ORDER BY updated_at").bind(session.user_id).all(),
+          env.DB.prepare("SELECT payload FROM cloud_bookings WHERE user_id=? ORDER BY updated_at").bind(session.user_id).all(),
+          env.DB.prepare("SELECT id,payload FROM cloud_walks WHERE user_id=? ORDER BY started_at").bind(session.user_id).all(),
+          env.DB.prepare("SELECT walk_id,point_index,latitude,longitude,accuracy FROM cloud_route_points WHERE user_id=? ORDER BY walk_id,point_index").bind(session.user_id).all(),
+          env.DB.prepare("SELECT record_type,payload FROM cloud_finance_records WHERE user_id=? ORDER BY occurred_at").bind(session.user_id).all()
+        ]);
+        const walks=(walkRows.results??[]).map(row=>({id:row.id,...JSON.parse(row.payload),route:[]}));
+        const byId=new Map(walks.map(walk=>[walk.id,walk]));
+        for(const point of routeRows.results??[]){
+          const walk=byId.get(point.walk_id);
+          if(walk)walk.route.push({lat:Number(point.latitude),lon:Number(point.longitude),...(point.accuracy==null?{}:{accuracy:Number(point.accuracy)})});
+        }
+        const payments=[],expenses=[];
+        for(const row of financeRows.results??[]){
+          const value=JSON.parse(row.payload);
+          if(row.record_type==="payment")payments.push(value);
+          else if(row.record_type==="expense")expenses.push(value);
+        }
+        return json({ok:true,customers:(customers.results??[]).map(row=>JSON.parse(row.payload)),bookings:(bookings.results??[]).map(row=>JSON.parse(row.payload)),walks,payments,expenses,downloadedAt:new Date().toISOString()});
+      }catch(error){return json({error:error instanceof Error?error.message:"Cloud download failed"},500);}
+    }
     if(request.method==="POST"&&url.pathname==="/v1/sync"){
       const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
       return syncData(request,env,session.user_id);
