@@ -119,20 +119,26 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
       ..sort((a, b) => b.due.compareTo(a.due));
     final totalCharge = rows.fold<int>(0, (sum, row) => sum + row.charge);
     final totalReceived = rows.fold<int>(0, (sum, row) => sum + row.received);
-    final totalDue = totalCharge - totalReceived;
+    final totalDue = rows.fold<int>(0, (sum, row) => sum + (row.due > 0 ? row.due : 0));
+    final totalCredit = rows.fold<int>(0, (sum, row) => sum + (row.due < 0 ? -row.due : 0));
     return Card(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
       child: ExpansionTile(
         leading: const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFFF47B20)),
         title: Text(hi ? 'इस महीने की ग्राहक फीस और बाकी' : 'Customer charges & dues this month'),
-        subtitle: Text('${hi ? 'फीस' : 'Charges'} ₹$totalCharge  •  ${hi ? 'मिला' : 'Received'} ₹$totalReceived  •  ${hi ? 'बाकी' : 'Due'} ₹$totalDue'),
+        subtitle: Text('${hi ? 'फीस' : 'Charges'} ₹$totalCharge  •  ${hi ? 'मिला' : 'Received'} ₹$totalReceived  •  ${hi ? 'बाकी' : 'Due'} ₹$totalDue' +
+          (totalCredit > 0 ? '  •  ${hi ? 'अग्रिम' : 'Credit'} ₹$totalCredit' : '')),
         children: rows.isEmpty
           ? [Padding(padding: const EdgeInsets.all(16), child: Text(hi ? 'अभी कोई ग्राहक फीस नहीं है' : 'No customer charges yet'))]
           : rows.map((row) => ListTile(
               dense: true,
               title: Text(row.customer.name),
               subtitle: Text('${hi ? 'फीस' : 'Charge'} ₹${row.charge} • ${hi ? 'मिला' : 'Paid'} ₹${row.received}'),
-              trailing: Text('${hi ? 'बाकी' : 'Due'} ₹${row.due}',
+              trailing: Text(row.due > 0
+                  ? '${hi ? 'बाकी' : 'Due'} ₹${row.due}'
+                  : row.due < 0
+                      ? '${hi ? 'अग्रिम' : 'Credit'} ₹${-row.due}'
+                      : '${hi ? 'बाकी' : 'Due'} ₹0',
                 style: TextStyle(fontWeight: FontWeight.w800,
                   color: row.due > 0 ? Colors.redAccent : Colors.green)),
             )).toList(),
