@@ -45,3 +45,7 @@ Configure the deployed HTTPS Worker URL at build time with:
 `--dart-define=DOJO_API_URL=https://YOUR-WORKER-DOMAIN`
 
 Do not use a placeholder URL in a production build. If the define is omitted, the app remains in its current local-only mode and cloud login is shown as unavailable. After the Worker is deployed and the owner account is provisioned, build the APK with the real HTTPS URL. The current repository changes have not been compiled or device-tested.
+
+
+## Manual sync client
+The Android Settings screen exposes a manual sync action after a successful login. The client uploads customers first, then completed/active walks and route slices, then payments and expenses. It marks the sync complete only on the final successful request. The client never deletes local records. Background sync and cloud-to-phone restore are not implemented yet.
