@@ -24,7 +24,7 @@ Authenticated API for the DOJO WALK D1 database. No R2 dependency.
 Apply `cloudflare/d1/migrations/0002_auth.sql` to `dojo-walk-main` before using these endpoints. `schema.sql` also includes the full schema for fresh setup.
 
 ## Safe first-time setup (manual)
-1. Apply the D1 migration.
+1. The migration has been applied to the live `dojo-walk-main` database and the three authentication tables were verified.
 2. Set a long random `BOOTSTRAP_SECRET` as a Worker secret in Cloudflare.
 3. Deploy the Worker manually.
 4. Call the setup endpoint once from a trusted private environment using the secret header. Never put the secret in the app, GitHub, or chat.
