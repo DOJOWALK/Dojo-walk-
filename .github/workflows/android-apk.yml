@@ -68,9 +68,10 @@ jobs:
           # DOJO WALK provides its own explicit JSON export and authenticated cloud restore.
           import re
           def set_application_attribute(source, name, value):
-              pattern = r'(<application\\b[^>]*?)\\s+' + re.escape(name) + r'="[^"]*"'
-              if re.search(pattern, source):
-                  return re.sub(pattern, r'\\1 ' + name + '="' + value + '"', source, count=1)
+          pattern = r'(<application[^>]*?)\s+' + re.escape(name) + r'="[^"]*"
+          if re.search(pattern, source):
+              return re.sub(pattern, lambda match: match.group(1) + ' ' + name + '="' + value + '"', source, count=1)
+          return re.sub(r'<application', '<application ' + name + '="' + value + '"', source, count=1)
               return re.sub(r'<application\\b', '<application ' + name + '="' + value + '"', source, count=1)
 
           s = set_application_attribute(s, 'android:allowBackup', 'false')
