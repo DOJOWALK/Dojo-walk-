@@ -18,6 +18,7 @@ A bilingual Hindi/English Flutter Android app for managing dog-walking customers
 - Persistent active-walk state and an in-app live-walk return strip.
 - Secure cloud-account sign-in foundation: HTTPS Worker URL supplied at build time, password login, device-bound sessions, encrypted token storage, startup session validation, logout, active-device listing and remote revocation of other devices.
 - Cloudflare D1 schema and authenticated Worker API scaffold for customers, walks, GPS route points and finance records (R2-free).
+- Manual authenticated Cloud Sync sends customer profiles, completed and active walks, GPS route points, payments and expenses in retry-safe chunks. The app retains all local data.
 
 ## Compatibility and verification
 - Android build is configured for a minimum SDK of 21 (Android 5.0) and creates a universal APK containing Flutter's standard Android ABIs.
@@ -31,7 +32,7 @@ The GPS implementation includes a foreground notification, route-point persisten
 - The `dojo-walk-main` Cloudflare D1 database and authentication tables have been created/applied.
 - Worker code and Android login/device-security UI are committed, but the Worker has **not** been deployed and the owner account has **not** been created.
 - The Android app remains in local-only mode until a real HTTPS Worker URL is configured with `--dart-define=DOJO_API_URL=...`.
-- Full automatic cloud sync is not connected yet. Local data must remain on the phone until a future sync reports successful server confirmation. No local records are automatically deleted.
+- Cloud transfer currently runs manually from Settings after a valid cloud login; automatic background sync and downloading/restoring cloud records are not implemented yet. A successful manual run requires every batch to be accepted by the Worker. Local data is retained and no local records are automatically deleted.
 - No R2 bucket is required for this current D1-based foundation.
 
 ## Build APK
