@@ -19,6 +19,7 @@ Authenticated API for the DOJO WALK D1 database. No R2 dependency.
 - `GET /v1/auth/devices`: list the account's active devices, marking the current device.
 - `POST /v1/auth/logout`: revoke current session.
 - `POST /v1/auth/revoke-device`: revoke another device ID and all its sessions; the current device must use logout.
+- `GET /v1/sync/status`: authenticated account-scoped record counts and last completed sync time.
 - `POST /v1/sync`: authenticated batch upsert of customers, walks, GPS points and finance data.
 
 ## Required D1 migration
