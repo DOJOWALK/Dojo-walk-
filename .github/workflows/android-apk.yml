@@ -62,7 +62,7 @@ jobs:
           import re
           p = Path('android/app/src/main/AndroidManifest.xml')
           s = p.read_text()
-          s, count = re.subn(r'<application\\b', '<application android:icon="@drawable/dojo_walk_icon" android:roundIcon="@drawable/dojo_walk_icon"', s, count=1)
+          s, count = re.subn(r'<application\b', '<application android:icon="@drawable/dojo_walk_icon" android:roundIcon="@drawable/dojo_walk_icon"', s, count=1)
           if count != 1:
               raise SystemExit('Could not set DOJO WALK launcher icon')
           p.write_text(s)
