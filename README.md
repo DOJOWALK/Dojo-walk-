@@ -32,7 +32,7 @@ The GPS implementation includes a foreground notification, route-point persisten
 - The Cloudflare Worker is deployed at `https://dojo-walk-api.dojowalkadmin.workers.dev`; the owner account has been created and the one-time bootstrap secret was removed after setup.
 - D1 authentication and tenant-isolation migrations (`0002_auth.sql` and `0003_tenant_isolation.sql`) have been applied. The bookings migration (`0004_bookings.sql`) has now been applied to the live D1 database.
 - The authenticated Worker API accepts customers, bookings, walks, GPS route points, payments and expenses. Account records are isolated by authenticated user.
-- Android Cloud Sync is manual and upload-only. It retains local data and checks the server's accepted record counts. Cloud-to-phone restore and automatic/background sync are not implemented.
+- Android Cloud Sync is manual and upload-only. It retains local data and checks the server's accepted record counts. Cloud-to-phone merge restore is available: cloud-only records are added and existing local records win ID conflicts. Field-level conflict resolution, deletion sync, large-account pagination and automatic/background sync are not implemented.
 - Build the Android app with `--dart-define=DOJO_API_URL=https://dojo-walk-api.dojowalkadmin.workers.dev` to enable cloud login. A build or device test has not yet been completed.
 
 ## Build APK
