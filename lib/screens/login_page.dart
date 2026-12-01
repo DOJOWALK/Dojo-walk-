@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.onSuccess});
+  final VoidCallback? onSuccess;
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
@@ -10,6 +11,7 @@ class _LoginPageState extends State<LoginPage> {
   final email = TextEditingController();
   final password = TextEditingController();
   bool busy = false, obscure = true;
+  VoidCallback? onSuccess;
   String? error;
 
   Future<void> _login() async {
@@ -17,7 +19,10 @@ class _LoginPageState extends State<LoginPage> {
     setState(() { busy = true; error = null; });
     try {
       await AuthService.instance.login(email.text, password.text);
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) {
+        if (widget.onSuccess != null) widget.onSuccess!();
+        else if (Navigator.canPop(context)) Navigator.pop(context, true);
+      }
     } catch (e) {
       if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
