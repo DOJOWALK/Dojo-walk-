@@ -222,7 +222,7 @@ class _HomeShellState extends State<HomeShell> {
               const SizedBox(width: 6),
             ],
           ) : null,
-          body: index >= 3 ? IndexedStack(index: index, children: pages) : Column(children: [
+          body: Column(children: [
             Expanded(child: IndexedStack(index: index, children: pages)),
             if (active != null)
               Material(
@@ -231,6 +231,7 @@ class _HomeShellState extends State<HomeShell> {
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => LiveWalkPage(data: widget.data))),
                   child: Container(
+                    width: double.infinity,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                     decoration: const BoxDecoration(
                       border: Border(top: BorderSide(color: Color(0x33777777)))),
