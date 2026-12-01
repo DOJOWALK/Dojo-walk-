@@ -369,7 +369,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
         if (booking.isOpen)
           FilledButton.icon(
             onPressed: () async {
-              await _recordBookingPayment(context, booking, widget.customer, widget.data, hi);
+              await _recordBookingPayment(context, booking, customer, widget.data, hi);
               await _finance.load();
               if (mounted) setState(() {});
             },
