@@ -131,6 +131,61 @@ class WalkRecord {
   );
 }
 
+@immutable
+class WalkBooking {
+  const WalkBooking({
+    required this.id, required this.customerId, required this.billingPlan,
+    required this.startDate, required this.fee, required this.days,
+    required this.time, this.eveningTime = '', this.walkSession = 'morning',
+    this.sundaySession = 'off', this.durationMinutes = 30, this.closedAt,
+  });
+
+  final String id, customerId, billingPlan, time, eveningTime, walkSession, sundaySession;
+  final DateTime startDate;
+  final DateTime? closedAt;
+  final int fee, durationMinutes;
+  final List<int> days;
+
+  bool get isOpen => closedAt == null;
+  List<String> scheduleTimesFor(DateTime day) {
+    if (day.weekday == DateTime.sunday && sundaySession != 'off') {
+      return sundaySession == 'both' ? [time, eveningTime]
+          : sundaySession == 'evening' ? [eveningTime] : [time];
+    }
+    return walkSession == 'both' ? [time, eveningTime] : [time];
+  }
+
+  WalkBooking close(DateTime at) => WalkBooking(
+    id: id, customerId: customerId, billingPlan: billingPlan,
+    startDate: startDate, fee: fee, days: days, time: time,
+    eveningTime: eveningTime, walkSession: walkSession,
+    sundaySession: sundaySession, durationMinutes: durationMinutes,
+    closedAt: at,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id, 'customerId': customerId, 'billingPlan': billingPlan,
+    'startDate': startDate.toIso8601String(), 'closedAt': closedAt?.toIso8601String(),
+    'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
+    'walkSession': walkSession, 'sundaySession': sundaySession,
+    'durationMinutes': durationMinutes,
+  };
+
+  factory WalkBooking.fromJson(Map<String, dynamic> j) => WalkBooking(
+    id: j['id'] as String, customerId: j['customerId'] as String,
+    billingPlan: j['billingPlan'] as String? ?? 'custom',
+    startDate: DateTime.tryParse(j['startDate'] as String? ?? '') ?? DateTime.now(),
+    closedAt: j['closedAt'] == null ? null : DateTime.tryParse(j['closedAt'] as String),
+    fee: (j['fee'] as num?)?.toInt() ?? 0,
+    days: (j['days'] as List? ?? const []).map((e) => (e as num).toInt()).toList(),
+    time: j['time'] as String? ?? '07:00',
+    eveningTime: j['eveningTime'] as String? ?? '',
+    walkSession: j['walkSession'] as String? ?? 'morning',
+    sundaySession: j['sundaySession'] as String? ?? 'off',
+    durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
+  );
+}
+
 DateTime? _scheduledTime(DateTime day, String value) {
   final parts = value.trim().split(':');
   if (parts.length != 2) return null;
@@ -144,9 +199,11 @@ class AppData extends ChangeNotifier {
   static const _customersKey = 'wmp_customers_v1';
   static const _walksKey = 'wmp_walks_v1';
   static const _activeKey = 'wmp_active_walk_v1';
+  static const _bookingsKey = 'dojo_walk_bookings_v1';
 
   List<WalkCustomer> customers = [];
   List<WalkRecord> walks = [];
+  List<WalkBooking> bookings = [];
   WalkRecord? activeWalk;
   Future<void> _activeNotesWrite = Future<void>.value();
   Future<void> _saveQueue = Future<void>.value();
@@ -155,6 +212,7 @@ class AppData extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     customers = _decodeList(p.getString(_customersKey), WalkCustomer.fromJson);
     walks = _decodeList(p.getString(_walksKey), WalkRecord.fromJson);
+    bookings = _decodeList(p.getString(_bookingsKey), WalkBooking.fromJson);
     final active = p.getString(_activeKey);
     if (active != null) {
       try { activeWalk = WalkRecord.fromJson(jsonDecode(active) as Map<String, dynamic>); }
@@ -193,7 +251,7 @@ class AppData extends ChangeNotifier {
 
   Map<String, dynamic> exportBackup() => {
     'customers': customers.map((e) => e.toJson()).toList(),
-    'walks': walks.map((e) => e.toJson()).toList(),
+    'walks': walks.map((e) => e.toJson()).toList(),\n    'bookings': bookings.map((e) => e.toJson()).toList(),
     'activeWalk': activeWalk?.toJson(),
   };
 
@@ -204,7 +262,7 @@ class AppData extends ChangeNotifier {
     final nextWalks = (backup['walks'] as List)
         .map((e) => WalkRecord.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
-    final active = backup['activeWalk'];
+    final nextBookings = (backup['bookings'] as List? ?? const [])\n        .map((e) => WalkBooking.fromJson(Map<String, dynamic>.from(e as Map)))\n        .toList();\n    final active = backup['activeWalk'];
     final nextActive = active == null
         ? null
         : WalkRecord.fromJson(Map<String, dynamic>.from(active as Map));
@@ -219,6 +277,22 @@ class AppData extends ChangeNotifier {
     final i = customers.indexWhere((e) => e.id == customer.id);
     if (i < 0) { customers = [...customers, customer]; }
     else { customers = [...customers]..[i] = customer; }
+    await _save();
+    await WalkNotificationService.instance.sync(this);
+  }
+
+
+  Future<void> saveBooking(WalkBooking booking) async {
+    final i = bookings.indexWhere((e) => e.id == booking.id);
+    bookings = i < 0 ? [...bookings, booking] : [...bookings]..[i] = booking;
+    await _save();
+    await WalkNotificationService.instance.sync(this);
+  }
+
+  Future<void> closeBooking(String bookingId) async {
+    final i = bookings.indexWhere((e) => e.id == bookingId);
+    if (i < 0 || !bookings[i].isOpen) return;
+    bookings = [...bookings]..[i] = bookings[i].close(DateTime.now());
     await _save();
     await WalkNotificationService.instance.sync(this);
   }
