@@ -123,8 +123,6 @@ jobs:
               else:
                   s = s.rstrip() + '\n\ndependencies {\n    ' + dep + '\n}\n'
           p.write_text(s)
-
-
           PY
 
       - name: Remove generated Flutter sample widget test
@@ -150,83 +148,20 @@ jobs:
               source = gradle.read_text()
               if gradle.suffix == '.kts':
                   updated, count = re.subn(
-                      r'(?m)^(\\s*)compileSdk\\s*=.*        run: dart run flutter_launcher_icons
-
-      - name: Run Flutter tests
-        run: flutter test
-
-      - name: Analyze Dart and Flutter source
-        run: flutter analyze --no-fatal-infos
-
-      - name: Build universal release APK
-        run: flutter build apk --release --dart-define=DOJO_API_URL=https://dojo-walk-api.dojowalkadmin.workers.dev
-
-      - name: Rename the single universal APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk DOJO-WALK.apk
-
-      - name: Upload the single APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: DOJO-WALK-APK
-          path: DOJO-WALK.apk
-          if-no-files-found: error
-          retention-days: 7
-,
-                      r'\\g<1>compileSdk = 36',
+                      r'(?m)^(\s*)compileSdk\s*=.*$',
+                      r'\g<1>compileSdk = 36',
                       source,
                   )
               else:
                   updated, count = re.subn(
-                      r'(?m)^(\\s*)compileSdkVersion\\s+.*        run: dart run flutter_launcher_icons
-
-      - name: Run Flutter tests
-        run: flutter test
-
-      - name: Analyze Dart and Flutter source
-        run: flutter analyze --no-fatal-infos
-
-      - name: Build universal release APK
-        run: flutter build apk --release --dart-define=DOJO_API_URL=https://dojo-walk-api.dojowalkadmin.workers.dev
-
-      - name: Rename the single universal APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk DOJO-WALK.apk
-
-      - name: Upload the single APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: DOJO-WALK-APK
-          path: DOJO-WALK.apk
-          if-no-files-found: error
-          retention-days: 7
-,
-                      r'\\g<1>compileSdkVersion 36',
+                      r'(?m)^(\s*)compileSdkVersion\s+.*$',
+                      r'\g<1>compileSdkVersion 36',
                       source,
                   )
                   if count == 0:
                       updated, count = re.subn(
-                          r'(?m)^(\\s*)compileSdk\\s+.*        run: dart run flutter_launcher_icons
-
-      - name: Run Flutter tests
-        run: flutter test
-
-      - name: Analyze Dart and Flutter source
-        run: flutter analyze --no-fatal-infos
-
-      - name: Build universal release APK
-        run: flutter build apk --release --dart-define=DOJO_API_URL=https://dojo-walk-api.dojowalkadmin.workers.dev
-
-      - name: Rename the single universal APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk DOJO-WALK.apk
-
-      - name: Upload the single APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: DOJO-WALK-APK
-          path: DOJO-WALK.apk
-          if-no-files-found: error
-          retention-days: 7
-,
-                          r'\\g<1>compileSdk 36',
+                          r'(?m)^(\s*)compileSdk\s+.*$',
+                          r'\g<1>compileSdk 36',
                           source,
                       )
               if count:
@@ -236,7 +171,7 @@ jobs:
           if not any('/file_picker-' in path for path in patched):
               raise SystemExit('file_picker Android compileSdk was not patched')
           print('Patched Android compileSdk to 36 in:')
-          print('\\n'.join(patched))
+          print('\n'.join(patched))
           PY
 
       - name: Generate Android launcher icons from the repository PNG
