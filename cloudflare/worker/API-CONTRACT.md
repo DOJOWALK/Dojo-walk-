@@ -47,7 +47,9 @@ Body:
 }
 ```
 
-Bookings are stored in the tenant-scoped `cloud_bookings` table. Apply migration `0004_bookings.sql` before deploying the Worker version that accepts booking records. Sync status includes a `bookings` count.\n\nThe `route` array is stored in the normalized `cloud_route_points` table, not duplicated in the walk JSON payload. The other walk fields remain in `walks.payload`.
+Bookings are stored in the tenant-scoped `cloud_bookings` table. Apply migration `0004_bookings.sql` before deploying the Worker version that accepts booking records. Sync status includes a `bookings` count.
+
+The `route` array is stored in the normalized `cloud_route_points` table, not duplicated in the walk JSON payload. The other walk fields remain in `walks.payload`.
 
 ## Success
 
@@ -55,7 +57,6 @@ The API returns `ok: true`, accepted record counts (including `bookings`), and `
 
 ## Important limitations before production
 - The Worker source and D1 migration are maintained in this repository; deploying the Worker and applying pending migrations are separate manual steps.
-- The current bearer token is suitable only for protected server-to-server testing. A token embedded in an Android APK is extractable and must never be used as the app's permanent authentication method.
 - The Android app uses user/device login with a 30-day bearer session. Keep the session token in secure device storage; never embed a shared permanent API token in the APK.
 - The API supports upload/upsert and full-account download. It does not resolve concurrent edits or synchronize deletions.
 - Download uses independent offset cursors for each record group: 100 customers, bookings, walks or finance records and 5,000 GPS points per page. Continue until `nextCursor` is `null`. Offset pagination assumes the account is not being modified during restore.
