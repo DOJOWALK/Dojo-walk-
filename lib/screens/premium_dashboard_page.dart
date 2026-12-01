@@ -3,7 +3,6 @@ import '../data/app_data.dart';
 import '../utils/time_format.dart';
 import 'app_pages.dart';
 import 'calendar_page.dart';
-import 'finance_page.dart';
 import 'reports_page.dart';
 
 const _orange = Color(0xFFF47B20);
@@ -48,15 +47,15 @@ class PremiumDashboardPage extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(child: _metric(hi ? 'सक्रिय ग्राहक' : 'Active customers', '$active', Icons.people_alt_rounded)),
+          Expanded(child: _metric(hi ? 'सक्रिय ग्राहक' : 'Active customers', '$active', Icons.people_alt_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomersPage(data: data))))),
           const SizedBox(width: 10),
-          Expanded(child: _metric(hi ? 'पूरी वॉक' : 'Completed walks', '$completed', Icons.pets_rounded)),
+          Expanded(child: _metric(hi ? 'पूरी वॉक' : 'Completed walks', '$completed', Icons.pets_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => HistoryPage(data: data))))),
         ]),
         const SizedBox(height: 10),
         Row(children: [
-          Expanded(child: _metric(hi ? 'कुल दूरी' : 'Total distance', '${(distance / 1000).toStringAsFixed(1)} km', Icons.route_rounded)),
+          Expanded(child: _metric(hi ? 'कुल दूरी' : 'Total distance', '${(distance / 1000).toStringAsFixed(1)} km', Icons.route_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReportsPage(data: data))))),
           const SizedBox(width: 10),
-          Expanded(child: _metric(hi ? 'बुकिंग' : 'Bookings', '${data.bookings.length}', Icons.event_note_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BookingsPage(data: data))))),
+          Expanded(child: _metric(hi ? 'बुकिंग्स' : 'Bookings', '${data.bookings.length}', Icons.event_note_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BookingsPage(data: data))))),
         ]),
         const SizedBox(height: 20),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -82,19 +81,7 @@ class PremiumDashboardPage extends StatelessWidget {
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _ScheduledWalkDetailsPage(customer: item.customer, at: item.at, start: start, walkAlreadyActive: data.activeWalk != null))),
           ),
         )),
-        const SizedBox(height: 12),
-        Text(hi ? 'क्विक एक्सेस' : 'Quick access', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _ink)),
-        const SizedBox(height: 8),
-        GridView.count(
-          crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 2.7,
-          children: [
-            _quick(context, hi ? 'रिपोर्ट' : 'Reports', Icons.bar_chart_rounded, () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReportsPage(data: data)))),
-            _quick(context, hi ? 'पेमेंट और खर्च' : 'Payments', Icons.account_balance_wallet_outlined, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FinancePage()))),
-            _quick(context, hi ? 'कैलेंडर' : 'Calendar', Icons.calendar_month_rounded, () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data)))),
-            _quick(context, hi ? 'बुकिंग्स' : 'Bookings', Icons.event_note_rounded, () => Navigator.push(context, MaterialPageRoute(builder: (_) => BookingsPage(data: data)))),
-          ],
-        ),
+
       ],
     );
   }
@@ -109,13 +96,6 @@ class PremiumDashboardPage extends StatelessWidget {
         Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.black54)),
       ])),
     ]))),
-  );
-
-  Widget _quick(BuildContext context, String label, IconData icon, VoidCallback onTap) => Card(
-    child: InkWell(borderRadius: BorderRadius.circular(16), onTap: onTap, child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Row(children: [Icon(icon, color: _orange), const SizedBox(width: 9), Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12))) ]),
-    )),
   );
 
   Widget _emptySchedule(String message) => Card(child: Padding(
