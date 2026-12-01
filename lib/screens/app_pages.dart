@@ -618,6 +618,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   final age = TextEditingController(text: old == null ? '' : old.age.toString());
   String selectedSession = old?.walkSession ?? ((old?.eveningTime.trim().isNotEmpty ?? false) ? 'both' : 'morning');
   String selectedBillingPlan = old?.billingPlan ?? 'custom';
+  String initialPaymentStatus = 'pay_later';
+  String initialPaymentMethod = 'cash';
+  final initialPaidAmount = TextEditingController();
   String selectedSundaySession = old?.sundaySession ?? (old?.billingPlan == 'temporary' ? 'both' : 'off');
   final time = TextEditingController(text: old?.time ?? '07:00');
   // Evening-only customers store their selected evening clock in the time field.
@@ -818,6 +821,30 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             ),
             if (selectedAge == customAgeValue)
               _field(age, hi ? 'उम्र साल में लिखें' : 'Enter age in years', keyboard: TextInputType.number),
+            const Divider(),
+            Align(alignment: Alignment.centerLeft, child: Text(hi ? 'शुरुआती पेमेंट' : 'Initial payment', style: Theme.of(context).textTheme.titleMedium)),
+            DropdownButtonFormField<String>(
+              value: initialPaymentStatus,
+              decoration: InputDecoration(labelText: hi ? 'पेमेंट स्थिति' : 'Payment status'),
+              items: [
+                DropdownMenuItem(value: 'pay_later', child: Text(hi ? 'Pay Later – बाद में देंगे' : 'Pay Later')),
+                DropdownMenuItem(value: 'advance', child: Text(hi ? 'Advance – कुछ रकम मिली' : 'Advance – partial payment')),
+                DropdownMenuItem(value: 'paid', child: Text(hi ? 'Paid – पूरी फीस मिली' : 'Paid – fully paid')),
+              ],
+              onChanged: (v) => refresh(() => initialPaymentStatus = v ?? 'pay_later'),
+            ),
+            if (initialPaymentStatus != 'pay_later') ...[
+              DropdownButtonFormField<String>(
+                value: initialPaymentMethod,
+                decoration: InputDecoration(labelText: hi ? 'पेमेंट का तरीका' : 'Payment method'),
+                items: [
+                  DropdownMenuItem(value: 'cash', child: Text(hi ? 'कैश' : 'Cash')),
+                  DropdownMenuItem(value: 'upi', child: Text(hi ? 'ऑनलाइन UPI (सिर्फ रिकॉर्ड)' : 'Online UPI (record only)')),
+                ],
+                onChanged: (v) => refresh(() => initialPaymentMethod = v ?? 'cash'),
+              ),
+              _field(initialPaidAmount, hi ? 'मिली हुई रकम (₹)' : 'Amount received (₹)', keyboard: TextInputType.number),
+            ],
             DropdownButtonFormField<String>(
               value: selectedBillingPlan,
               isExpanded: true,
@@ -964,7 +991,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   if (result == true) {
     final savedMorning = selectedSession == 'evening' ? eveningTime.text.trim() : time.text.trim();
     final savedEvening = selectedSession == 'both' ? eveningTime.text.trim() : '';
-    await data.saveCustomer(WalkCustomer(
+    final savedCustomer = WalkCustomer(
       id: old?.id ?? 'customer-' + DateTime.now().microsecondsSinceEpoch.toString(),
       name: name.text.trim(), phone: phone.text.trim(), address: address.text.trim(),
       petName: selectedPet == newPetValue ? pet.text.trim() : selectedPet,
@@ -978,11 +1005,34 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       sundaySession: selectedSundaySession,
       durationMinutes: int.tryParse(duration.text.trim().isEmpty ? '30' : duration.text.trim()) ?? 30,
       active: old?.active ?? true,
-    ));
+    );
+    await data.saveCustomer(savedCustomer);
+    final received = initialPaymentStatus == 'pay_later' ? 0 : (int.tryParse(initialPaidAmount.text.trim()) ?? 0);
+    final charge = selectedBillingPlan == 'monthly_both' ? 2999
+        : selectedBillingPlan == 'monthly_once' ? 1999
+        : selectedBillingPlan == 'temporary' ? 0
+        : (int.tryParse(fee.text.trim()) ?? 0);
+    if (initialPaymentStatus == 'advance' && (received <= 0 || (charge > 0 && received >= charge))) {
+      // Customer details are saved; invalid payment is not recorded.
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'ग्राहक सेव हुआ, लेकिन Advance की रकम सही नहीं थी। पेमेंट Finance में जोड़ें।' : 'Customer saved, but the advance amount was invalid. Add the payment in Finance.')));
+    } else if (initialPaymentStatus == 'paid' && charge > 0 && received != charge) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'ग्राहक सेव हुआ, लेकिन पूरी फीस की रकम नहीं मिली। पेमेंट Finance में जोड़ें।' : 'Customer saved, but the full fee amount was not entered. Add payment in Finance.')));
+    } else if (received > 0) {
+      final finance = FinanceData();
+      await finance.load();
+      await finance.addPayment(FinanceEntry(
+        id: 'finance-${DateTime.now().microsecondsSinceEpoch}',
+        title: savedCustomer.name, amount: received, date: DateTime.now(),
+        note: initialPaymentStatus == 'advance' ? 'Initial customer advance' : 'Initial customer payment',
+        customerId: savedCustomer.id,
+        paymentMethod: initialPaymentMethod,
+      ));
+      finance.dispose();
+    }
   }
 
   for (final c in [name, phone, address, pet, breed, age, time,
-    eveningTime, fee, duration, notes]) { c.dispose(); }
+    eveningTime, fee, duration, notes, initialPaidAmount]) { c.dispose(); }
 }
 
 
