@@ -22,6 +22,9 @@ class _CalendarPageState extends State<CalendarPage> {
 
   @override
   Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.data,
+      builder: (context, _) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final first = DateTime(month.year, month.month, 1);
     final days = DateTime(month.year, month.month + 1, 0).day;
@@ -98,6 +101,7 @@ class _CalendarPageState extends State<CalendarPage> {
           ))),
       ]),
     );
+      });
   }
 }
 
