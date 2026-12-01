@@ -35,3 +35,12 @@ The setup endpoint refuses to create another owner once an account exists. Do no
 
 ## Important status
 This is backend authentication code only. The migration has not been applied, Worker has not been deployed, and Flutter login/device screens are not connected yet. Do not delete phone data until a later authenticated sync has confirmed every record.
+
+
+## Flutter client
+The Android client now includes a login screen, a persistent random device ID, Android device name reporting, encrypted session-token storage, session validation at app startup, and logout API support in the auth service. The client does not contain the bootstrap secret or a static API token.
+
+Configure the deployed HTTPS Worker URL at build time with:
+`--dart-define=DOJO_API_URL=https://YOUR-WORKER-DOMAIN`
+
+Do not use a placeholder URL in a production build. If the define is omitted, the app remains in its current local-only mode and cloud login is shown as unavailable. After the Worker is deployed and the owner account is provisioned, build the APK with the real HTTPS URL. The current repository changes have not been compiled or device-tested.
