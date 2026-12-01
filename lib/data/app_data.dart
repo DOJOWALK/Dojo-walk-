@@ -239,6 +239,8 @@ class AppData extends ChangeNotifier {
               jsonEncode(customers.map((e) => e.toJson()).toList()));
           await p.setString(_walksKey,
               jsonEncode(walks.map((e) => e.toJson()).toList()));
+          await p.setString(_bookingsKey,
+              jsonEncode(bookings.map((e) => e.toJson()).toList()));
           if (activeWalk == null) {
             await p.remove(_activeKey);
           } else {
@@ -251,7 +253,8 @@ class AppData extends ChangeNotifier {
 
   Map<String, dynamic> exportBackup() => {
     'customers': customers.map((e) => e.toJson()).toList(),
-    'walks': walks.map((e) => e.toJson()).toList(),\n    'bookings': bookings.map((e) => e.toJson()).toList(),
+    'walks': walks.map((e) => e.toJson()).toList(),
+    'bookings': bookings.map((e) => e.toJson()).toList(),
     'activeWalk': activeWalk?.toJson(),
   };
 
@@ -262,7 +265,10 @@ class AppData extends ChangeNotifier {
     final nextWalks = (backup['walks'] as List)
         .map((e) => WalkRecord.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
-    final nextBookings = (backup['bookings'] as List? ?? const [])\n        .map((e) => WalkBooking.fromJson(Map<String, dynamic>.from(e as Map)))\n        .toList();\n    final active = backup['activeWalk'];
+    final nextBookings = (backup['bookings'] as List? ?? const [])
+        .map((e) => WalkBooking.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    final active = backup['activeWalk'];
     final nextActive = active == null
         ? null
         : WalkRecord.fromJson(Map<String, dynamic>.from(active as Map));
