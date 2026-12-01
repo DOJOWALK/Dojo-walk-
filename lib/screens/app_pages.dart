@@ -375,3 +375,445 @@ class _AddCustomerSearchPageState extends State<AddCustomerSearchPage> {
   }
 }
 
+Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {String initialPhone = ''}) async {
+  final hi = Localizations.localeOf(context).languageCode == 'hi';
+  final name = TextEditingController(text: old?.name ?? '');
+  final phone = TextEditingController(text: old?.phone ?? initialPhone);
+  final address = TextEditingController(text: old?.address ?? '');
+  final pet = TextEditingController(text: old?.petName ?? '');
+  final breed = TextEditingController(text: old?.breed ?? '');
+  final age = TextEditingController(text: old == null ? '' : old.age.toString());
+  String selectedSession = old?.walkSession ?? ((old?.eveningTime.trim().isNotEmpty ?? false) ? 'both' : 'morning');
+  String selectedBillingPlan = old?.billingPlan ?? 'custom';
+  String selectedSundaySession = old?.sundaySession ?? (old?.billingPlan == 'temporary' ? 'both' : 'off');
+  final time = TextEditingController(text: old?.time ?? '07:00');
+  // Evening-only customers store their selected evening clock in the time field.
+  // Restore it into the visible evening picker when editing.
+  final eveningTime = TextEditingController(
+    text: old == null
+        ? '18:00'
+        : selectedSession == 'evening'
+            ? old.time
+            : (old.eveningTime.trim().isNotEmpty ? old.eveningTime : '18:00'),
+  );
+  final fee = TextEditingController(text: old == null ? '' : old.fee.toString());
+  final duration = TextEditingController(text: old == null ? '30' : old.durationMinutes.toString());
+  final notes = TextEditingController(text: old?.notes ?? '');
+  final days = <int>{...(old?.days ?? [1, 2, 3, 4, 5, 6])};
+  if (selectedBillingPlan == 'temporary') {
+    days.add(7);
+    if (selectedSundaySession == 'off') selectedSundaySession = selectedSession;
+  }
+
+  final knownPetNames = data.customers
+      .map((customer) => customer.petName.trim())
+      .where((value) => value.isNotEmpty)
+      .toSet()
+      .toList()
+    ..sort();
+  if (old != null && old.petName.trim().isNotEmpty &&
+      !knownPetNames.contains(old.petName.trim())) {
+    knownPetNames.add(old.petName.trim());
+  }
+  const newPetValue = '__new_pet__';
+  String selectedPet = old?.petName.trim().isNotEmpty == true
+      ? old!.petName.trim()
+      : newPetValue;
+
+  const breedOptions = [
+    'Labrador Retriever', 'Golden Retriever', 'German Shepherd',
+    'Pomeranian', 'Beagle', 'Shih Tzu', 'Pug', 'Rottweiler',
+    'Doberman', 'Indian Pariah / Indie', 'Husky', 'Boxer',
+    'Cocker Spaniel', 'Dachshund', 'Other',
+  ];
+  String selectedBreed = breedOptions.contains(old?.breed)
+      ? old!.breed
+      : 'Other';
+
+  const ageOptions = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25];
+  const customAgeValue = -1;
+  int selectedAge = ageOptions.contains(old?.age ?? 0)
+      ? (old?.age ?? 0)
+      : customAgeValue;
+
+  const durationOptions = [15, 20, 30, 45, 60, 90];
+  const customDurationValue = -1;
+  int selectedDuration = durationOptions.contains(old?.durationMinutes ?? 30)
+      ? (old?.durationMinutes ?? 30)
+      : customDurationValue;
+
+  bool validTime(String value) {
+    final match = RegExp(r'^(\d{2}):(\d{2})$').firstMatch(value);
+    if (match == null) return false;
+    final hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
+  }
+
+  String? validate() {
+    final morning = time.text.trim();
+    final evening = eveningTime.text.trim();
+    final ageValue = int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim());
+    final feeValue = int.tryParse(fee.text.trim());
+    final durationValue = int.tryParse(duration.text.trim().isEmpty ? '30' : duration.text.trim());
+    if (pet.text.trim().isEmpty && selectedPet == newPetValue) {
+      return hi ? 'पेट का नाम भरें।' : 'Enter the pet name.';
+    }
+    if (phone.text.trim().isEmpty) {
+      return hi ? 'फोन नंबर भरें।' : 'Enter the phone number.';
+    }
+    if (address.text.trim().isEmpty) {
+      return hi ? 'पता भरें।' : 'Enter the address.';
+    }
+    if (selectedBreed == 'Other' && breed.text.trim().isEmpty) {
+      return hi ? 'कुत्ते की नस्ल भरें।' : 'Enter the dog breed.';
+    }
+    if (fee.text.trim().isEmpty || feeValue == null || feeValue < 0) {
+      return hi ? 'वॉक की फीस भरें (₹0 भी डाल सकते हैं)।' : 'Enter the walk fee (₹0 is allowed).';
+    }
+    if (days.isEmpty) return hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one walk day.';
+    if ((selectedSession != 'evening' && !validTime(morning)) ||
+        (selectedSession == 'evening' && !validTime(evening)) ||
+        (selectedSession == 'both' && !validTime(evening))) {
+      return hi ? 'चुने गए वॉक समय भरें।' : 'Set the time for each selected walk session.';
+    }
+    if ((selectedAge == customAgeValue && age.text.trim().isEmpty) ||
+        ageValue == null || ageValue < 0 ||
+        durationValue == null || durationValue <= 0) {
+      return hi ? 'कृपया सही उम्र और वॉक अवधि चुनें।'
+          : 'Choose a valid age and walk duration.';
+    }
+    return null;
+  }
+
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) {
+      String? error;
+      return StatefulBuilder(builder: (context, refresh) => AlertDialog(
+        title: Text(old == null ? (hi ? 'नया ग्राहक' : 'New customer')
+            : (hi ? 'ग्राहक एडिट करें' : 'Edit customer')),
+        content: SizedBox(width: 420, child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            _field(name, hi ? 'ग्राहक का नाम (वैकल्पिक)' : 'Customer name (optional)'),
+            _field(phone, hi ? 'फोन नंबर *' : 'Phone number *', keyboard: TextInputType.phone),
+            _field(address, hi ? 'पता *' : 'Address *'),
+            DropdownButtonFormField<String>(
+              value: selectedPet,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: hi ? 'पेट का नाम * (चुनें या नया जोड़ें)' : 'Pet name * (select or add new)',
+                helperText: hi ? 'ड्रॉपडाउन से सेव नाम चुनें या नया नाम जोड़ें।' : 'Choose a saved name or add a new one from the dropdown.',
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+              items: [
+                DropdownMenuItem(
+                  value: newPetValue,
+                  child: Text(hi ? '+ नया पेट नाम लिखें' : '+ Enter a new pet name'),
+                ),
+                ...knownPetNames.map((value) => DropdownMenuItem(
+                  value: value,
+                  child: Text(value, overflow: TextOverflow.ellipsis),
+                )),
+              ],
+              onChanged: (value) => refresh(() {
+                selectedPet = value ?? newPetValue;
+                if (selectedPet == newPetValue) {
+                  pet.clear();
+                } else {
+                  pet.text = selectedPet;
+                }
+                error = null;
+              }),
+            ),
+            if (selectedPet == newPetValue)
+              _field(pet, hi ? 'पेट का नाम *' : 'Pet name *'),
+            DropdownButtonFormField<String>(
+              value: selectedBreed,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: hi ? 'नस्ल चुनें' : 'Choose breed',
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+              items: breedOptions.map((value) => DropdownMenuItem(
+                value: value,
+                child: Text(value),
+              )).toList(),
+              onChanged: (value) => refresh(() {
+                selectedBreed = value ?? 'Other';
+                if (selectedBreed == 'Other') {
+                  breed.clear();
+                } else {
+                  breed.text = selectedBreed;
+                }
+                error = null;
+              }),
+            ),
+            if (selectedBreed == 'Other')
+              _field(breed, hi ? 'नस्ल का नाम लिखें' : 'Enter breed'),
+            DropdownButtonFormField<int>(
+              value: selectedAge,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: hi ? 'उम्र (साल)' : 'Age (years)',
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+              items: [
+                ...ageOptions.map((value) => DropdownMenuItem(
+                  value: value,
+                  child: Text(value == 0
+                      ? (hi ? '1 साल से कम' : 'Under 1 year')
+                      : (hi ? '$value साल' : '$value years')),
+                )),
+                DropdownMenuItem(
+                  value: customAgeValue,
+                  child: Text(hi ? 'अन्य उम्र' : 'Other age'),
+                ),
+              ],
+              onChanged: (value) => refresh(() {
+                selectedAge = value ?? 0;
+                if (selectedAge == customAgeValue) {
+                  age.clear();
+                } else {
+                  age.text = selectedAge.toString();
+                }
+                error = null;
+              }),
+            ),
+            if (selectedAge == customAgeValue)
+              _field(age, hi ? 'उम्र साल में लिखें' : 'Enter age in years', keyboard: TextInputType.number),
+            DropdownButtonFormField<String>(
+              value: selectedBillingPlan,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: hi ? 'फीस प्लान' : 'Billing plan', border: const OutlineInputBorder(), isDense: true),
+              items: [
+                DropdownMenuItem(value: 'monthly_both', child: Text(hi ? 'मंथली – सुबह + शाम ₹2,999' : 'Monthly – Morning + Evening ₹2,999')),
+                DropdownMenuItem(value: 'monthly_once', child: Text(hi ? 'मंथली – एक वॉक ₹1,999' : 'Monthly – One walk ₹1,999')),
+                DropdownMenuItem(value: 'temporary', child: Text(hi ? 'टेम्पररी – ₹75 प्रति वॉक' : 'Temporary – ₹75 per walk')),
+                DropdownMenuItem(value: 'custom', child: Text(hi ? 'कस्टम फीस' : 'Custom fee')),
+              ],
+              onChanged: (value) => refresh(() {
+                selectedBillingPlan = value ?? 'custom';
+                if (selectedBillingPlan == 'monthly_both') { selectedSession = 'both'; fee.text = '2999'; selectedDuration = 30; duration.text = '30'; }
+                if (selectedBillingPlan == 'monthly_once') { selectedSession = 'morning'; fee.text = '1999'; selectedDuration = 30; duration.text = '30'; }
+                if (selectedBillingPlan == 'temporary') { fee.text = '75'; days.add(7); if (selectedSundaySession == 'off') selectedSundaySession = selectedSession; }
+                error = null;
+              }),
+            ),
+            DropdownButtonFormField<String>(
+              value: selectedSession,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: hi ? 'वॉक का समय चुनें' : 'Choose walk session',
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+              items: [
+                DropdownMenuItem(value: 'morning', child: Text(hi ? 'सिर्फ सुबह' : 'Only Morning')),
+                DropdownMenuItem(value: 'evening', child: Text(hi ? 'सिर्फ शाम' : 'Only Evening')),
+                if (selectedBillingPlan != 'monthly_once')
+                  DropdownMenuItem(value: 'both', child: Text(hi ? 'सुबह और शाम दोनों' : 'Both Morning & Evening')),
+              ],
+              onChanged: selectedBillingPlan == 'monthly_both' ? null : (value) => refresh(() {
+                selectedSession = value ?? 'morning';
+                error = null;
+              }),
+            ),
+            if (selectedSession != 'evening')
+              _timePickerField(context, time, hi ? 'सुबह की वॉक का समय *' : 'Morning walk time *', allowEmpty: false, onChanged: () => refresh(() => error = null)),
+            if (selectedSession != 'morning')
+              _timePickerField(context, eveningTime, hi ? 'शाम की वॉक का समय *' : 'Evening walk time *', allowEmpty: false, onChanged: () => refresh(() => error = null)),
+            DropdownButtonFormField<int>(
+              value: selectedDuration,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: hi ? 'वॉक की अवधि' : 'Walk duration',
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+              items: [
+                ...durationOptions.map((value) => DropdownMenuItem(
+                  value: value,
+                  child: Text(hi ? '$value मिनट' : '$value minutes'),
+                )),
+                DropdownMenuItem(
+                  value: customDurationValue,
+                  child: Text(hi ? 'अन्य अवधि' : 'Custom duration'),
+                ),
+              ],
+              onChanged: (selectedBillingPlan == 'monthly_once' || selectedBillingPlan == 'monthly_both') ? null : (value) => refresh(() {
+                selectedDuration = value ?? 30;
+                if (selectedDuration == customDurationValue) {
+                  duration.clear();
+                } else {
+                  duration.text = selectedDuration.toString();
+                }
+                error = null;
+              }),
+            ),
+            if (selectedDuration == customDurationValue)
+              _field(duration, hi ? 'अवधि मिनट में लिखें' : 'Enter duration in minutes', keyboard: TextInputType.number),
+            if (selectedBillingPlan == 'custom') _field(fee, hi ? 'कस्टम फीस ₹' : 'Custom fee ₹', keyboard: TextInputType.number),
+            if (selectedBillingPlan == 'temporary') Text(hi ? 'हर पूरी हुई वॉक पर ₹75 जोड़े जाएंगे।' : '₹75 is charged for each completed walk.'),
+            if (selectedBillingPlan == 'monthly_once' || selectedBillingPlan == 'monthly_both') Text(hi ? 'मासिक फीस तय है। रविवार की बुकिंग नीचे अलग से चुनें।' : 'Fixed monthly fee. Set Sunday booking separately below.'),
+            _field(notes, hi ? 'नोट्स' : 'Notes'),
+            Align(alignment: Alignment.centerLeft, child: Text(hi ? 'वॉक के दिन' : 'Walk days')),
+            Wrap(spacing: 2, children: List.generate(6, (i) => FilterChip(
+              label: Text((hi
+                  ? ['सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि']
+                  : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'])[i]),
+              selected: days.contains(i + 1),
+              onSelected: (v) => refresh(() {
+                if (v) { days.add(i + 1); } else { days.remove(i + 1); }
+                error = null;
+              }),
+            ))),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(hi ? 'Sunday Booking जोड़ें' : 'Add Sunday Booking'),
+              subtitle: Text(selectedBillingPlan == 'temporary'
+                  ? (hi ? 'टेम्पररी प्लान में Sunday अनिवार्य है।' : 'Sunday is included for Temporary bookings.')
+                  : (hi ? 'चुनने पर Sunday का विकल्प खुलेगा।' : 'Choose this to set Sunday walks.')),
+              value: days.contains(7),
+              onChanged: selectedBillingPlan == 'temporary' ? null : (value) => refresh(() {
+                if (value == true) {
+                  days.add(7);
+                  if (selectedSundaySession == 'off') selectedSundaySession = 'morning';
+                } else {
+                  days.remove(7);
+                  selectedSundaySession = 'off';
+                }
+                error = null;
+              }),
+            ),
+            if (days.contains(7))
+              DropdownButtonFormField<String>(
+                value: selectedSundaySession == 'off' ? 'morning' : selectedSundaySession,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: hi ? 'Sunday Walk चुनें' : 'Select Sunday Walk',
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+                items: [
+                  DropdownMenuItem(value: 'morning', child: Text(hi ? 'सिर्फ Morning' : 'Morning Only')),
+                  DropdownMenuItem(value: 'evening', child: Text(hi ? 'सिर्फ Evening' : 'Evening Only')),
+                  DropdownMenuItem(value: 'both', child: Text(hi ? 'Morning + Evening' : 'Morning + Evening')),
+                ],
+                onChanged: selectedBillingPlan == 'temporary' ? null : (value) => refresh(() {
+                  selectedSundaySession = value ?? 'morning';
+                  error = null;
+                }),
+              ),
+            if (error != null) ...[
+              const SizedBox(height: 10),
+              Align(alignment: Alignment.centerLeft,
+                child: Text(error!, style: const TextStyle(color: Colors.red))),
+            ],
+          ]),
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(hi ? 'रद्द करें' : 'Cancel')),
+          FilledButton(onPressed: () {
+            final problem = validate();
+            if (problem != null) { refresh(() => error = problem); return; }
+            Navigator.pop(dialogContext, true);
+          }, child: Text(hi ? 'सेव करें' : 'Save')),
+        ],
+      ));
+    },
+  );
+
+  if (result == true) {
+    final savedMorning = selectedSession == 'evening' ? eveningTime.text.trim() : time.text.trim();
+    final savedEvening = selectedSession == 'both' ? eveningTime.text.trim() : '';
+    await data.saveCustomer(WalkCustomer(
+      id: old?.id ?? 'customer-' + DateTime.now().microsecondsSinceEpoch.toString(),
+      name: name.text.trim(), phone: phone.text.trim(), address: address.text.trim(),
+      petName: selectedPet == newPetValue ? pet.text.trim() : selectedPet,
+      breed: selectedBreed == 'Other' ? breed.text.trim() : selectedBreed,
+      age: int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim()) ?? 0,
+      notes: notes.text.trim(),
+      fee: int.tryParse(fee.text.trim().isEmpty ? '0' : fee.text.trim()) ?? 0,
+      days: days.toList()..sort(), time: savedMorning,
+      eveningTime: savedEvening, walkSession: selectedSession,
+      billingPlan: selectedBillingPlan,
+      sundaySession: selectedSundaySession,
+      durationMinutes: int.tryParse(duration.text.trim().isEmpty ? '30' : duration.text.trim()) ?? 30,
+      active: old?.active ?? true,
+    ));
+  }
+
+  for (final c in [name, phone, address, pet, breed, age, time,
+    eveningTime, fee, duration, notes]) { c.dispose(); }
+}
+
+
+Widget _timePickerField(
+  BuildContext context,
+  TextEditingController controller,
+  String label, {
+  required bool allowEmpty,
+  required VoidCallback onChanged,
+}) {
+  final parts = controller.text.split(':');
+  final hour = parts.length == 2 ? int.tryParse(parts[0]) : null;
+  final minute = parts.length == 2 ? int.tryParse(parts[1]) : null;
+  final initial = hour != null && minute != null && hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59
+      ? TimeOfDay(hour: hour, minute: minute)
+      : const TimeOfDay(hour: 7, minute: 0);
+  return Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: InputDecorator(
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+        isDense: true,
+        suffixIcon: allowEmpty && controller.text.isNotEmpty
+            ? IconButton(
+                tooltip: 'Clear time',
+                icon: const Icon(Icons.clear),
+                onPressed: () {
+                  controller.clear();
+                  onChanged();
+                },
+              )
+            : null,
+      ),
+      child: InkWell(
+        onTap: () async {
+          final selected = await showTimePicker(
+            context: context,
+            initialTime: initial,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: false),
+              child: child!,
+            ),
+          );
+          if (selected == null) return;
+          controller.text = '${selected.hour.toString().padLeft(2, '0')}:${selected.minute.toString().padLeft(2, '0')}';
+          onChanged();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              const Icon(Icons.access_time, size: 20),
+              const SizedBox(width: 10),
+              Text(controller.text.isEmpty ? '—' : formatStoredTime(controller.text)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _field(TextEditingController c, String label, {TextInputType? keyboard}) => Padding(
+  padding: const EdgeInsets.only(top: 8),
+  child: TextField(controller: c, keyboardType: keyboard,
+    decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true)));
