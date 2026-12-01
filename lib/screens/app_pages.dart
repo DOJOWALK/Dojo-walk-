@@ -444,11 +444,7 @@ class _AddCustomerSearchPageState extends State<AddCustomerSearchPage> {
             subtitle: Text('${customer.phone} • ${customer.petName}'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(context, MaterialPageRoute(
-              builder: (_) => CustomerProfilePage(
-                data: widget.data,
-                customer: customer,
-                onEdit: () => _edit(context, widget.data, customer),
-              ),
+              builder: (_) => RejoiningBookingPage(data: widget.data, customer: customer),
             )),
           ))),
         ],
