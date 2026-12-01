@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 @immutable
 class FinanceEntry {
-  const FinanceEntry({required this.id, required this.title, required this.amount, required this.date, this.note = '', this.customerId, this.bookingId, this.paymentMethod = 'cash'});
+  const FinanceEntry({required this.id, required this.title, required this.amount, required this.date, this.note = '', this.customerId, this.bookingId, this.paymentMethod = 'cash', this.paymentStatus = 'advance'});
   final String id;
   final String title;
   final int amount;
@@ -12,8 +12,9 @@ class FinanceEntry {
   final String note;
   final String? customerId, bookingId;
   final String paymentMethod;
+  final String paymentStatus;
 
-  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'amount': amount, 'date': date.toIso8601String(), 'note': note, 'customerId': customerId, 'bookingId': bookingId, 'paymentMethod': paymentMethod};
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'amount': amount, 'date': date.toIso8601String(), 'note': note, 'customerId': customerId, 'bookingId': bookingId, 'paymentMethod': paymentMethod, 'paymentStatus': paymentStatus};
   factory FinanceEntry.fromJson(Map<String, dynamic> json) => FinanceEntry(
     id: json['id'] as String,
     title: json['title'] as String? ?? '',
@@ -23,6 +24,7 @@ class FinanceEntry {
     customerId: json['customerId'] as String?,
     bookingId: json['bookingId'] as String?,
     paymentMethod: json['paymentMethod'] as String? ?? 'cash',
+    paymentStatus: json['paymentStatus'] as String? ?? 'advance',
   );
 }
 
