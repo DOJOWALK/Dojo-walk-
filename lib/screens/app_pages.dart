@@ -319,7 +319,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
         RadioListTile<String>(value: 'monthly_both', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'सुबह + शाम – ₹2,999/माह' : 'Morning + Evening – ₹2,999/month')),
         RadioListTile<String>(value: 'monthly_once', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'रोज़ एक वॉक – ₹1,999/माह' : 'One walk daily – ₹1,999/month')),
         RadioListTile<String>(value: 'temporary', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'टेम्पररी – ₹75/पूरी वॉक' : 'Temporary – ₹75/completed walk')),
-        RadioListTile<String>(value: 'custom', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'कस्टम बुकिंग (पुरानी सेटिंग)' : 'Customize booking (use previous settings)')),
+        RadioListTile<String>(value: 'custom', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'कस्टम बुकिंग (अपनी सेटिंग चुनें)' : 'Custom booking (set your own schedule)')),
         if (once) ...[
           const Divider(),
           Text(hi ? 'रोज़ का समय' : 'Daily session'),
@@ -407,6 +407,14 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
             title: Text(hi ? 'टेम्पररी प्लान में रविवार शामिल है' : 'Sunday is included in temporary plan')),
         const SizedBox(height: 16),
         FilledButton.icon(onPressed: saving ? null : () async {
+          if (custom && customDays.isEmpty && !sundayEnabled) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one walking day.')));
+            return;
+          }
+          if (custom && customTimes.toSet().length != customTimes.length) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'हर वॉक का समय अलग रखें।' : 'Each walk must have a different time.')));
+            return;
+          }
           setState(() => saving = true);
           final effectiveSession = once ? session : temporary ? c.walkSession : 'both';
           final sortedCustomTimes = [...customTimes]..sort();
