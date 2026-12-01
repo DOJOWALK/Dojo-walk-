@@ -21,14 +21,23 @@ class WalkCustomer {
     this.eveningTime = '',
     this.walkSession = 'morning',
     this.billingPlan = 'custom',
+    this.sundaySession = 'off',
     required this.durationMinutes,
     required this.active,
   });
 
-  final String id, name, phone, address, petName, breed, notes, time, eveningTime, walkSession, billingPlan;
+  final String id, name, phone, address, petName, breed, notes, time, eveningTime, walkSession, billingPlan, sundaySession;
   List<String> get scheduleTimes => walkSession == 'both'
       ? [time, eveningTime]
       : walkSession == 'evening' ? [time] : [time];
+  List<String> scheduleTimesFor(DateTime day) {
+    if (day.weekday == DateTime.sunday && sundaySession != 'off') {
+      return sundaySession == 'both'
+          ? [time, eveningTime]
+          : sundaySession == 'evening' ? [eveningTime] : [time];
+    }
+    return scheduleTimes;
+  }
   final int age, fee, durationMinutes;
   final List<int> days;
   final bool active;
@@ -36,7 +45,7 @@ class WalkCustomer {
   WalkCustomer copyWith({
     String? name, String? phone, String? address, String? petName,
     String? breed, String? notes, int? age, int? fee, List<int>? days,
-    String? time, String? eveningTime, String? walkSession, String? billingPlan, int? durationMinutes, bool? active,
+    String? time, String? eveningTime, String? walkSession, String? billingPlan, String? sundaySession, int? durationMinutes, bool? active,
   }) => WalkCustomer(
     id: id, name: name ?? this.name, phone: phone ?? this.phone,
     address: address ?? this.address, petName: petName ?? this.petName,
@@ -45,6 +54,7 @@ class WalkCustomer {
     time: time ?? this.time, eveningTime: eveningTime ?? this.eveningTime,
     walkSession: walkSession ?? this.walkSession,
     billingPlan: billingPlan ?? this.billingPlan,
+    sundaySession: sundaySession ?? this.sundaySession,
     durationMinutes: durationMinutes ?? this.durationMinutes,
     active: active ?? this.active,
   );
@@ -54,6 +64,7 @@ class WalkCustomer {
     'petName': petName, 'breed': breed, 'age': age, 'notes': notes,
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
     'walkSession': walkSession, 'billingPlan': billingPlan,
+    'sundaySession': sundaySession,
     'durationMinutes': durationMinutes, 'active': active,
   };
 
@@ -69,6 +80,7 @@ class WalkCustomer {
     walkSession: j['walkSession'] as String? ??
         ((j['eveningTime'] as String? ?? '').trim().isNotEmpty ? 'both' : 'morning'),
     billingPlan: j['billingPlan'] as String? ?? 'custom',
+    sundaySession: j['sundaySession'] as String? ?? 'off',
     durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
     active: j['active'] as bool? ?? true,
   );
@@ -223,7 +235,7 @@ class AppData extends ChangeNotifier {
       for (var offset = 0; offset < daysAhead; offset++) {
         final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
         if (!customer.days.contains(day.weekday)) continue;
-        final slots = customer.scheduleTimes;
+        final slots = customer.scheduleTimesFor(day);
         for (final slot in slots) {
           final at = _scheduledTime(day, slot);
           if (at == null) continue;
@@ -256,7 +268,7 @@ class AppData extends ChangeNotifier {
       for (var offset = 0; offset < daysAhead; offset++) {
         final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
         if (!c.days.contains(day.weekday)) continue;
-        final slots = c.scheduleTimes;
+        final slots = c.scheduleTimesFor(day);
         for (final slot in slots) {
           final at = _scheduledTime(day, slot);
           if (at == null) continue;
