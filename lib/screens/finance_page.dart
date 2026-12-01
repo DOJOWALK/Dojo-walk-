@@ -34,6 +34,29 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     super.dispose();
   }
 
+  int _bookingDueThisMonth(WalkBooking booking) {
+    final now = DateTime.now();
+    final monthStart = DateTime(now.year, now.month);
+    final nextMonth = DateTime(now.year, now.month + 1);
+    if (!booking.startDate.isBefore(nextMonth) ||
+        (booking.closedAt != null && !booking.closedAt!.isAfter(monthStart))) return 0;
+    final charge = booking.billingPlan == 'monthly_both' ? 2999
+        : booking.billingPlan == 'monthly_once' ? 1999
+        : booking.billingPlan == 'temporary'
+            ? appData.walks.where((walk) => walk.bookingId == booking.id &&
+                walk.finishedAt != null && !walk.startedAt.isBefore(monthStart) &&
+                walk.startedAt.isBefore(nextMonth)).length * 75
+            : booking.fee;
+    final customerBookings = appData.bookings.where((item) => item.customerId == booking.customerId).toList();
+    final received = data.payments.where((entry) =>
+        entry.date.year == now.year && entry.date.month == now.month &&
+        (entry.bookingId == booking.id ||
+         (customerBookings.length == 1 && entry.bookingId == null &&
+          entry.customerId == booking.customerId)))
+        .fold<int>(0, (sum, entry) => sum + entry.amount);
+    return charge - received;
+  }
+
   int _customerChargeThisMonth(WalkCustomer customer) {
     final now = DateTime.now();
     final monthStart = DateTime(now.year, now.month);
@@ -190,7 +213,29 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
         ]))),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(hi ? 'रद्द करें' : 'Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(hi ? 'सेव करें' : 'Save')),
+          FilledButton(onPressed: () {
+            final entered = int.tryParse(amount.text.trim());
+            if (payment && selectedBookingId.isNotEmpty) {
+              final matches = appData.bookings.where((item) => item.id == selectedBookingId);
+              if (matches.isNotEmpty) {
+                final due = _bookingDueThisMonth(matches.first);
+                final invalid = due <= 0 || entered == null || entered <= 0 ||
+                    entered > due ||
+                    (selectedPaymentStatus == 'advance' && entered >= due) ||
+                    (selectedPaymentStatus == 'paid' && entered != due);
+                if (invalid) {
+                  final message = due <= 0
+                      ? (hi ? 'इस Booking में इस महीने कोई बाकी रकम नहीं है।' : 'No amount is due for this booking this month.')
+                      : selectedPaymentStatus == 'paid'
+                          ? (hi ? 'Paid के लिए पूरी बाकी रकम ₹$due दर्ज करें।' : 'Enter the full remaining amount ₹$due to mark Paid.')
+                          : (hi ? 'Advance बाकी रकम से कम होना चाहिए।' : 'Advance must be less than the remaining due.');
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+                  return;
+                }
+              }
+            }
+            Navigator.pop(dialogContext, true);
+          }, child: Text(hi ? 'सेव करें' : 'Save')),
         ],
       ),
     );
