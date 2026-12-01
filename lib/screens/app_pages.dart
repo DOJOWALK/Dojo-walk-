@@ -93,7 +93,7 @@ class CustomersPage extends StatelessWidget {
             PopupMenuItem(value: 'toggle', child: Text(c.active ? (hi ? 'सेवा रोकें' : 'Stop service') : (hi ? 'फिर शुरू करें' : 'Rejoin'))),
           ])))) .toList()),
       floatingActionButton: FloatingActionButton.extended(backgroundColor: appOrange, foregroundColor: Colors.white,
-        onPressed: () => _edit(context, data, null), icon: const Icon(Icons.add),
+        onPressed: () => _addCustomerFlow(context, data), icon: const Icon(Icons.add),
         label: Text(hi ? 'ग्राहक जोड़ें' : 'Add customer')));
   }
 }
@@ -279,10 +279,126 @@ class _WalkTile extends StatelessWidget {
 Widget _empty(String message) => Card(child: Padding(padding: const EdgeInsets.all(28),
   child: Center(child: Column(children: [const Icon(Icons.event_note, size: 38), const SizedBox(height: 10), Text(message)]))));
 
-Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async {
+Future<void> _addCustomerFlow(BuildContext context, AppData data) async {
+  final hi = Localizations.localeOf(context).languageCode == 'hi';
+  final search = TextEditingController();
+  WalkCustomer? selected;
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, refresh) {
+        final query = search.text.trim().toLowerCase();
+        final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
+        final matches = query.isEmpty ? <WalkCustomer>[] : data.customers.where((customer) {
+          final nameMatch = customer.name.toLowerCase().contains(query);
+          final phoneDigits = customer.phone.replaceAll(RegExp(r'[^0-9]'), '');
+          final phoneMatch = digits.isNotEmpty && phoneDigits.contains(digits);
+          return nameMatch || phoneMatch;
+        }).toList();
+        return AlertDialog(
+          title: Text(hi ? 'ग्राहक जोड़ें' : 'Add Customer'),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: search,
+                  autofocus: true,
+                  onChanged: (_) => refresh(() => selected = null),
+                  decoration: InputDecoration(
+                    labelText: hi ? 'नाम या मोबाइल नंबर खोजें' : 'Search name or mobile number',
+                    hintText: hi ? 'नाम या फोन नंबर' : 'Name or phone number',
+                    prefixIcon: const Icon(Icons.search),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (query.isNotEmpty && matches.isNotEmpty)
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: matches.map((customer) => Card(
+                        child: ListTile(
+                          leading: const CircleAvatar(child: Icon(Icons.pets)),
+                          title: Text(customer.name.isEmpty ? customer.phone : customer.name),
+                          subtitle: Text('${customer.phone} • ${customer.petName}'),
+                          selected: selected?.id == customer.id,
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => refresh(() => selected = customer),
+                        ),
+                      )).toList(),
+                    ),
+                  ),
+                if (query.isNotEmpty && matches.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Text(hi ? 'कोई पुराना ग्राहक नहीं मिला।' : 'No existing customer found.'),
+                  ),
+                if (selected != null)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(hi
+                      ? 'चुना गया: ${selected!.name} • ${selected!.petName}'
+                      : 'Selected: ${selected!.name} • ${selected!.petName}'),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(hi ? 'रद्द करें' : 'Cancel'),
+            ),
+            if (selected != null)
+              FilledButton(
+                onPressed: () {
+                  final customer = selected!;
+                  Navigator.pop(dialogContext);
+                  Navigator.push(context, MaterialPageRoute(
+                    builder: (_) => CustomerProfilePage(
+                      data: data,
+                      customer: customer,
+                      onEdit: () => _edit(context, data, customer),
+                    ),
+                  ));
+                },
+                child: Text(hi ? 'इस ग्राहक को चुनें' : 'Select This Customer'),
+              )
+            else if (query.isNotEmpty && matches.isEmpty)
+              FilledButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  _edit(context, data, null, initialPhone: search.text.trim());
+                },
+                child: Text(hi ? 'नया ग्राहक जोड़ें' : 'Add New Customer'),
+              )
+            else if (query.isNotEmpty && matches.isNotEmpty)
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  _edit(context, data, null, initialPhone: search.text.trim());
+                },
+                child: Text(hi ? 'इनमें से कोई नहीं – नया जोड़ें' : 'None of these – Add New'),
+              ),
+          ],
+        );
+      },
+    ),
+  );
+  search.dispose();
+}
+
+Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {String initialPhone = ''}) async {
   final hi = Localizations.localeOf(context).languageCode == 'hi';
   final name = TextEditingController(text: old?.name ?? '');
-  final phone = TextEditingController(text: old?.phone ?? '');
+  final phone = TextEditingController(text: old?.phone ?? initialPhone);
   final address = TextEditingController(text: old?.address ?? '');
   final pet = TextEditingController(text: old?.petName ?? '');
   final breed = TextEditingController(text: old?.breed ?? '');
