@@ -57,7 +57,7 @@ class PremiumDashboardPage extends StatelessWidget {
         Row(children: [
           Expanded(child: _metric(hi ? 'कुल दूरी' : 'Total distance', '${(distance / 1000).toStringAsFixed(1)} km', Icons.route_rounded)),
           const SizedBox(width: 10),
-          Expanded(child: _metric(hi ? 'आज की वॉक' : "Today's walks", '${today.length}', Icons.today_rounded)),
+          Expanded(child: _metric(hi ? 'बुकिंग' : 'Bookings', '${data.bookings.length}', Icons.event_note_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BookingsPage(data: data))))),
         ]),
         const SizedBox(height: 20),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -100,8 +100,8 @@ class PremiumDashboardPage extends StatelessWidget {
     );
   }
 
-  Widget _metric(String label, String value, IconData icon) => Card(
-    child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
+  Widget _metric(String label, String value, IconData icon, {VoidCallback? onTap}) => Card(
+    child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(18), child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
       Container(width: 40, height: 40, decoration: BoxDecoration(color: const Color(0x1FF47B20), borderRadius: BorderRadius.circular(13)),
         child: Icon(icon, color: _orange)),
       const SizedBox(width: 10),
@@ -109,7 +109,7 @@ class PremiumDashboardPage extends StatelessWidget {
         Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: _ink)),
         Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.black54)),
       ])),
-    ])),
+    ]))),
   );
 
   Widget _quick(BuildContext context, String label, IconData icon, VoidCallback onTap) => Card(
