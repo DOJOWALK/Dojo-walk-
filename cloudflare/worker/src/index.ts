@@ -98,8 +98,10 @@ async function syncData(request: Request, env: Env): Promise<Response> {
     };
     addFinance(payments,"payment"); addFinance(expenses,"expense");
     for(let offset=0;offset<statements.length;offset+=100) await env.DB.batch(statements.slice(offset,offset+100));
-    await env.DB.prepare("INSERT INTO sync_metadata (key,value,updated_at) VALUES ('last_successful_sync',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(now,now).run();
-    return json({ok:true,accepted:{customers:customers.length,walks:walks.length,payments:payments.length,expenses:expenses.length},syncedAt:now});
+    if (body.complete === true) {
+      await env.DB.prepare("INSERT INTO sync_metadata (key,value,updated_at) VALUES ('last_successful_sync',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(now,now).run();
+    }
+    return json({ok:true,complete:body.complete===true,accepted:{customers:customers.length,walks:walks.length,payments:payments.length,expenses:expenses.length},syncedAt:now});
   } catch(error) { return json({error:error instanceof Error?error.message:"Invalid sync request"},400); }
 }
 export default {
