@@ -290,6 +290,22 @@ class AppData extends ChangeNotifier {
 
 
   Future<void> saveBooking(WalkBooking booking) async {
+    final existingForCustomer = bookings.where((e) => e.customerId == booking.customerId).toList();
+    if (existingForCustomer.isEmpty) {
+      WalkCustomer? legacy;
+      for (final candidate in customers) {
+        if (candidate.id == booking.customerId) { legacy = candidate; break; }
+      }
+      if (legacy != null) {
+        bookings = [...bookings, WalkBooking(
+          id: 'legacy-${legacy.id}', customerId: legacy.id,
+          billingPlan: legacy.billingPlan, startDate: DateTime(2000),
+          fee: legacy.fee, days: legacy.days, time: legacy.time,
+          eveningTime: legacy.eveningTime, walkSession: legacy.walkSession,
+          sundaySession: legacy.sundaySession, durationMinutes: legacy.durationMinutes,
+        )];
+      }
+    }
     final i = bookings.indexWhere((e) => e.id == booking.id);
     bookings = i < 0 ? [...bookings, booking] : [...bookings]..[i] = booking;
     await _save();
@@ -309,12 +325,37 @@ class AppData extends ChangeNotifier {
     if (i >= 0) { customers = [...customers]..[i] = customers[i].copyWith(active: active); await _save(); await WalkNotificationService.instance.sync(this); }
   }
 
+
+  List<({WalkCustomer customer, DateTime startDate})> _scheduledCustomers() {
+    final result = <({WalkCustomer customer, DateTime startDate})>[];
+    for (final base in customers.where((e) => e.active)) {
+      final customerBookings = bookings.where((b) => b.customerId == base.id).toList();
+      if (customerBookings.isEmpty) {
+        result.add((customer: base, startDate: DateTime(2000)));
+        continue;
+      }
+      for (final booking in customerBookings.where((b) => b.isOpen)) {
+        result.add((customer: WalkCustomer(
+          id: base.id, name: base.name, phone: base.phone, address: base.address,
+          petName: base.petName, breed: base.breed, age: base.age, notes: base.notes,
+          fee: booking.fee, days: booking.days, time: booking.time,
+          eveningTime: booking.eveningTime, walkSession: booking.walkSession,
+          billingPlan: booking.billingPlan, sundaySession: booking.sundaySession,
+          durationMinutes: booking.durationMinutes, active: true,
+        ), startDate: booking.startDate));
+      }
+    }
+    return result;
+  }
+
   List<({WalkCustomer customer, DateTime at})> notificationCandidates({int daysAhead = 7}) {
     final now = DateTime.now();
     final result = <({WalkCustomer customer, DateTime at})>[];
-    for (final customer in customers.where((e) => e.active)) {
+    for (final entry in _scheduledCustomers()) {
+      final customer = entry.customer;
       for (var offset = 0; offset < daysAhead; offset++) {
         final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
+        if (day.isBefore(DateTime(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
         if (!customer.days.contains(day.weekday)) continue;
         final slots = customer.scheduleTimesFor(day);
         for (final slot in slots) {
@@ -345,9 +386,11 @@ class AppData extends ChangeNotifier {
   List<({WalkCustomer customer, DateTime at})> upcoming({int daysAhead = 7}) {
     final now = DateTime.now();
     final result = <({WalkCustomer customer, DateTime at})>[];
-    for (final c in customers.where((e) => e.active)) {
+    for (final entry in _scheduledCustomers()) {
+      final c = entry.customer;
       for (var offset = 0; offset < daysAhead; offset++) {
         final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
+        if (day.isBefore(DateTime(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
         if (!c.days.contains(day.weekday)) continue;
         final slots = c.scheduleTimesFor(day);
         for (final slot in slots) {
