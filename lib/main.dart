@@ -199,7 +199,7 @@ class _HomeShellState extends State<HomeShell> {
                 tooltip: t.settings,
                 icon: const Icon(Icons.settings_outlined),
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => SettingsPage(controller: widget.controller))),
+                  builder: (_) => SettingsPage(controller: widget.controller, onLogout: _logout))),
               ),
               const SizedBox(width: 6),
             ],
@@ -263,6 +263,10 @@ class _AuthGateState extends State<AuthGate> {
     _session = AuthService.instance.hasValidSession();
   }
   void _signedIn() => setState(() { _session = Future.value(true); });
+  Future<void> _logout() async {
+    await AuthService.instance.logout();
+    if (mounted) setState(() { _session = Future.value(false); });
+  }
   @override
   Widget build(BuildContext context) {
     if (!AuthService.instance.isConfigured) {
