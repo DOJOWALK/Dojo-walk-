@@ -78,7 +78,10 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     final bookingIds = customerBookings.map((booking) => booking.id).toSet();
     return data.payments.where((entry) {
       if (entry.date.year != now.year || entry.date.month != now.month) return false;
-      if (customerBookings.isNotEmpty) return entry.bookingId != null && bookingIds.contains(entry.bookingId);
+      if (customerBookings.isNotEmpty) {
+        return (entry.bookingId != null && bookingIds.contains(entry.bookingId)) ||
+          (entry.bookingId == null && entry.customerId == customerId);
+      }
       return entry.customerId == customerId ||
         (entry.customerId == null && customer != null && entry.title.trim().toLowerCase() == customer.name.trim().toLowerCase());
     }).fold(0, (sum, entry) => sum + entry.amount);
