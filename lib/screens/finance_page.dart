@@ -238,6 +238,18 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(hi ? 'रद्द करें' : 'Cancel')),
           FilledButton(onPressed: () {
             final entered = int.tryParse(amount.text.trim());
+            if (title.text.trim().isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(payment
+                  ? (hi ? 'ग्राहक का नाम दर्ज करें।' : 'Enter the customer name.')
+                  : (hi ? 'खर्च का नाम दर्ज करें।' : 'Enter an expense title.'))));
+              return;
+            }
+            if (entered == null || entered <= 0) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(hi ? 'रकम ₹1 या उससे अधिक दर्ज करें।' : 'Enter an amount of ₹1 or more.')));
+              return;
+            }
             final hasActiveBooking = payment && selectedCustomerId.isNotEmpty &&
                 appData.bookings.any((item) => item.customerId == selectedCustomerId && item.isOpen);
             if (hasActiveBooking && selectedBookingId.isEmpty) {
