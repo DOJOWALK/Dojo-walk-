@@ -19,6 +19,7 @@ class CloudSyncService {
   static final CloudSyncService instance = CloudSyncService._();
 
   static const int _customerBatchSize = 10;
+  static const int _bookingBatchSize = 10;
   static const int _financeBatchSize = 40;
   static const int _routeChunkSize = 100;
 
@@ -30,6 +31,7 @@ class CloudSyncService {
     try {
       await finance.load();
       final customers = appData.customers.map((item) => item.toJson()).toList();
+      final bookings = appData.bookings.map((item) => item.toJson()).toList();
       final walks = appData.walks.map((item) => item.toJson()).toList();
       final activeWalk = appData.activeWalk;
       if (activeWalk != null && !walks.any((item) => item['id'] == activeWalk.id)) {
@@ -42,6 +44,12 @@ class CloudSyncService {
       for (var i = 0; i < customers.length; i += _customerBatchSize) {
         batches.add({
           'customers': customers.skip(i).take(_customerBatchSize).toList(),
+        });
+      }
+
+      for (var i = 0; i < bookings.length; i += _bookingBatchSize) {
+        batches.add({
+          'bookings': bookings.skip(i).take(_bookingBatchSize).toList(),
         });
       }
 
