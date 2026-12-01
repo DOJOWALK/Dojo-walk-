@@ -54,7 +54,7 @@ class CloudSyncService {
             ..['route'] = route.skip(offset).take(_routeChunkSize).toList()
             ..['routeOffset'] = offset;
           batches.add({'walks': [metadata]});
-          routePoints += (route.length - offset).clamp(0, _routeChunkSize);
+          routePoints += (route.length - offset) > _routeChunkSize ? _routeChunkSize : route.length - offset;
         }
       }
 
