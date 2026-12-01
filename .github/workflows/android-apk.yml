@@ -41,20 +41,45 @@ jobs:
           p.write_text(s)
           PY
 
-      - name: Create orange DOJO WALK launcher icon
+      - name: Configure proper orange adaptive launcher icon
         run: |
-          mkdir -p android/app/src/main/res/drawable
-          cat > android/app/src/main/res/drawable/dojo_walk_icon.xml <<'EOF'
+          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/values
+          cat > android/app/src/main/res/values/dojo_icon_background.xml <<'EOF'
+          <resources>
+              <color name="dojo_icon_background">#FF7900</color>
+          </resources>
+          EOF
+          cat > android/app/src/main/res/drawable/dojo_walk_icon_foreground.xml <<'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="108dp"
               android:height="108dp"
               android:viewportWidth="108"
               android:viewportHeight="108">
+              <path android:fillColor="#FFFFFFFF" android:pathData="M57,18a8,8 0,1 0,0 16a8,8 0,1 0,0 -16"/>
+              <path android:fillColor="#FFFFFFFF" android:pathData="M51,38c4,-2 9,-1 12,3l8,12 12,7c3,2 4,6 2,9c-2,3 -6,4 -9,2l-14,-8 -7,-9 -4,14 10,12c2,3 2,7 -1,9c-3,2 -7,2 -9,-1L39,74c-2,-2 -3,-5 -2,-8l5,-18 -8,10c-2,3 -6,4 -9,2c-3,-2 -4,-6 -2,-9l15,-19c3,-3 7,-5 13,-4z"/>
+              <path android:fillColor="#FFFFFFFF" android:pathData="M28,34h15c2,0 3,1 3,3s-1,3 -3,3h-15c-2,0 -3,-1 -3,-3s1,-3 3,-3z"/>
+              <path android:fillColor="#FFFFFFFF" android:pathData="M20,44h15c2,0 3,1 3,3s-1,3 -3,3h-15c-2,0 -3,-1 -3,-3s1,-3 3,-3z"/>
+          </vector>
+          EOF
+          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/dojo_icon_background"/>
+              <foreground android:drawable="@drawable/dojo_walk_icon_foreground"/>
+          </adaptive-icon>
+          EOF
+          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/dojo_icon_background"/>
+              <foreground android:drawable="@drawable/dojo_walk_icon_foreground"/>
+          </adaptive-icon>
+          EOF
+          cat > android/app/src/main/res/mipmap/ic_launcher.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
               <path android:fillColor="#FF7900" android:pathData="M0,0h108v108h-108z"/>
-              <path android:fillColor="#FFFFFFFF" android:pathData="M69,20a8,8 0,1 0,0 16a8,8 0,1 0,0 -16"/>
-              <path android:fillColor="#FFFFFFFF" android:pathData="M63,39c-4,0 -7,2 -9,6l-8,15c-2,4 -1,8 3,10c4,2 8,0 10,-4l5,-9l8,7l-5,13c-1,3 0,6 2,8l9,12c2,3 6,3 9,1c3,-2 3,-6 1,-9l-7,-10l8,-22c1,-4 0,-8 -4,-10l-14,-7c-2,-1 -5,-1 -8,-1z"/>
-              <path android:fillColor="#FFFFFFFF" android:pathData="M54,69l-12,13c-2,2 -2,6 1,8c2,2 6,2 8,-1l13,-14z"/>
-              <path android:fillColor="#FFFFFFFF" android:pathData="M73,48l14,10c3,2 7,1 9,-2c2,-3 1,-7 -2,-9l-14,-10z"/>
+              <path android:fillColor="#FFFFFFFF" android:pathData="M57,18a8,8 0,1 0,0 16a8,8 0,1 0,0 -16"/>
+              <path android:fillColor="#FFFFFFFF" android:pathData="M51,38c4,-2 9,-1 12,3l8,12 12,7c3,2 4,6 2,9c-2,3 -6,4 -9,2l-14,-8 -7,-9 -4,14 10,12c2,3 2,7 -1,9c-3,2 -7,2 -9,-1L39,74c-2,-2 -3,-5 -2,-8l5,-18 -8,10c-2,3 -6,4 -9,2c-3,-2 -4,-6 -2,-9l15,-19c3,-3 7,-5 13,-4z"/>
           </vector>
           EOF
           python3 - <<'PY'
@@ -62,9 +87,14 @@ jobs:
           import re
           p = Path('android/app/src/main/AndroidManifest.xml')
           s = p.read_text()
-          s, count = re.subn(r'<application\b', '<application android:icon="@drawable/dojo_walk_icon" android:roundIcon="@drawable/dojo_walk_icon"', s, count=1)
+          s, count = re.subn(r'(<application\\b[^>]*\\bandroid:icon=)["'][^"']*["']', r'\\1"@mipmap/ic_launcher"', s, count=1)
+          if count == 0:
+              s, count = re.subn(r'<application\\b', '<application android:icon="@mipmap/ic_launcher"', s, count=1)
+          s, round_count = re.subn(r'(android:roundIcon=)["'][^"']*["']', r'\\1"@mipmap/ic_launcher_round"', s, count=1)
+          if round_count == 0:
+              s = s.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"', 1)
           if count != 1:
-              raise SystemExit('Could not set DOJO WALK launcher icon')
+              raise SystemExit('Could not set Android launcher icon')
           p.write_text(s)
           PY
 
