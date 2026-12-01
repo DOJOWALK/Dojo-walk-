@@ -393,7 +393,6 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
           decoration: InputDecoration(labelText: hi ? 'पेमेंट स्थिति' : 'Payment status'),
           items: [
             DropdownMenuItem(value: 'pay_later', child: Text(hi ? 'Pay Later – बाद में देंगे' : 'Pay Later')),
-            DropdownMenuItem(value: 'advance', child: Text(hi ? 'Advance – कुछ रकम मिली' : 'Advance – partial payment')),
             DropdownMenuItem(value: 'paid', child: Text(hi ? 'Paid – पूरी फीस मिली' : 'Paid – fully paid')),
           ],
           onChanged: (v) => setState(() => bookingPaymentStatus = v ?? 'pay_later'),
@@ -471,11 +470,6 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
           final totalFee = booking.billingPlan == 'monthly_both' ? 2999
               : booking.billingPlan == 'monthly_once' ? 1999
               : booking.billingPlan == 'custom' ? booking.fee : 0;
-          if (bookingPaymentStatus == 'advance' && (receivedAmount <= 0 || (totalFee > 0 && receivedAmount >= totalFee))) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'Advance की रकम सही दर्ज करें।' : 'Enter a valid partial advance amount.')));
-            setState(() => saving = false);
-            return;
-          }
           if (bookingPaymentStatus == 'paid' && totalFee > 0 && receivedAmount != totalFee) {
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'Paid के लिए पूरी फीस की रकम दर्ज करें।' : 'For Paid, enter the full fee amount.')));
             setState(() => saving = false);
@@ -493,9 +487,10 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
             await finance.addPayment(FinanceEntry(
               id: 'finance-${DateTime.now().microsecondsSinceEpoch}',
               title: c.name, amount: receivedAmount, date: DateTime.now(),
-              note: bookingPaymentStatus == 'advance' ? 'Booking advance' : 'Booking payment',
+              note: 'Booking payment',
               customerId: c.id, bookingId: booking.id,
               paymentMethod: bookingPaymentMethod,
+              paymentStatus: 'paid',
             ));
             finance.dispose();
           }
@@ -828,7 +823,6 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               decoration: InputDecoration(labelText: hi ? 'पेमेंट स्थिति' : 'Payment status'),
               items: [
                 DropdownMenuItem(value: 'pay_later', child: Text(hi ? 'Pay Later – बाद में देंगे' : 'Pay Later')),
-                DropdownMenuItem(value: 'advance', child: Text(hi ? 'Advance – कुछ रकम मिली' : 'Advance – partial payment')),
                 DropdownMenuItem(value: 'paid', child: Text(hi ? 'Paid – पूरी फीस मिली' : 'Paid – fully paid')),
               ],
               onChanged: (v) => refresh(() => initialPaymentStatus = v ?? 'pay_later'),
@@ -1012,10 +1006,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
         : selectedBillingPlan == 'monthly_once' ? 1999
         : selectedBillingPlan == 'temporary' ? 0
         : (int.tryParse(fee.text.trim()) ?? 0);
-    if (initialPaymentStatus == 'advance' && (received <= 0 || (charge > 0 && received >= charge))) {
-      // Customer details are saved; invalid payment is not recorded.
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'ग्राहक सेव हुआ, लेकिन Advance की रकम सही नहीं थी। पेमेंट Finance में जोड़ें।' : 'Customer saved, but the advance amount was invalid. Add the payment in Finance.')));
-    } else if (initialPaymentStatus == 'paid' && charge > 0 && received != charge) {
+    if (initialPaymentStatus == 'paid' && charge > 0 && received != charge) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'ग्राहक सेव हुआ, लेकिन पूरी फीस की रकम नहीं मिली। पेमेंट Finance में जोड़ें।' : 'Customer saved, but the full fee amount was not entered. Add payment in Finance.')));
     } else if (received > 0) {
       final finance = FinanceData();
@@ -1023,9 +1014,10 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       await finance.addPayment(FinanceEntry(
         id: 'finance-${DateTime.now().microsecondsSinceEpoch}',
         title: savedCustomer.name, amount: received, date: DateTime.now(),
-        note: initialPaymentStatus == 'advance' ? 'Initial customer advance' : 'Initial customer payment',
+        note: 'Initial customer payment',
         customerId: savedCustomer.id,
         paymentMethod: initialPaymentMethod,
+        paymentStatus: 'paid',
       ));
       finance.dispose();
     }
