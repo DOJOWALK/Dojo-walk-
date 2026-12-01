@@ -93,11 +93,15 @@ export default {
         const customerId = requiredString(value.customerId, "walk customer id");
         const startedAt = isoOrNow(value.startedAt);
         const finishedAt = typeof value.finishedAt === "string" ? isoOrNow(value.finishedAt) : null;
+        // Keep the full route only in route_points; duplicating it inside the JSON
+        // payload would waste D1 storage as GPS histories grow.
+        const walkPayload = { ...value };
+        delete walkPayload.route;
         statements.push(env.DB.prepare(
           "INSERT INTO walks (id, customer_id, started_at, finished_at, payload, updated_at) VALUES (?, ?, ?, ?, ?, ?) " +
           "ON CONFLICT(id) DO UPDATE SET customer_id=excluded.customer_id, started_at=excluded.started_at, " +
           "finished_at=excluded.finished_at, payload=excluded.payload, updated_at=excluded.updated_at"
-        ).bind(id, customerId, startedAt, finishedAt, JSON.stringify(value), now));
+        ).bind(id, customerId, startedAt, finishedAt, JSON.stringify(walkPayload), now));
 
         if (Array.isArray(value.route)) {
           if (value.route.length > 1000) throw new Error("A walk route exceeds the 1000 point batch limit");
