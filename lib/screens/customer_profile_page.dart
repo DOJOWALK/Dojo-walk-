@@ -75,6 +75,28 @@ class CustomerProfilePage extends StatelessWidget {
           if (c.billingPlan == 'temporary') _detail(hi ? 'इस महीने पूरी वॉक' : 'Completed walks this month', '$thisMonthWalks × ₹75'),
         ]),
         Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+          child: Text(hi ? 'बुकिंग हिस्ट्री' : 'Booking history', style: Theme.of(context).textTheme.titleLarge)),
+        ...data.bookings.where((b) => b.customerId == c.id).map((booking) => Card(child: ListTile(
+          leading: Icon(booking.isOpen ? Icons.event_available : Icons.event_busy,
+            color: booking.isOpen ? Colors.green : Colors.grey),
+          title: Text(booking.billingPlan == 'monthly_both' ? 'Morning + Evening • ₹2,999/month'
+            : booking.billingPlan == 'monthly_once' ? 'One walk daily • ₹1,999/month'
+            : booking.billingPlan == 'temporary' ? 'Temporary • ₹75/walk' : 'Custom booking'),
+          subtitle: Text('Start: ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'
+            + (booking.closedAt == null ? ' • Open' : ' • Closed: ${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}')),
+          trailing: booking.isOpen ? TextButton(onPressed: () async {
+            final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+              title: Text(hi ? 'पुरानी Booking बंद करें?' : 'Close this booking?'),
+              content: Text(hi ? 'यह Booking बंद हो जाएगी। वॉक हिस्ट्री सुरक्षित रहेगी।' : 'This booking will be closed. Walk history will remain saved.'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(hi ? 'रद्द करें' : 'Cancel')),
+                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(hi ? 'बंद करें' : 'Close booking')),
+              ],
+            ));
+            if (confirm == true) await data.closeBooking(booking.id);
+          }, child: Text(hi ? 'बंद करें' : 'Close')) : null,
+        ))),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
           child: Text(hi ? 'वॉक हिस्ट्री' : 'Walk history', style: Theme.of(context).textTheme.titleLarge)),
         if (history.isEmpty)
           Card(child: Padding(padding: const EdgeInsets.all(20), child: Text(hi ? 'इस ग्राहक की वॉक हिस्ट्री अभी खाली है' : 'No walk history for this customer yet')))
