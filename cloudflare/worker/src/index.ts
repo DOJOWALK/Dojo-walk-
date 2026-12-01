@@ -50,7 +50,7 @@ async function authenticated(request: Request, env: Env) {
   ).bind(hash, new Date().toISOString()).first<{session_id:string;user_id:string;device_id:string;email:string}>();
   return row ?? null;
 }
-async function syncData(request: Request, env: Env): Promise<Response> {
+async function syncData(request: Request, env: Env, userId: string): Promise<Response> {
   const contentLength = Number(request.headers.get("content-length") ?? "0");
   if (contentLength > 256 * 1024) return json({ error: "Payload too large" }, 413);
   try {
@@ -68,7 +68,7 @@ async function syncData(request: Request, env: Env): Promise<Response> {
     for (const value of customers) {
       if (!isRecord(value)) throw new Error("Invalid customer record");
       const id = requiredString(value.id, "customer id");
-      statements.push(env.DB.prepare("INSERT INTO customers (id,payload,updated_at) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at").bind(id, JSON.stringify(value), now));
+      statements.push(env.DB.prepare("undefined").bind(userId, id, JSON.stringify(value), now));
     }
     for (const value of walks) {
       if (!isRecord(value)) throw new Error("Invalid walk record");
@@ -77,7 +77,7 @@ async function syncData(request: Request, env: Env): Promise<Response> {
       const startedAt = isoOrNow(value.startedAt);
       const finishedAt = typeof value.finishedAt === "string" ? isoOrNow(value.finishedAt) : null;
       const payload = { ...value }; delete payload.route; delete payload.routeOffset;
-      statements.push(env.DB.prepare("INSERT INTO walks (id,customer_id,started_at,finished_at,payload,updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET customer_id=excluded.customer_id,started_at=excluded.started_at,finished_at=excluded.finished_at,payload=excluded.payload,updated_at=excluded.updated_at").bind(id, customerId, startedAt, finishedAt, JSON.stringify(payload), now));
+      statements.push(env.DB.prepare("INSERT INTO cloud_walks (user_id,id,customer_id,started_at,finished_at,payload,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id,id) DO UPDATE SET customer_id=excluded.customer_id,started_at=excluded.started_at,finished_at=excluded.finished_at,payload=excluded.payload,updated_at=excluded.updated_at").bind(userId, id, customerId, startedAt, finishedAt, JSON.stringify(payload), now));
       if (Array.isArray(value.route)) {
         if (value.route.length > 1000) throw new Error("A walk route exceeds the 1000 point batch limit");
         const routeOffset = value.routeOffset === undefined ? 0 : Number(value.routeOffset);
@@ -85,7 +85,7 @@ async function syncData(request: Request, env: Env): Promise<Response> {
         for (let i=0;i<value.route.length;i++) {
           const point=value.route[i];
           if (!isRecord(point)||typeof point.lat!=="number"||typeof point.lon!=="number"||!Number.isFinite(point.lat)||!Number.isFinite(point.lon)||Math.abs(point.lat)>90||Math.abs(point.lon)>180) throw new Error("Invalid GPS route point");
-          statements.push(env.DB.prepare("INSERT INTO route_points (walk_id,point_index,latitude,longitude,accuracy,recorded_at) VALUES (?,?,?,?,?,NULL) ON CONFLICT(walk_id,point_index) DO UPDATE SET latitude=excluded.latitude,longitude=excluded.longitude,accuracy=excluded.accuracy").bind(id,routeOffset+i,point.lat,point.lon,typeof point.accuracy==="number"?point.accuracy:null));
+          statements.push(env.DB.prepare("INSERT INTO cloud_route_points (user_id,walk_id,point_index,latitude,longitude,accuracy,recorded_at) VALUES (?,?,?,?,?,?,NULL) ON CONFLICT(user_id,walk_id,point_index) DO UPDATE SET latitude=excluded.latitude,longitude=excluded.longitude,accuracy=excluded.accuracy").bind(userId,id,routeOffset+i,point.lat,point.lon,typeof point.accuracy==="number"?point.accuracy:null));
         }
       }
     }
@@ -93,7 +93,7 @@ async function syncData(request: Request, env: Env): Promise<Response> {
       for(const value of items){
         if(!isRecord(value))throw new Error(`Invalid ${kind} record`);
         const id=requiredString(value.id,`${kind} id`);
-        statements.push(env.DB.prepare("INSERT INTO finance_records (id,record_type,occurred_at,payload,updated_at) VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET record_type=excluded.record_type,occurred_at=excluded.occurred_at,payload=excluded.payload,updated_at=excluded.updated_at").bind(id,kind,isoOrNow(value.date),JSON.stringify(value),now));
+        statements.push(env.DB.prepare("INSERT INTO cloud_finance_records (user_id,id,record_type,occurred_at,payload,updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT(user_id,id) DO UPDATE SET record_type=excluded.record_type,occurred_at=excluded.occurred_at,payload=excluded.payload,updated_at=excluded.updated_at").bind(userId,id,kind,isoOrNow(value.date),JSON.stringify(value),now));
       }
     };
     addFinance(payments,"payment"); addFinance(expenses,"expense");
@@ -188,11 +188,11 @@ export default {
     if(request.method==="GET"&&url.pathname==="/v1/sync/status"){
       const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
       const [customers,walks,points,payments,expenses,lastSync]=await Promise.all([
-        env.DB.prepare("SELECT COUNT(*) AS count FROM customers").first<{count:number}>(),
-        env.DB.prepare("SELECT COUNT(*) AS count FROM walks").first<{count:number}>(),
-        env.DB.prepare("SELECT COUNT(*) AS count FROM route_points").first<{count:number}>(),
-        env.DB.prepare("SELECT COUNT(*) AS count FROM finance_records WHERE record_type='payment'").first<{count:number}>(),
-        env.DB.prepare("SELECT COUNT(*) AS count FROM finance_records WHERE record_type='expense'").first<{count:number}>(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_customers WHERE user_id=?").bind(session.user_id).first<{count:number}>(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_walks WHERE user_id=?").bind(session.user_id).first<{count:number}>(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_route_points WHERE user_id=?").bind(session.user_id).first<{count:number}>(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_finance_records WHERE user_id=? AND record_type='payment'").bind(session.user_id).first<{count:number}>(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_finance_records WHERE user_id=? AND record_type='expense'").bind(session.user_id).first<{count:number}>(),
         env.DB.prepare("SELECT value FROM sync_metadata WHERE key='last_successful_sync'").first<{value:string}>()
       ]);
       return json({ok:true,counts:{
@@ -202,7 +202,7 @@ export default {
     }
     if(request.method==="POST"&&url.pathname==="/v1/sync"){
       const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
-      return syncData(request,env);
+      return syncData(request,env,session.user_id);
     }
     return json({error:"Not found"},404);
   },
