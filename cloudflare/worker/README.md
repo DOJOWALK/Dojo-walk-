@@ -52,4 +52,4 @@ The Android Settings screen exposes manual sync and cloud-status actions after a
 
 
 ## Account data isolation
-Application records are written only to `cloud_customers`, `cloud_walks`, `cloud_route_points`, and `cloud_finance_records`. Every row is keyed by the authenticated `user_id`; status counts and last-sync timestamps are also account-scoped. Apply migration `0003_tenant_isolation.sql` before deploying this Worker version. Legacy pre-tenant tables remain unused and are not returned by the API.
+Application records are written only to `cloud_customers`, `cloud_walks`, `cloud_route_points`, and `cloud_finance_records`. Every row is keyed by the authenticated `user_id`; status counts and last-sync timestamps are also account-scoped. Migration `0003_tenant_isolation.sql` has been applied to the live database. Legacy pre-tenant tables remain unused and are not returned by the API.
