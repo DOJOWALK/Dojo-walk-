@@ -23,15 +23,21 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
   void initState() {
     super.initState();
     tabs = TabController(length: 2, vsync: this);
+    tabs.addListener(_handleTabChanged);
     Future.wait([data.load(), appData.load()]).then((_) { if (mounted) setState(() => loading = false); });
   }
 
   @override
   void dispose() {
+    tabs.removeListener(_handleTabChanged);
     tabs.dispose();
     data.dispose();
     appData.dispose();
     super.dispose();
+  }
+
+  void _handleTabChanged() {
+    if (mounted) setState(() {});
   }
 
   int _bookingDueThisMonth(WalkBooking booking) {
@@ -339,18 +345,35 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
               ),
               _customerDuesCard(hi),
               Expanded(child: TabBarView(controller: tabs, children: [
-                _entries(data.payments, hi, true),
+                Column(children: [
+                  Card(
+                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    child: ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.info_outline, color: Color(0xFFF47B20)),
+                      title: Text(hi
+                        ? 'पेमेंट ग्राहक प्रोफाइल से दर्ज करें'
+                        : 'Record payments from Customer Profile'),
+                      subtitle: Text(hi
+                        ? 'ग्राहक प्रोफाइल खोलें → Booking History → Advance / Paid दर्ज करें। यहाँ पेमेंट का हिसाब और रसीद मिलेगी।'
+                        : 'Open Customer Profile → Booking History → Record Advance / Paid. Use this page to view payment history and share receipts.'),
+                    ),
+                  ),
+                  Expanded(child: _entries(data.payments, hi, true)),
+                ]),
                 _entries(data.expenses, hi, false),
               ])),
             ]),
           ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: const Color(0xFFF47B20),
-        foregroundColor: Colors.white,
-        onPressed: () => _addEntry(tabs.index == 0),
-        icon: const Icon(Icons.add),
-        label: Text(hi ? 'एंट्री जोड़ें' : 'Add entry'),
-      ),
+      floatingActionButton: tabs.index == 1
+        ? FloatingActionButton.extended(
+            backgroundColor: const Color(0xFFF47B20),
+            foregroundColor: Colors.white,
+            onPressed: () => _addEntry(false),
+            icon: const Icon(Icons.add),
+            label: Text(hi ? 'खर्च जोड़ें' : 'Add expense'),
+          )
+        : null,
     );
   }
 
