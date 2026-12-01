@@ -58,10 +58,10 @@ The API returns `ok: true`, accepted record counts (including `bookings`), and `
 - The current bearer token is suitable only for protected server-to-server testing. A token embedded in an Android APK is extractable and must never be used as the app's permanent authentication method.
 - The Android app uses user/device login with a 30-day bearer session. Keep the session token in secure device storage; never embed a shared permanent API token in the APK.
 - The API supports upload/upsert and full-account download. It does not resolve concurrent edits or synchronize deletions.
-- The download endpoint currently returns the entire account in one response; pagination is not implemented.
+- Download uses independent offset cursors for each record group: 100 customers, bookings, walks or finance records and 5,000 GPS points per page. Continue until `nextCursor` is `null`. Offset pagination assumes the account is not being modified during restore.
 - Never clear local app data just because a request was sent. Retain it until server acknowledgement and a tested restore path exist.
 - No secrets belong in GitHub source files or chat messages.
 
 ## Download and merge restore
 
-Authenticated `GET /v1/sync/download` returns the account's customers, bookings, walks with reconstructed GPS routes, payments and expenses. The Android app merges records by ID: existing local records win ID conflicts and cloud-only records are added. This is a non-destructive merge, not field-level conflict resolution or deletion synchronization. Large-account pagination is not implemented yet.
+Authenticated `GET /v1/sync/download` returns the account's customers, bookings, walks with reconstructed GPS routes, payments and expenses. The Android app merges records by ID: existing local records win ID conflicts and cloud-only records are added. This is a non-destructive merge, not field-level conflict resolution or deletion synchronization. The endpoint is paginated; the Android client fetches every page before merging. Avoid editing/syncing the same account during restore because pagination uses offsets.
