@@ -141,12 +141,38 @@ export default {
         const deviceId=requiredString(body.deviceId,"device id",128);
         const deviceName=requiredString(body.deviceName,"device name",100);
         if(!validEmail(email)||password.length<12)return json({error:"Invalid credentials"},401);
+
+        // Durable D1-backed login throttling. Store only hashed bucket identifiers.
+        const nowMs=Date.now(),windowMs=15*60*1000;
+        const sourceIp=request.headers.get("CF-Connecting-IP")??"unknown";
+        const ipBucket="ip:"+await sha256(sourceIp);
+        const accountBucket="account:"+await sha256(sourceIp+"|"+email);
+        const bumpBucket=(key)=>env.DB.prepare(
+          "INSERT INTO auth_login_attempts (bucket_key,window_started_at,attempts,updated_at) VALUES (?,?,1,?) " +
+          "ON CONFLICT(bucket_key) DO UPDATE SET " +
+          "attempts=CASE WHEN excluded.window_started_at-auth_login_attempts.window_started_at>=? THEN 1 ELSE auth_login_attempts.attempts+1 END, " +
+          "window_started_at=CASE WHEN excluded.window_started_at-auth_login_attempts.window_started_at>=? THEN excluded.window_started_at ELSE auth_login_attempts.window_started_at END, " +
+          "updated_at=excluded.updated_at"
+        ).bind(key,nowMs,nowMs,windowMs,windowMs);
+        await env.DB.batch([bumpBucket(ipBucket),bumpBucket(accountBucket)]);
+        const [ipAttempts,accountAttempts]=await Promise.all([
+          env.DB.prepare("SELECT attempts FROM auth_login_attempts WHERE bucket_key=?").bind(ipBucket).first(),
+          env.DB.prepare("SELECT attempts FROM auth_login_attempts WHERE bucket_key=?").bind(accountBucket).first()
+        ]);
+        if((ipAttempts?.attempts??0)>30||(accountAttempts?.attempts??0)>8){
+          return json({error:"Too many login attempts. Please wait 15 minutes and try again."},429);
+        }
+
         const user=await env.DB.prepare("SELECT id,email,password_salt,password_hash FROM auth_users WHERE email=?").bind(email).first();
         const salt=user?fromHex(user.password_salt):new Uint8Array(16);
         const computed=await passwordHash(password,salt);
         const x=new TextEncoder().encode(computed),y=new TextEncoder().encode(user?.password_hash??"0".repeat(64));
         let diff=x.length^y.length;for(let i=0;i<Math.max(x.length,y.length);i++)diff|=(x[i]??0)^(y[i]??0);
         if(!user||diff!==0)return json({error:"Invalid credentials"},401);
+        await env.DB.batch([
+          env.DB.prepare("DELETE FROM auth_login_attempts WHERE bucket_key=?").bind(ipBucket),
+          env.DB.prepare("DELETE FROM auth_login_attempts WHERE bucket_key=?").bind(accountBucket)
+        ]);
         const existing=await env.DB.prepare("SELECT revoked_at FROM auth_devices WHERE user_id=? AND device_id=?").bind(user.id,deviceId).first();
         if(existing?.revoked_at)return json({error:"This device was revoked. Register it again from account security."},403);
         const count=await env.DB.prepare("SELECT COUNT(*) AS count FROM auth_devices WHERE user_id=? AND revoked_at IS NULL").bind(user.id).first();
