@@ -252,6 +252,7 @@ class _HomeShellState extends State<HomeShell> {
               ),
           ]),
           bottomNavigationBar: NavigationBar(
+            height: 76,
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             indicatorColor: Colors.transparent,
             selectedIndex: index,
