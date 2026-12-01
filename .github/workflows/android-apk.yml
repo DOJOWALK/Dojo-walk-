@@ -132,43 +132,44 @@ jobs:
               raise SystemExit('Android root Gradle file not found')
           root_text = root.read_text()
           if root.suffix == '.kts':
-              gradle_block = """
-// DOJO WALK: keep every Android plugin module on API 36.
-subprojects {
-    plugins.withId("com.android.library") {
-        val androidExtension = extensions.getByName("android")
-        val setter = androidExtension.javaClass.methods.firstOrNull {
-            it.name == "setCompileSdk" && it.parameterCount == 1
-        } ?: androidExtension.javaClass.methods.first {
-            it.name == "compileSdkVersion" && it.parameterCount == 1
-        }
-        setter.invoke(androidExtension, 36)
-    }
-    plugins.withId("com.android.application") {
-        val androidExtension = extensions.getByName("android")
-        val setter = androidExtension.javaClass.methods.firstOrNull {
-            it.name == "setCompileSdk" && it.parameterCount == 1
-        } ?: androidExtension.javaClass.methods.first {
-            it.name == "compileSdkVersion" && it.parameterCount == 1
-        }
-        setter.invoke(androidExtension, 36)
-    }
-}
-"""
+              gradle_lines = [
+                  '// DOJO WALK: keep every Android plugin module on API 36.',
+                  'subprojects {',
+                  '    plugins.withId("com.android.library") {',
+                  '        val androidExtension = extensions.getByName("android")',
+                  '        val setter = androidExtension.javaClass.methods.firstOrNull {',
+                  '            it.name == "setCompileSdk" && it.parameterCount == 1',
+                  '        } ?: androidExtension.javaClass.methods.first {',
+                  '            it.name == "compileSdkVersion" && it.parameterCount == 1',
+                  '        }',
+                  '        setter.invoke(androidExtension, 36)',
+                  '    }',
+                  '    plugins.withId("com.android.application") {',
+                  '        val androidExtension = extensions.getByName("android")',
+                  '        val setter = androidExtension.javaClass.methods.firstOrNull {',
+                  '            it.name == "setCompileSdk" && it.parameterCount == 1',
+                  '        } ?: androidExtension.javaClass.methods.first {',
+                  '            it.name == "compileSdkVersion" && it.parameterCount == 1',
+                  '        }',
+                  '        setter.invoke(androidExtension, 36)',
+                  '    }',
+                  '}',
+              ]
           else:
-              gradle_block = """
-// DOJO WALK: keep every Android plugin module on API 36.
-subprojects { pluginProject ->
-    pluginProject.plugins.withId('com.android.library') {
-        pluginProject.extensions.getByName('android').compileSdkVersion(36)
-    }
-    pluginProject.plugins.withId('com.android.application') {
-        pluginProject.extensions.getByName('android').compileSdkVersion(36)
-    }
-}
-"""
+              gradle_lines = [
+                  '// DOJO WALK: keep every Android plugin module on API 36.',
+                  'subprojects { pluginProject ->',
+                  "    pluginProject.plugins.withId('com.android.library') {",
+                  "        pluginProject.extensions.getByName('android').compileSdkVersion(36)",
+                  '    }',
+                  "    pluginProject.plugins.withId('com.android.application') {",
+                  "        pluginProject.extensions.getByName('android').compileSdkVersion(36)",
+                  '    }',
+                  '}',
+              ]
+          gradle_block = '\n' + '\n'.join(gradle_lines) + '\n'
           if 'DOJO WALK: keep every Android plugin module on API 36' not in root_text:
-              root.write_text(root_text.rstrip() + '\\n' + gradle_block)
+              root.write_text(root_text.rstrip() + gradle_block)
           PY
 
       - name: Remove generated Flutter sample widget test
