@@ -20,11 +20,12 @@ class WalkCustomer {
     required this.time,
     this.eveningTime = '',
     this.walkSession = 'morning',
+    this.billingPlan = 'custom',
     required this.durationMinutes,
     required this.active,
   });
 
-  final String id, name, phone, address, petName, breed, notes, time, eveningTime, walkSession;
+  final String id, name, phone, address, petName, breed, notes, time, eveningTime, walkSession, billingPlan;
   List<String> get scheduleTimes => walkSession == 'both'
       ? [time, eveningTime]
       : walkSession == 'evening' ? [time] : [time];
@@ -35,7 +36,7 @@ class WalkCustomer {
   WalkCustomer copyWith({
     String? name, String? phone, String? address, String? petName,
     String? breed, String? notes, int? age, int? fee, List<int>? days,
-    String? time, String? eveningTime, String? walkSession, int? durationMinutes, bool? active,
+    String? time, String? eveningTime, String? walkSession, String? billingPlan, int? durationMinutes, bool? active,
   }) => WalkCustomer(
     id: id, name: name ?? this.name, phone: phone ?? this.phone,
     address: address ?? this.address, petName: petName ?? this.petName,
@@ -43,6 +44,7 @@ class WalkCustomer {
     age: age ?? this.age, fee: fee ?? this.fee, days: days ?? this.days,
     time: time ?? this.time, eveningTime: eveningTime ?? this.eveningTime,
     walkSession: walkSession ?? this.walkSession,
+    billingPlan: billingPlan ?? this.billingPlan,
     durationMinutes: durationMinutes ?? this.durationMinutes,
     active: active ?? this.active,
   );
@@ -51,7 +53,7 @@ class WalkCustomer {
     'id': id, 'name': name, 'phone': phone, 'address': address,
     'petName': petName, 'breed': breed, 'age': age, 'notes': notes,
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
-    'walkSession': walkSession,
+    'walkSession': walkSession, 'billingPlan': billingPlan,
     'durationMinutes': durationMinutes, 'active': active,
   };
 
@@ -66,6 +68,7 @@ class WalkCustomer {
     eveningTime: j['eveningTime'] as String? ?? '',
     walkSession: j['walkSession'] as String? ??
         ((j['eveningTime'] as String? ?? '').trim().isNotEmpty ? 'both' : 'morning'),
+    billingPlan: j['billingPlan'] as String? ?? 'custom',
     durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
     active: j['active'] as bool? ?? true,
   );
