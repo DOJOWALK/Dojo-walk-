@@ -253,6 +253,7 @@ class CustomerProfilePage extends StatelessWidget {
         ))),
       ]),
     );
+      });
   }
 
   Widget _stat(String label, String value, IconData icon) => Card(
@@ -391,7 +392,6 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
           ))),
       ]),
     );
-      });
       });
   }
 
