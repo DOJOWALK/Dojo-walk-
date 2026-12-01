@@ -279,6 +279,97 @@ class _WalkTile extends StatelessWidget {
 Widget _empty(String message) => Card(child: Padding(padding: const EdgeInsets.all(28),
   child: Center(child: Column(children: [const Icon(Icons.event_note, size: 38), const SizedBox(height: 10), Text(message)]))));
 
+
+class RejoiningBookingPage extends StatefulWidget {
+  const RejoiningBookingPage({super.key, required this.data, required this.customer});
+  final AppData data;
+  final WalkCustomer customer;
+  @override
+  State<RejoiningBookingPage> createState() => _RejoiningBookingPageState();
+}
+
+class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
+  String plan = 'monthly_both';
+  String session = 'morning';
+  DateTime startDate = DateTime.now();
+  bool sundayEnabled = false;
+  String sundaySession = 'morning';
+  bool saving = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    final c = widget.customer;
+    final temporary = plan == 'temporary';
+    final once = plan == 'monthly_once';
+    final custom = plan == 'custom';
+    final fee = plan == 'monthly_both' ? 2999 : plan == 'monthly_once' ? 1999 : plan == 'temporary' ? 75 : c.fee;
+    return Scaffold(
+      appBar: AppBar(title: Text(hi ? 'नई Rejoining Booking' : 'New rejoining booking')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.pets)),
+          title: Text(c.name), subtitle: Text('${c.petName} • ${c.phone}'))),
+        const SizedBox(height: 12),
+        Text(hi ? 'नया प्लान चुनें' : 'Choose a new plan', style: Theme.of(context).textTheme.titleMedium),
+        RadioListTile<String>(value: 'monthly_both', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'सुबह + शाम – ₹2,999/माह' : 'Morning + Evening – ₹2,999/month')),
+        RadioListTile<String>(value: 'monthly_once', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'रोज़ एक वॉक – ₹1,999/माह' : 'One walk daily – ₹1,999/month')),
+        RadioListTile<String>(value: 'temporary', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'टेम्पररी – ₹75/पूरी वॉक' : 'Temporary – ₹75/completed walk')),
+        RadioListTile<String>(value: 'custom', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'कस्टम बुकिंग (पुरानी सेटिंग)' : 'Customize booking (use previous settings)')),
+        if (once) ...[
+          const Divider(),
+          Text(hi ? 'रोज़ का समय' : 'Daily session'),
+          RadioListTile<String>(value: 'morning', groupValue: session, onChanged: (v) => setState(() => session = v!), title: Text(hi ? 'सुबह' : 'Morning')),
+          RadioListTile<String>(value: 'evening', groupValue: session, onChanged: (v) => setState(() => session = v!), title: Text(hi ? 'शाम' : 'Evening')),
+        ],
+        const Divider(),
+        ListTile(title: Text(hi ? 'शुरू होने की तारीख' : 'Start date'),
+          subtitle: Text('${startDate.day.toString().padLeft(2,'0')}/${startDate.month.toString().padLeft(2,'0')}/${startDate.year}'),
+          trailing: const Icon(Icons.calendar_month),
+          onTap: () async {
+            final picked = await showDatePicker(context: context, initialDate: startDate,
+              firstDate: DateTime(2020), lastDate: DateTime(2100));
+            if (picked != null) setState(() => startDate = DateTime(picked.year, picked.month, picked.day));
+          }),
+        if (!temporary) ...[
+          CheckboxListTile(value: sundayEnabled, onChanged: (v) => setState(() => sundayEnabled = v ?? false),
+            title: Text(hi ? 'रविवार की वॉक भी रखें' : 'Include Sunday walks')),
+          if (sundayEnabled)
+            DropdownButtonFormField<String>(value: sundaySession,
+              decoration: InputDecoration(labelText: hi ? 'रविवार का समय' : 'Sunday session'),
+              items: [
+                DropdownMenuItem(value: 'morning', child: Text(hi ? 'केवल सुबह' : 'Morning only')),
+                DropdownMenuItem(value: 'evening', child: Text(hi ? 'केवल शाम' : 'Evening only')),
+                DropdownMenuItem(value: 'both', child: Text(hi ? 'सुबह + शाम' : 'Morning + Evening')),
+              ], onChanged: (v) => setState(() => sundaySession = v ?? 'morning')),
+        ] else
+          ListTile(leading: const Icon(Icons.check_circle, color: Colors.green),
+            title: Text(hi ? 'टेम्पररी प्लान में रविवार शामिल है' : 'Sunday is included in temporary plan')),
+        const SizedBox(height: 16),
+        FilledButton.icon(onPressed: saving ? null : () async {
+          setState(() => saving = true);
+          final effectiveSession = once ? session : temporary ? c.walkSession : custom ? c.walkSession : 'both';
+          final selectedSunday = temporary ? (c.walkSession == 'evening' ? 'evening' : 'both')
+              : sundayEnabled ? sundaySession : 'off';
+          final booking = WalkBooking(
+            id: 'booking-${DateTime.now().microsecondsSinceEpoch}',
+            customerId: c.id, billingPlan: plan, startDate: startDate,
+            fee: custom ? c.fee : fee,
+            days: temporary ? [1,2,3,4,5,6,7] : [...c.days.where((d) => d != 7), if (sundayEnabled) 7]..sort(),
+            time: effectiveSession == 'evening' ? c.eveningTime.isNotEmpty ? c.eveningTime : c.time : c.time,
+            eveningTime: effectiveSession == 'both' ? (c.eveningTime.isNotEmpty ? c.eveningTime : '18:00') : '',
+            walkSession: effectiveSession, sundaySession: selectedSunday,
+            durationMinutes: plan == 'monthly_both' || plan == 'monthly_once' ? 30 : c.durationMinutes,
+          );
+          await widget.data.saveBooking(booking);
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'नई Booking सेव हो गई। पुरानी Booking बंद नहीं हुई।' : 'New booking saved. The old booking remains open.')));
+          Navigator.pop(context);
+        }, icon: const Icon(Icons.save), label: Text(hi ? 'नई Booking सेव करें' : 'Save new booking')),
+      ]),
+    );
+  }
+}
+
 void openAddCustomerSearch(BuildContext context, AppData data) {
   Navigator.push(context, MaterialPageRoute(
     builder: (_) => AddCustomerSearchPage(data: data),
