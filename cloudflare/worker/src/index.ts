@@ -53,16 +53,23 @@ async function syncData(request, env, userId) {
     const body = JSON.parse(raw);
     if (!isRecord(body)) return json({ error: "Invalid payload" }, 400);
     const customers = Array.isArray(body.customers) ? body.customers : [];
+    const bookings = Array.isArray(body.bookings) ? body.bookings : [];
     const walks = Array.isArray(body.walks) ? body.walks : [];
     const payments = Array.isArray(body.payments) ? body.payments : [];
     const expenses = Array.isArray(body.expenses) ? body.expenses : [];
-    if (customers.length > 200 || walks.length > 200 || payments.length > 500 || expenses.length > 500) return json({ error: "Too many records in one sync batch" }, 413);
+    if (customers.length > 200 || bookings.length > 200 || walks.length > 200 || payments.length > 500 || expenses.length > 500) return json({ error: "Too many records in one sync batch" }, 413);
     const now = new Date().toISOString();
     const statements = [];
     for (const value of customers) {
       if (!isRecord(value)) throw new Error("Invalid customer record");
       const id = requiredString(value.id, "customer id");
       statements.push(env.DB.prepare("INSERT INTO cloud_customers (user_id,id,payload,updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id,id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at").bind(userId, id, JSON.stringify(value), now));
+    }
+    for (const value of bookings) {
+      if (!isRecord(value)) throw new Error("Invalid booking record");
+      const id = requiredString(value.id, "booking id");
+      const customerId = requiredString(value.customerId, "booking customer id");
+      statements.push(env.DB.prepare("INSERT INTO cloud_bookings (user_id,id,customer_id,payload,updated_at) VALUES (?,?,?,?,?) ON CONFLICT(user_id,id) DO UPDATE SET customer_id=excluded.customer_id,payload=excluded.payload,updated_at=excluded.updated_at").bind(userId, id, customerId, JSON.stringify(value), now));
     }
     for (const value of walks) {
       if (!isRecord(value)) throw new Error("Invalid walk record");
