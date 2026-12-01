@@ -253,6 +253,7 @@ class _HomeShellState extends State<HomeShell> {
           ]),
           bottomNavigationBar: NavigationBar(
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            indicatorColor: Colors.transparent,
             selectedIndex: index,
             onDestinationSelected: (value) {
               if (value == 2) {
@@ -264,7 +265,22 @@ class _HomeShellState extends State<HomeShell> {
             destinations: [
               NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: t.home),
               NavigationDestination(icon: const Icon(Icons.people_outline), selectedIcon: const Icon(Icons.people), label: t.customers),
-              NavigationDestination(icon: const Icon(Icons.person_add_alt_1_outlined), selectedIcon: const Icon(Icons.person_add_alt_1), label: '', tooltip: t.locale.languageCode == 'hi' ? 'ग्राहक जोड़ें' : 'Add Customer'),
+              NavigationDestination(
+                icon: Container(
+                  width: 46, height: 46,
+                  decoration: const BoxDecoration(color: brandOrange, shape: BoxShape.circle),
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.person_add_alt_1, color: Colors.white, size: 25),
+                ),
+                selectedIcon: Container(
+                  width: 46, height: 46,
+                  decoration: const BoxDecoration(color: brandOrange, shape: BoxShape.circle),
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.person_add_alt_1, color: Colors.white, size: 25),
+                ),
+                label: '',
+                tooltip: t.locale.languageCode == 'hi' ? 'ग्राहक जोड़ें' : 'Add Customer',
+              ),
               NavigationDestination(icon: const Icon(Icons.pets_outlined), selectedIcon: const Icon(Icons.pets), label: t.locale.languageCode == 'hi' ? 'वॉक' : 'Walks'),
               NavigationDestination(icon: const Icon(Icons.account_balance_wallet_outlined), selectedIcon: const Icon(Icons.account_balance_wallet), label: t.locale.languageCode == 'hi' ? 'फाइनेंस' : 'Finance'),
             ],
