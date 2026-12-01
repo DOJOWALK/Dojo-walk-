@@ -19,7 +19,28 @@ class CustomerProfilePage extends StatelessWidget {
     final minutes = history.fold<int>(0, (sum, w) => sum + w.durationSeconds) ~/ 60;
     final now = DateTime.now();
     final thisMonthWalks = history.where((w) => w.finishedAt != null && w.startedAt.year == now.year && w.startedAt.month == now.month).length;
-    final currentMonthCharge = c.billingPlan == 'monthly_both' ? 2999 : c.billingPlan == 'monthly_once' ? 1999 : c.billingPlan == 'temporary' ? thisMonthWalks * 75 : c.fee;
+    final monthStart = DateTime(now.year, now.month);
+    final nextMonth = DateTime(now.year, now.month + 1);
+    final customerBookings = data.bookings.where((b) => b.customerId == c.id).toList();
+    var currentMonthCharge = 0;
+    if (customerBookings.isEmpty) {
+      currentMonthCharge = c.billingPlan == 'monthly_both' ? 2999
+        : c.billingPlan == 'monthly_once' ? 1999
+        : c.billingPlan == 'temporary' ? thisMonthWalks * 75 : c.fee;
+    } else {
+      for (final booking in customerBookings) {
+        final started = booking.startDate.isBefore(nextMonth);
+        final overlapped = booking.closedAt == null || booking.closedAt!.isAfter(monthStart);
+        if (!started || !overlapped) continue;
+        if (booking.billingPlan == 'monthly_both') currentMonthCharge += 2999;
+        else if (booking.billingPlan == 'monthly_once') currentMonthCharge += 1999;
+        else if (booking.billingPlan == 'temporary') {
+          currentMonthCharge += history.where((w) => w.bookingId == booking.id &&
+            w.finishedAt != null && !w.startedAt.isBefore(monthStart) &&
+            w.startedAt.isBefore(nextMonth)).length * 75;
+        } else currentMonthCharge += booking.fee;
+      }
+    }
     final dayNames = hi
       ? ['सोमवार','मंगलवार','बुधवार','गुरुवार','शुक्रवार','शनिवार','रविवार']
       : ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
