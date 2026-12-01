@@ -36,7 +36,7 @@ Apply `cloudflare/d1/migrations/0002_auth.sql` to `dojo-walk-main` before using 
 The setup endpoint refuses to create another owner once an account exists. Do not enable public sign-up without adding email verification and abuse controls.
 
 ## Deployment status
-The Worker `dojo-walk-api` is deployed to `https://dojo-walk-api.dojowalkadmin.workers.dev`, the `/setup` page is deployed, and the owner account has been created. The one-time `BOOTSTRAP_SECRET` was removed after setup. D1 authentication and tenant-isolation migrations (`0002_auth.sql` and `0003_tenant_isolation.sql`) have been applied. Apply `0004_bookings.sql` before using cloud booking storage. The Flutter login, session gate, logout and device-management UI are committed but have not been compiled or device-tested. Build the Android app with `--dart-define=DOJO_API_URL=https://dojo-walk-api.dojowalkadmin.workers.dev`. Do not delete phone data until a tested restore path exists.
+The Worker `dojo-walk-api` is deployed to `https://dojo-walk-api.dojowalkadmin.workers.dev`, the `/setup` page is deployed, and the owner account has been created. The one-time `BOOTSTRAP_SECRET` was removed after setup. D1 authentication and tenant-isolation migrations (`0002_auth.sql` and `0003_tenant_isolation.sql`) have been applied. Migration `0004_bookings.sql` has been applied to the live D1 database. The Flutter login, session gate, logout and device-management UI are committed but have not been compiled or device-tested. Build the Android app with `--dart-define=DOJO_API_URL=https://dojo-walk-api.dojowalkadmin.workers.dev`. Do not delete phone data until a tested restore path exists.
 
 
 ## Flutter client
