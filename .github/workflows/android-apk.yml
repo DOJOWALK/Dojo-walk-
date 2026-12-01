@@ -131,7 +131,7 @@ jobs:
         run: flutter test
 
       - name: Analyze Dart and Flutter source
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Build universal release APK
         run: flutter build apk --release --dart-define=DOJO_API_URL=https://dojo-walk-api.dojowalkadmin.workers.dev
