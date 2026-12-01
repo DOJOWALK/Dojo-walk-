@@ -48,4 +48,4 @@ Do not use a placeholder URL in a production build. If the define is omitted, th
 
 
 ## Manual sync client
-The Android Settings screen exposes a manual sync action after a successful login. The client uploads customers first, then completed/active walks and route slices, then payments and expenses. It marks the sync complete only on the final successful request. The client never deletes local records. Background sync and cloud-to-phone restore are not implemented yet.
+The Android Settings screen exposes manual sync and cloud-status actions after a successful login. The client uploads customers first, then completed/active walks and route slices, then payments and expenses. It marks the sync complete only on the final successful request. The client never deletes local records. Background sync and cloud-to-phone restore are not implemented yet.
