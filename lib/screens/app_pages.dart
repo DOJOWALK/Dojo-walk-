@@ -512,7 +512,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
           DropdownButtonFormField<int>(
             value: customWalkCount,
             decoration: InputDecoration(labelText: hi ? 'रोज़ कितनी वॉक?' : 'Walks per day'),
-            items: [1, 2, 3, 4].map((n) => DropdownMenuItem(value: n, child: Text('$n ' + (hi ? 'वॉक' : (n == 1 ? 'walk' : 'walks')))).toList(),
+            items: [1, 2, 3, 4].map((n) => DropdownMenuItem(value: n, child: Text('$n ' + (hi ? 'वॉक' : (n == 1 ? 'walk' : 'walks'))))).toList(),
             onChanged: (v) => setState(() {
               customWalkCount = v ?? 3;
               const defaults = ['07:00', '11:00', '15:00', '19:00'];
