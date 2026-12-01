@@ -289,6 +289,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
   final age = TextEditingController(text: old == null ? '' : old.age.toString());
   String selectedSession = old?.walkSession ?? ((old?.eveningTime.trim().isNotEmpty ?? false) ? 'both' : 'morning');
   String selectedBillingPlan = old?.billingPlan ?? 'custom';
+  String selectedSundaySession = old?.sundaySession ?? (old?.billingPlan == 'temporary' ? 'both' : 'off');
   final time = TextEditingController(text: old?.time ?? '07:00');
   // Evening-only customers store their selected evening clock in the time field.
   // Restore it into the visible evening picker when editing.
@@ -302,7 +303,11 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
   final fee = TextEditingController(text: old == null ? '' : old.fee.toString());
   final duration = TextEditingController(text: old == null ? '30' : old.durationMinutes.toString());
   final notes = TextEditingController(text: old?.notes ?? '');
-  final days = <int>{...(old?.days ?? [1, 2, 3, 4, 5, 6])}..remove(7);
+  final days = <int>{...(old?.days ?? [1, 2, 3, 4, 5, 6])};
+  if (selectedBillingPlan == 'temporary') {
+    days.add(7);
+    if (selectedSundaySession == 'off') selectedSundaySession = selectedSession;
+  }
 
   final knownPetNames = data.customers
       .map((customer) => customer.petName.trim())
@@ -498,7 +503,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
                 selectedBillingPlan = value ?? 'custom';
                 if (selectedBillingPlan == 'monthly_both') { selectedSession = 'both'; fee.text = '2999'; selectedDuration = 30; duration.text = '30'; }
                 if (selectedBillingPlan == 'monthly_once') { selectedSession = 'morning'; fee.text = '1999'; selectedDuration = 30; duration.text = '30'; }
-                if (selectedBillingPlan == 'temporary') { fee.text = '75'; }
+                if (selectedBillingPlan == 'temporary') { fee.text = '75'; days.add(7); if (selectedSundaySession == 'off') selectedSundaySession = selectedSession; }
                 error = null;
               }),
             ),
@@ -557,19 +562,56 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
               _field(duration, hi ? 'अवधि मिनट में लिखें' : 'Enter duration in minutes', keyboard: TextInputType.number),
             if (selectedBillingPlan == 'custom') _field(fee, hi ? 'कस्टम फीस ₹' : 'Custom fee ₹', keyboard: TextInputType.number),
             if (selectedBillingPlan == 'temporary') Text(hi ? 'हर पूरी हुई वॉक पर ₹75 जोड़े जाएंगे।' : '₹75 is charged for each completed walk.'),
-            if (selectedBillingPlan == 'monthly_once' || selectedBillingPlan == 'monthly_both') Text(hi ? 'मासिक फीस तय है। रविवार छुट्टी रहेगा।' : 'Fixed monthly fee. Sunday is off.'),
+            if (selectedBillingPlan == 'monthly_once' || selectedBillingPlan == 'monthly_both') Text(hi ? 'मासिक फीस तय है। रविवार की बुकिंग नीचे अलग से चुनें।' : 'Fixed monthly fee. Set Sunday booking separately below.'),
             _field(notes, hi ? 'नोट्स' : 'Notes'),
             Align(alignment: Alignment.centerLeft, child: Text(hi ? 'वॉक के दिन' : 'Walk days')),
-            Wrap(spacing: 2, children: List.generate(7, (i) => FilterChip(
+            Wrap(spacing: 2, children: List.generate(6, (i) => FilterChip(
               label: Text((hi
-                  ? ['सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि', 'रवि']
-                  : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun off'])[i]),
+                  ? ['सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि']
+                  : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'])[i]),
               selected: days.contains(i + 1),
-              onSelected: i == 6 ? null : (v) => refresh(() {
+              onSelected: (v) => refresh(() {
                 if (v) { days.add(i + 1); } else { days.remove(i + 1); }
                 error = null;
               }),
             ))),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(hi ? 'Sunday Booking जोड़ें' : 'Add Sunday Booking'),
+              subtitle: Text(selectedBillingPlan == 'temporary'
+                  ? (hi ? 'टेम्पररी प्लान में Sunday अनिवार्य है।' : 'Sunday is included for Temporary bookings.')
+                  : (hi ? 'चुनने पर Sunday का विकल्प खुलेगा।' : 'Choose this to set Sunday walks.')),
+              value: days.contains(7),
+              onChanged: selectedBillingPlan == 'temporary' ? null : (value) => refresh(() {
+                if (value == true) {
+                  days.add(7);
+                  if (selectedSundaySession == 'off') selectedSundaySession = 'morning';
+                } else {
+                  days.remove(7);
+                  selectedSundaySession = 'off';
+                }
+                error = null;
+              }),
+            ),
+            if (days.contains(7))
+              DropdownButtonFormField<String>(
+                value: selectedSundaySession == 'off' ? 'morning' : selectedSundaySession,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: hi ? 'Sunday Walk चुनें' : 'Select Sunday Walk',
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+                items: [
+                  DropdownMenuItem(value: 'morning', child: Text(hi ? 'सिर्फ Morning' : 'Morning Only')),
+                  DropdownMenuItem(value: 'evening', child: Text(hi ? 'सिर्फ Evening' : 'Evening Only')),
+                  DropdownMenuItem(value: 'both', child: Text(hi ? 'Morning + Evening' : 'Morning + Evening')),
+                ],
+                onChanged: selectedBillingPlan == 'temporary' ? null : (value) => refresh(() {
+                  selectedSundaySession = value ?? 'morning';
+                  error = null;
+                }),
+              ),
             if (error != null) ...[
               const SizedBox(height: 10),
               Align(alignment: Alignment.centerLeft,
@@ -604,6 +646,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
       days: days.toList()..sort(), time: savedMorning,
       eveningTime: savedEvening, walkSession: selectedSession,
       billingPlan: selectedBillingPlan,
+      sundaySession: selectedSundaySession,
       durationMinutes: int.tryParse(duration.text.trim().isEmpty ? '30' : duration.text.trim()) ?? 30,
       active: old?.active ?? true,
     ));
