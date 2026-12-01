@@ -76,14 +76,16 @@ async function syncData(request: Request, env: Env): Promise<Response> {
       const customerId = requiredString(value.customerId, "walk customer id");
       const startedAt = isoOrNow(value.startedAt);
       const finishedAt = typeof value.finishedAt === "string" ? isoOrNow(value.finishedAt) : null;
-      const payload = { ...value }; delete payload.route;
+      const payload = { ...value }; delete payload.route; delete payload.routeOffset;
       statements.push(env.DB.prepare("INSERT INTO walks (id,customer_id,started_at,finished_at,payload,updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET customer_id=excluded.customer_id,started_at=excluded.started_at,finished_at=excluded.finished_at,payload=excluded.payload,updated_at=excluded.updated_at").bind(id, customerId, startedAt, finishedAt, JSON.stringify(payload), now));
       if (Array.isArray(value.route)) {
         if (value.route.length > 1000) throw new Error("A walk route exceeds the 1000 point batch limit");
+        const routeOffset = value.routeOffset === undefined ? 0 : Number(value.routeOffset);
+        if (!Number.isSafeInteger(routeOffset) || routeOffset < 0 || routeOffset > 1000000) throw new Error("Invalid GPS route offset");
         for (let i=0;i<value.route.length;i++) {
           const point=value.route[i];
           if (!isRecord(point)||typeof point.lat!=="number"||typeof point.lon!=="number"||!Number.isFinite(point.lat)||!Number.isFinite(point.lon)||Math.abs(point.lat)>90||Math.abs(point.lon)>180) throw new Error("Invalid GPS route point");
-          statements.push(env.DB.prepare("INSERT INTO route_points (walk_id,point_index,latitude,longitude,accuracy,recorded_at) VALUES (?,?,?,?,?,NULL) ON CONFLICT(walk_id,point_index) DO UPDATE SET latitude=excluded.latitude,longitude=excluded.longitude,accuracy=excluded.accuracy").bind(id,i,point.lat,point.lon,typeof point.accuracy==="number"?point.accuracy:null));
+          statements.push(env.DB.prepare("INSERT INTO route_points (walk_id,point_index,latitude,longitude,accuracy,recorded_at) VALUES (?,?,?,?,?,NULL) ON CONFLICT(walk_id,point_index) DO UPDATE SET latitude=excluded.latitude,longitude=excluded.longitude,accuracy=excluded.accuracy").bind(id,routeOffset+i,point.lat,point.lon,typeof point.accuracy==="number"?point.accuracy:null));
         }
       }
     }
