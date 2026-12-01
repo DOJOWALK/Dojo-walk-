@@ -209,6 +209,8 @@ class CustomerProfilePage extends StatelessWidget {
           subtitle: Text('Start: ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'
             + (booking.closedAt == null ? ' • Open' : ' • Closed: ${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}')
             + (booking.customTimes.isNotEmpty ? '\n${booking.customTimes.join(' • ')} • ${booking.durationMinutes} min • ₹${booking.fee}' : '')),
+          onTap: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => BookingDetailsPage(data: data, customer: c, booking: booking))),
           trailing: booking.isOpen ? TextButton(onPressed: () async {
             final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
               title: Text(hi ? 'पुरानी Booking बंद करें?' : 'Close this booking?'),
@@ -221,15 +223,6 @@ class CustomerProfilePage extends StatelessWidget {
             if (confirm == true) await data.closeBooking(booking.id);
           }, child: Text(hi ? 'बंद करें' : 'Close')) : null,
           ),
-          if (booking.isOpen)
-            Align(alignment: Alignment.centerRight, child: Padding(
-              padding: const EdgeInsets.only(right: 12, bottom: 8),
-              child: TextButton.icon(
-                onPressed: () => _recordBookingPayment(context, booking, c, data, hi),
-                icon: const Icon(Icons.add_card),
-                label: Text(hi ? 'Advance / Paid दर्ज करें' : 'Record Advance / Paid'),
-              ),
-            )),
         ]))),
         Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
           child: Text(hi ? 'वॉक हिस्ट्री' : 'Walk history', style: Theme.of(context).textTheme.titleLarge)),
@@ -273,6 +266,116 @@ class CustomerProfilePage extends StatelessWidget {
       ...children,
     ])),
   );
+
+  Widget _detail(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(width: 112, child: Text(label, style: const TextStyle(color: Colors.grey))),
+      Expanded(child: Text(value.isEmpty ? '-' : value)),
+    ]),
+  );
+}
+
+
+class BookingDetailsPage extends StatefulWidget {
+  const BookingDetailsPage({super.key, required this.data, required this.customer, required this.booking});
+  final AppData data;
+  final WalkCustomer customer;
+  final WalkBooking booking;
+
+  @override
+  State<BookingDetailsPage> createState() => _BookingDetailsPageState();
+}
+
+class _BookingDetailsPageState extends State<BookingDetailsPage> {
+  final FinanceData _finance = FinanceData();
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPayments();
+  }
+
+  Future<void> _loadPayments() async {
+    await _finance.load();
+    if (mounted) setState(() => _loading = false);
+  }
+
+  @override
+  void dispose() {
+    _finance.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    final booking = widget.booking;
+    final payments = _finance.payments.where((entry) => entry.bookingId == booking.id).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    final received = payments.fold<int>(0, (sum, entry) => sum + entry.amount);
+    final days = booking.days.map((day) => hi
+      ? ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'][day - 1]
+      : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][day - 1]).join(', ');
+    final plan = booking.billingPlan == 'monthly_both'
+      ? (hi ? 'सुबह + शाम • ₹2,999/माह' : 'Morning + Evening • ₹2,999/month')
+      : booking.billingPlan == 'monthly_once'
+        ? (hi ? 'एक वॉक रोज • ₹1,999/माह' : 'One walk daily • ₹1,999/month')
+        : booking.billingPlan == 'temporary'
+          ? (hi ? 'टेम्पररी • ₹75/वॉक' : 'Temporary • ₹75/walk')
+          : (hi ? 'कस्टम • ₹${booking.fee}' : 'Custom • ₹${booking.fee}');
+    return Scaffold(
+      appBar: AppBar(title: Text(hi ? 'Booking Details' : 'Booking Details')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(widget.customer.name, style: Theme.of(context).textTheme.titleLarge),
+            Text(widget.customer.petName),
+            const Divider(),
+            _detail(hi ? 'प्लान' : 'Plan', plan),
+            _detail(hi ? 'शुरू तारीख' : 'Start date', '${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'),
+            _detail(hi ? 'स्थिति' : 'Status', booking.isOpen ? (hi ? 'चालू' : 'Open') : (hi ? 'बंद' : 'Closed')),
+            _detail(hi ? 'दिन' : 'Days', days.isEmpty ? '-' : days),
+            _detail(hi ? 'समय' : 'Time', booking.customTimes.isNotEmpty ? booking.customTimes.join(' • ') : booking.walkSession == 'both' ? '${booking.time} • ${booking.eveningTime}' : booking.walkSession == 'evening' ? booking.eveningTime : booking.time),
+            _detail(hi ? 'अवधि' : 'Duration', '${booking.durationMinutes} min'),
+            if (booking.closedAt != null)
+              _detail(hi ? 'बंद तारीख' : 'Closed date', '${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}'),
+          ],
+        ))),
+        const SizedBox(height: 12),
+        Card(child: ListTile(
+          title: Text(hi ? 'इस Booking में कुल पेमेंट' : 'Total payments for this booking'),
+          trailing: Text('₹$received', style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text(hi ? '${payments.length} पेमेंट एंट्री' : '${payments.length} payment entries'),
+        )),
+        if (booking.isOpen)
+          FilledButton.icon(
+            onPressed: () async {
+              await _recordBookingPayment(context, booking, widget.customer, widget.data, hi);
+              await _finance.load();
+              if (mounted) setState(() {});
+            },
+            icon: const Icon(Icons.add_card),
+            label: Text(hi ? 'Advance / Paid दर्ज करें' : 'Record Advance / Paid'),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+          child: Text(hi ? 'पेमेंट हिस्ट्री' : 'Payment history', style: Theme.of(context).textTheme.titleLarge),
+        ),
+        if (_loading)
+          const Center(child: CircularProgressIndicator())
+        else if (payments.isEmpty)
+          Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(hi ? 'अभी कोई पेमेंट नहीं है' : 'No payments recorded yet')))
+        else
+          ...payments.map((entry) => Card(child: ListTile(
+            leading: const Icon(Icons.payments_outlined, color: Color(0xFFF47B20)),
+            title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}'),
+            subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod == 'upi' ? 'UPI' : 'Cash'}${entry.note.isEmpty ? '' : ' • ${entry.note}'}'),
+          ))),
+      ]),
+    );
+  }
 
   Widget _detail(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 5),
