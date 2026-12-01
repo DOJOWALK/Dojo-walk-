@@ -49,3 +49,7 @@ Do not use a placeholder URL in a production build. If the define is omitted, th
 
 ## Manual sync client
 The Android Settings screen exposes manual sync and cloud-status actions after a successful login. The client uploads customers first, then completed/active walks and route slices, then payments and expenses. It marks the sync complete only on the final successful request. The client never deletes local records. Background sync and cloud-to-phone restore are not implemented yet.
+
+
+## Account data isolation
+Application records are written only to `cloud_customers`, `cloud_walks`, `cloud_route_points`, and `cloud_finance_records`. Every row is keyed by the authenticated `user_id`; status counts and last-sync timestamps are also account-scoped. Apply migration `0003_tenant_isolation.sql` before deploying this Worker version. Legacy pre-tenant tables remain unused and are not returned by the API.
