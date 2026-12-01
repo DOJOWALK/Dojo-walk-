@@ -31,6 +31,77 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     super.dispose();
   }
 
+  int _customerChargeThisMonth(WalkCustomer customer) {
+    final now = DateTime.now();
+    final monthStart = DateTime(now.year, now.month);
+    final nextMonth = DateTime(now.year, now.month + 1);
+    final customerBookings = appData.bookings.where((b) => b.customerId == customer.id).toList();
+    if (customerBookings.isEmpty) {
+      if (!customer.active) return 0;
+      if (customer.billingPlan == 'monthly_both') return 2999;
+      if (customer.billingPlan == 'monthly_once') return 1999;
+      if (customer.billingPlan == 'temporary') {
+        return appData.walks.where((w) => w.customerId == customer.id &&
+          w.finishedAt != null && !w.startedAt.isBefore(monthStart) &&
+          w.startedAt.isBefore(nextMonth)).length * 75;
+      }
+      return customer.fee;
+    }
+    var total = 0;
+    for (final booking in customerBookings) {
+      final beganBeforeMonthEnd = booking.startDate.isBefore(nextMonth);
+      final notClosedBeforeMonth = booking.closedAt == null || booking.closedAt!.isAfter(monthStart);
+      if (!beganBeforeMonthEnd || !notClosedBeforeMonth) continue;
+      if (booking.billingPlan == 'monthly_both') total += 2999;
+      else if (booking.billingPlan == 'monthly_once') total += 1999;
+      else if (booking.billingPlan == 'temporary') {
+        total += appData.walks.where((w) => w.customerId == customer.id &&
+          w.bookingId == booking.id && w.finishedAt != null &&
+          !w.startedAt.isBefore(monthStart) && w.startedAt.isBefore(nextMonth)).length * 75;
+      } else {
+        total += booking.fee;
+      }
+    }
+    return total;
+  }
+
+  int _customerPaymentsThisMonth(String customerId) {
+    final now = DateTime.now();
+    return data.payments.where((entry) => entry.customerId == customerId &&
+      entry.date.year == now.year && entry.date.month == now.month)
+      .fold(0, (sum, entry) => sum + entry.amount);
+  }
+
+  Widget _customerDuesCard(bool hi) {
+    final rows = appData.customers.map((customer) {
+      final charge = _customerChargeThisMonth(customer);
+      final received = _customerPaymentsThisMonth(customer.id);
+      return (customer: customer, charge: charge, received: received, due: charge - received);
+    }).where((row) => row.charge != 0 || row.received != 0).toList()
+      ..sort((a, b) => b.due.compareTo(a.due));
+    final totalCharge = rows.fold<int>(0, (sum, row) => sum + row.charge);
+    final totalReceived = rows.fold<int>(0, (sum, row) => sum + row.received);
+    final totalDue = totalCharge - totalReceived;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+      child: ExpansionTile(
+        leading: const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFFF47B20)),
+        title: Text(hi ? 'इस महीने की ग्राहक फीस और बाकी' : 'Customer charges & dues this month'),
+        subtitle: Text('${hi ? 'फीस' : 'Charges'} ₹$totalCharge  •  ${hi ? 'मिला' : 'Received'} ₹$totalReceived  •  ${hi ? 'बाकी' : 'Due'} ₹$totalDue'),
+        children: rows.isEmpty
+          ? [Padding(padding: const EdgeInsets.all(16), child: Text(hi ? 'अभी कोई ग्राहक फीस नहीं है' : 'No customer charges yet'))]
+          : rows.map((row) => ListTile(
+              dense: true,
+              title: Text(row.customer.name),
+              subtitle: Text('${hi ? 'फीस' : 'Charge'} ₹${row.charge} • ${hi ? 'मिला' : 'Paid'} ₹${row.received}'),
+              trailing: Text('${hi ? 'बाकी' : 'Due'} ₹${row.due}',
+                style: TextStyle(fontWeight: FontWeight.w800,
+                  color: row.due > 0 ? Colors.redAccent : Colors.green)),
+            )).toList(),
+      ),
+    );
+  }
+
   Future<void> _addEntry(bool payment) async {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final title = TextEditingController();
@@ -115,6 +186,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
                   trailing: Text('₹${data.totalPayments - data.totalExpenses}', style: const TextStyle(fontWeight: FontWeight.w800)),
                 ),
               ),
+              _customerDuesCard(hi),
               Expanded(child: TabBarView(controller: tabs, children: [
                 _entries(data.payments, hi, true),
                 _entries(data.expenses, hi, false),
