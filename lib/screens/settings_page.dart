@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../app/app_controller.dart';
 import '../data/app_data.dart';
 import '../app/app_localizations.dart';
@@ -22,6 +23,8 @@ class SettingsPage extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           Text(t.preferences, style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 12),
+          const OwnerProfileCard(),
           const SizedBox(height: 12),
           Card(
             child: Padding(
@@ -331,4 +334,84 @@ class SettingsPage extends StatelessWidget {
         contentPadding: EdgeInsets.zero,
         onTap: onTap,
       );
+}
+
+
+class OwnerProfileCard extends StatefulWidget {
+  const OwnerProfileCard({super.key});
+
+  @override
+  State<OwnerProfileCard> createState() => _OwnerProfileCardState();
+}
+
+class _OwnerProfileCardState extends State<OwnerProfileCard> {
+  static const _profileNameKey = 'dojo_walk_owner_profile_name_v1';
+  static const _defaultName = 'Bapan Rajbanshi';
+  String _name = _defaultName;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadName();
+  }
+
+  Future<void> _loadName() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() => _name = prefs.getString(_profileNameKey) ?? _defaultName);
+  }
+
+  Future<void> _editName() async {
+    final field = TextEditingController(text: _name);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Owner / Admin Profile'),
+        content: TextField(
+          controller: field,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'आपका नाम',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'RESET_DEFAULT'),
+            child: const Text('Reset नाम'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('रद्द करें'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, field.text.trim()),
+            child: const Text('सेव करें'),
+          ),
+        ],
+      ),
+    );
+    field.dispose();
+    if (result == null) return;
+    final nextName = result == 'RESET_DEFAULT' ? _defaultName : result.trim();
+    if (nextName.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_profileNameKey, nextName);
+    if (mounted) setState(() => _name = nextName);
+  }
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: ListTile(
+      leading: const CircleAvatar(
+        backgroundColor: Color(0xFFF47B20),
+        child: Icon(Icons.person, color: Colors.white),
+      ),
+      title: const Text('Owner / Admin Profile'),
+      subtitle: Text(_name),
+      trailing: const Icon(Icons.edit_outlined),
+      onTap: _editName,
+    ),
+  );
 }
