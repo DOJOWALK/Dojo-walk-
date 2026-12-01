@@ -221,14 +221,15 @@ class CustomerProfilePage extends StatelessWidget {
             if (confirm == true) await data.closeBooking(booking.id);
           }, child: Text(hi ? 'बंद करें' : 'Close')) : null,
           ),
-          Align(alignment: Alignment.centerRight, child: Padding(
-            padding: const EdgeInsets.only(right: 12, bottom: 8),
-            child: TextButton.icon(
-              onPressed: () => _recordBookingPayment(context, booking, c, data, hi),
-              icon: const Icon(Icons.add_card),
-              label: Text(hi ? 'Advance / Paid दर्ज करें' : 'Record Advance / Paid'),
-            ),
-          )),
+          if (booking.isOpen)
+            Align(alignment: Alignment.centerRight, child: Padding(
+              padding: const EdgeInsets.only(right: 12, bottom: 8),
+              child: TextButton.icon(
+                onPressed: () => _recordBookingPayment(context, booking, c, data, hi),
+                icon: const Icon(Icons.add_card),
+                label: Text(hi ? 'Advance / Paid दर्ज करें' : 'Record Advance / Paid'),
+              ),
+            )),
         ]))),
         Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
           child: Text(hi ? 'वॉक हिस्ट्री' : 'Walk history', style: Theme.of(context).textTheme.titleLarge)),
