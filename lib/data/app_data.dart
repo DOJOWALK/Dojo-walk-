@@ -225,6 +225,28 @@ DateTime? _scheduledTime(DateTime day, String value) {
 }
 
 class AppData extends ChangeNotifier {
+  // Share storage-change notifications across AppData instances (for example,
+  // the Finance screen keeps its own instance while HomeShell owns another).
+  static final ValueNotifier<int> _storageRevision = ValueNotifier<int>(0);
+  late int _observedRevision;
+
+  AppData() {
+    _observedRevision = _storageRevision.value;
+    _storageRevision.addListener(_handleExternalSave);
+  }
+
+  void _handleExternalSave() {
+    if (_storageRevision.value == _observedRevision) return;
+    _observedRevision = _storageRevision.value;
+    load();
+  }
+
+  @override
+  void dispose() {
+    _storageRevision.removeListener(_handleExternalSave);
+    super.dispose();
+  }
+
   static const _customersKey = 'wmp_customers_v1';
   static const _walksKey = 'wmp_walks_v1';
   static const _activeKey = 'wmp_active_walk_v1';
@@ -253,6 +275,7 @@ class AppData extends ChangeNotifier {
     } else {
       activeWalk = null;
     }
+    _observedRevision = _storageRevision.value;
     notifyListeners();
   }
 
@@ -282,6 +305,8 @@ class AppData extends ChangeNotifier {
           } else {
             await p.setString(_activeKey, jsonEncode(activeWalk!.toJson()));
           }
+          _observedRevision = _storageRevision.value + 1;
+          _storageRevision.value++;
           notifyListeners();
         });
     return _saveQueue;
