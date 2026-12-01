@@ -90,7 +90,6 @@ class PremiumDashboardPage extends StatelessWidget {
           crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 2.7,
           children: [
-            _quick(context, hi ? 'ग्राहक जोड़ें' : 'Add Customer', Icons.person_add_alt_1, () => openAddCustomerSearch(context, data)),
             _quick(context, hi ? 'रिपोर्ट' : 'Reports', Icons.bar_chart_rounded, () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReportsPage(data: data)))),
             _quick(context, hi ? 'पेमेंट और खर्च' : 'Payments', Icons.account_balance_wallet_outlined, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FinancePage()))),
             _quick(context, hi ? 'कैलेंडर' : 'Calendar', Icons.calendar_month_rounded, () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data)))),
