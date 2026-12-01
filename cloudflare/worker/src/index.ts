@@ -209,27 +209,51 @@ export default {
     if(request.method==="GET"&&url.pathname==="/v1/sync/download"){
       const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
       try{
-        const [customers,bookings,walkRows,routeRows,financeRows]=await Promise.all([
-          env.DB.prepare("SELECT payload FROM cloud_customers WHERE user_id=? ORDER BY updated_at").bind(session.user_id).all(),
-          env.DB.prepare("SELECT payload FROM cloud_bookings WHERE user_id=? ORDER BY updated_at").bind(session.user_id).all(),
-          env.DB.prepare("SELECT id,payload FROM cloud_walks WHERE user_id=? ORDER BY started_at").bind(session.user_id).all(),
-          env.DB.prepare("SELECT walk_id,point_index,latitude,longitude,accuracy FROM cloud_route_points WHERE user_id=? ORDER BY walk_id,point_index").bind(session.user_id).all(),
-          env.DB.prepare("SELECT record_type,payload FROM cloud_finance_records WHERE user_id=? ORDER BY occurred_at").bind(session.user_id).all()
+        const pageSize=100,routePageSize=5000;
+        const decodeOffset=(name)=>{
+          const raw=url.searchParams.get(name)??"0";
+          const value=Number(raw);
+          if(!Number.isSafeInteger(value)||value<0||value>10000000)throw new Error("Invalid download cursor");
+          return value;
+        };
+        const offsets={
+          customers:decodeOffset("customers"),bookings:decodeOffset("bookings"),
+          walks:decodeOffset("walks"),finance:decodeOffset("finance"),
+          routes:decodeOffset("routes")
+        };
+        const [customers,bookings,walkRows,financeRows,routeRows]=await Promise.all([
+          env.DB.prepare("SELECT payload FROM cloud_customers WHERE user_id=? ORDER BY id LIMIT ? OFFSET ?").bind(session.user_id,pageSize,offsets.customers).all(),
+          env.DB.prepare("SELECT payload FROM cloud_bookings WHERE user_id=? ORDER BY id LIMIT ? OFFSET ?").bind(session.user_id,pageSize,offsets.bookings).all(),
+          env.DB.prepare("SELECT id,payload FROM cloud_walks WHERE user_id=? ORDER BY id LIMIT ? OFFSET ?").bind(session.user_id,pageSize,offsets.walks).all(),
+          env.DB.prepare("SELECT record_type,payload FROM cloud_finance_records WHERE user_id=? ORDER BY id LIMIT ? OFFSET ?").bind(session.user_id,pageSize,offsets.finance).all(),
+          env.DB.prepare("SELECT walk_id,point_index,latitude,longitude,accuracy FROM cloud_route_points WHERE user_id=? ORDER BY walk_id,point_index LIMIT ? OFFSET ?").bind(session.user_id,routePageSize,offsets.routes).all()
         ]);
-        const walks=(walkRows.results??[]).map(row=>({id:row.id,...JSON.parse(row.payload),route:[]}));
-        const byId=new Map(walks.map(walk=>[walk.id,walk]));
-        for(const point of routeRows.results??[]){
-          const walk=byId.get(point.walk_id);
-          if(walk)walk.route.push({lat:Number(point.latitude),lon:Number(point.longitude),...(point.accuracy==null?{}:{accuracy:Number(point.accuracy)})});
-        }
+        const walkItems=(walkRows.results??[]).map(row=>({id:row.id,...JSON.parse(row.payload),route:[]}));
         const payments=[],expenses=[];
         for(const row of financeRows.results??[]){
           const value=JSON.parse(row.payload);
           if(row.record_type==="payment")payments.push(value);
           else if(row.record_type==="expense")expenses.push(value);
         }
-        return json({ok:true,customers:(customers.results??[]).map(row=>JSON.parse(row.payload)),bookings:(bookings.results??[]).map(row=>JSON.parse(row.payload)),walks,payments,expenses,downloadedAt:new Date().toISOString()});
-      }catch(error){return json({error:error instanceof Error?error.message:"Cloud download failed"},500);}
+        const routePoints=(routeRows.results??[]).map(point=>({
+          walkId:point.walk_id,pointIndex:point.point_index,
+          lat:Number(point.latitude),lon:Number(point.longitude),
+          ...(point.accuracy==null?{}:{accuracy:Number(point.accuracy)})
+        }));
+        const next={
+          customers:offsets.customers+(customers.results??[]).length,
+          bookings:offsets.bookings+(bookings.results??[]).length,
+          walks:offsets.walks+(walkRows.results??[]).length,
+          finance:offsets.finance+(financeRows.results??[]).length,
+          routes:offsets.routes+(routeRows.results??[]).length
+        };
+        const hasMore=(customers.results??[]).length===pageSize||
+          (bookings.results??[]).length===pageSize||(walkRows.results??[]).length===pageSize||
+          (financeRows.results??[]).length===pageSize||(routeRows.results??[]).length===routePageSize;
+        return json({ok:true,customers:(customers.results??[]).map(row=>JSON.parse(row.payload)),
+          bookings:(bookings.results??[]).map(row=>JSON.parse(row.payload)),walks:walkItems,payments,expenses,
+          routePoints,nextCursor:hasMore?next:null,downloadedAt:new Date().toISOString()});
+      }catch(error){return json({error:error instanceof Error?error.message:"Cloud download failed"},400);}
     }
     if(request.method==="POST"&&url.pathname==="/v1/sync"){
       const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
