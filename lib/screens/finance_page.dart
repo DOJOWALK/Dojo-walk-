@@ -325,7 +325,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
       body: loading
         ? const Center(child: CircularProgressIndicator())
         : AnimatedBuilder(
-            animation: data,
+            animation: Listenable.merge([data, appData]),
             builder: (context, _) => Column(children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
