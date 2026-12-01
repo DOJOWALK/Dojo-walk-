@@ -1,6 +1,75 @@
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
+import '../data/finance_data.dart';
 import '../utils/time_format.dart';
+
+Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, WalkCustomer customer, bool hi) async {
+  final finance = FinanceData();
+  await finance.load();
+  final amount = TextEditingController();
+  String status = 'advance';
+  String method = 'cash';
+  final result = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    builder: (sheetContext) => StatefulBuilder(
+      builder: (context, refresh) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(hi ? 'Booking पेमेंट दर्ज करें' : 'Record booking payment', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 12),
+          SegmentedButton<String>(
+            segments: [
+              ButtonSegment(value: 'advance', label: Text(hi ? 'Advance' : 'Advance')),
+              ButtonSegment(value: 'paid', label: Text(hi ? 'Paid' : 'Paid')),
+            ],
+            selected: {status},
+            onSelectionChanged: (value) => refresh(() => status = value.first),
+          ),
+          const SizedBox(height: 12),
+          TextField(controller: amount, keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: hi ? 'मिली हुई रकम (₹)' : 'Amount received (₹)', prefixText: '₹ ')),
+          const SizedBox(height: 12),
+          Text(hi ? 'पेमेंट का तरीका' : 'Payment method'),
+          const SizedBox(height: 6),
+          SegmentedButton<String>(
+            segments: [
+              ButtonSegment(value: 'cash', label: Text(hi ? 'कैश' : 'Cash'), icon: const Icon(Icons.payments_outlined)),
+              ButtonSegment(value: 'upi', label: Text(hi ? 'ऑनलाइन UPI' : 'Online UPI'), icon: const Icon(Icons.phone_android)),
+            ],
+            selected: {method},
+            onSelectionChanged: (value) => refresh(() => method = value.first),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () {
+              final value = int.tryParse(amount.text.trim());
+              if (value == null || value <= 0) return;
+              Navigator.pop(sheetContext, true);
+            },
+            child: Text(hi ? 'पेमेंट सेव करें' : 'Save payment'),
+          ),
+        ]),
+      ),
+    ),
+  );
+  final value = int.tryParse(amount.text.trim());
+  if (result == true && value != null && value > 0) {
+    await finance.addPayment(FinanceEntry(
+      id: 'finance-${DateTime.now().microsecondsSinceEpoch}',
+      title: customer.name,
+      amount: value,
+      date: DateTime.now(),
+      note: status == 'advance' ? 'Booking advance' : 'Booking paid',
+      customerId: customer.id,
+      bookingId: booking.id,
+      paymentMethod: method,
+      paymentStatus: status,
+    ));
+  }
+  amount.dispose();
+  finance.dispose();
+}
 
 class CustomerProfilePage extends StatelessWidget {
   const CustomerProfilePage({super.key, required this.data, required this.customer, required this.onEdit});
@@ -97,7 +166,8 @@ class CustomerProfilePage extends StatelessWidget {
         ]),
         Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
           child: Text(hi ? 'बुकिंग हिस्ट्री' : 'Booking history', style: Theme.of(context).textTheme.titleLarge)),
-        ...data.bookings.where((b) => b.customerId == c.id).map((booking) => Card(child: ListTile(
+        ...data.bookings.where((b) => b.customerId == c.id).map((booking) => Card(child: Column(children: [
+          ListTile(
           leading: Icon(booking.isOpen ? Icons.event_available : Icons.event_busy,
             color: booking.isOpen ? Colors.green : Colors.grey),
           title: Text(booking.billingPlan == 'monthly_both' ? 'Morning + Evening • ₹2,999/month'
@@ -117,7 +187,16 @@ class CustomerProfilePage extends StatelessWidget {
             ));
             if (confirm == true) await data.closeBooking(booking.id);
           }, child: Text(hi ? 'बंद करें' : 'Close')) : null,
-        ))),
+          ),
+          Align(alignment: Alignment.centerRight, child: Padding(
+            padding: const EdgeInsets.only(right: 12, bottom: 8),
+            child: TextButton.icon(
+              onPressed: () => _recordBookingPayment(context, booking, c, hi),
+              icon: const Icon(Icons.add_card),
+              label: Text(hi ? 'Advance / Paid दर्ज करें' : 'Record Advance / Paid'),
+            ),
+          )),
+        ]))),
         Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
           child: Text(hi ? 'वॉक हिस्ट्री' : 'Walk history', style: Theme.of(context).textTheme.titleLarge)),
         if (history.isEmpty)
