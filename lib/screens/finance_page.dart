@@ -147,7 +147,19 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
           ),
           title: Text(entry.title),
           subtitle: Text('${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}${entry.note.isEmpty ? '' : ' • ${entry.note}'}'),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [\n            Text('₹${entry.amount}', style: const TextStyle(fontWeight: FontWeight.w800)),\n            if (payment) IconButton(\n              tooltip: hi ? 'रसीद शेयर करें' : 'Share receipt',\n              icon: const Icon(Icons.share_outlined, color: Color(0xFFF47B20)),\n              onPressed: () => Share.share(\n                hi\n                  ? 'DOJO WALK – पेमेंट रसीद\\nग्राहक: ${entry.title}\\nराशि: ₹${entry.amount}\\nतारीख: ${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}\\nनोट: ${entry.note.isEmpty ? '-' : entry.note}\\n\\nधन्यवाद!\\nDOJO WALK'\n                  : 'DOJO WALK – PAYMENT RECEIPT\\nCustomer: ${entry.title}\\nAmount: ₹${entry.amount}\\nDate: ${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}\\nNote: ${entry.note.isEmpty ? '-' : entry.note}\\n\\nThank you!\\nDOJO WALK',\n                subject: hi ? 'DOJO WALK पेमेंट रसीद' : 'DOJO WALK payment receipt',\n              ),\n            ),\n          ]),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text('₹${entry.amount}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            if (payment) IconButton(
+              tooltip: hi ? 'रसीद शेयर करें' : 'Share receipt',
+              icon: const Icon(Icons.share_outlined, color: Color(0xFFF47B20)),
+              onPressed: () => Share.share(
+                hi
+                  ? 'DOJO WALK – पेमेंट रसीद\\nग्राहक: ${entry.title}\\nराशि: ₹${entry.amount}\\nतारीख: ${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}\\nनोट: ${entry.note.isEmpty ? '-' : entry.note}\\n\\nधन्यवाद!\\nDOJO WALK'
+                  : 'DOJO WALK – PAYMENT RECEIPT\\nCustomer: ${entry.title}\\nAmount: ₹${entry.amount}\\nDate: ${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}\\nNote: ${entry.note.isEmpty ? '-' : entry.note}\\n\\nThank you!\\nDOJO WALK',
+                subject: hi ? 'DOJO WALK पेमेंट रसीद' : 'DOJO WALK payment receipt',
+              ),
+            ),
+          ]),
         ));
       },
     );
