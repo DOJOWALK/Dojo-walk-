@@ -24,6 +24,28 @@ class CloudSyncService {
   static const int _financeBatchSize = 40;
   static const int _routeChunkSize = 100;
 
+  Future<Map<String, int>> restoreMerge(AppData appData) async {
+    if (!AuthService.instance.isConfigured) {
+      throw Exception('Cloud Server अभी Configure नहीं है।');
+    }
+    final finance = FinanceData();
+    try {
+      await finance.load();
+      final cloud = await AuthService.instance.downloadAll();
+      await appData.mergeCloudData(cloud);
+      await finance.mergeCloudData(cloud);
+      return {
+        'customers': (cloud['customers'] as List).length,
+        'bookings': (cloud['bookings'] as List).length,
+        'walks': (cloud['walks'] as List).length,
+        'payments': (cloud['payments'] as List).length,
+        'expenses': (cloud['expenses'] as List).length,
+      };
+    } finally {
+      finance.dispose();
+    }
+  }
+
   Future<CloudSyncSummary> syncAll(AppData appData) async {
     if (!AuthService.instance.isConfigured) {
       throw Exception('Cloud Server अभी Configure नहीं है।');
