@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import '../data/finance_data.dart';
+import '../data/app_data.dart';
 
 class FinancePage extends StatefulWidget {
   const FinancePage({super.key});
@@ -11,19 +12,22 @@ class FinancePage extends StatefulWidget {
 class _FinancePageState extends State<FinancePage> with SingleTickerProviderStateMixin {
   late final TabController tabs;
   final FinanceData data = FinanceData();
+  final AppData appData = AppData();
+  String selectedCustomerId = '';
   bool loading = true;
 
   @override
   void initState() {
     super.initState();
     tabs = TabController(length: 2, vsync: this);
-    data.load().then((_) { if (mounted) setState(() => loading = false); });
+    Future.wait([data.load(), appData.load()]).then((_) { if (mounted) setState(() => loading = false); });
   }
 
   @override
   void dispose() {
     tabs.dispose();
     data.dispose();
+    appData.dispose();
     super.dispose();
   }
 
@@ -32,11 +36,19 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     final title = TextEditingController();
     final amount = TextEditingController();
     final note = TextEditingController();
+    selectedCustomerId = '';
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(payment ? (hi ? 'पेमेंट जोड़ें' : 'Add payment') : (hi ? 'खर्च जोड़ें' : 'Add expense')),
         content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (payment) DropdownButtonFormField<String>(
+            value: selectedCustomerId,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: hi ? 'ग्राहक चुनें' : 'Select customer'),
+            items: [DropdownMenuItem(value: '', child: Text(hi ? 'बिना लिंक की एंट्री' : 'Unlinked payment')), ...appData.customers.map((customer) => DropdownMenuItem(value: customer.id, child: Text('${customer.name} • ${customer.petName}')))],
+            onChanged: (value) { selectedCustomerId = value ?? ''; final match = appData.customers.where((item) => item.id == selectedCustomerId); if (match.isNotEmpty) title.text = match.first.name; },
+          ),
           TextField(controller: title, textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(labelText: payment ? (hi ? 'ग्राहक का नाम' : 'Customer name') : (hi ? 'खर्च का नाम' : 'Expense title'))),
           TextField(controller: amount, keyboardType: TextInputType.number,
@@ -57,6 +69,8 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
         amount: value,
         date: DateTime.now(),
         note: note.text.trim(),
+        customerId: payment && selectedCustomerId.isNotEmpty ? selectedCustomerId : null,
+        bookingId: payment && selectedCustomerId.isNotEmpty ? (appData.bookings.where((b) => b.customerId == selectedCustomerId && b.isOpen).isNotEmpty ? appData.bookings.lastWhere((b) => b.customerId == selectedCustomerId && b.isOpen).id : null) : null,
       );
       if (payment) {
         await data.addPayment(entry);
