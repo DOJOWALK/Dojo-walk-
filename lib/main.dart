@@ -217,7 +217,8 @@ class _HomeShellState extends State<HomeShell> {
               IconButton(
                 tooltip: t.settings,
                 icon: const Icon(Icons.settings_outlined),
-                onPressed: () => setState(() => index = 4),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => SettingsPage(controller: widget.controller, data: widget.data))),
               ),
               const SizedBox(width: 6),
             ],
@@ -256,12 +257,12 @@ class _HomeShellState extends State<HomeShell> {
             labelTextStyle: WidgetStateProperty.resolveWith((states) => const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             indicatorColor: Colors.transparent,
-            selectedIndex: index == 4 ? 4 : (index <= 1 ? index : index + 1),
+            selectedIndex: index,
             onDestinationSelected: (value) {
               if (value == 2) {
                 openAddCustomerSearch(context, widget.data);
               } else {
-                setState(() => index = value > 2 ? value - 1 : value);
+                setState(() => index = value);
               }
             },
             destinations: [
