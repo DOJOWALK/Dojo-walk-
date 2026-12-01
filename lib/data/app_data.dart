@@ -130,7 +130,7 @@ class WalkRecord {
     'petName': petName, 'scheduledAt': scheduledAt.toIso8601String(),
     'startedAt': startedAt.toIso8601String(),
     'finishedAt': finishedAt?.toIso8601String(),
-    'durationSeconds': durationSeconds, 'distanceMeters': distanceMeters, 'notes': notes, 'route': route,
+    'durationSeconds': durationSeconds, 'distanceMeters': distanceMeters, 'notes': notes, 'route': route, 'bookingId': bookingId,
   };
 
   factory WalkRecord.fromJson(Map<String, dynamic> j) => WalkRecord(
