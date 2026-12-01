@@ -131,15 +131,15 @@ jobs:
               raise SystemExit('Android root Gradle file not found')
           root_text = root.read_text()
           gradle_block = (
-              "\\n// DOJO WALK: keep every Android plugin module on API 36.\\n"
-              "subprojects { pluginProject ->\\n"
-              "    pluginProject.plugins.withId('com.android.library') {\\n"
-              "        pluginProject.extensions.getByName('android').compileSdkVersion(36)\\n"
-              "    }\\n"
-              "    pluginProject.plugins.withId('com.android.application') {\\n"
-              "        pluginProject.extensions.getByName('android').compileSdkVersion(36)\\n"
-              "    }\\n"
-              "}\\n"
+              "\n// DOJO WALK: keep every Android plugin module on API 36.\n"
+              "subprojects { pluginProject ->\n"
+              "    pluginProject.plugins.withId('com.android.library') {\n"
+              "        pluginProject.extensions.getByName('android').compileSdkVersion(36)\n"
+              "    }\n"
+              "    pluginProject.plugins.withId('com.android.application') {\n"
+              "        pluginProject.extensions.getByName('android').compileSdkVersion(36)\n"
+              "    }\n"
+              "}\n"
           )
           if 'DOJO WALK: keep every Android plugin module on API 36' not in root_text:
               root.write_text(root_text.rstrip() + gradle_block)
