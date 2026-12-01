@@ -986,8 +986,12 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
     final savedMorning = selectedSession == 'evening' ? eveningTime.text.trim() : time.text.trim();
     final savedEvening = selectedSession == 'both' ? eveningTime.text.trim() : '';
     final savedCustomerId = old?.id ?? 'customer-' + DateTime.now().microsecondsSinceEpoch.toString();
+    final previousBookings = old == null ? <WalkBooking>[] : data.bookings
+        .where((booking) => booking.customerId == savedCustomerId).toList()
+      ..sort((a, b) => b.startDate.compareTo(a.startDate));
     final initialBookingId = old?.bookingId.isNotEmpty == true
-        ? old!.bookingId : 'legacy-$savedCustomerId';
+        ? old!.bookingId
+        : previousBookings.isNotEmpty ? previousBookings.first.id : 'legacy-$savedCustomerId';
     final savedCustomer = WalkCustomer(
       id: savedCustomerId,
       name: name.text.trim(), phone: phone.text.trim(), address: address.text.trim(),
@@ -1005,7 +1009,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       active: old?.active ?? true,
     );
     await data.saveCustomer(savedCustomer);
-    if (old == null) {
+    if (!data.bookings.any((booking) => booking.id == initialBookingId)) {
       await data.saveBooking(WalkBooking(
         id: initialBookingId,
         customerId: savedCustomer.id,
