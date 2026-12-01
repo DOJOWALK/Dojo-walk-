@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json.schemastore.org/wrangler",
+  "name": "dojo-walk-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
+  },
+  "placement": { "region": "aws:ap-south-1" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dojo-walk-main",
+      "database_id": "00777a3b-57eb-42a9-ab4c-ff4fd126c562"
+    }
+  ]
+}
