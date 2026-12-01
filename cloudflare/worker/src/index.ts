@@ -132,7 +132,10 @@ export default {
       addFinance(payments, "payment");
       addFinance(expenses, "expense");
 
-      if (statements.length > 0) await env.DB.batch(statements);
+      // Keep each D1 batch comfortably small. Upserts make retries safe if a later chunk fails.
+      for (let offset = 0; offset < statements.length; offset += 100) {
+        await env.DB.batch(statements.slice(offset, offset + 100));
+      }
       await env.DB.prepare(
         "INSERT INTO sync_metadata (key, value, updated_at) VALUES ('last_successful_sync', ?, ?) " +
         "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at"
