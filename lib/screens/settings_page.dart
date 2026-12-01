@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import '../app/app_controller.dart';
+import '../data/app_data.dart';
 import '../app/app_localizations.dart';
 import '../services/walk_notification_service.dart';
 import '../services/auth_service.dart';
+import '../services/cloud_sync_service.dart';
 import 'login_page.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, required this.controller, this.onLogout});
+  const SettingsPage({super.key, required this.controller, required this.data, this.onLogout});
   final AppController controller;
+  final AppData data;
   final VoidCallback? onLogout;
 
   @override
@@ -84,6 +87,16 @@ class SettingsPage extends StatelessWidget {
           if (AuthService.instance.isConfigured)
             Card(
               child: ListTile(
+                leading: const Icon(Icons.cloud_sync_outlined, color: Color(0xFFF47B20)),
+                title: Text(t.locale.languageCode == 'hi' ? 'Cloud पर डेटा Sync करें' : 'Sync data to cloud'),
+                subtitle: Text(t.locale.languageCode == 'hi' ? 'ग्राहक, वॉक, GPS रूट, पेमेंट और खर्च सुरक्षित सर्वर पर भेजें' : 'Send customers, walks, GPS routes, payments and expenses to the secure server'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _syncNow(context, t.locale.languageCode == 'hi'),
+              ),
+            ),
+          if (AuthService.instance.isConfigured)
+            Card(
+              child: ListTile(
                 leading: const Icon(Icons.devices_other, color: Color(0xFFF47B20)),
                 title: Text(t.locale.languageCode == 'hi' ? 'डिवाइस सुरक्षा' : 'Device security'),
                 subtitle: Text(t.locale.languageCode == 'hi' ? 'Login किए हुए डिवाइस देखें और पुराने डिवाइस हटाएँ' : 'View signed-in devices and revoke old devices'),
@@ -130,6 +143,41 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
+
+
+  Future<void> _syncNow(BuildContext context, bool hindi) async {
+    final dialog = showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        content: Row(children: [
+          const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
+          const SizedBox(width: 16),
+          Expanded(child: Text(hindi ? 'डेटा Cloud पर भेजा जा रहा है…' : 'Syncing data to cloud…')),
+        ]),
+      ),
+    );
+    try {
+      final result = await CloudSyncService.instance.syncAll(data);
+      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+      await dialog;
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(hindi
+          ? 'Sync पूरा: ${result.customers} ग्राहक, ${result.walks} वॉक, ${result.routePoints} GPS पॉइंट, ${result.payments} पेमेंट, ${result.expenses} खर्च।'
+          : 'Sync complete: ${result.customers} customers, ${result.walks} walks, ${result.routePoints} GPS points, ${result.payments} payments, ${result.expenses} expenses.'),
+        duration: const Duration(seconds: 6),
+      ));
+    } catch (error) {
+      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+      await dialog;
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('${hindi ? 'Cloud Sync असफल' : 'Cloud sync failed'}: $error'),
+        duration: const Duration(seconds: 6),
+      ));
+    }
+  }
 
   Future<void> _showDevices(BuildContext context, bool hindi) async {
     Future<List<Map<String, dynamic>>> future = AuthService.instance.devices();
