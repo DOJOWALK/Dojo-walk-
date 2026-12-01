@@ -43,7 +43,7 @@ jobs:
 
       - name: Configure proper orange adaptive launcher icon
         run: |
-          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/values
+          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/mipmap android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/values
           cat > android/app/src/main/res/values/dojo_icon_background.xml <<'EOF'
           <resources>
               <color name="dojo_icon_background">#FF7900</color>
@@ -87,10 +87,10 @@ jobs:
           import re
           p = Path('android/app/src/main/AndroidManifest.xml')
           s = p.read_text()
-          s, count = re.subn(r'(<application\\b[^>]*\\bandroid:icon=)["'][^"']*["']', r'\\1"@mipmap/ic_launcher"', s, count=1)
+          s, count = re.subn(r"(<application\\b[^>]*\\bandroid:icon=)[\"'][^\"']*[\"']", r'\\1"@mipmap/ic_launcher"', s, count=1)
           if count == 0:
               s, count = re.subn(r'<application\\b', '<application android:icon="@mipmap/ic_launcher"', s, count=1)
-          s, round_count = re.subn(r'(android:roundIcon=)["'][^"']*["']', r'\\1"@mipmap/ic_launcher_round"', s, count=1)
+          s, round_count = re.subn(r"(android:roundIcon=)[\"'][^\"']*[\"']", r'\\1"@mipmap/ic_launcher_round"', s, count=1)
           if round_count == 0:
               s = s.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"', 1)
           if count != 1:
