@@ -11,6 +11,9 @@ class NotificationsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: data,
+      builder: (context, _) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final upcoming = data.upcoming(daysAhead: 7);
     final recent = data.walks.take(10).toList();
@@ -54,6 +57,7 @@ class NotificationsPage extends StatelessWidget {
         Text(hi ? 'ये रिमाइंडर ऐप के अंदर दिखते हैं। अभी लॉक स्क्रीन या ऐप बंद होने पर Push/फोन नोटिफिकेशन नहीं भेजे जाते।' : 'These reminders appear inside the app. Push or lock-screen notifications are not sent when the app is closed.', style: Theme.of(context).textTheme.bodySmall),
       ]),
     );
+      });
   }
 
   Widget _sectionTitle(BuildContext context, String title) => Padding(
