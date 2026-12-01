@@ -543,7 +543,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
                   child: Text(hi ? 'अन्य अवधि' : 'Custom duration'),
                 ),
               ],
-              onChanged: (value) => refresh(() {
+              onChanged: (selectedBillingPlan == 'monthly_once' || selectedBillingPlan == 'monthly_both') ? null : (value) => refresh(() {
                 selectedDuration = value ?? 30;
                 if (selectedDuration == customDurationValue) {
                   duration.clear();
