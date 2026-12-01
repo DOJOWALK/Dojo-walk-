@@ -1,0 +1,92 @@
+import '../data/app_data.dart';
+import '../data/finance_data.dart';
+import 'auth_service.dart';
+
+class CloudSyncSummary {
+  const CloudSyncSummary({
+    required this.customers,
+    required this.walks,
+    required this.routePoints,
+    required this.payments,
+    required this.expenses,
+    required this.batches,
+  });
+  final int customers, walks, routePoints, payments, expenses, batches;
+}
+
+class CloudSyncService {
+  CloudSyncService._();
+  static final CloudSyncService instance = CloudSyncService._();
+
+  static const int _customerBatchSize = 10;
+  static const int _financeBatchSize = 40;
+  static const int _routeChunkSize = 100;
+
+  Future<CloudSyncSummary> syncAll(AppData appData) async {
+    if (!AuthService.instance.isConfigured) {
+      throw Exception('Cloud Server अभी Configure नहीं है।');
+    }
+    final finance = FinanceData();
+    try {
+      await finance.load();
+      final customers = appData.customers.map((item) => item.toJson()).toList();
+      final walks = appData.walks.map((item) => item.toJson()).toList();
+      final payments = finance.payments.map((item) => item.toJson()).toList();
+      final expenses = finance.expenses.map((item) => item.toJson()).toList();
+
+      final batches = <Map<String, dynamic>>[];
+      for (var i = 0; i < customers.length; i += _customerBatchSize) {
+        batches.add({
+          'customers': customers.skip(i).take(_customerBatchSize).toList(),
+        });
+      }
+
+      var routePoints = 0;
+      for (final walk in walks) {
+        final route = (walk['route'] as List? ?? const []);
+        if (route.isEmpty) {
+          final metadata = Map<String, dynamic>.from(walk)..remove('route');
+          batches.add({'walks': [metadata]});
+          continue;
+        }
+        for (var offset = 0; offset < route.length; offset += _routeChunkSize) {
+          final metadata = Map<String, dynamic>.from(walk)
+            ..['route'] = route.skip(offset).take(_routeChunkSize).toList()
+            ..['routeOffset'] = offset;
+          batches.add({'walks': [metadata]});
+          routePoints += (route.length - offset).clamp(0, _routeChunkSize);
+        }
+      }
+
+      for (var i = 0; i < payments.length; i += _financeBatchSize) {
+        batches.add({
+          'payments': payments.skip(i).take(_financeBatchSize).toList(),
+        });
+      }
+      for (var i = 0; i < expenses.length; i += _financeBatchSize) {
+        batches.add({
+          'expenses': expenses.skip(i).take(_financeBatchSize).toList(),
+        });
+      }
+      if (batches.isEmpty) batches.add(<String, dynamic>{});
+
+      for (var i = 0; i < batches.length; i++) {
+        await AuthService.instance.syncBatch({
+          ...batches[i],
+          'complete': i == batches.length - 1,
+        });
+      }
+
+      return CloudSyncSummary(
+        customers: customers.length,
+        walks: walks.length,
+        routePoints: routePoints,
+        payments: payments.length,
+        expenses: expenses.length,
+        batches: batches.length,
+      );
+    } finally {
+      finance.dispose();
+    }
+  }
+}
