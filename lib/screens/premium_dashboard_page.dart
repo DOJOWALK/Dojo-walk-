@@ -79,8 +79,8 @@ class PremiumDashboardPage extends StatelessWidget {
             leading: const CircleAvatar(backgroundColor: Color(0x1FF47B20), child: Icon(Icons.pets, color: _orange)),
             title: Text(item.customer.petName, style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text('${item.customer.name} • ${formatClock(item.at)}'),
-            trailing: IconButton(onPressed: () => start(item.customer, item.at), icon: const Icon(Icons.play_circle_fill, color: _orange, size: 30)),
-            onTap: () => start(item.customer, item.at),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _ScheduledWalkDetailsPage(customer: item.customer, at: item.at, start: start))),
           ),
         )),
         const SizedBox(height: 12),
@@ -123,4 +123,58 @@ class PremiumDashboardPage extends StatelessWidget {
     padding: const EdgeInsets.all(20),
     child: Row(children: [const Icon(Icons.event_available, color: _orange), const SizedBox(width: 12), Expanded(child: Text(message))]),
   ));
+}
+
+
+class _ScheduledWalkDetailsPage extends StatelessWidget {
+  const _ScheduledWalkDetailsPage({required this.customer, required this.at, required this.start});
+  final WalkCustomer customer;
+  final DateTime at;
+  final void Function(WalkCustomer, DateTime) start;
+
+  @override
+  Widget build(BuildContext context) {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    return Scaffold(
+      appBar: AppBar(title: Text(hi ? 'वॉक की जानकारी' : 'Walk details')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const CircleAvatar(radius: 28, backgroundColor: Color(0x1FF47B20),
+              child: Icon(Icons.pets, color: _orange, size: 30)),
+            const SizedBox(height: 12),
+            Text(customer.petName.isEmpty ? customer.name : customer.petName,
+              style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: _ink)),
+            const SizedBox(height: 6),
+            Text(customer.name, style: const TextStyle(fontSize: 15)),
+            const Divider(height: 28),
+            _detail(hi ? 'तारीख और समय' : 'Date & time', formatDateTime(at)),
+            _detail(hi ? 'फोन' : 'Phone', customer.phone),
+            _detail(hi ? 'पता' : 'Address', customer.address),
+            _detail(hi ? 'अवधि' : 'Duration', '${customer.durationMinutes} min'),
+            _detail(hi ? 'फीस' : 'Fee', '₹${customer.fee}'),
+          ],
+        ))),
+        const SizedBox(height: 18),
+        SizedBox(width: double.infinity, child: FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: _orange, padding: const EdgeInsets.symmetric(vertical: 16)),
+          onPressed: () {
+            Navigator.pop(context);
+            start(customer, at);
+          },
+          icon: const Icon(Icons.play_arrow_rounded),
+          label: Text(hi ? 'वॉक शुरू करें' : 'Start Walk'),
+        )),
+      ]),
+    );
+  }
+
+  Widget _detail(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 7),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(width: 112, child: Text(label, style: const TextStyle(color: Colors.black54))),
+      Expanded(child: Text(value.isEmpty ? '-' : value)),
+    ]),
+  );
 }
