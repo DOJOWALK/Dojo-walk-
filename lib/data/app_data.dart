@@ -23,12 +23,14 @@ class WalkCustomer {
     this.billingPlan = 'custom',
     this.sundaySession = 'off',
     this.customTimes = const [],
+    this.bookingId = '',
     required this.durationMinutes,
     required this.active,
   });
 
   final String id, name, phone, address, petName, breed, notes, time, eveningTime, walkSession, billingPlan, sundaySession;
   final List<String> customTimes;
+  final String bookingId;
   List<String> get scheduleTimes => customTimes.isNotEmpty ? customTimes : walkSession == 'both'
       ? [time, eveningTime]
       : walkSession == 'evening' ? [time] : [time];
@@ -55,7 +57,7 @@ class WalkCustomer {
   WalkCustomer copyWith({
     String? name, String? phone, String? address, String? petName,
     String? breed, String? notes, int? age, int? fee, List<int>? days,
-    String? time, String? eveningTime, String? walkSession, String? billingPlan, String? sundaySession, List<String>? customTimes, int? durationMinutes, bool? active,
+    String? time, String? eveningTime, String? walkSession, String? billingPlan, String? sundaySession, List<String>? customTimes, String? bookingId, int? durationMinutes, bool? active,
   }) => WalkCustomer(
     id: id, name: name ?? this.name, phone: phone ?? this.phone,
     address: address ?? this.address, petName: petName ?? this.petName,
@@ -66,6 +68,7 @@ class WalkCustomer {
     billingPlan: billingPlan ?? this.billingPlan,
     sundaySession: sundaySession ?? this.sundaySession,
     customTimes: customTimes ?? this.customTimes,
+    bookingId: bookingId ?? this.bookingId,
     durationMinutes: durationMinutes ?? this.durationMinutes,
     active: active ?? this.active,
   );
@@ -75,7 +78,7 @@ class WalkCustomer {
     'petName': petName, 'breed': breed, 'age': age, 'notes': notes,
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
     'walkSession': walkSession, 'billingPlan': billingPlan,
-    'sundaySession': sundaySession, 'customTimes': customTimes,
+    'sundaySession': sundaySession, 'customTimes': customTimes, 'bookingId': bookingId,
     'durationMinutes': durationMinutes, 'active': active,
   };
 
@@ -93,6 +96,7 @@ class WalkCustomer {
     billingPlan: j['billingPlan'] as String? ?? 'custom',
     sundaySession: j['sundaySession'] as String? ?? 'off',
     customTimes: (j['customTimes'] as List? ?? const []).map((e) => e.toString()).toList(),
+    bookingId: j['bookingId'] as String? ?? '',
     durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
     active: j['active'] as bool? ?? true,
   );
@@ -104,10 +108,10 @@ class WalkRecord {
     required this.id, required this.customerId, required this.customerName,
     required this.petName, required this.scheduledAt, required this.startedAt,
     this.finishedAt, this.durationSeconds = 0, this.distanceMeters = 0,
-    this.notes = '', this.route = const [],
+    this.notes = '', this.route = const [], this.bookingId = '',
   });
 
-  final String id, customerId, customerName, petName, notes;
+  final String id, customerId, customerName, petName, notes, bookingId;
   final DateTime scheduledAt, startedAt;
   final DateTime? finishedAt;
   final int durationSeconds;
@@ -117,7 +121,7 @@ class WalkRecord {
   WalkRecord copyWith({DateTime? finishedAt, int? durationSeconds, double? distanceMeters, String? notes, List<Map<String, double>>? route}) =>
     WalkRecord(id: id, customerId: customerId, customerName: customerName,
       petName: petName, scheduledAt: scheduledAt, startedAt: startedAt,
-      finishedAt: finishedAt ?? this.finishedAt,
+      bookingId: bookingId, finishedAt: finishedAt ?? this.finishedAt,
       durationSeconds: durationSeconds ?? this.durationSeconds,
       distanceMeters: distanceMeters ?? this.distanceMeters, notes: notes ?? this.notes, route: route ?? this.route);
 
@@ -138,7 +142,7 @@ class WalkRecord {
     finishedAt: j['finishedAt'] == null ? null : DateTime.parse(j['finishedAt'] as String),
     durationSeconds: (j['durationSeconds'] as num?)?.toInt() ?? 0,
     distanceMeters: (j['distanceMeters'] as num?)?.toDouble() ?? 0,
-    notes: j['notes'] as String? ?? '',
+    notes: j['notes'] as String? ?? '', bookingId: j['bookingId'] as String? ?? '',
     route: (j['route'] as List? ?? const []).map((e) => Map<String, double>.from((e as Map).map((k, v) => MapEntry(k as String, (v as num).toDouble())))).toList(),
   );
 }
@@ -462,6 +466,7 @@ class AppData extends ChangeNotifier {
     activeWalk = WalkRecord(
       id: 'walk-${now.microsecondsSinceEpoch}', customerId: customer.id,
       customerName: customer.name, petName: customer.petName,
+      bookingId: customer.bookingId,
       scheduledAt: scheduledAt, startedAt: now,
     );
     await _save();
