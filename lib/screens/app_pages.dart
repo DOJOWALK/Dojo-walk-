@@ -288,6 +288,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
   final breed = TextEditingController(text: old?.breed ?? '');
   final age = TextEditingController(text: old == null ? '' : old.age.toString());
   String selectedSession = old?.walkSession ?? ((old?.eveningTime.trim().isNotEmpty ?? false) ? 'both' : 'morning');
+  String selectedBillingPlan = old?.billingPlan ?? 'custom';
   final time = TextEditingController(text: old?.time ?? '07:00');
   // Evening-only customers store their selected evening clock in the time field.
   // Restore it into the visible evening picker when editing.
@@ -301,7 +302,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
   final fee = TextEditingController(text: old == null ? '' : old.fee.toString());
   final duration = TextEditingController(text: old == null ? '30' : old.durationMinutes.toString());
   final notes = TextEditingController(text: old?.notes ?? '');
-  final days = <int>{...(old?.days ?? [1, 2, 3, 4, 5, 6, 7])};
+  final days = <int>{...(old?.days ?? [1, 2, 3, 4, 5, 6])};
 
   final knownPetNames = data.customers
       .map((customer) => customer.petName.trim())
@@ -484,6 +485,24 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
             if (selectedAge == customAgeValue)
               _field(age, hi ? 'उम्र साल में लिखें' : 'Enter age in years', keyboard: TextInputType.number),
             DropdownButtonFormField<String>(
+              value: selectedBillingPlan,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: hi ? 'फीस प्लान' : 'Billing plan', border: const OutlineInputBorder(), isDense: true),
+              items: [
+                DropdownMenuItem(value: 'monthly_both', child: Text(hi ? 'मंथली – सुबह + शाम ₹2,999' : 'Monthly – Morning + Evening ₹2,999')),
+                DropdownMenuItem(value: 'monthly_once', child: Text(hi ? 'मंथली – एक वॉक ₹1,999' : 'Monthly – One walk ₹1,999')),
+                DropdownMenuItem(value: 'temporary', child: Text(hi ? 'टेम्पररी – ₹75 प्रति वॉक' : 'Temporary – ₹75 per walk')),
+                DropdownMenuItem(value: 'custom', child: Text(hi ? 'कस्टम फीस' : 'Custom fee')),
+              ],
+              onChanged: (value) => refresh(() {
+                selectedBillingPlan = value ?? 'custom';
+                if (selectedBillingPlan == 'monthly_both') { selectedSession = 'both'; fee.text = '2999'; selectedDuration = 30; duration.text = '30'; }
+                if (selectedBillingPlan == 'monthly_once') { selectedSession = 'morning'; fee.text = '1999'; selectedDuration = 30; duration.text = '30'; }
+                if (selectedBillingPlan == 'temporary') { fee.text = '75'; }
+                error = null;
+              }),
+            ),
+            DropdownButtonFormField<String>(
               value: selectedSession,
               isExpanded: true,
               decoration: InputDecoration(
@@ -535,15 +554,17 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
             ),
             if (selectedDuration == customDurationValue)
               _field(duration, hi ? 'अवधि मिनट में लिखें' : 'Enter duration in minutes', keyboard: TextInputType.number),
-            _field(fee, hi ? 'फीस ₹' : 'Fee ₹', keyboard: TextInputType.number),
+            if (selectedBillingPlan == 'custom') _field(fee, hi ? 'कस्टम फीस ₹' : 'Custom fee ₹', keyboard: TextInputType.number),
+            if (selectedBillingPlan == 'temporary') Text(hi ? 'हर पूरी हुई वॉक पर ₹75 जोड़े जाएंगे।' : '₹75 is charged for each completed walk.'),
+            if (selectedBillingPlan == 'monthly_once' || selectedBillingPlan == 'monthly_both') Text(hi ? 'मासिक फीस तय है। रविवार छुट्टी रहेगा।' : 'Fixed monthly fee. Sunday is off.'),
             _field(notes, hi ? 'नोट्स' : 'Notes'),
             Align(alignment: Alignment.centerLeft, child: Text(hi ? 'वॉक के दिन' : 'Walk days')),
             Wrap(spacing: 2, children: List.generate(7, (i) => FilterChip(
               label: Text((hi
                   ? ['सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि', 'रवि']
-                  : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])[i]),
+                  : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun off'])[i]),
               selected: days.contains(i + 1),
-              onSelected: (v) => refresh(() {
+              onSelected: i == 6 ? null : (v) => refresh(() {
                 if (v) { days.add(i + 1); } else { days.remove(i + 1); }
                 error = null;
               }),
@@ -581,6 +602,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old) async 
       fee: int.tryParse(fee.text.trim().isEmpty ? '0' : fee.text.trim()) ?? 0,
       days: days.toList()..sort(), time: savedMorning,
       eveningTime: savedEvening, walkSession: selectedSession,
+      billingPlan: selectedBillingPlan,
       durationMinutes: int.tryParse(duration.text.trim().isEmpty ? '30' : duration.text.trim()) ?? 30,
       active: old?.active ?? true,
     ));
