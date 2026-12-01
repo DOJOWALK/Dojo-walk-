@@ -4,7 +4,7 @@ Authenticated API for the DOJO WALK D1 database. No R2 dependency.
 
 ## Authentication design
 - One owner account is created once through `POST /v1/auth/setup`, protected by the Worker secret `BOOTSTRAP_SECRET`.
-- Setup accepts an email and password (minimum 12 characters). Passwords are salted and derived with PBKDF2-SHA-256 (310,000 iterations); plaintext passwords are never stored.
+- Setup accepts an email and password (minimum 12 characters). Passwords are salted and derived with PBKDF2-SHA-256 (100,000 iterations); plaintext passwords are never stored.
 - Login uses email, password, a persistent app-generated device ID and a device name.
 - Login issues a random 256-bit session token. Only its SHA-256 hash is stored in D1.
 - Sessions expire after 30 days. A maximum of 3 active devices is allowed per account.
@@ -21,7 +21,8 @@ Authenticated API for the DOJO WALK D1 database. No R2 dependency.
 - `POST /v1/auth/logout`: revoke current session.
 - `POST /v1/auth/revoke-device`: revoke another device ID and all its sessions; the current device must use logout.
 - `GET /v1/sync/status`: authenticated account-scoped record counts and last completed sync time.
-- `POST /v1/sync`: authenticated batch upsert of customers, walks, GPS points and finance data.
+- `POST /v1/sync`: authenticated batch upsert of customers, bookings, walks, GPS points and finance data.
+- `GET /v1/sync/download`: authenticated full-account download of customers, bookings, walks with GPS routes, payments and expenses. The response is currently unpaginated.
 
 ## Required D1 migration
 Apply `cloudflare/d1/migrations/0002_auth.sql` to `dojo-walk-main` before using these endpoints. `schema.sql` also includes the full schema for fresh setup.
@@ -49,11 +50,11 @@ Do not use a placeholder URL in a production build. If the define is omitted, th
 
 
 ## Manual sync client
-The Android Settings screen exposes manual sync and cloud-status actions after a successful login. The client uploads customers first, then completed/active walks and route slices, then payments and expenses. It marks the sync complete only on the final successful request. The client never deletes local records. Background sync and cloud-to-phone restore are not implemented yet.
+The Android Settings screen exposes manual sync, cloud status and merge-restore actions after a successful login. The client uploads customers and bookings, then completed/active walks and route slices, then payments and expenses. It marks the sync complete only on the final successful request. Restore adds cloud-only records by ID; existing local records win conflicts. The client never deletes local records. Background sync is not implemented.
 
 
 ## Account data isolation
-Application records are written only to `cloud_customers`, `cloud_walks`, `cloud_route_points`, and `cloud_finance_records`. Every row is keyed by the authenticated `user_id`; status counts and last-sync timestamps are also account-scoped. Migration `0003_tenant_isolation.sql` has been applied to the live database. Legacy pre-tenant tables remain unused and are not returned by the API.
+Application records are written only to `cloud_customers`, `cloud_bookings`, `cloud_walks`, `cloud_route_points`, and `cloud_finance_records`. Every row is keyed by the authenticated `user_id`; status counts and last-sync timestamps are also account-scoped. Migration `0003_tenant_isolation.sql` has been applied to the live database. Legacy pre-tenant tables remain unused and are not returned by the API.
 
 ## Download / restore
-The authenticated `GET /v1/sync/download` endpoint returns customers, bookings, walks and reconstructed GPS routes, payments and expenses. The Android client performs a non-destructive ID-based merge; local records win same-ID conflicts. This is not field-level conflict resolution, and pagination is not implemented for large accounts.
+The authenticated `GET /v1/sync/download` endpoint returns customers, bookings, walks and reconstructed GPS routes, payments and expenses. The Android client performs a non-destructive ID-based merge; local records win same-ID conflicts. This is not field-level conflict resolution. The endpoint currently has no pagination and may return a large response for accounts with extensive GPS history.
