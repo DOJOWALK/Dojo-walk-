@@ -112,6 +112,9 @@ class CustomerProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: data,
+      builder: (context, _) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final c = data.customers.firstWhere((item) => item.id == customer.id, orElse: () => customer);
     final history = data.walks.where((w) => w.customerId == c.id).toList()
@@ -378,6 +381,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
           ))),
       ]),
     );
+      });
   }
 
   Widget _detail(String label, String value) => Padding(
