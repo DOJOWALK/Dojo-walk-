@@ -4,20 +4,23 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 @immutable
 class FinanceEntry {
-  const FinanceEntry({required this.id, required this.title, required this.amount, required this.date, this.note = ''});
+  const FinanceEntry({required this.id, required this.title, required this.amount, required this.date, this.note = '', this.customerId, this.bookingId});
   final String id;
   final String title;
   final int amount;
   final DateTime date;
   final String note;
+  final String? customerId, bookingId;
 
-  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'amount': amount, 'date': date.toIso8601String(), 'note': note};
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'amount': amount, 'date': date.toIso8601String(), 'note': note, 'customerId': customerId, 'bookingId': bookingId};
   factory FinanceEntry.fromJson(Map<String, dynamic> json) => FinanceEntry(
     id: json['id'] as String,
     title: json['title'] as String? ?? '',
     amount: (json['amount'] as num?)?.toInt() ?? 0,
     date: DateTime.tryParse(json['date'] as String? ?? '') ?? DateTime.now(),
     note: json['note'] as String? ?? '',
+    customerId: json['customerId'] as String?,
+    bookingId: json['bookingId'] as String?,
   );
 }
 
