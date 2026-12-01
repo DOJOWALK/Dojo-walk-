@@ -7,7 +7,7 @@ Base URL: `https://dojo-walk-api.dojowalkadmin.workers.dev` (deployment must be 
 `POST /v1/sync`
 
 Headers:
-- `Authorization: Bearer <API_TOKEN>`
+- `Authorization: Bearer <SESSION_TOKEN>` (issued by `POST /v1/auth/login`)
 - `Content-Type: application/json`
 
 Body:
@@ -47,7 +47,7 @@ Body:
 }
 ```
 
-Bookings are stored in the tenant-scoped `cloud_bookings` table. Apply migration `0004_bookings.sql` before deploying the Worker version that accepts booking records. Sync status includes a `bookings` count.\n\nThe `route` array is stored in the normalized `route_points` table, not duplicated in the walk JSON payload. The other walk fields remain in `walks.payload`.
+Bookings are stored in the tenant-scoped `cloud_bookings` table. Apply migration `0004_bookings.sql` before deploying the Worker version that accepts booking records. Sync status includes a `bookings` count.\n\nThe `route` array is stored in the normalized `cloud_route_points` table, not duplicated in the walk JSON payload. The other walk fields remain in `walks.payload`.
 
 ## Success
 
