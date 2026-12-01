@@ -161,6 +161,17 @@ class WalkBooking {
 
   bool get isOpen => closedAt == null;
   List<String> scheduleTimesFor(DateTime day) {
+    if (customTimes.isNotEmpty) {
+      if (day.weekday == DateTime.sunday && sundaySession != 'off') {
+        final split = (customTimes.length + 1) ~/ 2;
+        final morning = customTimes.take(split).toList();
+        final evening = customTimes.skip(split).toList();
+        if (sundaySession == 'both') return customTimes;
+        if (sundaySession == 'evening') return evening.isNotEmpty ? evening : [customTimes.last];
+        return morning;
+      }
+      return customTimes;
+    }
     if (day.weekday == DateTime.sunday && sundaySession != 'off') {
       return sundaySession == 'both' ? [time, eveningTime]
           : sundaySession == 'evening' ? [eveningTime] : [time];
