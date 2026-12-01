@@ -177,9 +177,10 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
           if (payment && selectedCustomerId.isNotEmpty) DropdownButtonFormField<String>(
             value: selectedBookingId,
             isExpanded: true,
-            decoration: InputDecoration(labelText: hi ? 'Booking चुनें (वैकल्पिक)' : 'Select booking (optional)'),
+            decoration: InputDecoration(labelText: hi ? 'Booking चुनें' : 'Select booking'),
             items: [
-              DropdownMenuItem(value: '', child: Text(hi ? 'सिर्फ ग्राहक से लिंक करें' : 'Link to customer only')),
+              if (!appData.bookings.any((b) => b.customerId == selectedCustomerId && b.isOpen))
+                DropdownMenuItem(value: '', child: Text(hi ? 'चालू Booking नहीं है — ग्राहक से लिंक करें' : 'No active booking — link to customer')),
               ...appData.bookings.where((b) => b.customerId == selectedCustomerId && b.isOpen).map((booking) => DropdownMenuItem(
                 value: booking.id,
                 child: Text('${booking.billingPlan} • ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'),
@@ -215,6 +216,13 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(hi ? 'रद्द करें' : 'Cancel')),
           FilledButton(onPressed: () {
             final entered = int.tryParse(amount.text.trim());
+            final hasActiveBooking = payment && selectedCustomerId.isNotEmpty &&
+                appData.bookings.any((item) => item.customerId == selectedCustomerId && item.isOpen);
+            if (hasActiveBooking && selectedBookingId.isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(hi ? 'चालू Booking चुनना जरूरी है।' : 'Select an active booking to record this payment.')));
+              return;
+            }
             if (payment && selectedBookingId.isNotEmpty) {
               final matches = appData.bookings.where((item) => item.id == selectedBookingId);
               if (matches.isNotEmpty) {
