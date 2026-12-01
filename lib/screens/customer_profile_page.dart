@@ -3,9 +3,26 @@ import '../data/app_data.dart';
 import '../data/finance_data.dart';
 import '../utils/time_format.dart';
 
-Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, WalkCustomer customer, bool hi) async {
+Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, WalkCustomer customer, AppData appData, bool hi) async {
   final finance = FinanceData();
   await finance.load();
+  final now = DateTime.now();
+  final monthStart = DateTime(now.year, now.month);
+  final nextMonth = DateTime(now.year, now.month + 1);
+  final appliesThisMonth = booking.startDate.isBefore(nextMonth) &&
+      (booking.closedAt == null || booking.closedAt!.isAfter(monthStart));
+  final completedWalks = appData.walks.where((walk) =>
+      walk.bookingId == booking.id && walk.finishedAt != null &&
+      !walk.startedAt.isBefore(monthStart) && walk.startedAt.isBefore(nextMonth)).length;
+  final charge = !appliesThisMonth ? 0
+      : booking.billingPlan == 'monthly_both' ? 2999
+      : booking.billingPlan == 'monthly_once' ? 1999
+      : booking.billingPlan == 'temporary' ? completedWalks * 75
+      : booking.fee;
+  final received = finance.payments.where((entry) =>
+      entry.bookingId == booking.id && entry.date.year == now.year &&
+      entry.date.month == now.month).fold<int>(0, (sum, entry) => sum + entry.amount);
+  final due = charge - received;
   final amount = TextEditingController();
   String status = 'advance';
   String method = 'cash';
@@ -17,6 +34,9 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
         padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 24),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(hi ? 'Booking पेमेंट दर्ज करें' : 'Record booking payment', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text(hi ? 'इस महीने की फीस ₹$charge • मिला ₹$received • बाकी ₹$due' : 'This month: charge ₹$charge • received ₹$received • due ₹$due',
+            style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 12),
           SegmentedButton<String>(
             segments: [
@@ -44,7 +64,17 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
           FilledButton(
             onPressed: () {
               final value = int.tryParse(amount.text.trim());
-              if (value == null || value <= 0) return;
+              if (due <= 0 || value == null || value <= 0 || value > due ||
+                  (status == 'advance' && value >= due) ||
+                  (status == 'paid' && value != due)) {
+                final message = due <= 0
+                    ? (hi ? 'इस महीने कोई बाकी रकम नहीं है।' : 'There is no outstanding amount this month.')
+                    : status == 'paid'
+                        ? (hi ? 'Paid करने के लिए बाकी पूरी रकम ₹' + due.toString() + ' दर्ज करें।' : 'To mark Paid, enter the full remaining amount ₹' + due.toString() + '.')
+                        : (hi ? 'Advance बाकी रकम से कम होना चाहिए।' : 'Advance must be less than the remaining due.');
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+                return;
+              }
               Navigator.pop(sheetContext, true);
             },
             child: Text(hi ? 'पेमेंट सेव करें' : 'Save payment'),
@@ -191,7 +221,7 @@ class CustomerProfilePage extends StatelessWidget {
           Align(alignment: Alignment.centerRight, child: Padding(
             padding: const EdgeInsets.only(right: 12, bottom: 8),
             child: TextButton.icon(
-              onPressed: () => _recordBookingPayment(context, booking, c, hi),
+              onPressed: () => _recordBookingPayment(context, booking, c, data, hi),
               icon: const Icon(Icons.add_card),
               label: Text(hi ? 'Advance / Paid दर्ज करें' : 'Record Advance / Paid'),
             ),
