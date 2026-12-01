@@ -411,6 +411,10 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one walking day.')));
             return;
           }
+          if (custom && customFee <= 0) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'कस्टम फीस दर्ज करें।' : 'Enter a custom fee greater than zero.')));
+            return;
+          }
           if (custom && customTimes.toSet().length != customTimes.length) {
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'हर वॉक का समय अलग रखें।' : 'Each walk must have a different time.')));
             return;
