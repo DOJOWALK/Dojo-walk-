@@ -155,23 +155,93 @@ class AuthService {
 
   Future<Map<String, dynamic>> downloadAll() async {
     final token = await _requireToken();
-    final response = await http.get(
-      Uri.parse('$_baseUrl/v1/sync/download'),
-      headers: _headers(token),
-    ).timeout(const Duration(seconds: 60));
-    Map<String, dynamic> body;
-    try {
-      body = jsonDecode(response.body) as Map<String, dynamic>;
-    } catch (_) {
-      throw Exception('Cloud Restore का जवाब सही नहीं है।');
+    final customers = <dynamic>[];
+    final bookings = <dynamic>[];
+    final walks = <dynamic>[];
+    final payments = <dynamic>[];
+    final expenses = <dynamic>[];
+    final routePoints = <dynamic>[];
+    Map<String, dynamic>? cursor;
+    var pages = 0;
+    do {
+      final uri = Uri.parse('$_baseUrl/v1/sync/download').replace(
+        queryParameters: cursor == null
+            ? null
+            : cursor.map((key, value) => MapEntry(key, value.toString())),
+      );
+      final response = await http.get(uri, headers: _headers(token))
+          .timeout(const Duration(seconds: 60));
+      Map<String, dynamic> body;
+      try {
+        body = jsonDecode(response.body) as Map<String, dynamic>;
+      } catch (_) {
+        throw Exception('Cloud Restore का जवाब सही नहीं है।');
+      }
+      if (response.statusCode != 200 || body['ok'] != true) {
+        throw Exception(body['error'] ?? 'Cloud से डेटा डाउनलोड नहीं हुआ।');
+      }
+      for (final entry in <String, List<dynamic>>{
+        'customers': customers,
+        'bookings': bookings,
+        'walks': walks,
+        'payments': payments,
+        'expenses': expenses,
+        'routePoints': routePoints,
+      }.entries) {
+        if (body[entry.key] is! List) {
+          throw Exception('Cloud Restore में ${entry.key} डेटा अधूरा है।');
+        }
+        entry.value.addAll(body[entry.key] as List);
+      }
+      final next = body['nextCursor'];
+      if (next == null) {
+        cursor = null;
+      } else if (next is Map) {
+        cursor = Map<String, dynamic>.from(next);
+      } else {
+        throw Exception('Cloud Restore का pagination cursor अमान्य है।');
+      }
+      pages++;
+      if (pages > 10000) {
+        throw Exception('Cloud Restore में बहुत अधिक pages हैं।');
+      }
+    } while (cursor != null);
+
+    final walksById = <String, Map<String, dynamic>>{};
+    for (final raw in walks) {
+      if (raw is! Map) throw Exception('Cloud Restore में walk रिकॉर्ड अमान्य है।');
+      final walk = Map<String, dynamic>.from(raw);
+      walk['route'] = <Map<String, dynamic>>[];
+      walksById[walk['id'].toString()] = walk;
     }
-    if (response.statusCode != 200 || body['ok'] != true) {
-      throw Exception(body['error'] ?? 'Cloud से डेटा डाउनलोड नहीं हुआ।');
+    routePoints.sort((a, b) {
+      final left = Map<String, dynamic>.from(a as Map);
+      final right = Map<String, dynamic>.from(b as Map);
+      final byWalk = left['walkId'].toString().compareTo(right['walkId'].toString());
+      return byWalk != 0
+          ? byWalk
+          : (left['pointIndex'] as num).compareTo(right['pointIndex'] as num);
+    });
+    for (final raw in routePoints) {
+      if (raw is! Map) throw Exception('Cloud GPS पॉइंट अमान्य है।');
+      final point = Map<String, dynamic>.from(raw);
+      final walk = walksById[point['walkId'].toString()];
+      if (walk == null) continue;
+      (walk['route'] as List).add({
+        'lat': (point['lat'] as num).toDouble(),
+        'lon': (point['lon'] as num).toDouble(),
+        if (point['accuracy'] is num)
+          'accuracy': (point['accuracy'] as num).toDouble(),
+      });
     }
-    for (final key in const ['customers', 'bookings', 'walks', 'payments', 'expenses']) {
-      if (body[key] is! List) throw Exception('Cloud Restore में $key डेटा अधूरा है।');
-    }
-    return body;
+    return {
+      'ok': true,
+      'customers': customers,
+      'bookings': bookings,
+      'walks': walksById.values.toList(),
+      'payments': payments,
+      'expenses': expenses,
+    };
   }
 
   Future<void> logout() async {
