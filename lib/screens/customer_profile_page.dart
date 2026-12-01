@@ -316,8 +316,18 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
 
   @override
   Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([widget.data, _finance]),
+      builder: (context, _) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
-    final booking = widget.booking;
+    final booking = widget.data.bookings.firstWhere(
+      (item) => item.id == widget.booking.id,
+      orElse: () => widget.booking,
+    );
+    final customer = widget.data.customers.firstWhere(
+      (item) => item.id == widget.customer.id,
+      orElse: () => widget.customer,
+    );
     final payments = _finance.payments.where((entry) => entry.bookingId == booking.id).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
     final received = payments.fold<int>(0, (sum, entry) => sum + entry.amount);
@@ -336,8 +346,8 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(widget.customer.name, style: Theme.of(context).textTheme.titleLarge),
-            Text(widget.customer.petName),
+            Text(customer.name, style: Theme.of(context).textTheme.titleLarge),
+            Text(customer.petName),
             const Divider(),
             _detail(hi ? 'प्लान' : 'Plan', plan),
             _detail(hi ? 'शुरू तारीख' : 'Start date', '${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'),
@@ -381,6 +391,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
           ))),
       ]),
     );
+      });
       });
   }
 
