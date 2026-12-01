@@ -63,6 +63,20 @@ jobs:
           block = ''.join(f'\n    <uses-permission android:name="{name}" />' for name in permissions)
           p.write_text(s[:pos] + block + s[pos:])
           s = p.read_text()
+
+          # Keep customer and finance data out of Android cloud/device-transfer backups.
+          # DOJO WALK provides its own explicit JSON export and authenticated cloud restore.
+          import re
+          def set_application_attribute(source, name, value):
+              pattern = r'(<application\\b[^>]*?)\\s+' + re.escape(name) + r'="[^"]*"'
+              if re.search(pattern, source):
+                  return re.sub(pattern, r'\\1 ' + name + '="' + value + '"', source, count=1)
+              return re.sub(r'<application\\b', '<application ' + name + '="' + value + '"', source, count=1)
+
+          s = set_application_attribute(s, 'android:allowBackup', 'false')
+          s = set_application_attribute(s, 'android:usesCleartextTraffic', 'false')
+          p.write_text(s)
+
           app_close = s.rfind('</application>')
           if app_close < 0:
               raise SystemExit('Android application element not found')
