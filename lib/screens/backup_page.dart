@@ -47,7 +47,7 @@ class _BackupPageState extends State<BackupPage> {
       ));
       await Share.shareXFiles([
         XFile.fromData(bytes, mimeType: 'application/json',
-            name: 'walk_manager_pro_backup.json'),
+            name: 'DOJO-WALK-backup.json'),
       ], subject: 'DOJO WALK backup');
     } catch (e) {
       _message('Backup export failed: $e');
