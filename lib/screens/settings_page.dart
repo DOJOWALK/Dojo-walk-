@@ -146,7 +146,7 @@ class SettingsPage extends StatelessWidget {
                       ],
                     ),
                   );
-                  if (confirm == true) await onLogout!();
+                  if (confirm == true) onLogout!();
                 },
               ),
             ),
