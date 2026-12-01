@@ -17,6 +17,9 @@ class CustomerProfilePage extends StatelessWidget {
     final count = history.length;
     final distance = history.fold<double>(0, (sum, w) => sum + w.distanceMeters);
     final minutes = history.fold<int>(0, (sum, w) => sum + w.durationSeconds) ~/ 60;
+    final now = DateTime.now();
+    final thisMonthWalks = history.where((w) => w.finishedAt != null && w.startedAt.year == now.year && w.startedAt.month == now.month).length;
+    final currentMonthCharge = c.billingPlan == 'monthly_both' ? 2999 : c.billingPlan == 'monthly_once' ? 1999 : c.billingPlan == 'temporary' ? thisMonthWalks * 75 : c.fee;
     final dayNames = hi
       ? ['सोमवार','मंगलवार','बुधवार','गुरुवार','शुक्रवार','शनिवार','रविवार']
       : ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
@@ -68,6 +71,8 @@ class CustomerProfilePage extends StatelessWidget {
           _detail(hi ? 'अवधि' : 'Duration', '${c.durationMinutes} min'),
           _detail(hi ? 'फीस प्लान' : 'Billing plan', c.billingPlan == 'monthly_both' ? (hi ? 'मंथली – 2 वॉक' : 'Monthly – 2 walks') : c.billingPlan == 'monthly_once' ? (hi ? 'मंथली – 1 वॉक' : 'Monthly – 1 walk') : c.billingPlan == 'temporary' ? (hi ? 'टेम्पररी – ₹75/वॉक' : 'Temporary – ₹75/walk') : (hi ? 'कस्टम' : 'Custom')),
           _detail(hi ? 'फीस' : 'Fee', c.billingPlan == 'monthly_both' ? '₹2,999 / माह' : c.billingPlan == 'monthly_once' ? '₹1,999 / माह' : c.billingPlan == 'temporary' ? '₹75 / walk' : '₹${c.fee}'),
+          _detail(hi ? 'इस महीने की वॉक फीस' : 'This month’s walk charge', '₹$currentMonthCharge'),
+          if (c.billingPlan == 'temporary') _detail(hi ? 'इस महीने पूरी वॉक' : 'Completed walks this month', '$thisMonthWalks × ₹75'),
         ]),
         Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
           child: Text(hi ? 'वॉक हिस्ट्री' : 'Walk history', style: Theme.of(context).textTheme.titleLarge)),
