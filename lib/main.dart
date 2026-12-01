@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:geolocator/geolocator.dart';
@@ -280,6 +281,9 @@ class _HomeShellState extends State<HomeShell> {
                   index = value;
                   _tabVisits[value] = (_tabVisits[value] ?? 0) + 1;
                 });
+                // Refresh persisted customer, booking and walk data whenever
+                // the user returns to a main tab.
+                unawaited(widget.data.load());
               }
             },
             destinations: [
