@@ -41,9 +41,9 @@ class PremiumDashboardPage extends StatelessWidget {
             const SizedBox(height: 18),
             SizedBox(width: double.infinity, child: FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: _orange, padding: const EdgeInsets.symmetric(vertical: 13)),
-              onPressed: today.isEmpty ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data))) : () => _confirmAndStart(context, today.first.customer, today.first.at, start),
+              onPressed: data.activeWalk != null ? null : today.isEmpty ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data))) : () => _confirmAndStart(context, today.first.customer, today.first.at, start),
               icon: const Icon(Icons.play_arrow_rounded),
-              label: Text(today.isEmpty ? (hi ? 'शेड्यूल देखें' : 'View schedule') : (hi ? 'वॉक शुरू करें' : 'Start a walk')),
+              label: Text(data.activeWalk != null ? (hi ? 'पहले मौजूदा वॉक पूरी करें' : 'Finish current walk first') : today.isEmpty ? (hi ? 'शेड्यूल देखें' : 'View schedule') : (hi ? 'वॉक शुरू करें' : 'Start a walk')),
             )),
           ]),
         ),
@@ -80,7 +80,7 @@ class PremiumDashboardPage extends StatelessWidget {
             title: Text(item.customer.petName, style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text('${item.customer.name} • ${formatClock(item.at)}'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _ScheduledWalkDetailsPage(customer: item.customer, at: item.at, start: start))),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _ScheduledWalkDetailsPage(customer: item.customer, at: item.at, start: start, walkAlreadyActive: data.activeWalk != null))),
           ),
         )),
         const SizedBox(height: 12),
@@ -127,10 +127,11 @@ class PremiumDashboardPage extends StatelessWidget {
 
 
 class _ScheduledWalkDetailsPage extends StatelessWidget {
-  const _ScheduledWalkDetailsPage({required this.customer, required this.at, required this.start});
+  const _ScheduledWalkDetailsPage({required this.customer, required this.at, required this.start, required this.walkAlreadyActive});
   final WalkCustomer customer;
   final DateTime at;
   final void Function(WalkCustomer, DateTime) start;
+  final bool walkAlreadyActive;
 
   @override
   Widget build(BuildContext context) {
@@ -157,9 +158,14 @@ class _ScheduledWalkDetailsPage extends StatelessWidget {
           ],
         ))),
         const SizedBox(height: 18),
+        if (walkAlreadyActive) Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(hi ? 'पहले चल रही वॉक पूरी करें। उसके बाद नई वॉक शुरू कर पाएँगे।' : 'Finish the active walk before starting a new one.',
+            style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
+        ),
         SizedBox(width: double.infinity, child: FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: _orange, padding: const EdgeInsets.symmetric(vertical: 16)),
-          onPressed: () => _confirmAndStart(context, customer, at, start, closeDetails: true),
+          onPressed: walkAlreadyActive ? null : () => _confirmAndStart(context, customer, at, start, closeDetails: true),
           icon: const Icon(Icons.play_arrow_rounded),
           label: Text(hi ? 'वॉक शुरू करें' : 'Start Walk'),
         )),
