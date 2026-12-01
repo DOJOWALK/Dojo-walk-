@@ -87,12 +87,9 @@ jobs:
           import re
           p = Path('android/app/src/main/AndroidManifest.xml')
           s = p.read_text()
-          s, count = re.subn(r"(<application\\b[^>]*\\bandroid:icon=)[\"'][^\"']*[\"']", r'\\1"@mipmap/ic_launcher"', s, count=1)
-          if count == 0:
-              s, count = re.subn(r'<application\\b', '<application android:icon="@mipmap/ic_launcher"', s, count=1)
-          s, round_count = re.subn(r"(android:roundIcon=)[\"'][^\"']*[\"']", r'\\1"@mipmap/ic_launcher_round"', s, count=1)
-          if round_count == 0:
-              s = s.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"', 1)
+          s = re.sub(r'\s+android:icon="[^"]*"', '', s, count=1)
+          s = re.sub(r'\s+android:roundIcon="[^"]*"', '', s, count=1)
+          s, count = re.subn(r'<application\b', '<application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"', s, count=1)
           if count != 1:
               raise SystemExit('Could not set Android launcher icon')
           p.write_text(s)
