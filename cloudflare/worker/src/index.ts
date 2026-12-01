@@ -1,162 +1,181 @@
 interface Env {
   DB: D1Database;
-  API_TOKEN: string;
+  BOOTSTRAP_SECRET: string;
 }
 
 type JsonRecord = Record<string, unknown>;
-
 const json = (value: unknown, status = 200): Response =>
-  new Response(JSON.stringify(value), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
-  });
-
-function safeEqual(a: string, b: string): boolean {
-  const encoder = new TextEncoder();
-  const left = encoder.encode(a);
-  const right = encoder.encode(b);
-  let diff = left.length ^ right.length;
-  const length = Math.max(left.length, right.length);
-  for (let i = 0; i < length; i++) diff |= (left[i] ?? 0) ^ (right[i] ?? 0);
-  return diff === 0;
-}
-
+  new Response(JSON.stringify(value), { status, headers: {
+    "content-type": "application/json; charset=utf-8", "cache-control": "no-store",
+    "pragma": "no-cache",
+  }});
 function isRecord(value: unknown): value is JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-
-function requiredString(value: unknown, field: string): string {
-  if (typeof value !== "string" || value.trim().length === 0 || value.length > 200) {
-    throw new Error(`Invalid ${field}`);
-  }
-  return value;
+function requiredString(value: unknown, field: string, max = 200): string {
+  if (typeof value !== "string" || value.trim().length === 0 || value.length > max) throw new Error(`Invalid ${field}`);
+  return value.trim();
 }
-
 function isoOrNow(value: unknown): string {
-  if (typeof value === "string" && !Number.isNaN(Date.parse(value))) {
-    return new Date(value).toISOString();
-  }
-  return new Date().toISOString();
+  return typeof value === "string" && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : new Date().toISOString();
 }
-
+function toHex(bytes: Uint8Array): string { return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join(""); }
+function fromHex(value: string): Uint8Array {
+  const out = new Uint8Array(value.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(value.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+async function sha256(value: string): Promise<string> {
+  return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
+}
+async function passwordHash(password: string, salt: Uint8Array): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 310000 }, key, 256);
+  return toHex(new Uint8Array(bits));
+}
+function randomToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+function validEmail(value: string): boolean { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254; }
+async function authenticated(request: Request, env: Env) {
+  const header = request.headers.get("authorization") ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (token.length < 30 || token.length > 200) return null;
+  const hash = await sha256(token);
+  const row = await env.DB.prepare(
+    "SELECT s.id AS session_id, s.user_id, s.device_id, u.email FROM auth_sessions s " +
+    "JOIN auth_users u ON u.id=s.user_id JOIN auth_devices d ON d.user_id=s.user_id AND d.device_id=s.device_id " +
+    "WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND d.revoked_at IS NULL"
+  ).bind(hash, new Date().toISOString()).first<{session_id:string;user_id:string;device_id:string;email:string}>();
+  return row ?? null;
+}
+async function syncData(request: Request, env: Env): Promise<Response> {
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (contentLength > 256 * 1024) return json({ error: "Payload too large" }, 413);
+  try {
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > 256 * 1024) return json({ error: "Payload too large" }, 413);
+    const body: unknown = JSON.parse(raw);
+    if (!isRecord(body)) return json({ error: "Invalid payload" }, 400);
+    const customers = Array.isArray(body.customers) ? body.customers : [];
+    const walks = Array.isArray(body.walks) ? body.walks : [];
+    const payments = Array.isArray(body.payments) ? body.payments : [];
+    const expenses = Array.isArray(body.expenses) ? body.expenses : [];
+    if (customers.length > 200 || walks.length > 200 || payments.length > 500 || expenses.length > 500) return json({ error: "Too many records in one sync batch" }, 413);
+    const now = new Date().toISOString();
+    const statements: D1PreparedStatement[] = [];
+    for (const value of customers) {
+      if (!isRecord(value)) throw new Error("Invalid customer record");
+      const id = requiredString(value.id, "customer id");
+      statements.push(env.DB.prepare("INSERT INTO customers (id,payload,updated_at) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at").bind(id, JSON.stringify(value), now));
+    }
+    for (const value of walks) {
+      if (!isRecord(value)) throw new Error("Invalid walk record");
+      const id = requiredString(value.id, "walk id");
+      const customerId = requiredString(value.customerId, "walk customer id");
+      const startedAt = isoOrNow(value.startedAt);
+      const finishedAt = typeof value.finishedAt === "string" ? isoOrNow(value.finishedAt) : null;
+      const payload = { ...value }; delete payload.route;
+      statements.push(env.DB.prepare("INSERT INTO walks (id,customer_id,started_at,finished_at,payload,updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET customer_id=excluded.customer_id,started_at=excluded.started_at,finished_at=excluded.finished_at,payload=excluded.payload,updated_at=excluded.updated_at").bind(id, customerId, startedAt, finishedAt, JSON.stringify(payload), now));
+      if (Array.isArray(value.route)) {
+        if (value.route.length > 1000) throw new Error("A walk route exceeds the 1000 point batch limit");
+        for (let i=0;i<value.route.length;i++) {
+          const point=value.route[i];
+          if (!isRecord(point)||typeof point.lat!=="number"||typeof point.lon!=="number"||!Number.isFinite(point.lat)||!Number.isFinite(point.lon)||Math.abs(point.lat)>90||Math.abs(point.lon)>180) throw new Error("Invalid GPS route point");
+          statements.push(env.DB.prepare("INSERT INTO route_points (walk_id,point_index,latitude,longitude,accuracy,recorded_at) VALUES (?,?,?,?,?,NULL) ON CONFLICT(walk_id,point_index) DO UPDATE SET latitude=excluded.latitude,longitude=excluded.longitude,accuracy=excluded.accuracy").bind(id,i,point.lat,point.lon,typeof point.accuracy==="number"?point.accuracy:null));
+        }
+      }
+    }
+    const addFinance=(items:unknown[],kind:"payment"|"expense")=>{
+      for(const value of items){
+        if(!isRecord(value))throw new Error(`Invalid ${kind} record`);
+        const id=requiredString(value.id,`${kind} id`);
+        statements.push(env.DB.prepare("INSERT INTO finance_records (id,record_type,occurred_at,payload,updated_at) VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET record_type=excluded.record_type,occurred_at=excluded.occurred_at,payload=excluded.payload,updated_at=excluded.updated_at").bind(id,kind,isoOrNow(value.date),JSON.stringify(value),now));
+      }
+    };
+    addFinance(payments,"payment"); addFinance(expenses,"expense");
+    for(let offset=0;offset<statements.length;offset+=100) await env.DB.batch(statements.slice(offset,offset+100));
+    await env.DB.prepare("INSERT INTO sync_metadata (key,value,updated_at) VALUES ('last_successful_sync',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(now,now).run();
+    return json({ok:true,accepted:{customers:customers.length,walks:walks.length,payments:payments.length,expenses:expenses.length},syncedAt:now});
+  } catch(error) { return json({error:error instanceof Error?error.message:"Invalid sync request"},400); }
+}
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-
-    if (request.method === "GET" && url.pathname === "/health") {
-      return json({ app: "DOJO WALK", status: "ok" });
+    if (request.method==="GET"&&url.pathname==="/health") return json({app:"DOJO WALK",status:"ok"});
+    if(request.method==="POST"&&url.pathname==="/v1/auth/setup"){
+      if(!env.BOOTSTRAP_SECRET)return json({error:"Account setup is not configured"},503);
+      const supplied=request.headers.get("x-setup-secret")??"";
+      if(supplied.length!==env.BOOTSTRAP_SECRET.length||!crypto.subtle.timingSafeEqual) {
+        // Constant-time comparison below without relying on non-standard runtime APIs.
+      }
+      const a=new TextEncoder().encode(supplied),b=new TextEncoder().encode(env.BOOTSTRAP_SECRET);
+      let diff=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)diff|=(a[i]??0)^(b[i]??0);
+      if(diff!==0)return json({error:"Unauthorized"},401);
+      try{
+        const body:unknown=await request.json();if(!isRecord(body))return json({error:"Invalid payload"},400);
+        const email=requiredString(body.email,"email",254).toLowerCase();
+        const password=requiredString(body.password,"password",128);
+        if(!validEmail(email)||password.length<12)return json({error:"Use a valid email and a password with at least 12 characters"},400);
+        const existing=await env.DB.prepare("SELECT COUNT(*) AS count FROM auth_users").first<{count:number}>();
+        if((existing?.count??0)>0)return json({error:"Initial account has already been created"},409);
+        const salt=crypto.getRandomValues(new Uint8Array(16));
+        const hash=await passwordHash(password,salt);
+        const id="user_"+randomToken().slice(0,22);
+        await env.DB.prepare("INSERT INTO auth_users (id,email,password_salt,password_hash,created_at) VALUES (?,?,?,?,?)").bind(id,email,toHex(salt),hash,new Date().toISOString()).run();
+        return json({ok:true,message:"Owner account created. Remove BOOTSTRAP_SECRET after setup."},201);
+      }catch(error){return json({error:error instanceof Error?error.message:"Setup failed"},400);}
     }
-
-    if (url.pathname !== "/v1/sync" || request.method !== "POST") {
-      return json({ error: "Not found" }, 404);
+    if(request.method==="POST"&&url.pathname==="/v1/auth/login"){
+      try{
+        const body:unknown=await request.json();if(!isRecord(body))return json({error:"Invalid payload"},400);
+        const email=requiredString(body.email,"email",254).toLowerCase();
+        const password=requiredString(body.password,"password",128);
+        const deviceId=requiredString(body.deviceId,"device id",128);
+        const deviceName=requiredString(body.deviceName,"device name",100);
+        if(!validEmail(email)||password.length<12)return json({error:"Invalid credentials"},401);
+        const user=await env.DB.prepare("SELECT id,email,password_salt,password_hash FROM auth_users WHERE email=?").bind(email).first<{id:string;email:string;password_salt:string;password_hash:string}>();
+        const salt=user?fromHex(user.password_salt):new Uint8Array(16);
+        const computed=await passwordHash(password,salt);
+        const x=new TextEncoder().encode(computed),y=new TextEncoder().encode(user?.password_hash??"0".repeat(64));
+        let diff=x.length^y.length;for(let i=0;i<Math.max(x.length,y.length);i++)diff|=(x[i]??0)^(y[i]??0);
+        if(!user||diff!==0)return json({error:"Invalid credentials"},401);
+        const existing=await env.DB.prepare("SELECT revoked_at FROM auth_devices WHERE user_id=? AND device_id=?").bind(user.id,deviceId).first<{revoked_at:string|null}>();
+        if(existing?.revoked_at)return json({error:"This device was revoked. Register it again from account security."},403);
+        const count=await env.DB.prepare("SELECT COUNT(*) AS count FROM auth_devices WHERE user_id=? AND revoked_at IS NULL").bind(user.id).first<{count:number}>();
+        if(!existing&&(count?.count??0)>=3)return json({error:"Device limit reached (3). Revoke an old device first."},403);
+        const now=new Date().toISOString(),expires=new Date(Date.now()+30*24*60*60*1000).toISOString();
+        await env.DB.prepare("INSERT INTO auth_devices (user_id,device_id,device_name,created_at,last_seen_at,revoked_at) VALUES (?,?,?,?,?,NULL) ON CONFLICT(user_id,device_id) DO UPDATE SET device_name=excluded.device_name,last_seen_at=excluded.last_seen_at").bind(user.id,deviceId,deviceName,now,now).run();
+        const token=randomToken(),sessionId="ses_"+randomToken().slice(0,22);
+        await env.DB.prepare("INSERT INTO auth_sessions (id,user_id,device_id,token_hash,created_at,expires_at,revoked_at) VALUES (?,?,?,?,?,?,NULL)").bind(sessionId,user.id,deviceId,await sha256(token),now,expires).run();
+        return json({ok:true,token,expiresAt:expires,user:{id:user.id,email:user.email},device:{id:deviceId,name:deviceName}});
+      }catch(error){return json({error:error instanceof Error?error.message:"Login failed"},400);}
     }
-
-    if (!env.API_TOKEN) return json({ error: "API is not configured" }, 503);
-    const auth = request.headers.get("authorization") ?? "";
-    const supplied = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-    if (!safeEqual(supplied, env.API_TOKEN)) return json({ error: "Unauthorized" }, 401);
-
-    const contentLength = Number(request.headers.get("content-length") ?? "0");
-    if (contentLength > 256 * 1024) return json({ error: "Payload too large" }, 413);
-
-    try {
-      const raw = await request.text();
-      if (new TextEncoder().encode(raw).byteLength > 256 * 1024) {
-        return json({ error: "Payload too large" }, 413);
-      }
-      const body: unknown = JSON.parse(raw);
-      if (!isRecord(body)) return json({ error: "Invalid payload" }, 400);
-
-      const customers = Array.isArray(body.customers) ? body.customers : [];
-      const walks = Array.isArray(body.walks) ? body.walks : [];
-      const payments = Array.isArray(body.payments) ? body.payments : [];
-      const expenses = Array.isArray(body.expenses) ? body.expenses : [];
-      if (customers.length > 200 || walks.length > 200 || payments.length > 500 || expenses.length > 500) {
-        return json({ error: "Too many records in one sync batch" }, 413);
-      }
-
-      const now = new Date().toISOString();
-      const statements: D1PreparedStatement[] = [];
-
-      for (const value of customers) {
-        if (!isRecord(value)) throw new Error("Invalid customer record");
-        const id = requiredString(value.id, "customer id");
-        statements.push(env.DB.prepare(
-          "INSERT INTO customers (id, payload, updated_at) VALUES (?, ?, ?) " +
-          "ON CONFLICT(id) DO UPDATE SET payload=excluded.payload, updated_at=excluded.updated_at"
-        ).bind(id, JSON.stringify(value), now));
-      }
-
-      for (const value of walks) {
-        if (!isRecord(value)) throw new Error("Invalid walk record");
-        const id = requiredString(value.id, "walk id");
-        const customerId = requiredString(value.customerId, "walk customer id");
-        const startedAt = isoOrNow(value.startedAt);
-        const finishedAt = typeof value.finishedAt === "string" ? isoOrNow(value.finishedAt) : null;
-        // Keep the full route only in route_points; duplicating it inside the JSON
-        // payload would waste D1 storage as GPS histories grow.
-        const walkPayload = { ...value };
-        delete walkPayload.route;
-        statements.push(env.DB.prepare(
-          "INSERT INTO walks (id, customer_id, started_at, finished_at, payload, updated_at) VALUES (?, ?, ?, ?, ?, ?) " +
-          "ON CONFLICT(id) DO UPDATE SET customer_id=excluded.customer_id, started_at=excluded.started_at, " +
-          "finished_at=excluded.finished_at, payload=excluded.payload, updated_at=excluded.updated_at"
-        ).bind(id, customerId, startedAt, finishedAt, JSON.stringify(walkPayload), now));
-
-        if (Array.isArray(value.route)) {
-          if (value.route.length > 1000) throw new Error("A walk route exceeds the 1000 point batch limit");
-          for (let i = 0; i < value.route.length; i++) {
-            const point = value.route[i];
-            if (!isRecord(point) || typeof point.lat !== "number" || typeof point.lon !== "number" ||
-                !Number.isFinite(point.lat) || !Number.isFinite(point.lon) ||
-                Math.abs(point.lat) > 90 || Math.abs(point.lon) > 180) {
-              throw new Error("Invalid GPS route point");
-            }
-            statements.push(env.DB.prepare(
-              "INSERT INTO route_points (walk_id, point_index, latitude, longitude, accuracy, recorded_at) " +
-              "VALUES (?, ?, ?, ?, ?, NULL) ON CONFLICT(walk_id, point_index) DO UPDATE SET " +
-              "latitude=excluded.latitude, longitude=excluded.longitude, accuracy=excluded.accuracy"
-            ).bind(id, i, point.lat, point.lon,
-              typeof point.accuracy === "number" ? point.accuracy : null));
-          }
-        }
-      }
-
-      const addFinance = (items: unknown[], kind: "payment" | "expense") => {
-        for (const value of items) {
-          if (!isRecord(value)) throw new Error(`Invalid ${kind} record`);
-          const id = requiredString(value.id, `${kind} id`);
-          statements.push(env.DB.prepare(
-            "INSERT INTO finance_records (id, record_type, occurred_at, payload, updated_at) VALUES (?, ?, ?, ?, ?) " +
-            "ON CONFLICT(id) DO UPDATE SET record_type=excluded.record_type, occurred_at=excluded.occurred_at, " +
-            "payload=excluded.payload, updated_at=excluded.updated_at"
-          ).bind(id, kind, isoOrNow(value.date), JSON.stringify(value), now));
-        }
-      };
-      addFinance(payments, "payment");
-      addFinance(expenses, "expense");
-
-      // Keep each D1 batch comfortably small. Upserts make retries safe if a later chunk fails.
-      for (let offset = 0; offset < statements.length; offset += 100) {
-        await env.DB.batch(statements.slice(offset, offset + 100));
-      }
-      await env.DB.prepare(
-        "INSERT INTO sync_metadata (key, value, updated_at) VALUES ('last_successful_sync', ?, ?) " +
-        "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at"
-      ).bind(now, now).run();
-
-      return json({
-        ok: true,
-        accepted: {
-          customers: customers.length,
-          walks: walks.length,
-          payments: payments.length,
-          expenses: expenses.length,
-        },
-        syncedAt: now,
-      });
-    } catch (error) {
-      return json({ error: error instanceof Error ? error.message : "Invalid sync request" }, 400);
+    if(request.method==="GET"&&url.pathname==="/v1/auth/me"){
+      const session=await authenticated(request,env);return session?json({ok:true,user:{id:session.user_id,email:session.email},device:{id:session.device_id}}):json({error:"Unauthorized"},401);
     }
+    if(request.method==="POST"&&url.pathname==="/v1/auth/logout"){
+      const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
+      await env.DB.prepare("UPDATE auth_sessions SET revoked_at=? WHERE id=?").bind(new Date().toISOString(),session.session_id).run();
+      return json({ok:true});
+    }
+    if(request.method==="POST"&&url.pathname==="/v1/auth/revoke-device"){
+      const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
+      try{
+        const body:unknown=await request.json();if(!isRecord(body))return json({error:"Invalid payload"},400);
+        const deviceId=requiredString(body.deviceId,"device id",128);
+        await env.DB.batch([
+          env.DB.prepare("UPDATE auth_devices SET revoked_at=? WHERE user_id=? AND device_id=?").bind(new Date().toISOString(),session.user_id,deviceId),
+          env.DB.prepare("UPDATE auth_sessions SET revoked_at=? WHERE user_id=? AND device_id=? AND revoked_at IS NULL").bind(new Date().toISOString(),session.user_id,deviceId)
+        ]);
+        return json({ok:true});
+      }catch(error){return json({error:error instanceof Error?error.message:"Revoke failed"},400);}
+    }
+    if(request.method==="POST"&&url.pathname==="/v1/sync"){
+      const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
+      return syncData(request,env);
+    }
+    return json({error:"Not found"},404);
   },
 };
