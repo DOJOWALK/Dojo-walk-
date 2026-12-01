@@ -1,6 +1,6 @@
 # DOJO WALK Sync API contract
 
-Base URL: the deployed Worker URL (not created yet).
+Base URL: `https://dojo-walk-api.dojowalkadmin.workers.dev` (deployment must be updated manually when Worker source changes).
 
 ## Request
 
@@ -56,8 +56,9 @@ The API returns `ok: true`, accepted record counts (including `bookings`), and `
 ## Important limitations before production
 - The Worker source and D1 migration are maintained in this repository; deploying the Worker and applying pending migrations are separate manual steps.
 - The current bearer token is suitable only for protected server-to-server testing. A token embedded in an Android APK is extractable and must never be used as the app's permanent authentication method.
-- Implement a user/device login flow and short-lived access tokens before connecting the Android app.
-- The current API only uploads/upserts. It does not download cloud records, resolve concurrent edits, or delete records.
+- The Android app uses user/device login with a 30-day bearer session. Keep the session token in secure device storage; never embed a shared permanent API token in the APK.
+- The API supports upload/upsert and full-account download. It does not resolve concurrent edits or synchronize deletions.
+- The download endpoint currently returns the entire account in one response; pagination is not implemented.
 - Never clear local app data just because a request was sent. Retain it until server acknowledgement and a tested restore path exist.
 - No secrets belong in GitHub source files or chat messages.
 
