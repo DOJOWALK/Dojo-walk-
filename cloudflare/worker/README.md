@@ -1,22 +1,37 @@
 # DOJO WALK Cloudflare API (R2-free)
 
-This Worker is the authenticated API layer for the existing D1 database. It does not use R2.
+Authenticated API for the DOJO WALK D1 database. No R2 dependency.
 
-## Files
-- `src/index.ts`: authenticated batch sync endpoint.
-- `wrangler.jsonc`: D1 binding for `dojo-walk-main`.
-- `../d1/schema.sql`: database schema.
+## Authentication design
+- One owner account is created once through `POST /v1/auth/setup`, protected by the Worker secret `BOOTSTRAP_SECRET`.
+- Setup accepts an email and password (minimum 12 characters). Passwords are salted and derived with PBKDF2-SHA-256 (310,000 iterations); plaintext passwords are never stored.
+- Login uses email, password, a persistent app-generated device ID and a device name.
+- Login issues a random 256-bit session token. Only its SHA-256 hash is stored in D1.
+- Sessions expire after 30 days. A maximum of 3 active devices is allowed per account.
+- A device can be revoked; all its sessions then stop working.
+- The sync endpoint accepts only an active device session. No static API token is embedded in the APK.
 
-## Security
-The API requires a Worker secret named `API_TOKEN`. Never put the token in GitHub, source code, screenshots, or a public issue. Do not deploy a public unauthenticated sync endpoint.
+## Endpoints
+- `GET /health`: liveness check.
+- `POST /v1/auth/setup`: one-time owner setup; header `x-setup-secret`.
+- `POST /v1/auth/login`: email/password/deviceId/deviceName; returns session token.
+- `GET /v1/auth/me`: validate session.
+- `POST /v1/auth/logout`: revoke current session.
+- `POST /v1/auth/revoke-device`: revoke a device ID and its sessions.
+- `POST /v1/sync`: authenticated batch upsert of customers, walks, GPS points and finance data.
 
-Before deployment, generate a long random token in a password manager and configure it as a Worker secret using the Cloudflare dashboard or a secure local Wrangler prompt. The Android app still needs a proper user/device authentication design before production sync: a static token embedded in an APK can be extracted. Do not embed `API_TOKEN` in the app.
+## Required D1 migration
+Apply `cloudflare/d1/migrations/0002_auth.sql` to `dojo-walk-main` before using these endpoints. `schema.sql` also includes the full schema for fresh setup.
 
-## Endpoint
-- `GET /health`: non-sensitive liveness check.
-- `POST /v1/sync`: bearer-authenticated batch upsert of customers, walks and GPS route points, payments and expenses.
+## Safe first-time setup (manual)
+1. Apply the D1 migration.
+2. Set a long random `BOOTSTRAP_SECRET` as a Worker secret in Cloudflare.
+3. Deploy the Worker manually.
+4. Call the setup endpoint once from a trusted private environment using the secret header. Never put the secret in the app, GitHub, or chat.
+5. Remove the `BOOTSTRAP_SECRET` Worker secret immediately after owner creation.
+6. Keep the password and session token private. Store the session token on Android using Android Keystore-backed secure storage.
 
-The endpoint never deletes rows. The app must retain its local data until it receives a successful response and verifies the accepted counts. This initial API is a foundation; it is not yet connected to the Android app.
+The setup endpoint refuses to create another owner once an account exists. Do not enable public sign-up without adding email verification and abuse controls.
 
-## Deploy (manual only)
-No GitHub Actions workflow deploys this Worker. Review the source and configuration first. Deploy manually only after authentication and the app's device-login flow are ready.
+## Important status
+This is backend authentication code only. The migration has not been applied, Worker has not been deployed, and Flutter login/device screens are not connected yet. Do not delete phone data until a later authenticated sync has confirmed every record.
