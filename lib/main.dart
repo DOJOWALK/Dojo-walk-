@@ -264,7 +264,7 @@ class _HomeShellState extends State<HomeShell> {
             destinations: [
               NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: t.home),
               NavigationDestination(icon: const Icon(Icons.people_outline), selectedIcon: const Icon(Icons.people), label: t.customers),
-              NavigationDestination(icon: const Icon(Icons.person_add_alt_1_outlined), selectedIcon: const Icon(Icons.person_add_alt_1), label: t.locale.languageCode == 'hi' ? 'जोड़ें' : 'Add'),
+              NavigationDestination(icon: const Icon(Icons.person_add_alt_1_outlined), selectedIcon: const Icon(Icons.person_add_alt_1), label: '', tooltip: t.locale.languageCode == 'hi' ? 'ग्राहक जोड़ें' : 'Add Customer'),
               NavigationDestination(icon: const Icon(Icons.pets_outlined), selectedIcon: const Icon(Icons.pets), label: t.locale.languageCode == 'hi' ? 'वॉक' : 'Walks'),
               NavigationDestination(icon: const Icon(Icons.account_balance_wallet_outlined), selectedIcon: const Icon(Icons.account_balance_wallet), label: t.locale.languageCode == 'hi' ? 'फाइनेंस' : 'Finance'),
             ],
