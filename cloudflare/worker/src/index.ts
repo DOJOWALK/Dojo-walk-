@@ -1,34 +1,28 @@
-interface Env {
-  DB: D1Database;
-  BOOTSTRAP_SECRET: string;
-}
-
-type JsonRecord = Record<string, unknown>;
-const json = (value: unknown, status = 200): Response =>
+const json = (value, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: {
     "content-type": "application/json; charset=utf-8", "cache-control": "no-store",
     "pragma": "no-cache",
   }});
-function isRecord(value: unknown): value is JsonRecord {
+function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-function requiredString(value: unknown, field: string, max = 200): string {
+function requiredString(value, field, max = 200) {
   if (typeof value !== "string" || value.trim().length === 0 || value.length > max) throw new Error(`Invalid ${field}`);
   return value.trim();
 }
-function isoOrNow(value: unknown): string {
+function isoOrNow(value) {
   return typeof value === "string" && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : new Date().toISOString();
 }
-function toHex(bytes: Uint8Array): string { return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join(""); }
-function fromHex(value: string): Uint8Array {
+function toHex(bytes) { return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join(""); }
+function fromHex(value) {
   const out = new Uint8Array(value.length / 2);
   for (let i = 0; i < out.length; i++) out[i] = parseInt(value.slice(i * 2, i * 2 + 2), 16);
   return out;
 }
-async function sha256(value: string): Promise<string> {
+async function sha256(value) {
   return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
 }
-async function passwordHash(password: string, salt: Uint8Array): Promise<string> {
+async function passwordHash(password, salt) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 310000 }, key, 256);
   return toHex(new Uint8Array(bits));
@@ -37,8 +31,8 @@ function randomToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
-function validEmail(value: string): boolean { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254; }
-async function authenticated(request: Request, env: Env) {
+function validEmail(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254; }
+async function authenticated(request, env) {
   const header = request.headers.get("authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (token.length < 30 || token.length > 200) return null;
@@ -47,16 +41,16 @@ async function authenticated(request: Request, env: Env) {
     "SELECT s.id AS session_id, s.user_id, s.device_id, u.email FROM auth_sessions s " +
     "JOIN auth_users u ON u.id=s.user_id JOIN auth_devices d ON d.user_id=s.user_id AND d.device_id=s.device_id " +
     "WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND d.revoked_at IS NULL"
-  ).bind(hash, new Date().toISOString()).first<{session_id:string;user_id:string;device_id:string;email:string}>();
+  ).bind(hash, new Date().toISOString()).first();
   return row ?? null;
 }
-async function syncData(request: Request, env: Env, userId: string): Promise<Response> {
+async function syncData(request, env, userId) {
   const contentLength = Number(request.headers.get("content-length") ?? "0");
   if (contentLength > 256 * 1024) return json({ error: "Payload too large" }, 413);
   try {
     const raw = await request.text();
     if (new TextEncoder().encode(raw).byteLength > 256 * 1024) return json({ error: "Payload too large" }, 413);
-    const body: unknown = JSON.parse(raw);
+    const body = JSON.parse(raw);
     if (!isRecord(body)) return json({ error: "Invalid payload" }, 400);
     const customers = Array.isArray(body.customers) ? body.customers : [];
     const walks = Array.isArray(body.walks) ? body.walks : [];
@@ -64,7 +58,7 @@ async function syncData(request: Request, env: Env, userId: string): Promise<Res
     const expenses = Array.isArray(body.expenses) ? body.expenses : [];
     if (customers.length > 200 || walks.length > 200 || payments.length > 500 || expenses.length > 500) return json({ error: "Too many records in one sync batch" }, 413);
     const now = new Date().toISOString();
-    const statements: D1PreparedStatement[] = [];
+    const statements = [];
     for (const value of customers) {
       if (!isRecord(value)) throw new Error("Invalid customer record");
       const id = requiredString(value.id, "customer id");
@@ -89,7 +83,7 @@ async function syncData(request: Request, env: Env, userId: string): Promise<Res
         }
       }
     }
-    const addFinance=(items:unknown[],kind:"payment"|"expense")=>{
+    const addFinance=(items,kind)=>{
       for(const value of items){
         if(!isRecord(value))throw new Error(`Invalid ${kind} record`);
         const id=requiredString(value.id,`${kind} id`);
@@ -105,7 +99,7 @@ async function syncData(request: Request, env: Env, userId: string): Promise<Res
   } catch(error) { return json({error:error instanceof Error?error.message:"Invalid sync request"},400); }
 }
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method==="GET"&&url.pathname==="/health") return json({app:"DOJO WALK",status:"ok"});
     if(request.method==="POST"&&url.pathname==="/v1/auth/setup"){
@@ -115,11 +109,11 @@ export default {
       let diff=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)diff|=(a[i]??0)^(b[i]??0);
       if(diff!==0)return json({error:"Unauthorized"},401);
       try{
-        const body:unknown=await request.json();if(!isRecord(body))return json({error:"Invalid payload"},400);
+        const body=await request.json();if(!isRecord(body))return json({error:"Invalid payload"},400);
         const email=requiredString(body.email,"email",254).toLowerCase();
         const password=requiredString(body.password,"password",128);
         if(!validEmail(email)||password.length<12)return json({error:"Use a valid email and a password with at least 12 characters"},400);
-        const existing=await env.DB.prepare("SELECT COUNT(*) AS count FROM auth_users").first<{count:number}>();
+        const existing=await env.DB.prepare("SELECT COUNT(*) AS count FROM auth_users").first();
         if((existing?.count??0)>0)return json({error:"Initial account has already been created"},409);
         const salt=crypto.getRandomValues(new Uint8Array(16));
         const hash=await passwordHash(password,salt);
@@ -130,21 +124,21 @@ export default {
     }
     if(request.method==="POST"&&url.pathname==="/v1/auth/login"){
       try{
-        const body:unknown=await request.json();if(!isRecord(body))return json({error:"Invalid payload"},400);
+        const body=await request.json();if(!isRecord(body))return json({error:"Invalid payload"},400);
         const email=requiredString(body.email,"email",254).toLowerCase();
         const password=requiredString(body.password,"password",128);
         const deviceId=requiredString(body.deviceId,"device id",128);
         const deviceName=requiredString(body.deviceName,"device name",100);
         if(!validEmail(email)||password.length<12)return json({error:"Invalid credentials"},401);
-        const user=await env.DB.prepare("SELECT id,email,password_salt,password_hash FROM auth_users WHERE email=?").bind(email).first<{id:string;email:string;password_salt:string;password_hash:string}>();
+        const user=await env.DB.prepare("SELECT id,email,password_salt,password_hash FROM auth_users WHERE email=?").bind(email).first();
         const salt=user?fromHex(user.password_salt):new Uint8Array(16);
         const computed=await passwordHash(password,salt);
         const x=new TextEncoder().encode(computed),y=new TextEncoder().encode(user?.password_hash??"0".repeat(64));
         let diff=x.length^y.length;for(let i=0;i<Math.max(x.length,y.length);i++)diff|=(x[i]??0)^(y[i]??0);
         if(!user||diff!==0)return json({error:"Invalid credentials"},401);
-        const existing=await env.DB.prepare("SELECT revoked_at FROM auth_devices WHERE user_id=? AND device_id=?").bind(user.id,deviceId).first<{revoked_at:string|null}>();
+        const existing=await env.DB.prepare("SELECT revoked_at FROM auth_devices WHERE user_id=? AND device_id=?").bind(user.id,deviceId).first();
         if(existing?.revoked_at)return json({error:"This device was revoked. Register it again from account security."},403);
-        const count=await env.DB.prepare("SELECT COUNT(*) AS count FROM auth_devices WHERE user_id=? AND revoked_at IS NULL").bind(user.id).first<{count:number}>();
+        const count=await env.DB.prepare("SELECT COUNT(*) AS count FROM auth_devices WHERE user_id=? AND revoked_at IS NULL").bind(user.id).first();
         if(!existing&&(count?.count??0)>=3)return json({error:"Device limit reached (3). Revoke an old device first."},403);
         const now=new Date().toISOString(),expires=new Date(Date.now()+30*24*60*60*1000).toISOString();
         await env.DB.prepare("INSERT INTO auth_devices (user_id,device_id,device_name,created_at,last_seen_at,revoked_at) VALUES (?,?,?,?,?,NULL) ON CONFLICT(user_id,device_id) DO UPDATE SET device_name=excluded.device_name,last_seen_at=excluded.last_seen_at").bind(user.id,deviceId,deviceName,now,now).run();
@@ -166,7 +160,7 @@ export default {
       const rows=await env.DB.prepare(
         "SELECT device_id,device_name,created_at,last_seen_at FROM auth_devices " +
         "WHERE user_id=? AND revoked_at IS NULL ORDER BY last_seen_at DESC"
-      ).bind(session.user_id).all<{device_id:string;device_name:string;created_at:string;last_seen_at:string}>();
+      ).bind(session.user_id).all();
       return json({ok:true,currentDeviceId:session.device_id,devices:(rows.results??[]).map(row=>({
         id:row.device_id,name:row.device_name,createdAt:row.created_at,lastSeenAt:row.last_seen_at,
         current:row.device_id===session.device_id
@@ -175,7 +169,7 @@ export default {
     if(request.method==="POST"&&url.pathname==="/v1/auth/revoke-device"){
       const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
       try{
-        const body:unknown=await request.json();if(!isRecord(body))return json({error:"Invalid payload"},400);
+        const body=await request.json();if(!isRecord(body))return json({error:"Invalid payload"},400);
         const deviceId=requiredString(body.deviceId,"device id",128);
         if(deviceId===session.device_id)return json({error:"Use logout to sign out this device"},400);
         await env.DB.batch([
@@ -188,12 +182,12 @@ export default {
     if(request.method==="GET"&&url.pathname==="/v1/sync/status"){
       const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
       const [customers,walks,points,payments,expenses,lastSync]=await Promise.all([
-        env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_customers WHERE user_id=?").bind(session.user_id).first<{count:number}>(),
-        env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_walks WHERE user_id=?").bind(session.user_id).first<{count:number}>(),
-        env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_route_points WHERE user_id=?").bind(session.user_id).first<{count:number}>(),
-        env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_finance_records WHERE user_id=? AND record_type='payment'").bind(session.user_id).first<{count:number}>(),
-        env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_finance_records WHERE user_id=? AND record_type='expense'").bind(session.user_id).first<{count:number}>(),
-        env.DB.prepare("SELECT value FROM sync_metadata WHERE key=?").bind(`last_successful_sync:${session.user_id}`).first<{value:string}>()
+        env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_customers WHERE user_id=?").bind(session.user_id).first(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_walks WHERE user_id=?").bind(session.user_id).first(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_route_points WHERE user_id=?").bind(session.user_id).first(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_finance_records WHERE user_id=? AND record_type='payment'").bind(session.user_id).first(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_finance_records WHERE user_id=? AND record_type='expense'").bind(session.user_id).first(),
+        env.DB.prepare("SELECT value FROM sync_metadata WHERE key=?").bind(`last_successful_sync:${session.user_id}`).first()
       ]);
       return json({ok:true,counts:{
         customers:customers?.count??0,walks:walks?.count??0,routePoints:points?.count??0,
