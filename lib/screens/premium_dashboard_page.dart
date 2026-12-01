@@ -41,7 +41,7 @@ class PremiumDashboardPage extends StatelessWidget {
             const SizedBox(height: 18),
             SizedBox(width: double.infinity, child: FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: _orange, padding: const EdgeInsets.symmetric(vertical: 13)),
-              onPressed: today.isEmpty ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data))) : () => start(today.first.customer, today.first.at),
+              onPressed: today.isEmpty ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data))) : () => _confirmAndStart(context, today.first.customer, today.first.at, start),
               icon: const Icon(Icons.play_arrow_rounded),
               label: Text(today.isEmpty ? (hi ? 'शेड्यूल देखें' : 'View schedule') : (hi ? 'वॉक शुरू करें' : 'Start a walk')),
             )),
@@ -159,10 +159,7 @@ class _ScheduledWalkDetailsPage extends StatelessWidget {
         const SizedBox(height: 18),
         SizedBox(width: double.infinity, child: FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: _orange, padding: const EdgeInsets.symmetric(vertical: 16)),
-          onPressed: () {
-            Navigator.pop(context);
-            start(customer, at);
-          },
+          onPressed: () => _confirmAndStart(context, customer, at, start, closeDetails: true),
           icon: const Icon(Icons.play_arrow_rounded),
           label: Text(hi ? 'वॉक शुरू करें' : 'Start Walk'),
         )),
@@ -177,4 +174,39 @@ class _ScheduledWalkDetailsPage extends StatelessWidget {
       Expanded(child: Text(value.isEmpty ? '-' : value)),
     ]),
   );
+}
+
+
+Future<void> _confirmAndStart(
+  BuildContext context,
+  WalkCustomer customer,
+  DateTime at,
+  void Function(WalkCustomer, DateTime) start, {
+  bool closeDetails = false,
+}) async {
+  final hi = Localizations.localeOf(context).languageCode == 'hi';
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(hi ? 'वॉक शुरू करें?' : 'Start this walk?'),
+      content: Text(hi
+          ? '${customer.petName.isEmpty ? customer.name : customer.petName} की वॉक अभी शुरू होगी। क्या आप जारी रखना चाहते हैं?'
+          : 'The walk for ${customer.petName.isEmpty ? customer.name : customer.petName} will start now. Do you want to continue?'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: Text(hi ? 'नहीं, वापस जाएँ' : 'Cancel'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: _orange),
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text(hi ? 'हाँ, शुरू करें' : 'Yes, start'),
+        ),
+      ],
+    ),
+  );
+
+  if (confirmed != true || !context.mounted) return;
+  if (closeDetails) Navigator.pop(context);
+  start(customer, at);
 }
