@@ -116,6 +116,24 @@ class AuthService {
     }
   }
 
+  Future<Map<String, dynamic>> syncStatus() async {
+    final token = await _requireToken();
+    final response = await http.get(
+      Uri.parse('$_baseUrl/v1/sync/status'),
+      headers: _headers(token),
+    ).timeout(const Duration(seconds: 20));
+    Map<String, dynamic> body;
+    try {
+      body = jsonDecode(response.body) as Map<String, dynamic>;
+    } catch (_) {
+      throw Exception('Cloud Status का जवाब सही नहीं है।');
+    }
+    if (response.statusCode != 200 || body['ok'] != true) {
+      throw Exception(body['error'] ?? 'Cloud Status नहीं मिल सका।');
+    }
+    return body;
+  }
+
   Future<Map<String, dynamic>> syncBatch(Map<String, dynamic> payload) async {
     final token = await _requireToken();
     final response = await http.post(
