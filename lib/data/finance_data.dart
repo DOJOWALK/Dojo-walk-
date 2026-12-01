@@ -53,8 +53,12 @@ class FinanceData extends ChangeNotifier {
   static const _expensesKey = 'wmp_expenses_v1';
   List<FinanceEntry> payments = [];
   List<FinanceEntry> expenses = [];
+  Future<void> _saveQueue = Future<void>.value();
 
   Future<void> load() async {
+    // Wait for local writes before reading, so a refresh cannot replace newer
+    // in-memory finance entries with an older SharedPreferences snapshot.
+    await _saveQueue;
     final prefs = await SharedPreferences.getInstance();
     payments = _decode(prefs.getString(_paymentsKey));
     expenses = _decode(prefs.getString(_expensesKey));
@@ -117,13 +121,24 @@ class FinanceData extends ChangeNotifier {
     await _save();
   }
 
-  Future<void> _save() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_paymentsKey, jsonEncode(payments.map((e) => e.toJson()).toList()));
-    await prefs.setString(_expensesKey, jsonEncode(expenses.map((e) => e.toJson()).toList()));
-    _observedRevision = _storageRevision.value + 1;
-    _storageRevision.value++;
-    notifyListeners();
+  Future<void> _save() {
+    // Serialize payment/expense writes just like AppData writes. This avoids
+    // overlapping SharedPreferences writes when multiple entries are saved.
+    _saveQueue = _saveQueue
+        .catchError((Object error) {
+          debugPrint('Previous finance-data save failed: $error');
+        })
+        .then((_) async {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_paymentsKey,
+              jsonEncode(payments.map((e) => e.toJson()).toList()));
+          await prefs.setString(_expensesKey,
+              jsonEncode(expenses.map((e) => e.toJson()).toList()));
+          _observedRevision = _storageRevision.value + 1;
+          _storageRevision.value++;
+          notifyListeners();
+        });
+    return _saveQueue;
   }
 
   int get totalPayments => payments.fold(0, (sum, entry) => sum + entry.amount);
