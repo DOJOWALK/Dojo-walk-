@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
+import '../data/finance_data.dart';
 import '../utils/time_format.dart';
 import '../services/walk_gps_tracker.dart';
 import 'reports_page.dart';
@@ -297,6 +298,9 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
   int customWalkCount = 3;
   int customDuration = 30;
   int customFee = 0;
+  String bookingPaymentStatus = 'pay_later';
+  String bookingPaymentMethod = 'cash';
+  final TextEditingController bookingPaidAmount = TextEditingController();
   List<String> customTimes = ['07:00', '13:00', '18:00'];
   final Set<int> customDays = {1, 2, 3, 4, 5, 6};
   bool saving = false;
@@ -383,6 +387,33 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
           )),
         ],
         const Divider(),
+        Text(hi ? 'पेमेंट जानकारी' : 'Payment details', style: Theme.of(context).textTheme.titleMedium),
+        DropdownButtonFormField<String>(
+          value: bookingPaymentStatus,
+          decoration: InputDecoration(labelText: hi ? 'पेमेंट स्थिति' : 'Payment status'),
+          items: [
+            DropdownMenuItem(value: 'pay_later', child: Text(hi ? 'Pay Later – बाद में देंगे' : 'Pay Later')),
+            DropdownMenuItem(value: 'advance', child: Text(hi ? 'Advance – कुछ रकम मिली' : 'Advance – partial payment')),
+            DropdownMenuItem(value: 'paid', child: Text(hi ? 'Paid – पूरी फीस मिली' : 'Paid – fully paid')),
+          ],
+          onChanged: (v) => setState(() => bookingPaymentStatus = v ?? 'pay_later'),
+        ),
+        if (bookingPaymentStatus != 'pay_later') ...[
+          DropdownButtonFormField<String>(
+            value: bookingPaymentMethod,
+            decoration: InputDecoration(labelText: hi ? 'पेमेंट का तरीका' : 'Payment method'),
+            items: [
+              DropdownMenuItem(value: 'cash', child: Text(hi ? 'कैश' : 'Cash')),
+              DropdownMenuItem(value: 'upi', child: Text(hi ? 'ऑनलाइन UPI (सिर्फ रिकॉर्ड)' : 'Online UPI (record only)')),
+            ],
+            onChanged: (v) => setState(() => bookingPaymentMethod = v ?? 'cash'),
+          ),
+          TextField(
+            controller: bookingPaidAmount,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: hi ? 'मिली हुई रकम (₹)' : 'Amount received (₹)'),
+          ),
+        ],
         ListTile(title: Text(hi ? 'शुरू होने की तारीख' : 'Start date'),
           subtitle: Text('${startDate.day.toString().padLeft(2,'0')}/${startDate.month.toString().padLeft(2,'0')}/${startDate.year}'),
           trailing: const Icon(Icons.calendar_month),
@@ -435,7 +466,39 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
             customTimes: custom ? sortedCustomTimes : const [],
             durationMinutes: custom ? customDuration : plan == 'monthly_both' || plan == 'monthly_once' ? 30 : c.durationMinutes,
           );
+          final receivedAmount = bookingPaymentStatus == 'pay_later'
+              ? 0 : (int.tryParse(bookingPaidAmount.text.trim()) ?? 0);
+          final totalFee = booking.billingPlan == 'monthly_both' ? 2999
+              : booking.billingPlan == 'monthly_once' ? 1999
+              : booking.billingPlan == 'custom' ? booking.fee : 0;
+          if (bookingPaymentStatus == 'advance' && (receivedAmount <= 0 || (totalFee > 0 && receivedAmount >= totalFee))) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'Advance की रकम सही दर्ज करें।' : 'Enter a valid partial advance amount.')));
+            setState(() => saving = false);
+            return;
+          }
+          if (bookingPaymentStatus == 'paid' && totalFee > 0 && receivedAmount != totalFee) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'Paid के लिए पूरी फीस की रकम दर्ज करें।' : 'For Paid, enter the full fee amount.')));
+            setState(() => saving = false);
+            return;
+          }
+          if (bookingPaymentStatus == 'paid' && totalFee == 0 && receivedAmount <= 0) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'मिली हुई रकम दर्ज करें।' : 'Enter the amount received.')));
+            setState(() => saving = false);
+            return;
+          }
           await widget.data.saveBooking(booking);
+          if (receivedAmount > 0) {
+            final finance = FinanceData();
+            await finance.load();
+            await finance.addPayment(FinanceEntry(
+              id: 'finance-${DateTime.now().microsecondsSinceEpoch}',
+              title: c.name, amount: receivedAmount, date: DateTime.now(),
+              note: bookingPaymentStatus == 'advance' ? 'Booking advance' : 'Booking payment',
+              customerId: c.id, bookingId: booking.id,
+              paymentMethod: bookingPaymentMethod,
+            ));
+            finance.dispose();
+          }
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'नई Booking सेव हो गई। पुरानी Booking बंद नहीं हुई।' : 'New booking saved. The old booking remains open.')));
           Navigator.pop(context);
