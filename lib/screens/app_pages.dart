@@ -294,6 +294,11 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
   DateTime startDate = DateTime.now();
   bool sundayEnabled = false;
   String sundaySession = 'morning';
+  int customWalkCount = 3;
+  int customDuration = 30;
+  int customFee = 0;
+  List<String> customTimes = ['07:00', '13:00', '18:00'];
+  final Set<int> customDays = {1, 2, 3, 4, 5, 6};
   bool saving = false;
 
   @override
@@ -321,6 +326,62 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
           RadioListTile<String>(value: 'morning', groupValue: session, onChanged: (v) => setState(() => session = v!), title: Text(hi ? 'सुबह' : 'Morning')),
           RadioListTile<String>(value: 'evening', groupValue: session, onChanged: (v) => setState(() => session = v!), title: Text(hi ? 'शाम' : 'Evening')),
         ],
+        if (custom) ...[
+          const Divider(),
+          Text(hi ? 'कस्टम वॉक सेटिंग' : 'Custom walk settings', style: Theme.of(context).textTheme.titleMedium),
+          DropdownButtonFormField<int>(
+            value: customWalkCount,
+            decoration: InputDecoration(labelText: hi ? 'रोज़ कितनी वॉक?' : 'Walks per day'),
+            items: [1, 2, 3, 4].map((n) => DropdownMenuItem(value: n, child: Text('$n ' + (hi ? 'वॉक' : (n == 1 ? 'walk' : 'walks')))).toList(),
+            onChanged: (v) => setState(() {
+              customWalkCount = v ?? 3;
+              const defaults = ['07:00', '11:00', '15:00', '19:00'];
+              customTimes = List.generate(customWalkCount, (i) => i < customTimes.length ? customTimes[i] : defaults[i]);
+            }),
+          ),
+          const SizedBox(height: 8),
+          ...List.generate(customWalkCount, (i) => ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: CircleAvatar(child: Text((i + 1).toString())),
+            title: Text((hi ? 'वॉक ' : 'Walk ') + (i + 1).toString()),
+            subtitle: Text(customTimes[i]),
+            trailing: const Icon(Icons.access_time),
+            onTap: () async {
+              final parts = customTimes[i].split(':');
+              final initial = TimeOfDay(hour: int.tryParse(parts[0]) ?? 7, minute: int.tryParse(parts[1]) ?? 0);
+              final picked = await showTimePicker(context: context, initialTime: initial);
+              if (picked != null) setState(() {
+                customTimes[i] = picked.hour.toString().padLeft(2, '0') + ':' + picked.minute.toString().padLeft(2, '0');
+              });
+            },
+          )),
+          DropdownButtonFormField<int>(
+            value: customDuration,
+            decoration: InputDecoration(labelText: hi ? 'हर वॉक की अवधि' : 'Duration of each walk'),
+            items: [15, 20, 30, 45, 60].map((n) => DropdownMenuItem(value: n, child: Text(n.toString() + (hi ? ' मिनट' : ' minutes')))).toList(),
+            onChanged: (v) => setState(() => customDuration = v ?? 30),
+          ),
+          TextFormField(
+            initialValue: customFee == 0 ? '' : customFee.toString(),
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: hi ? 'कस्टम फीस (₹)' : 'Custom fee (₹)', prefixText: '₹ '),
+            onChanged: (v) => customFee = int.tryParse(v.trim()) ?? 0,
+          ),
+          const SizedBox(height: 8),
+          Text(hi ? 'किन दिनों में वॉक होगी?' : 'Walking days'),
+          ...[
+            (1, hi ? 'सोमवार' : 'Monday'), (2, hi ? 'मंगलवार' : 'Tuesday'),
+            (3, hi ? 'बुधवार' : 'Wednesday'), (4, hi ? 'गुरुवार' : 'Thursday'),
+            (5, hi ? 'शुक्रवार' : 'Friday'), (6, hi ? 'शनिवार' : 'Saturday'),
+          ].map((day) => CheckboxListTile(
+            dense: true, contentPadding: EdgeInsets.zero,
+            value: customDays.contains(day.$1),
+            title: Text(day.$2),
+            onChanged: (v) => setState(() {
+              if (v == true) { customDays.add(day.$1); } else { customDays.remove(day.$1); }
+            }),
+          )),
+        ],
         const Divider(),
         ListTile(title: Text(hi ? 'शुरू होने की तारीख' : 'Start date'),
           subtitle: Text('${startDate.day.toString().padLeft(2,'0')}/${startDate.month.toString().padLeft(2,'0')}/${startDate.year}'),
@@ -347,18 +408,20 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
         const SizedBox(height: 16),
         FilledButton.icon(onPressed: saving ? null : () async {
           setState(() => saving = true);
-          final effectiveSession = once ? session : temporary ? c.walkSession : custom ? c.walkSession : 'both';
+          final effectiveSession = once ? session : temporary ? c.walkSession : 'both';
+          final sortedCustomTimes = [...customTimes]..sort();
           final selectedSunday = temporary ? (c.walkSession == 'evening' ? 'evening' : 'both')
               : sundayEnabled ? sundaySession : 'off';
           final booking = WalkBooking(
             id: 'booking-${DateTime.now().microsecondsSinceEpoch}',
             customerId: c.id, billingPlan: plan, startDate: startDate,
-            fee: custom ? c.fee : fee,
-            days: temporary ? [1,2,3,4,5,6,7] : [...c.days.where((d) => d != 7), if (sundayEnabled) 7]..sort(),
-            time: effectiveSession == 'evening' ? c.eveningTime.isNotEmpty ? c.eveningTime : c.time : c.time,
-            eveningTime: effectiveSession == 'both' ? (c.eveningTime.isNotEmpty ? c.eveningTime : '18:00') : '',
+            fee: custom ? customFee : fee,
+            days: temporary ? [1,2,3,4,5,6,7] : custom ? ([...customDays, if (sundayEnabled) 7]..sort()) : [...c.days.where((d) => d != 7), if (sundayEnabled) 7]..sort(),
+            time: custom ? sortedCustomTimes.first : effectiveSession == 'evening' ? (c.eveningTime.isNotEmpty ? c.eveningTime : c.time) : c.time,
+            eveningTime: custom ? sortedCustomTimes.last : effectiveSession == 'both' ? (c.eveningTime.isNotEmpty ? c.eveningTime : '18:00') : '',
             walkSession: effectiveSession, sundaySession: selectedSunday,
-            durationMinutes: plan == 'monthly_both' || plan == 'monthly_once' ? 30 : c.durationMinutes,
+            customTimes: custom ? sortedCustomTimes : const [],
+            durationMinutes: custom ? customDuration : plan == 'monthly_both' || plan == 'monthly_once' ? 30 : c.durationMinutes,
           );
           await widget.data.saveBooking(booking);
           if (!mounted) return;
