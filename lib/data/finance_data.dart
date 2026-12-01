@@ -58,6 +58,23 @@ class FinanceData extends ChangeNotifier {
     'expenses': expenses.map((e) => e.toJson()).toList(),
   };
 
+  Future<void> mergeCloudData(Map<String, dynamic> cloud) async {
+    List<FinanceEntry> merge(List<FinanceEntry> local, List<dynamic> incoming, String label) {
+      final result = [...local];
+      final known = local.map((entry) => entry.id).toSet();
+      for (final raw in incoming) {
+        if (raw is! Map) throw FormatException('Invalid cloud $label record');
+        final entry = FinanceEntry.fromJson(Map<String, dynamic>.from(raw));
+        if (known.add(entry.id)) result.add(entry);
+      }
+      result.sort((a, b) => b.date.compareTo(a.date));
+      return result;
+    }
+    payments = merge(payments, cloud['payments'] as List, 'payment');
+    expenses = merge(expenses, cloud['expenses'] as List, 'expense');
+    await _save();
+  }
+
   Future<void> restoreBackup(Map<String, dynamic> backup) async {
     final nextPayments = (backup['payments'] as List)
         .map((e) => FinanceEntry.fromJson(Map<String, dynamic>.from(e as Map)))
