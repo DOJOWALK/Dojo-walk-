@@ -22,7 +22,7 @@ Authenticated API for the DOJO WALK D1 database. No R2 dependency.
 - `POST /v1/auth/revoke-device`: revoke another device ID and all its sessions; the current device must use logout.
 - `GET /v1/sync/status`: authenticated account-scoped record counts and last completed sync time.
 - `POST /v1/sync`: authenticated batch upsert of customers, bookings, walks, GPS points and finance data.
-- `GET /v1/sync/download`: authenticated full-account download of customers, bookings, walks with GPS routes, payments and expenses. The response is currently unpaginated.
+- `GET /v1/sync/download`: authenticated paginated download of customers, bookings, walks, GPS route points, payments and expenses. Use the returned `nextCursor` values as query parameters until `nextCursor` is `null`.
 
 ## Required D1 migration
 Apply `cloudflare/d1/migrations/0002_auth.sql` to `dojo-walk-main` before using these endpoints. `schema.sql` also includes the full schema for fresh setup.
@@ -57,4 +57,4 @@ The Android Settings screen exposes manual sync, cloud status and merge-restore 
 Application records are written only to `cloud_customers`, `cloud_bookings`, `cloud_walks`, `cloud_route_points`, and `cloud_finance_records`. Every row is keyed by the authenticated `user_id`; status counts and last-sync timestamps are also account-scoped. Migration `0003_tenant_isolation.sql` has been applied to the live database. Legacy pre-tenant tables remain unused and are not returned by the API.
 
 ## Download / restore
-The authenticated `GET /v1/sync/download` endpoint returns customers, bookings, walks and reconstructed GPS routes, payments and expenses. The Android client performs a non-destructive ID-based merge; local records win same-ID conflicts. This is not field-level conflict resolution. The endpoint currently has no pagination and may return a large response for accounts with extensive GPS history.
+The authenticated `GET /v1/sync/download` endpoint returns customers, bookings, walks and reconstructed GPS routes, payments and expenses. The Android client performs a non-destructive ID-based merge; local records win same-ID conflicts. This is not field-level conflict resolution. The endpoint pages customers, bookings, walks and finance records in groups of 100, and GPS route points in groups of 5,000. The Android client fetches all pages before applying the merge. Offset pagination is intended for a stable dataset; avoid writing to the account during a restore.
