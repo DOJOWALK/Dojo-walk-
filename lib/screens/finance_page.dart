@@ -15,6 +15,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
   final AppData appData = AppData();
   String selectedCustomerId = '';
   String selectedBookingId = '';
+  String selectedPaymentMethod = 'cash';
   bool loading = true;
 
   @override
@@ -113,6 +114,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     final note = TextEditingController();
     selectedCustomerId = '';
     selectedBookingId = '';
+    selectedPaymentMethod = 'cash';
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -151,6 +153,15 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
             ],
             onChanged: (value) => refreshDialog(() => selectedBookingId = value ?? ''),
           ),
+          if (payment) DropdownButtonFormField<String>(
+            value: selectedPaymentMethod,
+            decoration: InputDecoration(labelText: hi ? 'पेमेंट का तरीका' : 'Payment method'),
+            items: [
+              DropdownMenuItem(value: 'cash', child: Text(hi ? 'कैश' : 'Cash')),
+              DropdownMenuItem(value: 'upi', child: Text(hi ? 'ऑनलाइन UPI (मैन्युअल एंट्री)' : 'Online UPI (manual record)')),
+            ],
+            onChanged: (value) => refreshDialog(() => selectedPaymentMethod = value ?? 'cash'),
+          ),
           TextField(controller: title, textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(labelText: payment ? (hi ? 'ग्राहक का नाम' : 'Customer name') : (hi ? 'खर्च का नाम' : 'Expense title'))),
           TextField(controller: amount, keyboardType: TextInputType.number,
@@ -173,6 +184,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
         note: note.text.trim(),
         customerId: payment && selectedCustomerId.isNotEmpty ? selectedCustomerId : null,
         bookingId: payment && selectedBookingId.isNotEmpty ? selectedBookingId : null,
+        paymentMethod: payment ? selectedPaymentMethod : 'cash',
       );
       if (payment) {
         await data.addPayment(entry);
@@ -264,7 +276,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
             child: Icon(payment ? Icons.payments_outlined : Icons.receipt_long_outlined, color: const Color(0xFFF47B20)),
           ),
           title: Text(entry.title),
-          subtitle: Text('${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}${entry.note.isEmpty ? '' : ' • ${entry.note}'}'),
+          subtitle: Text('${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}${' • ' + (entry.paymentMethod == 'upi' ? 'UPI' : 'Cash') + (entry.note.isEmpty ? '' : ' • ${entry.note}')}'),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             Text('₹${entry.amount}', style: const TextStyle(fontWeight: FontWeight.w800)),
             if (payment) IconButton(
@@ -272,8 +284,8 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
               icon: const Icon(Icons.share_outlined, color: Color(0xFFF47B20)),
               onPressed: () => Share.share(
                 hi
-                  ? 'DOJO WALK – पेमेंट रसीद\\nग्राहक: ${entry.title}\\nराशि: ₹${entry.amount}\\nतारीख: ${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}\\nनोट: ${entry.note.isEmpty ? '-' : entry.note}\\n\\nधन्यवाद!\\nDOJO WALK'
-                  : 'DOJO WALK – PAYMENT RECEIPT\\nCustomer: ${entry.title}\\nAmount: ₹${entry.amount}\\nDate: ${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}\\nNote: ${entry.note.isEmpty ? '-' : entry.note}\\n\\nThank you!\\nDOJO WALK',
+                  ? 'DOJO WALK – पेमेंट रसीद\\nग्राहक: ${entry.title}\\nपेमेंट तरीका: ${entry.paymentMethod == 'upi' ? 'ऑनलाइन UPI' : 'कैश'}\\nराशि: ₹${entry.amount}\\nतारीख: ${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}\\nनोट: ${entry.note.isEmpty ? '-' : entry.note}\\n\\nधन्यवाद!\\nDOJO WALK'
+                  : 'DOJO WALK – PAYMENT RECEIPT\\nCustomer: ${entry.title}\\nPayment mode: ${entry.paymentMethod == 'upi' ? 'Online UPI' : 'Cash'}\\nAmount: ₹${entry.amount}\\nDate: ${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}\\nNote: ${entry.note.isEmpty ? '-' : entry.note}\\n\\nThank you!\\nDOJO WALK',
                 subject: hi ? 'DOJO WALK पेमेंट रसीद' : 'DOJO WALK payment receipt',
               ),
             ),
