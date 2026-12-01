@@ -287,6 +287,28 @@ class AppData extends ChangeNotifier {
     'activeWalk': activeWalk?.toJson(),
   };
 
+  Future<void> mergeCloudData(Map<String, dynamic> cloud) async {
+    List<T> mergeById<T>(List<T> local, List<dynamic> incoming, T Function(Map<String, dynamic>) decode, String label) {
+      final result = [...local];
+      final known = local.map((item) => (item as dynamic).id as String).toSet();
+      for (final raw in incoming) {
+        if (raw is! Map) throw FormatException('Invalid cloud $label record');
+        final item = decode(Map<String, dynamic>.from(raw));
+        final id = (item as dynamic).id as String;
+        if (known.add(id)) result.add(item);
+      }
+      return result;
+    }
+    final nextCustomers = mergeById(customers, cloud['customers'] as List, WalkCustomer.fromJson, 'customer');
+    final nextBookings = mergeById(bookings, cloud['bookings'] as List, WalkBooking.fromJson, 'booking');
+    final nextWalks = mergeById(walks, cloud['walks'] as List, WalkRecord.fromJson, 'walk');
+    customers = nextCustomers;
+    bookings = nextBookings;
+    walks = nextWalks;
+    await _save();
+    await WalkNotificationService.instance.sync(this);
+  }
+
   Future<void> restoreBackup(Map<String, dynamic> backup) async {
     final nextCustomers = (backup['customers'] as List)
         .map((e) => WalkCustomer.fromJson(Map<String, dynamic>.from(e as Map)))
