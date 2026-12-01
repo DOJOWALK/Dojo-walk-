@@ -62,6 +62,7 @@ class FinanceData extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     payments = _decode(prefs.getString(_paymentsKey));
     expenses = _decode(prefs.getString(_expensesKey));
+    _observedRevision = _storageRevision.value;
     notifyListeners();
   }
 
