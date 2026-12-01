@@ -267,7 +267,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
               final matches = appData.bookings.where((item) => item.id == selectedBookingId);
               if (matches.isNotEmpty) {
                 final due = _bookingDueThisMonth(matches.first);
-                final invalid = due <= 0 || entered == null || entered <= 0 ||
+                final invalid = due <= 0 || entered <= 0 ||
                     entered > due ||
                     (selectedPaymentStatus == 'advance' && entered >= due) ||
                     (selectedPaymentStatus == 'paid' && entered != due);
