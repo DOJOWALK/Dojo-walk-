@@ -31,6 +31,10 @@ class CloudSyncService {
       await finance.load();
       final customers = appData.customers.map((item) => item.toJson()).toList();
       final walks = appData.walks.map((item) => item.toJson()).toList();
+      final activeWalk = appData.activeWalk;
+      if (activeWalk != null && !walks.any((item) => item['id'] == activeWalk.id)) {
+        walks.add(activeWalk.toJson());
+      }
       final payments = finance.payments.map((item) => item.toJson()).toList();
       final expenses = finance.expenses.map((item) => item.toJson()).toList();
 
