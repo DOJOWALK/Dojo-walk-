@@ -83,7 +83,8 @@ class CustomerProfilePage extends StatelessWidget {
             : booking.billingPlan == 'monthly_once' ? 'One walk daily • ₹1,999/month'
             : booking.billingPlan == 'temporary' ? 'Temporary • ₹75/walk' : 'Custom booking'),
           subtitle: Text('Start: ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'
-            + (booking.closedAt == null ? ' • Open' : ' • Closed: ${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}')),
+            + (booking.closedAt == null ? ' • Open' : ' • Closed: ${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}')
+            + (booking.customTimes.isNotEmpty ? '\\n${booking.customTimes.join(' • ')} • ${booking.durationMinutes} min • ₹${booking.fee}' : '')),
           trailing: booking.isOpen ? TextButton(onPressed: () async {
             final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
               title: Text(hi ? 'पुरानी Booking बंद करें?' : 'Close this booking?'),
