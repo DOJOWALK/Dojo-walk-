@@ -6,8 +6,9 @@ import '../services/auth_service.dart';
 import 'login_page.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, required this.controller});
+  const SettingsPage({super.key, required this.controller, this.onLogout});
   final AppController controller;
+  final VoidCallback? onLogout;
 
   @override
   Widget build(BuildContext context) {
@@ -80,6 +81,28 @@ class SettingsPage extends StatelessWidget {
                 MaterialPageRoute(builder: (_) => const LoginPage())),
             ),
           ),
+          if (onLogout != null && AuthService.instance.isConfigured)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.logout, color: Colors.red),
+                title: Text(t.locale.languageCode == 'hi' ? 'Cloud अकाउंट से Logout' : 'Sign out of cloud account'),
+                subtitle: Text(t.locale.languageCode == 'hi' ? 'इस डिवाइस का Session बंद करें' : 'Revoke this device session'),
+                onTap: () async {
+                  final confirm = await showDialog<bool>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      title: Text(t.locale.languageCode == 'hi' ? 'Logout करें?' : 'Sign out?'),
+                      content: Text(t.locale.languageCode == 'hi' ? 'इस डिवाइस का Cloud Session बंद हो जाएगा।' : 'This device cloud session will be revoked.'),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(t.locale.languageCode == 'hi' ? 'रद्द करें' : 'Cancel')),
+                        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(t.locale.languageCode == 'hi' ? 'Logout' : 'Sign out')),
+                      ],
+                    ),
+                  );
+                  if (confirm == true) await onLogout!();
+                },
+              ),
+            ),
           const SizedBox(height: 16),
           Card(
             child: Padding(
