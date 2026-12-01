@@ -11,6 +11,8 @@ import 'services/walk_gps_tracker.dart';
 import 'services/walk_notification_service.dart';
 import 'services/auth_service.dart';
 import 'screens/login_page.dart';
+import 'screens/premium_dashboard_page.dart';
+import 'screens/finance_page.dart';
 
 const brandOrange = Color(0xFFF47B20);
 
@@ -65,7 +67,7 @@ class WalkManagerProApp extends StatelessWidget {
     return ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(seedColor: brandOrange, brightness: brightness),
-      scaffoldBackgroundColor: dark ? const Color(0xFF121212) : const Color(0xFFF7F7F7),
+      scaffoldBackgroundColor: dark ? const Color(0xFF121820) : const Color(0xFFF5F6F8),
       appBarTheme: AppBarTheme(
         backgroundColor: dark ? const Color(0xFF1E1E1E) : Colors.white,
         foregroundColor: dark ? Colors.white : const Color(0xFF222222),
