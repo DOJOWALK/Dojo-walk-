@@ -81,6 +81,16 @@ class SettingsPage extends StatelessWidget {
                 MaterialPageRoute(builder: (_) => const LoginPage())),
             ),
           ),
+          if (AuthService.instance.isConfigured)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.devices_other, color: Color(0xFFF47B20)),
+                title: Text(t.locale.languageCode == 'hi' ? 'डिवाइस सुरक्षा' : 'Device security'),
+                subtitle: Text(t.locale.languageCode == 'hi' ? 'Login किए हुए डिवाइस देखें और पुराने डिवाइस हटाएँ' : 'View signed-in devices and revoke old devices'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _showDevices(context, t.locale.languageCode == 'hi'),
+              ),
+            ),
           if (onLogout != null && AuthService.instance.isConfigured)
             Card(
               child: ListTile(
@@ -116,6 +126,88 @@ class SettingsPage extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+
+  Future<void> _showDevices(BuildContext context, bool hindi) async {
+    Future<List<Map<String, dynamic>>> future = AuthService.instance.devices();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(hindi ? 'आपके Login डिवाइस' : 'Your signed-in devices'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
+                }
+                if (snapshot.hasError) {
+                  return Text('${hindi ? 'लोड नहीं हुआ' : 'Could not load devices'}: ${snapshot.error}');
+                }
+                final devices = snapshot.data ?? [];
+                if (devices.isEmpty) return Text(hindi ? 'कोई सक्रिय डिवाइस नहीं मिला।' : 'No active devices found.');
+                return ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 360),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: devices.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final device = devices[index];
+                      final isCurrent = device['current'] == true;
+                      final name = (device['name'] ?? 'Android device').toString();
+                      final lastSeen = (device['lastSeenAt'] ?? '').toString();
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(isCurrent ? Icons.phone_android : Icons.devices),
+                        title: Text(name),
+                        subtitle: Text(isCurrent
+                            ? (hindi ? 'यह डिवाइस • अभी उपयोग में' : 'This device • Current')
+                            : '${hindi ? 'अंतिम उपयोग' : 'Last active'}: ${lastSeen.isEmpty ? '-' : lastSeen}'),
+                        trailing: isCurrent ? null : IconButton(
+                          tooltip: hindi ? 'डिवाइस हटाएँ' : 'Revoke device',
+                          icon: const Icon(Icons.remove_circle_outline, color: Colors.red),
+                          onPressed: () async {
+                            final id = (device['id'] ?? '').toString();
+                            if (id.isEmpty) return;
+                            final confirm = await showDialog<bool>(
+                              context: context,
+                              builder: (confirmContext) => AlertDialog(
+                                title: Text(hindi ? 'डिवाइस हटाएँ?' : 'Revoke device?'),
+                                content: Text(hindi ? 'इस डिवाइस का Cloud Login तुरंत बंद हो जाएगा।' : 'This device will immediately lose cloud access.'),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(confirmContext, false), child: Text(hindi ? 'रद्द करें' : 'Cancel')),
+                                  FilledButton(onPressed: () => Navigator.pop(confirmContext, true), child: Text(hindi ? 'हटाएँ' : 'Revoke')),
+                                ],
+                              ),
+                            );
+                            if (confirm != true) return;
+                            try {
+                              await AuthService.instance.revokeDevice(id);
+                              setDialogState(() { future = AuthService.instance.devices(); });
+                            } catch (error) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${hindi ? 'डिवाइस हटाया नहीं गया' : 'Could not revoke device'}: $error')));
+                              }
+                            }
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(hindi ? 'बंद करें' : 'Close')),
+          ],
+        ),
       ),
     );
   }
