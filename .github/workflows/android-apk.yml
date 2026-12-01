@@ -123,6 +123,26 @@ jobs:
               else:
                   s = s.rstrip() + '\n\ndependencies {\n    ' + dep + '\n}\n'
           p.write_text(s)
+
+          # Flutter plugins are separate Android library modules. Set their
+          # compile SDK too, not only android/app, so AAR metadata checks pass.
+          root = Path('android/build.gradle')
+          if not root.exists():
+              raise SystemExit('Android root Gradle file not found')
+          root_text = root.read_text()
+          gradle_block = """
+// DOJO WALK: keep every Android plugin module on API 36.
+subprojects { pluginProject ->
+    pluginProject.plugins.withId('com.android.library') {
+        pluginProject.extensions.getByName('android').compileSdkVersion(36)
+    }
+    pluginProject.plugins.withId('com.android.application') {
+        pluginProject.extensions.getByName('android').compileSdkVersion(36)
+    }
+}
+"""
+          if 'DOJO WALK: keep every Android plugin module on API 36' not in root_text:
+              root.write_text(root_text.rstrip() + '\\n' + gradle_block)
           PY
 
       - name: Remove generated Flutter sample widget test
