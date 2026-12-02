@@ -1,3 +1,4 @@
+import 'dart:convert';
 import '../data/app_data.dart';
 import '../data/finance_data.dart';
 import 'auth_service.dart';
@@ -42,11 +43,12 @@ class CloudSyncService {
         'customers': appData.customers.length,
         'bookings': appData.bookings.length,
         'walks': appData.walks.length + (appData.activeWalk != null && !appData.walks.any((w) => w.id == appData.activeWalk!.id) ? 1 : 0),
+        'routePoints': [...appData.walks.map((w) => w.toJson()), if (appData.activeWalk != null && !appData.walks.any((w) => w.id == appData.activeWalk!.id)) appData.activeWalk!.toJson()].fold<int>(0, (sum, w) => sum + ((w['route'] as List?)?.length ?? 0)),
         'payments': finance.payments.length,
         'expenses': finance.expenses.length,
       };
       final counts = remote['counts'] is Map ? Map<String, dynamic>.from(remote['counts'] as Map) : <String, dynamic>{};
-      final compareKeys = ['customers', 'bookings', 'walks', 'payments', 'expenses'];
+      final compareKeys = ['customers', 'bookings', 'walks', 'routePoints', 'payments', 'expenses'];
       final differences = <String, Map<String, int>>{};
       for (final key in compareKeys) {
         final cloudCount = (counts[key] as num?)?.toInt() ?? 0;
