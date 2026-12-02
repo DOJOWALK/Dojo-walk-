@@ -503,7 +503,7 @@ Widget _liveMetric(String label, String value, IconData icon) => Card(
 );
 
 class _LiveWalkMap extends StatelessWidget {
-  const _LiveWalkMap({required this.points, required this.hi});
+  const _LiveWalkMap({required this.points, required this.hi, this.expanded = false});
   final List<Map<String, double>> points;
   final bool hi;
   final bool expanded;
