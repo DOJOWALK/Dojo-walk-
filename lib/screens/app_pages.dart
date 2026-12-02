@@ -1506,6 +1506,21 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
     if (fee.text.trim().isEmpty || feeValue == null || feeValue < 0) {
       return hi ? 'वॉक की फीस भरें (₹0 भी डाल सकते हैं)।' : 'Enter the walk fee (₹0 is allowed).';
     }
+    if (initialPaymentStatus != 'pay_later') {
+      final receivedAmount = int.tryParse(initialPaidAmount.text.trim());
+      if (receivedAmount == null || receivedAmount <= 0) {
+        return hi ? 'मिली हुई रकम सही दर्ज करें।' : 'Enter a valid amount received.';
+      }
+      final expectedCharge = selectedBillingPlan == 'monthly_both' ? 2999
+          : selectedBillingPlan == 'monthly_once' ? 1999
+          : selectedBillingPlan == 'custom' ? feeValue : 0;
+      if (initialPaymentStatus == 'paid' && expectedCharge > 0 && receivedAmount != expectedCharge) {
+        return hi ? 'Paid चुनने पर पूरी फीस की रकम दर्ज करें।' : 'For Paid, enter the full plan fee.';
+      }
+      if (initialPaymentStatus == 'advance' && expectedCharge > 0 && receivedAmount >= expectedCharge) {
+        return hi ? 'Advance रकम पूरी फीस से कम होनी चाहिए।' : 'Advance must be less than the full plan fee.';
+      }
+    }
     if (days.isEmpty) return hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one walk day.';
     if ((selectedSession != 'evening' && !validTime(morning)) ||
         (selectedSession == 'evening' && !validTime(evening)) ||
@@ -1635,30 +1650,6 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             if (selectedAge == customAgeValue)
               _customerField(age, hi ? 'उम्र साल में लिखें' : 'Enter age in years', keyboard: TextInputType.number),
             const Divider(),
-            Align(alignment: Alignment.centerLeft, child: Text(hi ? 'शुरुआती पेमेंट' : 'Initial payment', style: Theme.of(context).textTheme.titleMedium)),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              value: initialPaymentStatus,
-              decoration: InputDecoration(labelText: hi ? 'पेमेंट स्थिति' : 'Payment status'),
-              items: [
-                DropdownMenuItem(value: 'pay_later', child: Text(hi ? 'Pay Later – बाद में देंगे' : 'Pay Later')),
-                DropdownMenuItem(value: 'paid', child: Text(hi ? 'Paid – पूरी फीस मिली' : 'Paid – fully paid')),
-              ],
-              onChanged: (v) => refresh(() => initialPaymentStatus = v ?? 'pay_later'),
-            ),
-            if (initialPaymentStatus != 'pay_later') ...[
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                value: initialPaymentMethod,
-                decoration: InputDecoration(labelText: hi ? 'पेमेंट का तरीका' : 'Payment method'),
-                items: [
-                  DropdownMenuItem(value: 'cash', child: Text(hi ? 'कैश' : 'Cash')),
-                  DropdownMenuItem(value: 'upi', child: Text(hi ? 'ऑनलाइन UPI (सिर्फ रिकॉर्ड)' : 'Online UPI (record only)')),
-                ],
-                onChanged: (v) => refresh(() => initialPaymentMethod = v ?? 'cash'),
-              ),
-              _customerField(initialPaidAmount, hi ? 'मिली हुई रकम (₹)' : 'Amount received (₹)', keyboard: TextInputType.number),
-            ],
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: selectedBillingPlan,
@@ -1678,6 +1669,40 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                 error = null;
               }),
             ),
+            const SizedBox(height: 16),
+            Align(alignment: Alignment.centerLeft, child: Text(hi ? 'पेमेंट स्थिति' : 'Payment status', style: Theme.of(context).textTheme.titleMedium)),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              value: initialPaymentStatus,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: hi ? 'भुगतान चुनें' : 'Select payment status', border: const OutlineInputBorder()),
+              items: [
+                DropdownMenuItem(value: 'paid', child: Text(hi ? 'Paid – पूरी फीस मिली' : 'Paid – Full payment')),
+                DropdownMenuItem(value: 'advance', child: Text(hi ? 'Advance – कुछ रकम मिली' : 'Advance – Partial payment')),
+                DropdownMenuItem(value: 'pay_later', child: Text(hi ? 'Pay Later – बाद में देंगे' : 'Pay Later')),
+              ],
+              onChanged: (v) => refresh(() {
+                initialPaymentStatus = v ?? 'pay_later';
+                initialPaidAmount.clear();
+                error = null;
+              }),
+            ),
+            if (initialPaymentStatus != 'pay_later') ...[
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: initialPaymentMethod,
+                decoration: InputDecoration(labelText: hi ? 'पेमेंट का तरीका' : 'Payment method', border: const OutlineInputBorder()),
+                items: [
+                  DropdownMenuItem(value: 'cash', child: Text(hi ? 'कैश' : 'Cash')),
+                  DropdownMenuItem(value: 'upi', child: Text(hi ? 'ऑनलाइन UPI' : 'Online UPI')),
+                ],
+                onChanged: (v) => refresh(() => initialPaymentMethod = v ?? 'cash'),
+              ),
+              _customerField(initialPaidAmount, initialPaymentStatus == 'advance'
+                  ? (hi ? 'Advance रकम (₹) *' : 'Advance amount (₹) *')
+                  : (hi ? 'पूरी मिली रकम (₹) *' : 'Full amount received (₹) *'),
+                  keyboard: const TextInputType.numberWithOptions(decimal: false)),
+            ],
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: selectedSession,
@@ -1890,7 +1915,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               customerId: savedCustomer.id,
               bookingId: initialBookingId,
               paymentMethod: initialPaymentMethod,
-              paymentStatus: initialPaymentStatus == 'paid' && (charge <= 0 || received >= charge) ? 'paid' : 'advance',
+              paymentStatus: initialPaymentStatus == 'paid' ? 'paid' : 'advance',
             )
           : null;
       await data.saveCustomerBundle(
