@@ -6,7 +6,7 @@ import 'calendar_page.dart';
 import 'scheduled_walk_details_page.dart';
 import 'reports_page.dart';
 
-const _orange = Color(0xFFF47B20);
+const _orange = Color(0xFF475569);
 
 class PremiumDashboardPage extends StatelessWidget {
   const PremiumDashboardPage({super.key, required this.data, required this.start});
@@ -27,7 +27,7 @@ class PremiumDashboardPage extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [_orange, Color(0xFFFF9A36)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            gradient: const LinearGradient(colors: [_orange, Color(0xFF64748B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
             borderRadius: BorderRadius.circular(24),
             boxShadow: [BoxShadow(color: _orange.withOpacity(.20), blurRadius: 18, offset: const Offset(0, 8))],
           ),
