@@ -547,8 +547,9 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
                   + 'Customer: ' + completed.customerName + '\n'
                   + 'Duration: ' + minutes.toString() + 'm ' + seconds.toString() + 's\n'
                   + 'Distance: ' + distance + '\n'
-                  + (startPoint == null ? '' : 'Start location: ' + coordinate(startPoint) + '\n')
-                  + (endPoint == null ? '' : 'End location: ' + coordinate(endPoint) + '\n')
+                  + 'GPS route: ' + (completed.route.isEmpty ? 'Not available' : 'Recorded (' + completed.route.length.toString() + ' points)') + '\n'
+                  + (startPoint == null ? '' : 'Start location: ' + coordinate(startPoint) + '\nStart map: https://maps.google.com/?q=' + coordinate(startPoint).replaceAll(' ', '') + '\n')
+                  + (endPoint == null ? '' : 'End location: ' + coordinate(endPoint) + '\nEnd map: https://maps.google.com/?q=' + coordinate(endPoint).replaceAll(' ', '') + '\n')
                   + 'Notes: ' + completed.notes;
               return Container(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
