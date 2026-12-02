@@ -36,7 +36,7 @@ class DashboardPage extends StatelessWidget {
           const SizedBox(height: 18),
           Text((hi ? 'सक्रिय ग्राहक: ' : 'Active customers: ') + data.customers.where((c) => c.active).length.toString(),
             style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-          Text((hi ? 'पूरी वॉक: ' : 'Completed walks: ') + data.walks.length.toString(),
+          Text((hi ? 'पूरी वॉक: ' : 'Completed walks: ') + data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable).length.toString(),
             style: const TextStyle(color: Colors.white)),
         ])),
       const SizedBox(height: 12),
