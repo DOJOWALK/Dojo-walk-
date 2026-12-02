@@ -86,7 +86,7 @@ class _MetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     child: ListTile(
-      leading: Icon(icon, color: const Color(0xFFF47B20), size: 28),
+      leading: Icon(icon, color: const Color(0xFF475569), size: 28),
       title: Text(title),
       trailing: Text(value, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
     ),
