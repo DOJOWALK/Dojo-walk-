@@ -185,7 +185,7 @@ Future<void> _shareCustomerPeriodPdf(BuildContext context, AppData data, WalkCus
       child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
         pw.Text('DOJO WALK', style: pw.TextStyle(fontSize: 24,fontWeight: pw.FontWeight.bold,color: PdfColor.fromHex('#F47B20'))),
         pw.SizedBox(height: 5), pw.Text(monthly ? 'MONTHLY WALK REPORT' : 'WEEKLY WALK REPORT',style: pw.TextStyle(fontSize: 12,fontWeight: pw.FontWeight.bold)),
-        pw.SizedBox(height: 10), pw.Text(customer.petName,style: pw.TextStyle(fontSize: 20,bold:true)),
+        pw.SizedBox(height: 10), pw.Text(customer.petName,style: pw.TextStyle(fontSize: 20,fontWeight: pw.FontWeight.bold)),
         pw.Text('Customer: ${customer.name}  |  Phone: ${customer.phone}'),
         pw.Text('Period: ${date(range.start)} - ${date(range.end)}'),
       ])),
@@ -197,7 +197,7 @@ Future<void> _shareCustomerPeriodPdf(BuildContext context, AppData data, WalkCus
       _pdfSummary('PEE','$pee'), _pdfSummary('POOP','$poop'),
     ]),
     pw.SizedBox(height: 18),
-    pw.Text('WALK DETAILS',style: pw.TextStyle(fontSize: 14,bold:true,color: PdfColor.fromHex('#F47B20'))),
+    pw.Text('WALK DETAILS',style: pw.TextStyle(fontSize: 14,fontWeight: pw.FontWeight.bold,color: PdfColor.fromHex('#F47B20'))),
     pw.SizedBox(height: 8),
     pw.Table.fromTextArray(
       headers: ['Date','Time','Duration','Distance','Pee','Poop'],
@@ -207,11 +207,11 @@ Future<void> _shareCustomerPeriodPdf(BuildContext context, AppData data, WalkCus
           w.distanceMeters>=1000?'${(w.distanceMeters/1000).toStringAsFixed(2)} km':'${w.distanceMeters.toStringAsFixed(0)} m','${w.peeCount}','${w.poopCount}'];
       }).toList(),
       headerDecoration: pw.BoxDecoration(color: PdfColor.fromHex('#F47B20')),
-      headerStyle: pw.TextStyle(color: PdfColors.white,bold:true,fontSize:9),
+      headerStyle: pw.TextStyle(color: PdfColors.white,fontWeight: pw.FontWeight.bold,fontSize:9),
       cellStyle: const pw.TextStyle(fontSize:8), cellPadding: const pw.EdgeInsets.all(6),
       border: pw.TableBorder.all(color: PdfColor.fromHex('#E5E5E5'),width:.5)),
     pw.SizedBox(height: 20),
-    pw.Center(child: pw.Text('Thank you for choosing DOJO WALK!',style: pw.TextStyle(fontSize:12,bold:true,color:PdfColor.fromHex('#F47B20')))),
+    pw.Center(child: pw.Text('Thank you for choosing DOJO WALK!',style: pw.TextStyle(fontSize:12,fontWeight: pw.FontWeight.bold,color:PdfColor.fromHex('#F47B20')))),
   ]));
   try {
     final bytes=await pdf.save();
@@ -245,7 +245,7 @@ pw.Widget _pdfSummary(String label,String value) => pw.Container(
   decoration: pw.BoxDecoration(color:PdfColor.fromHex('#FFF7F0'),border:pw.Border.all(color:PdfColor.fromHex('#F5D5BC'))),
   child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[
     pw.Text(label,style:pw.TextStyle(fontSize:8,color:PdfColor.fromHex('#777777'))),
-    pw.SizedBox(height:4),pw.Text(value,style:pw.TextStyle(fontSize:13,bold:true)),
+    pw.SizedBox(height:4),pw.Text(value,style:pw.TextStyle(fontSize:13,fontWeight: pw.FontWeight.bold)),
   ]));
 
 class CustomerProfilePage extends StatelessWidget {
@@ -401,8 +401,7 @@ class CustomerProfilePage extends StatelessWidget {
             title: Text(hi ? 'वॉक विवरण' : 'Walk details'),
             content: SingleChildScrollView(child: Text(
               (hi ? 'शुरू: ' : 'Started: ') + formatDateTime(w.startedAt) + '\n' +
-              (hi ? 'समाप्त: ' : 'Finished: ') + (w.finishedAt == null ? '-' : formatDateTime(w.finishedAt!)) + '
-' +
+              (hi ? 'समाप्त: ' : 'Finished: ') + (w.finishedAt == null ? '-' : formatDateTime(w.finishedAt!)) + '\n' +
               (hi ? 'अवधि: ' : 'Duration: ') + '${w.durationSeconds ~/ 60} min\n' +
               (hi ? 'दूरी: ' : 'Distance: ') + '${w.distanceMeters.toStringAsFixed(0)} m\n' +
               (hi ? 'GPS पॉइंट: ' : 'GPS points: ') + '${w.route.length}\n' +
