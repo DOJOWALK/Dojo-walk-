@@ -40,7 +40,11 @@ class FinanceData extends ChangeNotifier {
   void _handleExternalSave() {
     if (_storageRevision.value == _observedRevision) return;
     _observedRevision = _storageRevision.value;
-    load();
+    load().catchError((Object error) {
+      // The originating Cloud write has already been accepted. A subsequent
+      // refresh failure must not become an unhandled asynchronous exception.
+      debugPrint('Finance refresh after Cloud write failed: $error');
+    });
   }
 
   @override
