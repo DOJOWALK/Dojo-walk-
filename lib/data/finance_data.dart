@@ -83,6 +83,37 @@ class FinanceData extends ChangeNotifier {
     'expenses': expenses.map((e) => e.toJson()).toList(),
   };
 
+  /// Replace finance state from Cloud without persisting business data locally.
+  Future<void> replaceWithCloudData(Map<String, dynamic> cloud) async {
+    List<dynamic> records(String key) {
+      final value = cloud[key];
+      if (value is! List) throw FormatException('Cloud $key data is invalid');
+      return value;
+    }
+    final deletedIds = <String, Set<String>>{};
+    for (final raw in records('deletions')) {
+      if (raw is! Map) throw const FormatException('Invalid cloud deletion record');
+      final item = Map<String, dynamic>.from(raw);
+      final type = item['entityType']?.toString() ?? '';
+      final id = item['id']?.toString() ?? '';
+      if (!const {'customer', 'booking', 'walk', 'payment', 'expense'}.contains(type) || id.isEmpty) {
+        throw const FormatException('Invalid cloud deletion marker');
+      }
+      (deletedIds[type] ??= <String>{}).add(id);
+    }
+    List<FinanceEntry> decode(String key, String type) {
+      final result = records(key).map((raw) {
+        if (raw is! Map) throw FormatException('Invalid cloud $type record');
+        return FinanceEntry.fromJson(Map<String, dynamic>.from(raw));
+      }).where((entry) => deletedIds[type]?.contains(entry.id) != true).toList();
+      result.sort((a, b) => b.date.compareTo(a.date));
+      return result;
+    }
+    payments = decode('payments', 'payment');
+    expenses = decode('expenses', 'expense');
+    notifyListeners();
+  }
+
   Future<void> mergeCloudData(Map<String, dynamic> cloud) async {
     List<FinanceEntry> merge(List<FinanceEntry> local, List<dynamic> incoming, String label) {
       final result = [...local];

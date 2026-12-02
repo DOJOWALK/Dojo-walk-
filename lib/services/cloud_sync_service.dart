@@ -25,6 +25,47 @@ class CloudSyncService {
   static const int _financeBatchSize = 40;
   static const int _routeChunkSize = 100;
 
+  /// Fetch a validated Cloud snapshot and replace the app's in-memory business data.
+  /// This is the Cloud-Only loading path; it never loads a local business-data snapshot.
+  Future<Map<String, int>> loadCloudOnly(AppData appData, FinanceData financeData) async {
+    if (!AuthService.instance.isConfigured) {
+      throw Exception('Cloud Server अभी Configure नहीं है।');
+    }
+    final cloud = await AuthService.instance.downloadAll();
+    for (final key in const ['customers', 'bookings', 'walks', 'payments', 'expenses', 'deletions']) {
+      if (cloud[key] is! List) throw FormatException('Cloud $key data is invalid');
+    }
+    // Decode and validate all collections before changing visible app state.
+    for (final raw in cloud['customers'] as List) {
+      if (raw is! Map) throw const FormatException('Invalid cloud customer record');
+      WalkCustomer.fromJson(Map<String, dynamic>.from(raw));
+    }
+    for (final raw in cloud['bookings'] as List) {
+      if (raw is! Map) throw const FormatException('Invalid cloud booking record');
+      WalkBooking.fromJson(Map<String, dynamic>.from(raw));
+    }
+    for (final raw in cloud['walks'] as List) {
+      if (raw is! Map) throw const FormatException('Invalid cloud walk record');
+      WalkRecord.fromJson(Map<String, dynamic>.from(raw));
+    }
+    for (final key in const ['payments', 'expenses']) {
+      for (final raw in cloud[key] as List) {
+        if (raw is! Map) throw FormatException('Invalid cloud $key record');
+        FinanceEntry.fromJson(Map<String, dynamic>.from(raw));
+      }
+    }
+    await appData.replaceWithCloudData(cloud);
+    await financeData.replaceWithCloudData(cloud);
+    final walks = cloud['walks'] as List;
+    return {
+      'customers': (cloud['customers'] as List).length,
+      'bookings': (cloud['bookings'] as List).length,
+      'walks': walks.length,
+      'payments': (cloud['payments'] as List).length,
+      'expenses': (cloud['expenses'] as List).length,
+    };
+  }
+
   Future<Map<String, int>> restoreMerge(AppData appData) async {
     if (!AuthService.instance.isConfigured) {
       throw Exception('Cloud Server अभी Configure नहीं है।');

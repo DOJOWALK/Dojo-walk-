@@ -333,6 +333,49 @@ class AppData extends ChangeNotifier {
     'activeWalk': activeWalk?.toJson(),
   };
 
+  /// Replace all in-memory business data with the authoritative Cloud snapshot.
+  /// Unlike mergeCloudData, this deliberately does not read or write local business storage.
+  Future<void> replaceWithCloudData(Map<String, dynamic> cloud) async {
+    List<dynamic> records(String key) {
+      final value = cloud[key];
+      if (value is! List) throw FormatException('Cloud $key data is invalid');
+      return value;
+    }
+    final deletedIds = <String, Set<String>>{};
+    for (final raw in records('deletions')) {
+      if (raw is! Map) throw const FormatException('Invalid cloud deletion record');
+      final item = Map<String, dynamic>.from(raw);
+      final type = item['entityType']?.toString() ?? '';
+      final id = item['id']?.toString() ?? '';
+      if (!const {'customer', 'booking', 'walk', 'payment', 'expense'}.contains(type) || id.isEmpty) {
+        throw const FormatException('Invalid cloud deletion marker');
+      }
+      (deletedIds[type] ??= <String>{}).add(id);
+    }
+    List<T> decode<T>(String key, T Function(Map<String, dynamic>) fromJson, String label) {
+      return records(key).map((raw) {
+        if (raw is! Map) throw FormatException('Invalid cloud $label record');
+        return fromJson(Map<String, dynamic>.from(raw));
+      }).toList();
+    }
+    final nextCustomers = decode('customers', WalkCustomer.fromJson, 'customer')
+        .where((item) => deletedIds['customer']?.contains(item.id) != true).toList();
+    final nextBookings = decode('bookings', WalkBooking.fromJson, 'booking')
+        .where((item) => deletedIds['booking']?.contains(item.id) != true).toList();
+    final incomingWalks = decode('walks', WalkRecord.fromJson, 'walk');
+    final nextWalks = incomingWalks.where((walk) => walk.finishedAt != null &&
+        deletedIds['walk']?.contains(walk.id) != true).toList();
+    final activeCandidates = incomingWalks.where((walk) => walk.finishedAt == null &&
+        deletedIds['walk']?.contains(walk.id) != true).toList()
+      ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    customers = nextCustomers;
+    bookings = nextBookings;
+    walks = nextWalks;
+    activeWalk = activeCandidates.isEmpty ? null : activeCandidates.first;
+    notifyListeners();
+    await WalkNotificationService.instance.sync(this);
+  }
+
   Future<void> mergeCloudData(Map<String, dynamic> cloud) async {
     List<T> mergeById<T>(List<T> local, List<dynamic> incoming, T Function(Map<String, dynamic>) decode, String label) {
       final result = [...local];
