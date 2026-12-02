@@ -1268,23 +1268,24 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
             return;
           }
           try {
-            await widget.data.saveBooking(booking);
-            if (receivedAmount > 0) {
-              final finance = FinanceData();
-              try {
-                await finance.load();
-                await finance.addPayment(FinanceEntry(
-                  id: 'finance-${DateTime.now().microsecondsSinceEpoch}',
-                  title: c.name, amount: receivedAmount, date: DateTime.now(),
-                  note: 'Booking payment',
-                  customerId: c.id, bookingId: booking.id,
-                  paymentMethod: bookingPaymentMethod,
-                  paymentStatus: 'paid',
-                ));
-              } finally {
-                finance.dispose();
-              }
-            }
+            final bookingPayment = receivedAmount > 0
+                ? FinanceEntry(
+                    id: 'finance-${DateTime.now().microsecondsSinceEpoch}',
+                    title: c.name,
+                    amount: receivedAmount,
+                    date: DateTime.now(),
+                    note: 'Booking payment',
+                    customerId: c.id,
+                    bookingId: booking.id,
+                    paymentMethod: bookingPaymentMethod,
+                    paymentStatus: 'paid',
+                  )
+                : null;
+            await widget.data.saveBookingBundle(
+              booking,
+              payment: bookingPayment?.toJson(),
+            );
+            if (bookingPayment != null) FinanceData.notifyExternalCloudWrite();
           } catch (error) {
             if (!mounted) return;
             setState(() => saving = false);
