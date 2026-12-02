@@ -20,7 +20,7 @@ import 'data/finance_data.dart';
 import 'services/cloud_sync_service.dart';
 import 'services/device_lock_service.dart';
 
-const brandOrange = Color(0xFFF47B20);
+const brandOrange = Color(0xFF475569);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -425,7 +425,7 @@ class _CloudBootstrapState extends State<CloudBootstrap> {
           body: Center(child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.cloud_off, size: 56, color: Color(0xFFF47B20)),
+              const Icon(Icons.cloud_off, size: 56, color: Color(0xFF475569)),
               const SizedBox(height: 16),
               Text(offline
                 ? (hi ? 'इंटरनेट कनेक्शन नहीं है।' : 'No internet connection.')
@@ -582,7 +582,7 @@ class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBinding
         child: Padding(
           padding: const EdgeInsets.all(28),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.cloud_off_rounded, size: 58, color: Color(0xFFF47B20)),
+            const Icon(Icons.cloud_off_rounded, size: 58, color: Color(0xFF475569)),
             const SizedBox(height: 18),
             Text(
               offline
@@ -708,7 +708,7 @@ class _DeviceLockGateState extends State<DeviceLockGate> with WidgetsBindingObse
       body: Center(child: Padding(
         padding: const EdgeInsets.all(28),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.lock, size: 64, color: Color(0xFFF47B20)),
+          const Icon(Icons.lock, size: 64, color: Color(0xFF475569)),
           const SizedBox(height: 18),
           Text(hi ? 'DOJO WALK लॉक है' : 'DOJO WALK is locked',
             style: Theme.of(context).textTheme.headlineSmall),
@@ -794,7 +794,7 @@ class _AuthGateState extends State<AuthGate> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.cloud_off_rounded, size: 58, color: Color(0xFFF47B20)),
+                    const Icon(Icons.cloud_off_rounded, size: 58, color: Color(0xFF475569)),
                     const SizedBox(height: 18),
                     Text(
                       offline
