@@ -178,8 +178,8 @@ class WalkDetailsPage extends StatelessWidget {
     final date = '${started.day.toString().padLeft(2, '0')}/${started.month.toString().padLeft(2, '0')}/${started.year}';
     final distance = walk.distanceMeters >= 1000 ? '${(walk.distanceMeters / 1000).toStringAsFixed(2)} km' : '${walk.distanceMeters.toStringAsFixed(0)} m';
     final report = hi
-      ? '🐾 *DOJO WALK – वॉक रिपोर्ट*\\n\\n🐶 *${walk.petName} की वॉक पूरी हुई!*\\n\\nनमस्ते ${walk.customerName}! 😊\\n\\n📅 तारीख: $date\\n🕖 समय: ${formatClock(started)} – ${finished == null ? '-' : formatClock(finished)}\\n⏱️ अवधि: ${walk.durationSeconds ~/ 60} मिनट\\n📍 दूरी: $distance\\n\\n🐾 Pee: ${walk.peeCount}\\n💩 Poop: ${walk.poopCount}\\n\\nआपके पेट की खुशहाली हमारे लिए सबसे ज़रूरी है। ❤️\\n*DOJO WALK*'
-      : '🐾 *DOJO WALK – Walk Report*\\n\\n🐶 *${walk.petName}’s walk is completed!*\\n\\nHello ${walk.customerName}! 😊\\n\\n📅 Date: $date\\n🕖 Time: ${formatClock(started)} – ${finished == null ? '-' : formatClock(finished)}\\n⏱️ Duration: ${walk.durationSeconds ~/ 60} min\\n📍 Distance: $distance\\n\\n🐾 Pee: ${walk.peeCount}\\n💩 Poop: ${walk.poopCount}\\n\\nThank you for choosing *DOJO WALK*. Your pet’s happiness is our priority! ❤️';
+      ? '🐾 *DOJO WALK – वॉक रिपोर्ट*\n\n🐶 *${walk.petName} की वॉक पूरी हुई!*\n\nनमस्ते ${walk.customerName}! 😊\n\n📅 तारीख: $date\n🕖 समय: ${formatClock(started)} – ${finished == null ? '-' : formatClock(finished)}\n⏱️ अवधि: ${walk.durationSeconds ~/ 60} मिनट\n📍 दूरी: $distance\n\n🐾 Pee: ${walk.peeCount}\n💩 Poop: ${walk.poopCount}\n\nआपके पेट की खुशहाली हमारे लिए सबसे ज़रूरी है। ❤️\n*DOJO WALK*'
+      : '🐾 *DOJO WALK – Walk Report*\n\n🐶 *${walk.petName}’s walk is completed!*\n\nHello ${walk.customerName}! 😊\n\n📅 Date: $date\n🕖 Time: ${formatClock(started)} – ${finished == null ? '-' : formatClock(finished)}\n⏱️ Duration: ${walk.durationSeconds ~/ 60} min\n📍 Distance: $distance\n\n🐾 Pee: ${walk.peeCount}\n💩 Poop: ${walk.poopCount}\n\nThank you for choosing *DOJO WALK*. Your pet’s happiness is our priority! ❤️';
     await Share.share(report, subject: hi ? 'DOJO WALK वॉक रिपोर्ट' : 'DOJO WALK Walk Report');
   }
 
