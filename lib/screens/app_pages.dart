@@ -1920,7 +1920,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                       ],
                     )).then((confirmed) { if (confirmed == true) Navigator.pop(dialogContext, true); });
                   },
-                  child: Text(hi ? 'सेव करें' : 'Save'),
+                  child: Text(old == null ? (hi ? 'ग्राहक जोड़ें' : 'Add Customer') : (hi ? 'सेव करें' : 'Save')),
                 )),
               ],
             ),
