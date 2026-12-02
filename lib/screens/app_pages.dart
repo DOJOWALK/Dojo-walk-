@@ -80,8 +80,9 @@ class DashboardPage extends StatelessWidget {
 }
 
 class CustomersPage extends StatefulWidget {
-  const CustomersPage({super.key, required this.data});
+  const CustomersPage({super.key, required this.data, this.showAppBar = false});
   final AppData data;
+  final bool showAppBar;
 
   @override
   State<CustomersPage> createState() => _CustomersPageState();
@@ -110,6 +111,7 @@ class _CustomersPageState extends State<CustomersPage> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
+      appBar: widget.showAppBar ? AppBar(title: Text(hi ? 'ग्राहक' : 'Customers')) : null,
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
