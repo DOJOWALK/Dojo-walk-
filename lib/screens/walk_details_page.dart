@@ -6,8 +6,8 @@ import '../data/app_data.dart';
 import '../utils/time_format.dart';
 
 class WalkDetailsPage extends StatelessWidget {
-  const WalkDetailsPage({super.key, required WalkRecord walk})
-      : walk = walk, customer = null, at = null, data = null, start = null;
+  const WalkDetailsPage({super.key, required WalkRecord walk, this.data})
+      : walk = walk, customer = null, at = null, start = null;
 
   const WalkDetailsPage.scheduled({
     super.key,
@@ -22,6 +22,20 @@ class WalkDetailsPage extends StatelessWidget {
   final DateTime? at;
   final AppData? data;
   final void Function(WalkCustomer, DateTime)? start;
+
+  WalkCustomer? _customerForWalk(WalkRecord record) {
+    for (final item in data?.customers ?? const <WalkCustomer>[]) {
+      if (item.id == record.customerId) return item;
+    }
+    return null;
+  }
+
+  WalkBooking? _bookingForWalk(WalkRecord record) {
+    for (final item in data?.bookings ?? const <WalkBooking>[]) {
+      if (item.id == record.bookingId) return item;
+    }
+    return null;
+  }
 
   WalkRecord? _scheduledRecord() {
     final c = customer!;
@@ -41,6 +55,8 @@ class WalkDetailsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     if (customer != null) return _buildScheduled(context);
     final walk = this.walk!;
+    final customerInfo = _customerForWalk(walk);
+    final bookingInfo = _bookingForWalk(walk);
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final started = walk.startedAt.toLocal();
     final finished = walk.finishedAt?.toLocal();
@@ -167,6 +183,13 @@ class WalkDetailsPage extends StatelessWidget {
                     _line(hi ? 'दूरी' : 'Distance', '${walk.distanceMeters.toStringAsFixed(0)} m'),
                     _line(hi ? 'GPS पॉइंट' : 'GPS points', '${walk.route.length}'),
                     _line(hi ? 'Walk ID' : 'Walk ID', walk.id),
+                    if (customerInfo != null) ...[
+                      _line(hi ? 'फोन' : 'Phone', customerInfo.phone),
+                      _line(hi ? 'पता' : 'Address', customerInfo.address),
+                      _line(hi ? 'फीस' : 'Fee', '₹${bookingInfo?.fee ?? customerInfo.fee}'),
+                      if (customerInfo.notes.trim().isNotEmpty)
+                        _line(hi ? 'निर्देश' : 'Instructions', customerInfo.notes),
+                    ],
                     const Divider(height: 26),
                     Text(hi ? 'रिकॉर्ड किया गया रूट' : 'Recorded route',
                         style: Theme.of(context).textTheme.titleMedium),
@@ -355,7 +378,7 @@ class WalkDetailsPage extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 18),
                   child: OutlinedButton.icon(
                     onPressed: () => Navigator.pushReplacement(context,
-                      MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: record))),
+                      MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: record, data: store))),
                     icon: const Icon(Icons.map_outlined),
                     label: Text(hi ? 'सेव की गई वॉक रिपोर्ट देखें' : 'View saved walk report'),
                   ),
