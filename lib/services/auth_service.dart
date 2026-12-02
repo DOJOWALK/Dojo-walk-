@@ -259,6 +259,8 @@ class AuthService {
         'lon': (point['lon'] as num).toDouble(),
         if (point['accuracy'] is num)
           'accuracy': (point['accuracy'] as num).toDouble(),
+        if (point['recordedAt'] is String)
+          'recordedAt': point['recordedAt'],
       });
     }
     return {
