@@ -7,90 +7,164 @@ class ScheduledWalkDetailsPage extends StatelessWidget {
     super.key,
     required this.customer,
     required this.at,
+    required this.data,
     this.start,
     this.walkAlreadyActive = false,
   });
 
   final WalkCustomer customer;
   final DateTime at;
+  final AppData data;
   final void Function(WalkCustomer, DateTime)? start;
   final bool walkAlreadyActive;
+
+  WalkRecord? _record() {
+    for (final walk in data.walks) {
+      if (walk.customerId == customer.id &&
+          walk.scheduledAt.year == at.year &&
+          walk.scheduledAt.month == at.month &&
+          walk.scheduledAt.day == at.day &&
+          walk.scheduledAt.hour == at.hour &&
+          walk.scheduledAt.minute == at.minute) return walk;
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
-    final now = DateTime.now();
-    final late = !now.isBefore(at.add(const Duration(minutes: 5)));
     final petName = customer.petName.isEmpty ? customer.name : customer.petName;
-    return Scaffold(
-      appBar: AppBar(title: Text(hi ? 'वॉक की जानकारी' : 'Walk details')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    const CircleAvatar(
-                      radius: 28,
-                      backgroundColor: Color(0x1FF47B20),
-                      child: Icon(Icons.pets, color: Color(0xFF475569), size: 30),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(petName, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                        Text(customer.name),
-                      ],
-                    )),
-                    Chip(
-                      label: Text(late ? (hi ? 'लेट' : 'Late') : (hi ? 'शेड्यूल्ड' : 'Scheduled')),
-                      backgroundColor: late ? Colors.deepOrange.withOpacity(.12) : Colors.blue.withOpacity(.10),
-                      labelStyle: TextStyle(color: late ? Colors.deepOrange : Colors.blue, fontWeight: FontWeight.w700),
-                    ),
-                  ]),
-                  const Divider(height: 28),
-                  _detail(context, hi ? 'तारीख और समय' : 'Date & time', formatDateTime(at)),
-                  _detail(context, hi ? 'फोन' : 'Phone', customer.phone),
-                  _detail(context, hi ? 'पता' : 'Address', customer.address),
-                  _detail(context, hi ? 'अवधि' : 'Duration', '${customer.durationMinutes} min'),
-                  _detail(context, hi ? 'फीस' : 'Fee', '₹${customer.fee}'),
-                ],
-              ),
-            ),
-          ),
-          if (walkAlreadyActive)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                hi ? 'पहले चल रही वॉक पूरी करें। उसके बाद नई वॉक शुरू कर पाएँगे।' : 'Finish the active walk before starting a new one.',
-                style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w600),
-              ),
-            ),
-          if (start != null) ...[
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFF47B20),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+    return AnimatedBuilder(
+      animation: data,
+      builder: (context, _) {
+        final record = _record();
+        final late = record == null && !DateTime.now().isBefore(at.add(const Duration(minutes: 5)));
+        final status = record?.status == 'missed'
+            ? (hi ? 'मिस्ड' : 'Missed')
+            : record?.customerUnavailable == true || record?.status == 'owner_unavailable'
+                ? (hi ? 'ओनर उपलब्ध नहीं' : 'Owner Unavailable')
+                : record != null
+                    ? (hi ? 'पूरी हुई' : 'Completed')
+                    : walkAlreadyActive
+                        ? (hi ? 'वॉक जारी है' : 'In Progress')
+                        : late ? (hi ? 'लेट' : 'Late') : (hi ? 'शेड्यूल्ड' : 'Scheduled');
+        final statusColor = record?.status == 'missed' || late
+            ? Colors.deepOrange
+            : record?.customerUnavailable == true || record?.status == 'owner_unavailable'
+                ? Colors.blueGrey : Colors.green;
+        final canChange = record == null && !walkAlreadyActive;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(hi ? 'वॉक की जानकारी' : 'Walk details'),
+            actions: [
+              if (canChange)
+                PopupMenuButton<String>(
+                  tooltip: hi ? 'वॉक स्टेटस बदलें' : 'Change walk status',
+                  onSelected: (value) async {
+                    try {
+                      if (value == 'unavailable') {
+                        await data.markCustomerUnavailable(customer, at,
+                            hi ? 'मालिक उपलब्ध नहीं था' : 'Owner unavailable');
+                      } else if (value == 'missed') {
+                        await data.markWalkMissed(customer, at);
+                      }
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(value == 'unavailable'
+                              ? (hi ? 'Owner Unavailable स्टेटस सेव हो गया।' : 'Owner Unavailable status saved.')
+                              : (hi ? 'Missed स्टेटस सेव हो गया।' : 'Missed status saved.'),
+                        ));
+                      }
+                    } catch (error) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(hi ? 'स्टेटस सेव नहीं हुआ: $error' : 'Could not save status: $error'),
+                        ));
+                      }
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'unavailable',
+                      child: ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.person_off_outlined),
+                        title: Text(hi ? 'Owner Unavailable' : 'Owner Unavailable'))),
+                    PopupMenuItem(value: 'missed',
+                      child: ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.event_busy_outlined),
+                        title: Text(hi ? 'Missed वॉक' : 'Mark as Missed'))),
+                  ],
                 ),
-                onPressed: walkAlreadyActive ? null : () {
-                  Navigator.pop(context);
-                  start!(customer, at);
-                },
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: Text(hi ? 'वॉक शुरू करें' : 'Start Walk'),
+            ],
+          ),
+          body: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        const CircleAvatar(
+                          radius: 28,
+                          backgroundColor: Color(0x1FF47B20),
+                          child: Icon(Icons.pets, color: Color(0xFF475569), size: 30),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(petName, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                            Text(customer.name),
+                          ],
+                        )),
+                        Chip(
+                          label: Text(status),
+                          backgroundColor: statusColor.withOpacity(.12),
+                          labelStyle: TextStyle(color: statusColor, fontWeight: FontWeight.w700),
+                        ),
+                      ]),
+                      const Divider(height: 28),
+                      _detail(context, hi ? 'तारीख और समय' : 'Date & time', formatDateTime(at)),
+                      _detail(context, hi ? 'फोन' : 'Phone', customer.phone),
+                      _detail(context, hi ? 'पता' : 'Address', customer.address),
+                      _detail(context, hi ? 'अवधि' : 'Duration', '${customer.durationMinutes} min'),
+                      _detail(context, hi ? 'फीस' : 'Fee', '₹${customer.fee}'),
+                      if (record?.unavailableReason.isNotEmpty == true)
+                        _detail(context, hi ? 'कारण' : 'Reason', record!.unavailableReason),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ],
-        ],
-      ),
+              if (walkAlreadyActive && record == null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    hi ? 'पहले चल रही वॉक पूरी करें। उसके बाद नई वॉक शुरू कर पाएँगे।' : 'Finish the active walk before starting a new one.',
+                    style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              if (start != null && record == null) ...[
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFF47B20),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                    onPressed: walkAlreadyActive ? null : () {
+                      Navigator.pop(context);
+                      start!(customer, at);
+                    },
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: Text(hi ? 'वॉक शुरू करें' : 'Start Walk'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 
