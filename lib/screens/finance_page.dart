@@ -441,6 +441,39 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     ),
   );
 
+  Future<void> _deleteEntry(FinanceEntry entry, bool payment, bool hi) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(hi ? 'एंट्री Delete करें?' : 'Delete entry?'),
+        content: Text(hi
+          ? 'यह एंट्री Cloud से भी हटेगी। यह काम वापस नहीं किया जा सकता।'
+          : 'This entry will also be deleted from Cloud. This cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(hi ? 'रद्द करें' : 'Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(hi ? 'Delete' : 'Delete')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      if (payment) {
+        await data.deletePayment(entry.id);
+      } else {
+        await data.deleteExpense(entry.id);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(hi
+          ? 'Cloud से Delete की पुष्टि नहीं मिली। एंट्री अभी नहीं हटाई गई।'
+          : 'Cloud did not confirm deletion. The entry has not been removed.'),
+      ));
+    }
+  }
+
   Widget _entries(List<FinanceEntry> entries, bool hi, bool payment) {
     if (entries.isEmpty) {
       return Center(child: Text(payment
@@ -461,6 +494,11 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
           subtitle: Text('${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}${payment ? ' • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}' : ''}${payment ? ' • ' + (entry.paymentMethod == 'upi' ? 'UPI' : 'Cash') : ''}${entry.note.isEmpty ? '' : ' • ${entry.note}'}'),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             Text('₹${entry.amount}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            IconButton(
+              tooltip: hi ? 'Cloud से Delete करें' : 'Delete from Cloud',
+              icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+              onPressed: () => _deleteEntry(entry, payment, hi),
+            ),
             if (payment) IconButton(
               tooltip: hi ? 'रसीद शेयर करें' : 'Share receipt',
               icon: const Icon(Icons.share_outlined, color: Color(0xFFF47B20)),
