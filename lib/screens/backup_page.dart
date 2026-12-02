@@ -184,7 +184,7 @@ class _BackupPageState extends State<BackupPage> {
             child: Padding(
               padding: const EdgeInsets.all(18),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Icon(Icons.cloud_upload_outlined, size: 38, color: Color(0xFFF47B20)),
+                const Icon(Icons.cloud_upload_outlined, size: 38, color: Color(0xFF475569)),
                 const SizedBox(height: 12),
                 Text(hi ? 'अपने डेटा की सुरक्षित कॉपी रखें' : 'Keep a safe copy of your data',
                     style: Theme.of(context).textTheme.titleLarge),
