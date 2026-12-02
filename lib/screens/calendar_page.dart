@@ -72,16 +72,16 @@ class _CalendarPageState extends State<CalendarPage> {
               onTap: () => setState(() => selected = date),
               child: Container(
                 decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFFF47B20) : Theme.of(context).colorScheme.surface,
+                  color: isSelected ? const Color(0xFF475569) : Theme.of(context).colorScheme.surface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: isSelected ? const Color(0xFFF47B20) : Theme.of(context).dividerColor),
+                  border: Border.all(color: isSelected ? const Color(0xFF475569) : Theme.of(context).dividerColor),
                 ),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text('$number', style: TextStyle(fontWeight: FontWeight.w700, color: isSelected ? Colors.white : null)),
                   if (count > 0) Container(
                     margin: const EdgeInsets.only(top: 3),
                     width: 6, height: 6,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: isSelected ? Colors.white : const Color(0xFFF47B20)),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: isSelected ? Colors.white : const Color(0xFF475569)),
                   ),
                 ]),
               ),
@@ -97,7 +97,7 @@ class _CalendarPageState extends State<CalendarPage> {
           Card(child: Padding(padding: const EdgeInsets.all(18), child: Text(hi ? 'इस दिन कोई आगामी वॉक नहीं है।' : 'No upcoming walks on this day.')))
         else
           ...chosen.map((item) => Card(child: ListTile(
-            leading: const Icon(Icons.pets, color: Color(0xFFF47B20)),
+            leading: const Icon(Icons.pets, color: Color(0xFF475569)),
             title: Text(item.customer.petName.isEmpty ? item.customer.name : item.customer.petName),
             subtitle: Text('${item.customer.name} • ${formatClock(item.at)}'),
             trailing: const Icon(Icons.chevron_right),
