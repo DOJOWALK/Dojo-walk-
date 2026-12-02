@@ -957,8 +957,8 @@ class AppData extends ChangeNotifier {
       final current = activeWalk;
       if (current == null || (delta != 1 && delta != -1)) return;
       final next = pee
-          ? (current.peeCount + delta).clamp(0, 999)
-          : (current.poopCount + delta).clamp(0, 999);
+          ? (current.peeCount + delta).clamp(0, 999).toInt()
+          : (current.poopCount + delta).clamp(0, 999).toInt();
       activeWalk = current.copyWith(peeCount: pee ? next : current.peeCount,
           poopCount: pee ? current.poopCount : next);
       try {
