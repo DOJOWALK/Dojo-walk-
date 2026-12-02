@@ -1539,7 +1539,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             ),
             body: SafeArea(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 104),
                 children: [
             _field(name, hi ? 'ग्राहक का नाम (वैकल्पिक)' : 'Customer name (optional)'),
             _field(phone, hi ? 'फोन नंबर *' : 'Phone number *', keyboard: TextInputType.phone),
@@ -1766,8 +1766,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                 error = null;
               }),
             ),
-            if (days.contains(7))
-              const SizedBox(height: 8),
+            if (days.contains(7)) ...[
+              const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 value: selectedSundaySession == 'off' ? 'morning' : selectedSundaySession,
                 isExpanded: true,
@@ -1786,6 +1786,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                   error = null;
                 }),
               ),
+            ],
             if (error != null) ...[
               const SizedBox(height: 10),
               Align(alignment: Alignment.centerLeft,
@@ -1981,6 +1982,11 @@ Widget _timePickerField(
 }
 
 Widget _field(TextEditingController c, String label, {TextInputType? keyboard}) => Padding(
-  padding: const EdgeInsets.only(top: 8),
+  padding: const EdgeInsets.symmetric(vertical: 8),
   child: TextField(controller: c, keyboardType: keyboard,
-    decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true)));
+    decoration: InputDecoration(
+      labelText: label,
+      border: const OutlineInputBorder(),
+      isDense: false,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+    )));
