@@ -4,10 +4,8 @@ import 'package:local_auth/local_auth.dart';
 import '../app/app_controller.dart';
 import '../data/app_data.dart';
 import '../app/app_localizations.dart';
-import '../services/walk_notification_service.dart';
 import '../services/auth_service.dart';
 import '../services/device_lock_service.dart';
-import 'login_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.controller, required this.data, this.onLogout});
@@ -30,66 +28,26 @@ class SettingsPage extends StatelessWidget {
           const DeviceLockCard(),
           const SizedBox(height: 12),
           Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.language), title: Text(t.language), subtitle: Text(t.languageHelp)),
-                _choice(context, t.followPhone, controller.locale == null, () => controller.setLanguage(null)),
-                _choice(context, t.hindi, controller.locale?.languageCode == 'hi', () => controller.setLanguage('hi')),
-                _choice(context, t.english, controller.locale?.languageCode == 'en', () => controller.setLanguage('en')),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.notifications_active_outlined),
-                  title: Text(t.locale.languageCode == 'hi' ? 'वॉक अलर्ट' : 'Walk alerts'),
-                  subtitle: Text(t.locale.languageCode == 'hi' ? 'वॉक से 30 मिनट पहले और शुरू न होने पर 1 मिनट बाद अलर्ट। सही समय के लिए Notifications और Alarms & reminders की अनुमति दें।' : '30-minute reminder and 1-minute missed-start alert. Allow Notifications and Alarms & reminders for precise timing.'),
-                ),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () async {
-                      try {
-                        await WalkNotificationService.instance.requestPermissions();
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(t.locale.languageCode == 'hi' ? 'अनुमति का अनुरोध किया गया। अलर्ट बंद हों तो Android Settings में अनुमति जाँचें।' : 'Permission request completed. Check Android Settings if alerts remain disabled.')),
-                          );
-                        }
-                      } catch (e) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Could not open notification permissions: $e')),
-                          );
-                        }
-                      }
-                    },
-                    icon: const Icon(Icons.notifications_active),
-                    label: Text(t.locale.languageCode == 'hi' ? 'नोटिफिकेशन अलर्ट चालू करें' : 'Enable notification alerts'),
-                  ),
-                ),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Card(
             child: ListTile(
-              leading: const Icon(Icons.lock_outline, color: Color(0xFF475569)),
-              title: Text(t.locale.languageCode == 'hi' ? 'Cloud अकाउंट Login' : 'Cloud account login'),
-              subtitle: Text(AuthService.instance.isConfigured
-                  ? (t.locale.languageCode == 'hi' ? 'सुरक्षित सर्वर Login' : 'Secure server sign-in')
-                  : (t.locale.languageCode == 'hi' ? 'सर्वर Deploy होने के बाद उपलब्ध होगा' : 'Available after the secure server is deployed')),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const LoginPage())),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              leading: const Icon(Icons.language),
+              title: Text(t.language),
+              subtitle: Text(t.languageHelp),
+              trailing: DropdownButton<String>(
+                value: controller.locale?.languageCode ?? 'system',
+                underline: const SizedBox.shrink(),
+                items: [
+                  DropdownMenuItem(value: 'system', child: Text(t.followPhone)),
+                  DropdownMenuItem(value: 'en', child: Text(t.english)),
+                  DropdownMenuItem(value: 'hi', child: Text(t.hindi)),
+                ],
+                onChanged: (value) {
+                  if (value != null) controller.setLanguage(value == 'system' ? null : value);
+                },
+              ),
             ),
           ),
+          const SizedBox(height: 16),
           if (AuthService.instance.isConfigured)
             Card(
               child: ListTile(
@@ -147,14 +105,21 @@ class SettingsPage extends StatelessWidget {
             ),
           const SizedBox(height: 16),
           Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.palette_outlined), title: Text(t.appearance), subtitle: Text(t.appearanceHelp)),
-                _choice(context, t.system, controller.themeMode == ThemeMode.system, () => controller.setTheme(ThemeMode.system)),
-                _choice(context, t.light, controller.themeMode == ThemeMode.light, () => controller.setTheme(ThemeMode.light)),
-                _choice(context, t.dark, controller.themeMode == ThemeMode.dark, () => controller.setTheme(ThemeMode.dark)),
-              ]),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              leading: const Icon(Icons.palette_outlined),
+              title: Text(t.theme),
+              subtitle: Text(t.themeHelp),
+              trailing: DropdownButton<ThemeMode>(
+                value: controller.themeMode,
+                underline: const SizedBox.shrink(),
+                items: [
+                  DropdownMenuItem(value: ThemeMode.system, child: Text(t.system)),
+                  DropdownMenuItem(value: ThemeMode.light, child: Text(t.light)),
+                  DropdownMenuItem(value: ThemeMode.dark, child: Text(t.dark)),
+                ],
+                onChanged: (value) { if (value != null) controller.setTheme(value); },
+              ),
             ),
           ),
         ],
@@ -296,15 +261,6 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
-  Widget _choice(BuildContext context, String title, bool selected, VoidCallback onTap) =>
-      ListTile(
-        leading: Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
-            color: selected ? Theme.of(context).colorScheme.primary : null),
-        title: Text(title),
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        onTap: onTap,
-      );
 }
 
 
