@@ -97,8 +97,10 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int index = 0;
+  bool _startingWalk = false;
 
   Future<void> _start(WalkCustomer customer, DateTime at) async {
+    if (_startingWalk) return;
     final hi = AppLocalizations.of(context).locale.languageCode == 'hi';
     final now = DateTime.now();
     final sameDate = now.year == at.year && now.month == at.month && now.day == at.day;
@@ -215,18 +217,39 @@ class _HomeShellState extends State<HomeShell> {
       return;
     }
 
+    if (_startingWalk) return;
+    setState(() => _startingWalk = true);
+    final progressDialog = showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        content: Row(children: [
+          const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
+          const SizedBox(width: 16),
+          Expanded(child: Text(hi ? 'Cloud पर वॉक शुरू होने की पुष्टि हो रही है…' : 'Confirming walk start with Cloud…')),
+        ]),
+      ),
+    );
+    var started = false;
     try {
       await widget.data.startWalk(customer, at);
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(hi
-          ? 'Cloud से कनेक्शन नहीं हुआ। वॉक शुरू नहीं हुई। इंटरनेट जाँचकर दोबारा कोशिश करें।'
-          : 'Could not save the walk start to Cloud. Check your connection and retry.'),
-      ));
-      return;
+      started = true;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(hi
+            ? 'Cloud से कनेक्शन नहीं हुआ। वॉक शुरू नहीं हुई। इंटरनेट जाँचकर दोबारा कोशिश करें।'
+            : 'Could not save the walk start to Cloud. The walk was not started. Check your connection and retry.'),
+        ));
+      }
+    } finally {
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        setState(() => _startingWalk = false);
+      }
+      unawaited(progressDialog);
     }
-    if (!mounted) return;
+    if (!started || !mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => LiveWalkPage(data: widget.data)),
     );
