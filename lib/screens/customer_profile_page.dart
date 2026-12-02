@@ -711,7 +711,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       startDate: booking.startDate, fee: booking.fee, days: (selectedDays.toList()..sort()),
       time: morning, eveningTime: evening, walkSession: booking.walkSession,
       sundaySession: booking.sundaySession, durationMinutes: booking.durationMinutes,
-      customTimes: booking.customTimes, closedAt: booking.closedAt,
+      customTimes: const [], closedAt: booking.closedAt,
       closeReason: booking.closeReason, endDate: booking.endDate,
       nextPaymentDate: booking.billingPlan == 'temporary' ? null : nextPaymentDate,
     );
