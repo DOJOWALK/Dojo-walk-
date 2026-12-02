@@ -108,7 +108,7 @@ class _PermissionSetupGateState extends State<PermissionSetupGate> {
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Icon(icon, color: const Color(0xFFF47B20), size: 28),
+            Icon(icon, color: const Color(0xFF475569), size: 28),
             const SizedBox(width: 12),
             Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
             Icon(granted ? Icons.check_circle : Icons.error_outline,
@@ -146,7 +146,7 @@ class _PermissionSetupGateState extends State<PermissionSetupGate> {
               child: ListView(
                 padding: const EdgeInsets.all(18),
                 children: [
-                  const Icon(Icons.verified_user_outlined, size: 54, color: Color(0xFFF47B20)),
+                  const Icon(Icons.verified_user_outlined, size: 54, color: Color(0xFF475569)),
                   const SizedBox(height: 12),
                   const Text('चलिए, ऐप तैयार करते हैं',
                       textAlign: TextAlign.center,
