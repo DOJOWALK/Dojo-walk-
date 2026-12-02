@@ -81,10 +81,11 @@ class AuthService {
         await _storage.delete(key: _tokenKey);
         return false;
       }
-      // Temporary server/network errors must not block access to local records.
-      return true;
+      // Cloud-only mode must fail closed: no verified server session means no business-data access.
+      return false;
     } catch (_) {
-      return true;
+      // Network failures must never grant offline access to cached business records.
+      return false;
     }
   }
 
