@@ -1172,7 +1172,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
         FilledButton.icon(
           onPressed: saving ? null : () async {
             final received = bookingPaymentStatus == 'pay_later' ? 0 : (int.tryParse(bookingPaidAmount.text.trim()) ?? 0);
-            if (bookingPaymentStatus == 'paid' && received != fee) {
+            if (bookingPaymentStatus == 'paid' && !temporary && received != fee) {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'Paid के लिए पूरी फीस दर्ज करें।' : 'Enter the full plan fee for Paid.')));
               return;
             }
