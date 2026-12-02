@@ -402,7 +402,7 @@ class _AuthGateState extends State<AuthGate> {
                     Text(
                       hi
                         ? 'आपका Login सुरक्षित है। इंटरनेट जाँचें और दोबारा कोशिश करें। आपको Logout नहीं किया गया है।'
-                        : 'Your login is still محفوظ. Check your internet connection and try again. You have not been logged out.',
+                        : 'Your login is still active. Check your internet connection and try again. You have not been logged out.',
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 20),
