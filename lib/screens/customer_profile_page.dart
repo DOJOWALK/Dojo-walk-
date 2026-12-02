@@ -336,12 +336,6 @@ class CustomerProfilePage extends StatelessWidget {
               style: TextStyle(color: c.active ? Colors.green : Colors.orange, fontWeight: FontWeight.w600)),
           ])),
         ]))),
-        const SizedBox(height: 8),
-        Row(children: [
-          Expanded(child: _stat(hi ? 'कुल वॉक' : 'Walks', '$count', Icons.directions_walk)),
-          Expanded(child: _stat(hi ? 'कुल समय' : 'Total time', '${minutes} min', Icons.timer_outlined)),
-          Expanded(child: _stat(hi ? 'दूरी' : 'Distance', '${(distance / 1000).toStringAsFixed(2)} km', Icons.route)),
-        ]),
         const SizedBox(height: 12),
         _section(context, hi ? 'संपर्क जानकारी' : 'Contact details', [
           _detail(hi ? 'फोन' : 'Phone', c.phone),
@@ -411,34 +405,6 @@ class CustomerProfilePage extends StatelessWidget {
           ]),
           ),
         ]))),
-        Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-          child: Text(hi ? 'वॉक हिस्ट्री' : 'Walk history', style: Theme.of(context).textTheme.titleLarge)),
-        if (history.isEmpty)
-          Card(child: Padding(padding: const EdgeInsets.all(20), child: Text(hi ? 'इस ग्राहक की वॉक हिस्ट्री अभी खाली है' : 'No walk history for this customer yet')))
-        else ...history.map((w) => Card(child: ListTile(
-          leading: Icon(w.customerUnavailable ? Icons.person_off : Icons.check_circle_outline,
-            color: w.customerUnavailable ? Colors.deepOrange : Colors.green),
-          title: Text(w.petName + (w.customerUnavailable ? (hi ? ' • ग्राहक उपलब्ध नहीं' : ' • Customer unavailable') : '')),
-          subtitle: Text(w.customerUnavailable
-            ? '${formatDateTime(w.scheduledAt)} • ${w.unavailableReason}'
-            : '${formatDateTime(w.startedAt)} • ${w.durationSeconds ~/ 60} min • ${(w.distanceMeters / 1000).toStringAsFixed(2)} km'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => showDialog(context: context, builder: (ctx) => AlertDialog(
-            title: Text(w.customerUnavailable
-              ? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer unavailable')
-              : (hi ? 'वॉक विवरण' : 'Walk details')),
-            content: SingleChildScrollView(child: Text(w.customerUnavailable
-              ? (hi ? 'निर्धारित समय: ' : 'Scheduled: ') + formatDateTime(w.scheduledAt) + '\n' +
-                (hi ? 'कारण: ' : 'Reason: ') + w.unavailableReason
-              : (hi ? 'शुरू: ' : 'Started: ') + formatDateTime(w.startedAt) + '\n' +
-                (hi ? 'समाप्त: ' : 'Finished: ') + (w.finishedAt == null ? '-' : formatDateTime(w.finishedAt!)) + '\n' +
-                (hi ? 'अवधि: ' : 'Duration: ') + '${w.durationSeconds ~/ 60} min\n' +
-                (hi ? 'दूरी: ' : 'Distance: ') + '${w.distanceMeters.toStringAsFixed(0)} m\n' +
-                (hi ? 'GPS पॉइंट: ' : 'GPS points: ') + '${w.route.length}\n' +
-                (hi ? 'नोट्स: ' : 'Notes: ') + w.notes)),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(hi ? 'बंद करें' : 'Close'))],
-          )),
-        ))),
       ]),
     );
       });
