@@ -345,8 +345,6 @@ class CustomerProfilePage extends StatelessWidget {
           _detail(hi ? 'इस महीने की वॉक फीस' : 'This month’s walk charge', '₹$currentMonthCharge'),
           if (c.billingPlan == 'temporary') _detail(hi ? 'इस महीने पूरी वॉक' : 'Completed walks this month', '$thisMonthWalks × ₹75'),
         ]),
-        Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-          child: Text(hi ? 'बुकिंग हिस्ट्री' : 'Booking history', style: Theme.of(context).textTheme.titleLarge)),
         Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8), child: Text(hi ? 'रिपोर्ट शेयर करें' : 'Share Reports', style: Theme.of(context).textTheme.titleLarge)),
         Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(hi ? 'ज़रूरत होने पर ही PDF बनाएं और WhatsApp पर भेजें। अपने आप कोई PDF नहीं बनेगी।' : 'Generate and share PDFs only when needed. Nothing is generated automatically.',
@@ -360,6 +358,8 @@ class CustomerProfilePage extends StatelessWidget {
               icon: const Icon(Icons.picture_as_pdf),label: Text(hi?'मंथली PDF':'Monthly PDF'))),
           ]),
         ]))),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+          child: Text(hi ? 'बुकिंग हिस्ट्री' : 'Booking history', style: Theme.of(context).textTheme.titleLarge)),
         ...data.bookings.where((b) => b.customerId == c.id).map((booking) => Card(child: Column(children: [
           ListTile(
           leading: Icon(booking.isOpen ? Icons.event_available : Icons.event_busy,
@@ -393,19 +393,26 @@ class CustomerProfilePage extends StatelessWidget {
         if (history.isEmpty)
           Card(child: Padding(padding: const EdgeInsets.all(20), child: Text(hi ? 'इस ग्राहक की वॉक हिस्ट्री अभी खाली है' : 'No walk history for this customer yet')))
         else ...history.map((w) => Card(child: ListTile(
-          leading: const Icon(Icons.check_circle_outline, color: Colors.green),
-          title: Text(w.petName),
-          subtitle: Text('${formatDateTime(w.startedAt)} • ${w.durationSeconds ~/ 60} min • ${(w.distanceMeters / 1000).toStringAsFixed(2)} km'),
+          leading: Icon(w.customerUnavailable ? Icons.person_off : Icons.check_circle_outline,
+            color: w.customerUnavailable ? Colors.deepOrange : Colors.green),
+          title: Text(w.petName + (w.customerUnavailable ? (hi ? ' • ग्राहक उपलब्ध नहीं' : ' • Customer unavailable') : '')),
+          subtitle: Text(w.customerUnavailable
+            ? '${formatDateTime(w.scheduledAt)} • ${w.unavailableReason}'
+            : '${formatDateTime(w.startedAt)} • ${w.durationSeconds ~/ 60} min • ${(w.distanceMeters / 1000).toStringAsFixed(2)} km'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => showDialog(context: context, builder: (ctx) => AlertDialog(
-            title: Text(hi ? 'वॉक विवरण' : 'Walk details'),
-            content: SingleChildScrollView(child: Text(
-              (hi ? 'शुरू: ' : 'Started: ') + formatDateTime(w.startedAt) + '\n' +
-              (hi ? 'समाप्त: ' : 'Finished: ') + (w.finishedAt == null ? '-' : formatDateTime(w.finishedAt!)) + '\n' +
-              (hi ? 'अवधि: ' : 'Duration: ') + '${w.durationSeconds ~/ 60} min\n' +
-              (hi ? 'दूरी: ' : 'Distance: ') + '${w.distanceMeters.toStringAsFixed(0)} m\n' +
-              (hi ? 'GPS पॉइंट: ' : 'GPS points: ') + '${w.route.length}\n' +
-              (hi ? 'नोट्स: ' : 'Notes: ') + w.notes)),
+            title: Text(w.customerUnavailable
+              ? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer unavailable')
+              : (hi ? 'वॉक विवरण' : 'Walk details')),
+            content: SingleChildScrollView(child: Text(w.customerUnavailable
+              ? (hi ? 'निर्धारित समय: ' : 'Scheduled: ') + formatDateTime(w.scheduledAt) + '\n' +
+                (hi ? 'कारण: ' : 'Reason: ') + w.unavailableReason
+              : (hi ? 'शुरू: ' : 'Started: ') + formatDateTime(w.startedAt) + '\n' +
+                (hi ? 'समाप्त: ' : 'Finished: ') + (w.finishedAt == null ? '-' : formatDateTime(w.finishedAt!)) + '\n' +
+                (hi ? 'अवधि: ' : 'Duration: ') + '${w.durationSeconds ~/ 60} min\n' +
+                (hi ? 'दूरी: ' : 'Distance: ') + '${w.distanceMeters.toStringAsFixed(0)} m\n' +
+                (hi ? 'GPS पॉइंट: ' : 'GPS points: ') + '${w.route.length}\n' +
+                (hi ? 'नोट्स: ' : 'Notes: ') + w.notes)),
             actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(hi ? 'बंद करें' : 'Close'))],
           )),
         ))),
