@@ -432,7 +432,10 @@ class _DeviceLockGateState extends State<DeviceLockGate> with WidgetsBindingObse
 
   Future<void> _load() async {
     final enabled = await DeviceLockService.load();
-    final supported = await _auth.isDeviceSupported();
+    var supported = false;
+    try {
+      supported = await _auth.isDeviceSupported();
+    } catch (_) {}
     if (!mounted) return;
     setState(() {
       _enabled = enabled;
