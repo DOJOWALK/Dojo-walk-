@@ -1431,7 +1431,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
     if (name.text.trim().isEmpty) {
       return hi ? 'ग्राहक का नाम भरें।' : 'Enter the customer name.';
     }
-    if (!RegExp(r'^\\d{10}
+    if (!RegExp(r'^\d{10}$').hasMatch(phone.text.trim())) {
+      return hi ? '10 अंकों का मोबाइल नंबर भरें।' : 'Enter a valid 10-digit mobile number.';
+    }
     if (addressFlat.text.trim().isEmpty || addressSociety.text.trim().isEmpty || addressCity.text.trim().isEmpty) {
       return hi ? 'फ्लैट नंबर, सोसाइटी और शहर भरें।' : 'Enter flat number, society and city.';
     }
