@@ -47,9 +47,15 @@ class NotificationsPage extends StatelessWidget {
         _sectionTitle(context, hi ? 'हाल की पूरी हुई वॉक' : 'Recent completed walks'),
         if (recent.isEmpty) _empty(hi ? 'पूरी हुई वॉक की सूचना यहाँ दिखाई देगी।' : 'Completed walk updates will appear here.')
         else ...recent.map((walk) => Card(child: ListTile(
-          leading: const CircleAvatar(backgroundColor: Color(0x2234A853), child: Icon(Icons.check_circle_outline, color: Colors.green)),
-          title: Text('${walk.petName} • ${walk.customerName}'),
-          subtitle: Text('${formatDateTime(walk.startedAt)} • ${walk.durationSeconds ~/ 60} ${hi ? 'मिनट' : 'min'}'),
+          leading: CircleAvatar(
+            backgroundColor: walk.customerUnavailable ? const Color(0x22E65100) : const Color(0x2234A853),
+            child: Icon(walk.customerUnavailable ? Icons.person_off : Icons.check_circle_outline,
+              color: walk.customerUnavailable ? Colors.deepOrange : Colors.green)),
+          title: Text('${walk.petName} • ${walk.customerName}' +
+            (walk.customerUnavailable ? (hi ? ' • ग्राहक उपलब्ध नहीं' : ' • Customer unavailable') : '')),
+          subtitle: Text(walk.customerUnavailable
+            ? '${formatDateTime(walk.scheduledAt)} • ${walk.unavailableReason}'
+            : '${formatDateTime(walk.startedAt)} • ${walk.durationSeconds ~/ 60} ${hi ? 'मिनट' : 'min'}'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: walk))),
         ))),
