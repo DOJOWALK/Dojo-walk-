@@ -183,8 +183,8 @@ Future<void> _shareCustomerPeriodPdf(BuildContext context, AppData data, WalkCus
       color: PdfColor.fromHex('#FFF1E5'), border: pw.Border.all(color: PdfColor.fromHex('#F47B20')),
       borderRadius: pw.BorderRadius.circular(10)),
       child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        pw.Text('DOJO WALK', style: pw.TextStyle(fontSize: 24,bold: true,color: PdfColor.fromHex('#F47B20'))),
-        pw.SizedBox(height: 5), pw.Text(monthly ? 'MONTHLY WALK REPORT' : 'WEEKLY WALK REPORT',style: pw.TextStyle(fontSize: 12,bold:true)),
+        pw.Text('DOJO WALK', style: pw.TextStyle(fontSize: 24,fontWeight: pw.FontWeight.bold,color: PdfColor.fromHex('#F47B20'))),
+        pw.SizedBox(height: 5), pw.Text(monthly ? 'MONTHLY WALK REPORT' : 'WEEKLY WALK REPORT',style: pw.TextStyle(fontSize: 12,fontWeight: pw.FontWeight.bold)),
         pw.SizedBox(height: 10), pw.Text(customer.petName,style: pw.TextStyle(fontSize: 20,bold:true)),
         pw.Text('Customer: ${customer.name}  |  Phone: ${customer.phone}'),
         pw.Text('Period: ${date(range.start)} - ${date(range.end)}'),
@@ -369,8 +369,7 @@ class CustomerProfilePage extends StatelessWidget {
             : booking.billingPlan == 'temporary' ? 'Temporary • ₹75/walk' : 'Custom booking'),
           subtitle: Text('Start: ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'
             + (booking.closedAt == null ? ' • Open' : ' • Closed: ${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}')
-            + (booking.customTimes.isNotEmpty ? '
-${booking.customTimes.join(' • ')} • ${booking.durationMinutes} min • ₹${booking.fee}' : '')),
+            + (booking.customTimes.isNotEmpty ? '\n${booking.customTimes.join(' • ')} • ${booking.durationMinutes} min • ₹${booking.fee}' : '')),
           onTap: () => Navigator.push(context, MaterialPageRoute(
             builder: (_) => BookingDetailsPage(data: data, customer: c, booking: booking))),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -401,16 +400,12 @@ ${booking.customTimes.join(' • ')} • ${booking.durationMinutes} min • ₹$
           onTap: () => showDialog(context: context, builder: (ctx) => AlertDialog(
             title: Text(hi ? 'वॉक विवरण' : 'Walk details'),
             content: SingleChildScrollView(child: Text(
-              (hi ? 'शुरू: ' : 'Started: ') + formatDateTime(w.startedAt) + '
-' +
+              (hi ? 'शुरू: ' : 'Started: ') + formatDateTime(w.startedAt) + '\n' +
               (hi ? 'समाप्त: ' : 'Finished: ') + (w.finishedAt == null ? '-' : formatDateTime(w.finishedAt!)) + '
 ' +
-              (hi ? 'अवधि: ' : 'Duration: ') + '${w.durationSeconds ~/ 60} min
-' +
-              (hi ? 'दूरी: ' : 'Distance: ') + '${w.distanceMeters.toStringAsFixed(0)} m
-' +
-              (hi ? 'GPS पॉइंट: ' : 'GPS points: ') + '${w.route.length}
-' +
+              (hi ? 'अवधि: ' : 'Duration: ') + '${w.durationSeconds ~/ 60} min\n' +
+              (hi ? 'दूरी: ' : 'Distance: ') + '${w.distanceMeters.toStringAsFixed(0)} m\n' +
+              (hi ? 'GPS पॉइंट: ' : 'GPS points: ') + '${w.route.length}\n' +
               (hi ? 'नोट्स: ' : 'Notes: ') + w.notes)),
             actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(hi ? 'बंद करें' : 'Close'))],
           )),
