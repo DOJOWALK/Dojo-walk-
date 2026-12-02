@@ -173,12 +173,11 @@ class _CustomersPageState extends State<CustomersPage> {
                             builder: (_) => CustomerProfilePage(
                               data: widget.data,
                               customer: c,
-                              onEdit: () => _edit(context, widget.data, c),
+                              onEdit: () {},
                             ),
                           )),
                           trailing: PopupMenuButton<String>(
                             onSelected: (v) async {
-                              if (v == 'edit') _edit(context, widget.data, c);
                               if (v == 'toggle') {
                                 try {
                                   await widget.data.setCustomerActive(c.id, !c.active);
@@ -195,7 +194,6 @@ class _CustomersPageState extends State<CustomersPage> {
                               }
                             },
                             itemBuilder: (_) => [
-                              PopupMenuItem(value: 'edit', child: Text(hi ? 'एडिट' : 'Edit')),
                               PopupMenuItem(value: 'toggle', child: Text(c.active
                                   ? (hi ? 'सेवा रोकें' : 'Stop service')
                                   : (hi ? 'फिर शुरू करें' : 'Rejoin'))),
