@@ -1839,46 +1839,50 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       active: old?.active ?? true,
     );
     try {
-      await data.saveCustomer(savedCustomer);
-      if (!data.bookings.any((booking) => booking.id == initialBookingId)) {
-        await data.saveBooking(WalkBooking(
-          id: initialBookingId,
-          customerId: savedCustomer.id,
-          billingPlan: savedCustomer.billingPlan,
-          startDate: DateTime.now(),
-          fee: savedCustomer.fee,
-          days: savedCustomer.days,
-          time: savedCustomer.time,
-          eveningTime: savedCustomer.eveningTime,
-          walkSession: savedCustomer.walkSession,
-          sundaySession: savedCustomer.sundaySession,
-          durationMinutes: savedCustomer.durationMinutes,
-          customTimes: savedCustomer.customTimes,
-        ));
-      }
-      final received = initialPaymentStatus == 'pay_later' ? 0 : (int.tryParse(initialPaidAmount.text.trim()) ?? 0);
+      final initialBooking = data.bookings.any((booking) => booking.id == initialBookingId)
+          ? null
+          : WalkBooking(
+              id: initialBookingId,
+              customerId: savedCustomer.id,
+              billingPlan: savedCustomer.billingPlan,
+              startDate: DateTime.now(),
+              fee: savedCustomer.fee,
+              days: savedCustomer.days,
+              time: savedCustomer.time,
+              eveningTime: savedCustomer.eveningTime,
+              walkSession: savedCustomer.walkSession,
+              sundaySession: savedCustomer.sundaySession,
+              durationMinutes: savedCustomer.durationMinutes,
+              customTimes: savedCustomer.customTimes,
+            );
+      final received = initialPaymentStatus == 'pay_later'
+          ? 0
+          : (int.tryParse(initialPaidAmount.text.trim()) ?? 0);
+      final initialPayment = received > 0
+          ? FinanceEntry(
+              id: 'finance-${DateTime.now().microsecondsSinceEpoch}',
+              title: savedCustomer.name,
+              amount: received,
+              date: DateTime.now(),
+              note: 'Initial booking payment',
+              customerId: savedCustomer.id,
+              bookingId: initialBookingId,
+              paymentMethod: initialPaymentMethod,
+              paymentStatus: 'paid',
+            )
+          : null;
+      await data.saveCustomerBundle(
+        savedCustomer,
+        booking: initialBooking,
+        payment: initialPayment?.toJson(),
+      );
+      if (initialPayment != null) FinanceData.notifyExternalCloudWrite();
       final charge = selectedBillingPlan == 'monthly_both' ? 2999
           : selectedBillingPlan == 'monthly_once' ? 1999
           : selectedBillingPlan == 'temporary' ? 0
           : (int.tryParse(fee.text.trim()) ?? 0);
       if (initialPaymentStatus == 'paid' && charge > 0 && received != charge) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'ग्राहक सेव हुआ, लेकिन पूरी फीस की रकम नहीं मिली। पेमेंट Finance में जोड़ें।' : 'Customer saved, but the full fee amount was not entered. Add payment in Finance.')));
-      } else if (received > 0) {
-        final finance = FinanceData();
-        try {
-          await finance.load();
-          await finance.addPayment(FinanceEntry(
-            id: 'finance-${DateTime.now().microsecondsSinceEpoch}',
-            title: savedCustomer.name, amount: received, date: DateTime.now(),
-            note: 'Initial booking payment',
-            customerId: savedCustomer.id,
-            bookingId: initialBookingId,
-            paymentMethod: initialPaymentMethod,
-            paymentStatus: 'paid',
-          ));
-        } finally {
-          finance.dispose();
-        }
       }
     } catch (error) {
       if (context.mounted) {
