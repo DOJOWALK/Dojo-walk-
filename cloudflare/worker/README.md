@@ -7,8 +7,9 @@ Authenticated API for the DOJO WALK D1 database. No R2 dependency.
 - Setup accepts an email and password (minimum 12 characters). Passwords are salted and derived with PBKDF2-SHA-256 (100,000 iterations); plaintext passwords are never stored.
 - Login uses email, password, a persistent app-generated device ID and a device name.
 - Login issues a random 256-bit session token. Only its SHA-256 hash is stored in D1.
-- Sessions expire after 30 days. A maximum of 3 active devices is allowed per account.
-- A device can be revoked; all its sessions then stop working.
+- Sessions expire after 10 years unless explicitly revoked.
+- Only one device can remain active per account. A successful login on a new device atomically revokes every previous device and session; the signing-in device becomes the only active device.
+- A device can be revoked; all its sessions then stop working. A replaced device receives `SESSION_REPLACED` from `/v1/auth/me`.
 - The sync endpoint accepts only an active device session. No static API token is embedded in the APK.
 
 ## Endpoints
@@ -41,7 +42,7 @@ The Worker `dojo-walk-api` is deployed to `https://dojo-walk-api.dojowalkadmin.w
 
 
 ## Flutter client
-The Android client includes a login screen, persistent random device ID, Android device name reporting, encrypted session-token storage, startup session validation, logout, active-device listing, and remote revocation of other devices. If the server cannot be reached temporarily, the app keeps the local session token so locally stored records remain accessible; cloud operations still require server validation. The client does not contain the bootstrap secret or a static API token.
+The Android client includes a login screen, persistent random device ID, Android device name reporting, encrypted session-token storage, startup and foreground/periodic session validation, logout, active-device listing, and remote revocation of other devices. When a new device signs in, an older device hides business screens, stops GPS tracking, displays a mandatory one-button acknowledgement, and returns to the login screen. A relaunched old device detects the revoked session at startup and shows the same notice. If the server cannot be reached temporarily, the app keeps the local session token so locally stored records remain accessible; cloud operations still require server validation. The client does not contain the bootstrap secret or a static API token.
 
 Configure the deployed HTTPS Worker URL at build time with:
 `--dart-define=DOJO_API_URL=https://YOUR-WORKER-DOMAIN`
