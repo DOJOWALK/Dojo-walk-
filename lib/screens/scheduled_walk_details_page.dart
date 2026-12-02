@@ -154,6 +154,8 @@ class ScheduledWalkDetailsPage extends StatelessWidget {
                       ]),
                       const Divider(height: 28),
                       _detail(context, hi ? 'तारीख और समय' : 'Date & time', formatDateTime(at)),
+                      if (record?.status == 'missed' && record?.finishedAt != null)
+                        _detail(context, hi ? 'मिस्ड होने का समय' : 'Marked Missed At', formatDateTime(record!.finishedAt!)),
                       _detail(context, hi ? 'फोन' : 'Phone', customer.phone),
                       _detail(context, hi ? 'पता' : 'Address', customer.address),
                       _detail(context, hi ? 'अवधि' : 'Duration', '${customer.durationMinutes} min'),
