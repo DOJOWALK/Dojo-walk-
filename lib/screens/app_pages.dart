@@ -344,31 +344,15 @@ class _BookingsPageState extends State<BookingsPage> {
   }
 }
 
-class SchedulePage extends StatelessWidget {
-  const SchedulePage({super.key, required this.data, required this.start});
+class WalksPage extends StatefulWidget {
+  const WalksPage({super.key, required this.data, required this.start});
   final AppData data;
   final void Function(WalkCustomer, DateTime) start;
   @override
-  Widget build(BuildContext context) {
-    final hi = Localizations.localeOf(context).languageCode == 'hi';
-    final items = data.upcoming();
-    return ListView(padding: const EdgeInsets.all(12), children: [
-      Text(hi ? 'अगले 7 दिनों का शेड्यूल' : 'Next 7 days', style: Theme.of(context).textTheme.titleLarge),
-      if (items.isEmpty) _empty(hi ? 'शेड्यूल बनाने के लिए ग्राहक जोड़ें' : 'Add customers to create a schedule'),
-      ...items.map((e) => _WalkTile(item: e, data: data, start: () => start(e.customer, e.at), walkAlreadyActive: data.activeWalk != null, unavailable: (reason) => data.markCustomerUnavailable(e.customer, e.at, reason))),
-    ]);
-  }
+  State<WalksPage> createState() => _WalksPageState();
 }
 
-class HistoryPage extends StatefulWidget {
-  const HistoryPage({super.key, required this.data, required this.start});
-  final AppData data;
-  final void Function(WalkCustomer, DateTime) start;
-  @override
-  State<HistoryPage> createState() => _HistoryPageState();
-}
-
-class _HistoryPageState extends State<HistoryPage> {
+class _WalksPageState extends State<WalksPage> {
   String filter = 'all';
   String query = '';
 
@@ -415,7 +399,7 @@ class _HistoryPageState extends State<HistoryPage> {
         unavailable: (reason) => data.markCustomerUnavailable(item.customer, item.at, reason),
       )));
     }
-    if (showLive && active != null) {
+    if (showLive && active != null && (query.trim().isEmpty || active.customerName.toLowerCase().contains(query.toLowerCase()) || active.petName.toLowerCase().contains(query.toLowerCase()))) {
       sections.add(_walkSectionTitle(hi ? 'अभी चल रही वॉक' : 'Live Walk', 1));
       sections.add(Card(child: ListTile(
         leading: const CircleAvatar(child: Icon(Icons.directions_walk, color: Colors.green)),
@@ -434,7 +418,7 @@ class _HistoryPageState extends State<HistoryPage> {
           final color = isMissed ? Colors.red : isUnavailable ? Colors.deepOrange : Colors.green;
           final status = isMissed
             ? (hi ? 'Missed Walk' : 'Missed Walk')
-            : isUnavailable ? 'Customer Unavailable' : 'Completed';
+            : isUnavailable ? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer Unavailable') : (hi ? 'पूरी हुई' : 'Completed');
           final when = formatDateTime(walk.scheduledAt);
           final distance = walk.distanceMeters >= 1000
             ? '${(walk.distanceMeters / 1000).toStringAsFixed(2)} km'
@@ -522,8 +506,8 @@ class _HistoryPageState extends State<HistoryPage> {
               _walkFilterChip(hi ? 'शुरू होने वाली' : 'Ready', 'ready'),
               _walkFilterChip(hi ? 'लाइव' : 'Live', 'live'),
               _walkFilterChip(hi ? 'पूरी' : 'Completed', 'completed'),
-              _walkFilterChip('Missed Walk', 'missed'),
-              _walkFilterChip('Customer Unavailable', 'unavailable'),
+              _walkFilterChip(hi ? 'छूटी हुई' : 'Missed Walk', 'missed'),
+              _walkFilterChip(hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer Unavailable', 'unavailable'),
             ]),
           ),
         ]),
