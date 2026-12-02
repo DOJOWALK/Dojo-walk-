@@ -31,7 +31,7 @@ class _CalendarPageState extends State<CalendarPage> {
     final first = DateTime(month.year, month.month, 1);
     final days = DateTime(month.year, month.month + 1, 0).day;
     final offset = first.weekday - 1;
-    final all = widget.data.upcoming(daysAhead: 45);
+    final all = widget.data.upcoming(daysAhead: 370);
     final byDay = <DateTime, List<({WalkCustomer customer, DateTime at})>>{};
     for (final item in all) {
       final key = DateUtils.dateOnly(item.at);
@@ -46,7 +46,7 @@ class _CalendarPageState extends State<CalendarPage> {
       ? '${_monthsHi[month.month - 1]} ${month.year}'
       : '${_monthsEn[month.month - 1]} ${month.year}';
     return Scaffold(
-      appBar: AppBar(title: Text(hi ? 'कैलेंडर' : 'Calendar')),
+      appBar: AppBar(title: Text(hi ? 'शेड्यूल' : 'Schedule')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Row(children: [
           IconButton(onPressed: () => setState(() => month = DateTime(month.year, month.month - 1)), icon: const Icon(Icons.chevron_left)),
@@ -94,7 +94,7 @@ class _CalendarPageState extends State<CalendarPage> {
           style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         if (chosen.isEmpty)
-          Card(child: Padding(padding: const EdgeInsets.all(18), child: Text(hi ? 'इस दिन कोई आगामी वॉक नहीं है।' : 'No upcoming walks on this day.')))
+          Card(child: Padding(padding: const EdgeInsets.all(18), child: Text(hi ? 'इस दिन कोई शेड्यूल वॉक नहीं है।' : 'No scheduled walks on this day.')))
         else
           ...chosen.map((item) => Card(child: ListTile(
             leading: const Icon(Icons.pets, color: Color(0xFF475569)),
