@@ -996,7 +996,7 @@ class AppData extends ChangeNotifier {
     final booking = WalkBooking(
       id: 'reschedule-${missed.id}',
       customerId: missed.customerId,
-      billingPlan: sourceBooking?.billingPlan ?? sourceCustomer?.billingPlan ?? 'custom',
+      billingPlan: sourceBooking?.billingPlan ?? sourceCustomer?.billingPlan ?? 'monthly_both',
       startDate: sunday,
       endDate: sunday,
       fee: sourceBooking?.fee ?? sourceCustomer?.fee ?? 0,
