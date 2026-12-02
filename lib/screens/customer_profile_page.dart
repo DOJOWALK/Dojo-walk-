@@ -336,7 +336,7 @@ class _CustomerPaymentHistoryState extends State<_CustomerPaymentHistory> {
               title: Text(expanded
                 ? (widget.hi ? 'कम पेमेंट दिखाएँ' : 'Show less')
                 : (widget.hi ? 'सभी पेमेंट देखें (${entries.length})' : 'View all payments (${entries.length})')),
-              children: [SizedBox(height: 320, child: ListView(children: entries.skip(2).map((entry) => ListTile(
+              children: [SizedBox(height: 320, child: ListView(primary: false, children: entries.skip(2).map((entry) => ListTile(
                 leading: const Icon(Icons.payments_outlined),
                 title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}'),
                 subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod.toUpperCase()}'),
@@ -493,7 +493,7 @@ class CustomerProfilePage extends StatelessWidget {
               title: Text(expanded
                 ? (hi ? 'कम बुकिंग दिखाएँ' : 'Show less')
                 : (hi ? 'सभी बुकिंग देखें (${customerBookings.length})' : 'View all bookings (${customerBookings.length})')),
-              children: [SizedBox(height: 320, child: ListView(children: customerBookings.skip(2).map((booking) => ListTile(
+              children: [SizedBox(height: 320, child: ListView(primary: false, children: customerBookings.skip(2).map((booking) => ListTile(
                 leading: Icon(booking.isOpen ? Icons.event_available : Icons.event_busy),
                 title: Text(booking.billingPlan == 'monthly_both' ? 'Morning + Evening • ₹2,999/month'
                   : booking.billingPlan == 'monthly_once' ? 'One walk daily • ₹1,999/month'
