@@ -90,7 +90,8 @@ async function syncData(request, env, userId) {
         for (let i=0;i<value.route.length;i++) {
           const point=value.route[i];
           if (!isRecord(point)||typeof point.lat!=="number"||typeof point.lon!=="number"||!Number.isFinite(point.lat)||!Number.isFinite(point.lon)||Math.abs(point.lat)>90||Math.abs(point.lon)>180) throw new Error("Invalid GPS route point");
-          statements.push(env.DB.prepare("INSERT INTO cloud_route_points (user_id,walk_id,point_index,latitude,longitude,accuracy,recorded_at) VALUES (?,?,?,?,?,?,NULL) ON CONFLICT(user_id,walk_id,point_index) DO UPDATE SET latitude=excluded.latitude,longitude=excluded.longitude,accuracy=excluded.accuracy").bind(userId,id,routeOffset+i,point.lat,point.lon,typeof point.accuracy==="number"?point.accuracy:null));
+          const recordedAt=typeof point.recordedAt==="string"?isoOrNow(point.recordedAt):null;
+          statements.push(env.DB.prepare("INSERT INTO cloud_route_points (user_id,walk_id,point_index,latitude,longitude,accuracy,recorded_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id,walk_id,point_index) DO UPDATE SET latitude=excluded.latitude,longitude=excluded.longitude,accuracy=excluded.accuracy,recorded_at=excluded.recorded_at").bind(userId,id,routeOffset+i,point.lat,point.lon,typeof point.accuracy==="number"?point.accuracy:null,recordedAt));
         }
       }
     }
@@ -270,7 +271,7 @@ export default {
           env.DB.prepare("SELECT payload FROM cloud_bookings WHERE user_id=? ORDER BY id LIMIT ? OFFSET ?").bind(session.user_id,pageSize,offsets.bookings).all(),
           env.DB.prepare("SELECT id,payload FROM cloud_walks WHERE user_id=? ORDER BY id LIMIT ? OFFSET ?").bind(session.user_id,pageSize,offsets.walks).all(),
           env.DB.prepare("SELECT record_type,payload FROM cloud_finance_records WHERE user_id=? ORDER BY id LIMIT ? OFFSET ?").bind(session.user_id,pageSize,offsets.finance).all(),
-          env.DB.prepare("SELECT walk_id,point_index,latitude,longitude,accuracy FROM cloud_route_points WHERE user_id=? ORDER BY walk_id,point_index LIMIT ? OFFSET ?").bind(session.user_id,routePageSize,offsets.routes).all(),
+          env.DB.prepare("SELECT walk_id,point_index,latitude,longitude,accuracy,recorded_at FROM cloud_route_points WHERE user_id=? ORDER BY walk_id,point_index LIMIT ? OFFSET ?").bind(session.user_id,routePageSize,offsets.routes).all(),
           env.DB.prepare("SELECT entity_type,record_id,deleted_at FROM cloud_deletions WHERE user_id=? ORDER BY entity_type,record_id LIMIT ? OFFSET ?").bind(session.user_id,pageSize,offsets.deletions).all()
         ]);
         const walkItems=(walkRows.results??[]).map(row=>({id:row.id,...JSON.parse(row.payload),route:[]}));
@@ -283,7 +284,8 @@ export default {
         const routePoints=(routeRows.results??[]).map(point=>({
           walkId:point.walk_id,pointIndex:point.point_index,
           lat:Number(point.latitude),lon:Number(point.longitude),
-          ...(point.accuracy==null?{}:{accuracy:Number(point.accuracy)})
+          ...(point.accuracy==null?{}:{accuracy:Number(point.accuracy)}),
+          ...(point.recorded_at==null?{}:{recordedAt:point.recorded_at})
         }));
         const next={
           customers:offsets.customers+(customers.results??[]).length,
