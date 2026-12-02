@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
 import '../services/walk_notification_service.dart';
 import '../services/auth_service.dart';
@@ -262,32 +261,16 @@ class AppData extends ChangeNotifier {
     super.dispose();
   }
 
-  static const _customersKey = 'wmp_customers_v1';
-  static const _walksKey = 'wmp_walks_v1';
-  static const _activeKey = 'wmp_active_walk_v1';
-  static const _bookingsKey = 'dojo_walk_bookings_v1';
-
   List<WalkCustomer> customers = [];
   List<WalkRecord> walks = [];
   List<WalkBooking> bookings = [];
   WalkRecord? activeWalk;
   Future<void> _activeNotesWrite = Future<void>.value();
-  Future<void> _saveQueue = Future<void>.value();
 
-  /// Cloud-only startup: never read business records from device storage.
+  /// Load business records only from the authenticated Cloud account.
   Future<void> load() async {
-    customers = [];
-    walks = [];
-    bookings = [];
-    activeWalk = null;
-    notifyListeners();
-  }
-
-  List<T> _decodeList<T>(String? raw, T Function(Map<String, dynamic>) fromJson) {
-    if (raw == null) return [];
-    try {
-      return (jsonDecode(raw) as List).map((e) => fromJson(Map<String, dynamic>.from(e as Map))).toList();
-    } catch (_) { return []; }
+    final cloud = await AuthService.instance.downloadAll();
+    await replaceWithCloudData(cloud);
   }
 
   Future<void> _save() async {
@@ -337,6 +320,8 @@ class AppData extends ChangeNotifier {
         }
       }
     }
+    _observedRevision = _storageRevision.value + 1;
+    _storageRevision.value++;
     notifyListeners();
   }
 

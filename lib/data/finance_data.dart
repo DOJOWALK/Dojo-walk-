@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../services/auth_service.dart';
 
@@ -49,28 +48,14 @@ class FinanceData extends ChangeNotifier {
     super.dispose();
   }
 
-  static const _paymentsKey = 'wmp_payments_v1';
-  static const _expensesKey = 'wmp_expenses_v1';
   List<FinanceEntry> payments = [];
   List<FinanceEntry> expenses = [];
-  Future<void> _saveQueue = Future<void>.value();
 
   Future<void> load() async {
     final cloud = await AuthService.instance.downloadAll();
     await replaceWithCloudData(cloud);
   }
 
-  List<FinanceEntry> _decode(String? raw) {
-    if (raw == null) return [];
-    try {
-      return (jsonDecode(raw) as List)
-          .map((item) => FinanceEntry.fromJson(Map<String, dynamic>.from(item as Map)))
-          .toList()
-        ..sort((a, b) => b.date.compareTo(a.date));
-    } catch (_) {
-      return [];
-    }
-  }
 
   Map<String, dynamic> exportBackup() => {
     'payments': payments.map((e) => e.toJson()).toList(),
@@ -185,6 +170,8 @@ class FinanceData extends ChangeNotifier {
         }
       }
     }
+    _observedRevision = _storageRevision.value + 1;
+    _storageRevision.value++;
     notifyListeners();
   }
 

@@ -314,10 +314,21 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
         paymentMethod: payment ? selectedPaymentMethod : 'cash',
         paymentStatus: payment ? selectedPaymentStatus : 'advance',
       );
-      if (payment) {
-        await data.addPayment(entry);
-      } else {
-        await data.addExpense(entry);
+      try {
+        if (payment) {
+          await data.addPayment(entry);
+        } else {
+          await data.addExpense(entry);
+        }
+      } catch (error) {
+        if (mounted) {
+          final hi = Localizations.localeOf(context).languageCode == 'hi';
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(hi
+              ? 'Cloud में सेव नहीं हुआ। कृपया इंटरनेट जाँचकर दोबारा कोशिश करें।'
+              : 'Not saved to Cloud. Check your connection and try again.'),
+          ));
+        }
       }
     }
     title.dispose();
