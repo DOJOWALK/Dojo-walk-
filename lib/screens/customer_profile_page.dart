@@ -343,10 +343,9 @@ class _CustomerPaymentHistoryState extends State<_CustomerPaymentHistory> {
 }
 
 class CustomerProfilePage extends StatelessWidget {
-  const CustomerProfilePage({super.key, required this.data, required this.customer, required this.onEdit});
+  const CustomerProfilePage({super.key, required this.data, required this.customer});
   final AppData data;
   final WalkCustomer customer;
-  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -358,9 +357,6 @@ class CustomerProfilePage extends StatelessWidget {
     final history = data.walks.where((w) => w.customerId == c.id).toList()
       ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
     final completedHistory = history.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').toList();
-    final count = completedHistory.length;
-    final distance = completedHistory.fold<double>(0, (sum, w) => sum + w.distanceMeters);
-    final minutes = completedHistory.fold<int>(0, (sum, w) => sum + w.durationSeconds) ~/ 60;
     final now = DateTime.now();
     final thisMonthWalks = completedHistory.where((w) => w.startedAt.year == now.year && w.startedAt.month == now.month).length;
     final monthStart = DateTime(now.year, now.month);
@@ -517,16 +513,6 @@ class CustomerProfilePage extends StatelessWidget {
     );
       });
   }
-
-  Widget _stat(String label, String value, IconData icon) => Card(
-    child: Padding(padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-      child: Column(children: [
-        Icon(icon, color: const Color(0xFF475569)),
-        const SizedBox(height: 5),
-        Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
-        Text(label, style: const TextStyle(fontSize: 11), textAlign: TextAlign.center),
-      ])),
-  );
 
   Widget _section(BuildContext context, String title, List<Widget> children) => Card(
     child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
