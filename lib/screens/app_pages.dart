@@ -19,6 +19,27 @@ import 'walk_details_page.dart';
 import 'notifications_page.dart';
 const appOrange = Color(0xFFF47B20);
 
+/// Encodes a full 10-digit Open Location Code (Plus Code).
+String _fullPlusCode(double latitude, double longitude) {
+  const alphabet = '23456789CFGHJMPQRVWX';
+  const resolutions = [20.0, 1.0, 0.05, 0.0025, 0.000125];
+  var lat = (latitude + 90.0).clamp(0.0, 180.0 - 1e-10).toDouble();
+  var lon = ((longitude + 180.0) % 360.0);
+  if (lon < 0) lon += 360.0;
+  final code = StringBuffer();
+  for (final resolution in resolutions) {
+    final latDigit = (lat / resolution).floor().clamp(0, 19);
+    final lonDigit = (lon / resolution).floor().clamp(0, 19);
+    code
+      ..write(alphabet[latDigit])
+      ..write(alphabet[lonDigit]);
+    lat -= latDigit * resolution;
+    lon -= lonDigit * resolution;
+  }
+  final digits = code.toString();
+  return digits.substring(0, 8) + '+' + digits.substring(8);
+}
+
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key, required this.data, required this.start});
   final AppData data;
@@ -525,6 +546,9 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
       String coordinate(Map<String, double>? point) => point == null
           ? ''
           : point['lat']!.toStringAsFixed(6) + ', ' + point['lon']!.toStringAsFixed(6);
+      String locationCode(Map<String, double>? point) => point == null
+          ? ''
+          : _fullPlusCode(point['lat']!, point['lon']!);
       if (mounted) {
         final navigator = Navigator.of(context);
         Navigator.pop(context);
@@ -549,8 +573,8 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
                   + 'Duration: ' + minutes.toString() + 'm ' + seconds.toString() + 's\n'
                   + 'Distance: ' + distance + '\n'
                   + 'GPS route: ' + (completed.route.isEmpty ? 'Not available' : 'Recorded (' + completed.route.length.toString() + ' points)') + '\n'
-                  + (startPoint == null ? '' : 'Start location: ' + coordinate(startPoint) + '\nStart map: https://maps.google.com/?q=' + coordinate(startPoint).replaceAll(' ', '') + '\n')
-                  + (endPoint == null ? '' : 'End location: ' + coordinate(endPoint) + '\nEnd map: https://maps.google.com/?q=' + coordinate(endPoint).replaceAll(' ', '') + '\n')
+                  + (startPoint == null ? '' : 'Start location: ' + coordinate(startPoint) + '\nStart Plus Code: ' + locationCode(startPoint) + '\nStart map: https://maps.google.com/?q=' + coordinate(startPoint).replaceAll(' ', '') + '\n')
+                  + (endPoint == null ? '' : 'End location: ' + coordinate(endPoint) + '\nEnd Plus Code: ' + locationCode(endPoint) + '\nEnd map: https://maps.google.com/?q=' + coordinate(endPoint).replaceAll(' ', '') + '\n')
                   + 'Notes: ' + completed.notes;
               return Container(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
