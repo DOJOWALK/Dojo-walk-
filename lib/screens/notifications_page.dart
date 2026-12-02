@@ -3,7 +3,7 @@ import '../data/app_data.dart';
 import '../utils/time_format.dart';
 import 'walk_details_page.dart';
 
-const _orange = Color(0xFFF47B20);
+const _orange = Color(0xFF475569);
 
 class NotificationsPage extends StatelessWidget {
   const NotificationsPage({super.key, required this.data});
