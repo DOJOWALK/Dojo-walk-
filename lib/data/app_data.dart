@@ -871,7 +871,7 @@ class AppData extends ChangeNotifier {
       final latest = activeWalk;
       if (latest != null && latest.id == current.id) {
         final latestCount = pee ? latest.peeCount : latest.poopCount;
-        final restoredCount = (latestCount - delta).clamp(0, 999);
+        final restoredCount = (latestCount - delta).clamp(0, 999).toInt();
         activeWalk = latest.copyWith(
           peeCount: pee ? restoredCount : latest.peeCount,
           poopCount: pee ? latest.poopCount : restoredCount,
