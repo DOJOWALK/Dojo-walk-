@@ -601,7 +601,10 @@ class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBinding
         return;
       }
       if (next == AuthSessionStatus.replaced) {
+        // Hide every business screen immediately before awaiting GPS shutdown.
+        if (_status != next) setState(() => _status = next);
         try { await WalkGpsTracker.instance.stop(); } catch (_) {}
+        return;
       }
       if (_status != next) setState(() => _status = next);
     } finally {
