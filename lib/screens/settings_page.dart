@@ -13,7 +13,7 @@ class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.controller, required this.data, this.onLogout});
   final AppController controller;
   final AppData data;
-  final VoidCallback? onLogout;
+  final Future<void> Function()? onLogout;
 
   @override
   Widget build(BuildContext context) {
@@ -128,7 +128,7 @@ class SettingsPage extends StatelessWidget {
                       ],
                     ),
                   );
-                  if (confirm == true) onLogout!();
+                  if (confirm == true) await onLogout!();
                 },
               ),
             ),
