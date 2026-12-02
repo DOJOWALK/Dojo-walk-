@@ -66,3 +66,8 @@ The API returns `ok: true`, accepted record counts (including `bookings`), and `
 ## Download and merge restore
 
 Authenticated `GET /v1/sync/download` returns the account's customers, bookings, walks with reconstructed GPS routes, payments and expenses. The Android app merges records by ID: existing local records win ID conflicts and cloud-only records are added. This is a non-destructive merge, not field-level conflict resolution or deletion synchronization. The endpoint is paginated; the Android client fetches every page before merging. Avoid editing/syncing the same account during restore because pagination uses offsets.
+
+
+## Deletion tombstones (migration 0006)
+
+Apply `cloudflare/d1/migrations/0006_cloud_deletions.sql` before deploying this Worker revision. A sync batch may include up to 500 deletion records in `deletions`, each with an `entityType` of `customer`, `booking`, `walk`, `payment`, or `expense` and its record `id`. The Worker deletes only within the authenticated account and records a tenant-scoped tombstone. Walk deletion cascades to its GPS points. Re-uploading a record clears its matching tombstone. Downloads include a paginated `deletions` array and a `deletions` cursor; clients must apply tombstones after loading records and must not resurrect a tombstoned record from stale local data. This API support alone does not enable client-side cloud-only storage; the Flutter client must be updated and tested before relying on it.

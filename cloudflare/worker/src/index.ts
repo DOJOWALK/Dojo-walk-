@@ -57,19 +57,22 @@ async function syncData(request, env, userId) {
     const walks = Array.isArray(body.walks) ? body.walks : [];
     const payments = Array.isArray(body.payments) ? body.payments : [];
     const expenses = Array.isArray(body.expenses) ? body.expenses : [];
-    if (customers.length > 200 || bookings.length > 200 || walks.length > 200 || payments.length > 500 || expenses.length > 500) return json({ error: "Too many records in one sync batch" }, 413);
+    const deletions = Array.isArray(body.deletions) ? body.deletions : [];
+    if (customers.length > 200 || bookings.length > 200 || walks.length > 200 || payments.length > 500 || expenses.length > 500 || deletions.length > 500) return json({ error: "Too many records in one sync batch" }, 413);
     const now = new Date().toISOString();
     const statements = [];
     for (const value of customers) {
       if (!isRecord(value)) throw new Error("Invalid customer record");
       const id = requiredString(value.id, "customer id");
       statements.push(env.DB.prepare("INSERT INTO cloud_customers (user_id,id,payload,updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id,id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at").bind(userId, id, JSON.stringify(value), now));
+      statements.push(env.DB.prepare("DELETE FROM cloud_deletions WHERE user_id=? AND entity_type=? AND record_id=?").bind(userId, "customer", id));
     }
     for (const value of bookings) {
       if (!isRecord(value)) throw new Error("Invalid booking record");
       const id = requiredString(value.id, "booking id");
       const customerId = requiredString(value.customerId, "booking customer id");
       statements.push(env.DB.prepare("INSERT INTO cloud_bookings (user_id,id,customer_id,payload,updated_at) VALUES (?,?,?,?,?) ON CONFLICT(user_id,id) DO UPDATE SET customer_id=excluded.customer_id,payload=excluded.payload,updated_at=excluded.updated_at").bind(userId, id, customerId, JSON.stringify(value), now));
+      statements.push(env.DB.prepare("DELETE FROM cloud_deletions WHERE user_id=? AND entity_type=? AND record_id=?").bind(userId, "booking", id));
     }
     for (const value of walks) {
       if (!isRecord(value)) throw new Error("Invalid walk record");
@@ -79,6 +82,7 @@ async function syncData(request, env, userId) {
       const finishedAt = typeof value.finishedAt === "string" ? isoOrNow(value.finishedAt) : null;
       const payload = { ...value }; delete payload.route; delete payload.routeOffset;
       statements.push(env.DB.prepare("INSERT INTO cloud_walks (user_id,id,customer_id,started_at,finished_at,payload,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id,id) DO UPDATE SET customer_id=excluded.customer_id,started_at=excluded.started_at,finished_at=excluded.finished_at,payload=excluded.payload,updated_at=excluded.updated_at").bind(userId, id, customerId, startedAt, finishedAt, JSON.stringify(payload), now));
+      statements.push(env.DB.prepare("DELETE FROM cloud_deletions WHERE user_id=? AND entity_type=? AND record_id=?").bind(userId, "walk", id));
       if (Array.isArray(value.route)) {
         if (value.route.length > 1000) throw new Error("A walk route exceeds the 1000 point batch limit");
         const routeOffset = value.routeOffset === undefined ? 0 : Number(value.routeOffset);
@@ -95,9 +99,21 @@ async function syncData(request, env, userId) {
         if(!isRecord(value))throw new Error(`Invalid ${kind} record`);
         const id=requiredString(value.id,`${kind} id`);
         statements.push(env.DB.prepare("INSERT INTO cloud_finance_records (user_id,id,record_type,occurred_at,payload,updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT(user_id,id) DO UPDATE SET record_type=excluded.record_type,occurred_at=excluded.occurred_at,payload=excluded.payload,updated_at=excluded.updated_at").bind(userId,id,kind,isoOrNow(value.date),JSON.stringify(value),now));
+        statements.push(env.DB.prepare("DELETE FROM cloud_deletions WHERE user_id=? AND entity_type=? AND record_id=?").bind(userId, kind, id));
       }
     };
     addFinance(payments,"payment"); addFinance(expenses,"expense");
+    for (const item of deletions) {
+      if (!isRecord(item)) throw new Error("Invalid deletion record");
+      const entityType = requiredString(item.entityType, "deletion entity type");
+      const id = requiredString(item.id, "deletion id");
+      if (!["customer", "booking", "walk", "payment", "expense"].includes(entityType)) throw new Error("Unsupported deletion entity type");
+      const table = entityType === "customer" ? "cloud_customers" : entityType === "booking" ? "cloud_bookings" : entityType === "walk" ? "cloud_walks" : "cloud_finance_records";
+      const financeType = entityType === "payment" || entityType === "expense";
+      const sql = financeType ? `DELETE FROM ${table} WHERE user_id=? AND id=? AND record_type=?` : `DELETE FROM ${table} WHERE user_id=? AND id=?`;
+      statements.push(financeType ? env.DB.prepare(sql).bind(userId,id,entityType) : env.DB.prepare(sql).bind(userId,id));
+      statements.push(env.DB.prepare("INSERT INTO cloud_deletions (user_id,entity_type,record_id,deleted_at) VALUES (?,?,?,?) ON CONFLICT(user_id,entity_type,record_id) DO UPDATE SET deleted_at=excluded.deleted_at").bind(userId,entityType,id,now));
+    }
     for(let offset=0;offset<statements.length;offset+=100) await env.DB.batch(statements.slice(offset,offset+100));
     if (body.complete === true) {
       await env.DB.prepare("INSERT INTO sync_metadata (key,value,updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(`last_successful_sync:${userId}`,now,now).run();
@@ -219,18 +235,19 @@ export default {
     }
     if(request.method==="GET"&&url.pathname==="/v1/sync/status"){
       const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
-      const [customers,bookings,walks,points,payments,expenses,lastSync]=await Promise.all([
+      const [customers,bookings,walks,points,payments,expenses,deletionCount,lastSync]=await Promise.all([
         env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_customers WHERE user_id=?").bind(session.user_id).first(),
         env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_bookings WHERE user_id=?").bind(session.user_id).first(),
         env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_walks WHERE user_id=?").bind(session.user_id).first(),
         env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_route_points WHERE user_id=?").bind(session.user_id).first(),
         env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_finance_records WHERE user_id=? AND record_type='payment'").bind(session.user_id).first(),
         env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_finance_records WHERE user_id=? AND record_type='expense'").bind(session.user_id).first(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_deletions WHERE user_id=?").bind(session.user_id).first(),
         env.DB.prepare("SELECT value FROM sync_metadata WHERE key=?").bind(`last_successful_sync:${session.user_id}`).first()
       ]);
       return json({ok:true,counts:{
         customers:customers?.count??0,bookings:bookings?.count??0,walks:walks?.count??0,routePoints:points?.count??0,
-        payments:payments?.count??0,expenses:expenses?.count??0
+        payments:payments?.count??0,expenses:expenses?.count??0,deletions:deletionCount?.count??0
       },lastCompleteSync:lastSync?.value??null});
     }
     if(request.method==="GET"&&url.pathname==="/v1/sync/download"){
@@ -246,14 +263,15 @@ export default {
         const offsets={
           customers:decodeOffset("customers"),bookings:decodeOffset("bookings"),
           walks:decodeOffset("walks"),finance:decodeOffset("finance"),
-          routes:decodeOffset("routes")
+          routes:decodeOffset("routes"),deletions:decodeOffset("deletions")
         };
-        const [customers,bookings,walkRows,financeRows,routeRows]=await Promise.all([
+        const [customers,bookings,walkRows,financeRows,routeRows,deletionRows]=await Promise.all([
           env.DB.prepare("SELECT payload FROM cloud_customers WHERE user_id=? ORDER BY id LIMIT ? OFFSET ?").bind(session.user_id,pageSize,offsets.customers).all(),
           env.DB.prepare("SELECT payload FROM cloud_bookings WHERE user_id=? ORDER BY id LIMIT ? OFFSET ?").bind(session.user_id,pageSize,offsets.bookings).all(),
           env.DB.prepare("SELECT id,payload FROM cloud_walks WHERE user_id=? ORDER BY id LIMIT ? OFFSET ?").bind(session.user_id,pageSize,offsets.walks).all(),
           env.DB.prepare("SELECT record_type,payload FROM cloud_finance_records WHERE user_id=? ORDER BY id LIMIT ? OFFSET ?").bind(session.user_id,pageSize,offsets.finance).all(),
-          env.DB.prepare("SELECT walk_id,point_index,latitude,longitude,accuracy FROM cloud_route_points WHERE user_id=? ORDER BY walk_id,point_index LIMIT ? OFFSET ?").bind(session.user_id,routePageSize,offsets.routes).all()
+          env.DB.prepare("SELECT walk_id,point_index,latitude,longitude,accuracy FROM cloud_route_points WHERE user_id=? ORDER BY walk_id,point_index LIMIT ? OFFSET ?").bind(session.user_id,routePageSize,offsets.routes).all(),
+          env.DB.prepare("SELECT entity_type,record_id,deleted_at FROM cloud_deletions WHERE user_id=? ORDER BY entity_type,record_id LIMIT ? OFFSET ?").bind(session.user_id,pageSize,offsets.deletions).all()
         ]);
         const walkItems=(walkRows.results??[]).map(row=>({id:row.id,...JSON.parse(row.payload),route:[]}));
         const payments=[],expenses=[];
@@ -272,14 +290,15 @@ export default {
           bookings:offsets.bookings+(bookings.results??[]).length,
           walks:offsets.walks+(walkRows.results??[]).length,
           finance:offsets.finance+(financeRows.results??[]).length,
-          routes:offsets.routes+(routeRows.results??[]).length
+          routes:offsets.routes+(routeRows.results??[]).length,
+          deletions:offsets.deletions+(deletionRows.results??[]).length
         };
         const hasMore=(customers.results??[]).length===pageSize||
           (bookings.results??[]).length===pageSize||(walkRows.results??[]).length===pageSize||
-          (financeRows.results??[]).length===pageSize||(routeRows.results??[]).length===routePageSize;
+          (financeRows.results??[]).length===pageSize||(routeRows.results??[]).length===routePageSize || (deletionRows.results??[]).length===pageSize;
         return json({ok:true,customers:(customers.results??[]).map(row=>JSON.parse(row.payload)),
           bookings:(bookings.results??[]).map(row=>JSON.parse(row.payload)),walks:walkItems,payments,expenses,
-          routePoints,nextCursor:hasMore?next:null,downloadedAt:new Date().toISOString()});
+          routePoints,deletions:(deletionRows.results??[]).map(row=>({entityType:row.entity_type,id:row.record_id,deletedAt:row.deleted_at})),nextCursor:hasMore?next:null,downloadedAt:new Date().toISOString()});
       }catch(error){return json({error:error instanceof Error?error.message:"Cloud download failed"},400);}
     }
     if(request.method==="POST"&&url.pathname==="/v1/sync"){
