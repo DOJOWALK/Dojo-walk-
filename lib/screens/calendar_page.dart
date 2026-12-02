@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
 import '../utils/time_format.dart';
+import 'scheduled_walk_details_page.dart';
 
 class CalendarPage extends StatefulWidget {
-  const CalendarPage({super.key, required this.data});
+  const CalendarPage({super.key, required this.data, this.start});
   final AppData data;
+  final void Function(WalkCustomer, DateTime)? start;
   @override
   State<CalendarPage> createState() => _CalendarPageState();
 }
@@ -98,6 +100,10 @@ class _CalendarPageState extends State<CalendarPage> {
             leading: const Icon(Icons.pets, color: Color(0xFFF47B20)),
             title: Text(item.customer.petName.isEmpty ? item.customer.name : item.customer.petName),
             subtitle: Text('${item.customer.name} • ${formatClock(item.at)}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ScheduledWalkDetailsPage(
+              customer: item.customer, at: item.at, start: start, walkAlreadyActive: widget.data.activeWalk != null,
+            ))),
           ))),
       ]),
     );
