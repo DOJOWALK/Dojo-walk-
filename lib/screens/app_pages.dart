@@ -390,67 +390,129 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
     final d = DateTime.now().difference(w.startedAt);
     final clock = d.inHours.toString().padLeft(2, '0') + ':' +
       (d.inMinutes % 60).toString().padLeft(2, '0') + ':' + (d.inSeconds % 60).toString().padLeft(2, '0');
-    return Scaffold(appBar: AppBar(title: Text(hi ? 'लाइव वॉक' : 'Live walk')),
-      body: ListView(padding: const EdgeInsets.all(20), children: [
-        Container(padding: const EdgeInsets.all(24), decoration: BoxDecoration(color: appOrange, borderRadius: BorderRadius.circular(24)),
-          child: Column(children: [
-            const Icon(Icons.pets, color: Colors.white, size: 38),
-            Text(w.petName, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
-            Text(w.customerName, style: const TextStyle(color: Colors.white70)),
-            const SizedBox(height: 20),
-            Text(clock, style: const TextStyle(color: Colors.white, fontSize: 42, fontWeight: FontWeight.w800)),
-          ])),
-        const SizedBox(height: 16),
-        Text(hi ? 'लाइव GPS मैप' : 'Live GPS map', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        _LiveWalkMap(points: w.route, hi: hi),
-        const SizedBox(height: 16),
-        Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(hi ? 'GPS बैकग्राउंड ट्रैकिंग' : 'Background GPS tracking', style: const TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          Text((hi ? 'GPS पॉइंट: ' : 'GPS points: ') + w.route.length.toString()),
-          Text((hi ? 'दूरी: ' : 'Distance: ') + (w.distanceMeters / 1000).toStringAsFixed(2) + ' km'),
-          Text(gpsStatus),
-        ]))),
-        TextField(
-          controller: notes,
-          maxLines: 3,
-          onChanged: (value) {
-            unawaited(widget.data.updateActiveWalkNotes(value));
-          },
-          decoration: InputDecoration(
-            labelText: hi ? 'वॉक नोट्स' : 'Walk notes',
-            helperText: hi
-                ? 'नोट्स अपने आप सेव होते हैं।'
-                : 'Notes are saved automatically.',
-            border: const OutlineInputBorder(),
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(hi ? 'लाइव वॉक' : 'Live walk'),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+      ),
+      extendBodyBehindAppBar: true,
+      body: Stack(
+        children: [
+          Positioned.fill(child: _LiveWalkMap(points: w.route, hi: hi, expanded: true)),
+          DraggableScrollableSheet(
+            initialChildSize: 0.30,
+            minChildSize: 0.16,
+            maxChildSize: 0.88,
+            snap: true,
+            snapSizes: const [0.30, 0.58, 0.88],
+            builder: (context, scrollController) => Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).scaffoldBackgroundColor,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 14, offset: Offset(0, -3))],
+              ),
+              child: ListView(
+                controller: scrollController,
+                padding: EdgeInsets.fromLTRB(18, 10, 18, 28 + MediaQuery.of(context).padding.bottom),
+                children: [
+                  Center(child: Container(
+                    width: 42, height: 5,
+                    decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(8)),
+                  )),
+                  const SizedBox(height: 14),
+                  Row(children: [
+                    const CircleAvatar(backgroundColor: appOrange, child: Icon(Icons.pets, color: Colors.white)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(w.petName, style: Theme.of(context).textTheme.titleLarge),
+                      Text(w.customerName, style: const TextStyle(color: Colors.grey)),
+                    ])),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(color: Colors.green.shade50, borderRadius: BorderRadius.circular(20)),
+                      child: Text(hi ? '● LIVE' : '● LIVE', style: const TextStyle(color: Colors.green, fontWeight: FontWeight.w800)),
+                    ),
+                  ]),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(color: appOrange, borderRadius: BorderRadius.circular(18)),
+                    child: Column(children: [
+                      Text(hi ? 'चल रहा समय' : 'ELAPSED TIME', style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 4),
+                      Text(clock, style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w800)),
+                    ]),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(children: [
+                    Expanded(child: _liveMetric(hi ? 'दूरी' : 'Distance', (w.distanceMeters / 1000).toStringAsFixed(2) + ' km', Icons.route)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _liveMetric(hi ? 'GPS पॉइंट' : 'GPS points', w.route.length.toString(), Icons.location_on_outlined)),
+                  ]),
+                  const SizedBox(height: 14),
+                  Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(hi ? 'GPS ट्रैकिंग स्थिति' : 'GPS tracking status', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 6),
+                    Text(gpsStatus),
+                  ]))),
+                  TextField(
+                    controller: notes,
+                    maxLines: 3,
+                    onChanged: (value) => unawaited(widget.data.updateActiveWalkNotes(value)),
+                    decoration: InputDecoration(
+                      labelText: hi ? 'वॉक नोट्स' : 'Walk notes',
+                      helperText: hi ? 'नोट्स अपने आप सेव होते हैं।' : 'Notes are saved automatically.',
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: Colors.green, padding: const EdgeInsets.all(16)),
+                      onPressed: _finishing ? null : _confirmFinish,
+                      icon: _finishing
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.check_circle),
+                      label: Text(_finishing ? (hi ? 'सेव हो रहा है…' : 'Saving…') : (hi ? 'वॉक पूरी करें' : 'Finish walk')),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 18),
-        FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: Colors.green, padding: const EdgeInsets.all(16)),
-          onPressed: _finishing ? null : _confirmFinish,
-          icon: _finishing
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Icon(Icons.check_circle),
-          label: Text(_finishing
-              ? (hi ? 'सेव हो रहा है…' : 'Saving…')
-              : (hi ? 'वॉक पूरी करें' : 'Finish walk')),
-        ),
-      ]));
+        ],
+      ),
+    );
   }
 }
+
+Widget _liveMetric(String label, String value, IconData icon) => Card(
+  child: Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+    child: Row(children: [
+      Icon(icon, color: appOrange),
+      const SizedBox(width: 8),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+      ])),
+    ]),
+  ),
+);
 
 class _LiveWalkMap extends StatelessWidget {
   const _LiveWalkMap({required this.points, required this.hi});
   final List<Map<String, double>> points;
   final bool hi;
+  final bool expanded;
 
   @override
   Widget build(BuildContext context) {
     if (points.isEmpty) {
       return Container(
-        height: 280,
+        height: expanded ? double.infinity : 280,
         width: double.infinity,
         decoration: BoxDecoration(
           color: Colors.grey.shade200,
@@ -484,7 +546,7 @@ class _LiveWalkMap extends StatelessWidget {
         (point.longitude - locations.first.longitude).abs() > 0.00001);
 
     return SizedBox(
-      height: 300,
+      height: expanded ? double.infinity : 300,
       width: double.infinity,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
