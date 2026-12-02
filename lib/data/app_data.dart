@@ -21,7 +21,7 @@ class WalkCustomer {
     required this.time,
     this.eveningTime = '',
     this.walkSession = 'morning',
-    this.billingPlan = 'custom',
+    this.billingPlan = 'monthly_both',
     this.sundaySession = 'off',
     this.customTimes = const [],
     this.bookingId = '',
