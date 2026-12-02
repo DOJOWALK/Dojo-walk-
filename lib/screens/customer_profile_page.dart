@@ -274,6 +274,59 @@ class CustomerProfilePage extends StatelessWidget {
     ])),
   );
 
+  Future<void> _closeBooking(WalkBooking booking, bool hi) async {
+    final reasonController = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(hi ? 'Booking बंद करें?' : 'Close this booking?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(hi
+                ? 'यह booking बंद होने के बाद इसकी आगे की वॉक शेड्यूल नहीं बनेगी। कारण लिखें।'
+                : 'Future walks for this booking will stop being scheduled. Please enter a reason.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: reasonController,
+              autofocus: true,
+              maxLines: 3,
+              decoration: InputDecoration(
+                hintText: hi ? 'जैसे ग्राहक ने मना किया / सेवा बंद' : 'e.g. Customer declined / service stopped',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(hi ? 'वापस' : 'Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () {
+              final value = reasonController.text.trim();
+              if (value.isEmpty) return;
+              Navigator.pop(dialogContext, value);
+            },
+            child: Text(hi ? 'पुष्टि करें और बंद करें' : 'Confirm & close'),
+          ),
+        ],
+      ),
+    );
+    reasonController.dispose();
+    if (reason == null || reason.isEmpty || !mounted) return;
+    await widget.data.closeBooking(booking.id, reason: reason);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(hi ? 'Booking बंद कर दी गई' : 'Booking has been closed')),
+      );
+      setState(() {});
+    }
+  }
+
   Widget _detail(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 5),
     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -343,7 +396,28 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
           ? (hi ? 'टेम्पररी • ₹75/वॉक' : 'Temporary • ₹75/walk')
           : (hi ? 'कस्टम • ₹${booking.fee}' : 'Custom • ₹${booking.fee}');
     return Scaffold(
-      appBar: AppBar(title: Text(hi ? 'Booking Details' : 'Booking Details')),
+      appBar: AppBar(
+        title: Text(hi ? 'Booking Details' : 'Booking Details'),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: hi ? 'और विकल्प' : 'More options',
+            onSelected: (value) {
+              if (value == 'close') _closeBooking(booking, hi);
+            },
+            itemBuilder: (_) => [
+              if (booking.isOpen)
+                PopupMenuItem(
+                  value: 'close',
+                  child: Row(children: [
+                    const Icon(Icons.event_busy, color: Colors.red),
+                    const SizedBox(width: 10),
+                    Text(hi ? 'Booking बंद करें' : 'Close booking'),
+                  ]),
+                ),
+            ],
+          ),
+        ],
+      ),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -356,8 +430,11 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             _detail(hi ? 'दिन' : 'Days', days.isEmpty ? '-' : days),
             _detail(hi ? 'समय' : 'Time', booking.customTimes.isNotEmpty ? booking.customTimes.join(' • ') : booking.walkSession == 'both' ? '${booking.time} • ${booking.eveningTime}' : booking.walkSession == 'evening' ? booking.eveningTime : booking.time),
             _detail(hi ? 'अवधि' : 'Duration', '${booking.durationMinutes} min'),
-            if (booking.closedAt != null)
+            if (booking.closedAt != null) ...[
               _detail(hi ? 'बंद तारीख' : 'Closed date', '${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}'),
+              if (booking.closeReason.isNotEmpty)
+                _detail(hi ? 'बंद करने का कारण' : 'Closure reason', booking.closeReason),
+            ],
           ],
         ))),
         const SizedBox(height: 12),
