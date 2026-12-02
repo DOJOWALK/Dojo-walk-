@@ -7,6 +7,8 @@ import 'app/app_controller.dart';
 import 'app/app_localizations.dart';
 import 'data/app_data.dart';
 import 'screens/app_pages.dart';
+import 'screens/reports_page.dart';
+import 'screens/calendar_page.dart';
 import 'screens/settings_page.dart';
 import 'screens/notifications_page.dart';
 import 'services/walk_gps_tracker.dart';
