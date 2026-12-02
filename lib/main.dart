@@ -20,7 +20,8 @@ import 'data/finance_data.dart';
 import 'services/cloud_sync_service.dart';
 import 'services/device_lock_service.dart';
 
-const brandOrange = Color(0xFF475569);
+const brandOrange = Color(0xFFF47B20);
+const brandSlate = Color(0xFF475569);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -69,13 +70,27 @@ class WalkManagerProApp extends StatelessWidget {
     final dark = brightness == Brightness.dark;
     return ThemeData(
       useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: brandOrange, brightness: brightness),
+      colorScheme: ColorScheme.fromSeed(seedColor: brandOrange, brightness: brightness).copyWith(
+        secondary: brandSlate,
+        tertiary: brandSlate,
+      ),
       scaffoldBackgroundColor: dark ? const Color(0xFF121820) : const Color(0xFFF5F6F8),
       appBarTheme: AppBarTheme(
         backgroundColor: brandOrange,
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: false,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        indicatorColor: brandSlate.withValues(alpha: 0.12),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: states.contains(WidgetState.selected) ? brandSlate : null,
+        )),
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+          color: states.contains(WidgetState.selected) ? brandSlate : null,
+        )),
       ),
       cardTheme: CardThemeData(
         color: dark ? const Color(0xFF202A35) : Colors.white,
