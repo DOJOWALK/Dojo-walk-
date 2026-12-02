@@ -955,6 +955,7 @@ class AppData extends ChangeNotifier {
       final current = activeWalk;
       if (current == null) return;
       final pending = _pendingFinishWalk;
+      final ended = DateTime.now();
       final done = pending != null && pending.id == current.id
           ? pending.copyWith(
               distanceMeters: current.distanceMeters,
@@ -963,14 +964,11 @@ class AppData extends ChangeNotifier {
               peeCount: current.peeCount,
               poopCount: current.poopCount,
             )
-          : (() {
-              final ended = DateTime.now();
-              return current.copyWith(
-                finishedAt: ended,
-                durationSeconds: ended.difference(current.startedAt).inSeconds,
-                notes: notes,
-              );
-            })();
+          : current.copyWith(
+              finishedAt: ended,
+              durationSeconds: ended.difference(current.startedAt).inSeconds,
+              notes: notes,
+            );
       final previousWalks = walks;
       _pendingFinishWalk = done;
       walks = [done, ...walks.where((walk) => walk.id != done.id)];
