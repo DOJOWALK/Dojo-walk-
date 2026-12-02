@@ -5,9 +5,7 @@ import '../data/app_data.dart';
 import '../app/app_localizations.dart';
 import '../services/walk_notification_service.dart';
 import '../services/auth_service.dart';
-import '../services/cloud_sync_service.dart';
 import 'login_page.dart';
-import 'backup_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.controller, required this.data, this.onLogout});
@@ -131,20 +129,6 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 16),
-          Text(t.locale.languageCode == 'hi' ? 'डेटा और बैकअप' : 'Data & Backup',
-              style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.cloud_upload_outlined, color: Color(0xFFF47B20)),
-              title: Text(t.locale.languageCode == 'hi' ? 'बैकअप और Restore' : 'Backup & Restore'),
-              subtitle: Text(t.locale.languageCode == 'hi' ? 'डेटा का बैकअप बनाएँ या वापस Restore करें' : 'Create a data backup or restore your data'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => BackupPage(data: data))),
-            ),
-          ),
-          const SizedBox(height: 16),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -162,89 +146,6 @@ class SettingsPage extends StatelessWidget {
   }
 
 
-
-  Future<void> _syncNow(BuildContext context, bool hindi) async {
-    final dialog = showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        content: Row(children: [
-          const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
-          const SizedBox(width: 16),
-          Expanded(child: Text(hindi ? 'डेटा Cloud पर भेजा जा रहा है…' : 'Syncing data to cloud…')),
-        ]),
-      ),
-    );
-    try {
-      final result = await CloudSyncService.instance.syncAll(data);
-      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
-      await dialog;
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(hindi
-          ? 'Sync पूरा: ${result.customers} ग्राहक, ${result.walks} वॉक, ${result.routePoints} GPS पॉइंट, ${result.payments} पेमेंट, ${result.expenses} खर्च।'
-          : 'Sync complete: ${result.customers} customers, ${result.walks} walks, ${result.routePoints} GPS points, ${result.payments} payments, ${result.expenses} expenses.'),
-        duration: const Duration(seconds: 6),
-      ));
-    } catch (error) {
-      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
-      await dialog;
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('${hindi ? 'Cloud Sync असफल' : 'Cloud sync failed'}: $error'),
-        duration: const Duration(seconds: 6),
-      ));
-    }
-  }
-
-
-  Future<void> _restoreCloudNow(BuildContext context, bool hindi) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(hindi ? 'Cloud से Merge Restore?' : 'Merge restore from cloud?'),
-        content: Text(hindi
-          ? 'Cloud के नए रिकॉर्ड इस फोन में जुड़ेंगे। पहले से मौजूद फोन के रिकॉर्ड नहीं मिटेंगे। एक ही ID वाले रिकॉर्ड में फोन वाला रिकॉर्ड रखा जाएगा।'
-          : 'New cloud records will be added to this phone. Existing phone records will not be deleted. If an ID exists in both places, the phone copy is kept.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(hindi ? 'रद्द करें' : 'Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(hindi ? 'Merge Restore' : 'Merge restore')),
-        ],
-      ),
-    );
-    if (confirm != true || !context.mounted) return;
-    final dialog = showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        content: Row(children: [
-          const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
-          const SizedBox(width: 16),
-          Expanded(child: Text(hindi ? 'Cloud डेटा डाउनलोड और Merge हो रहा है…' : 'Downloading and merging cloud data…')),
-        ]),
-      ),
-    );
-    try {
-      final counts = await CloudSyncService.instance.restoreMerge(data);
-      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
-      await dialog;
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(hindi
-          ? 'Restore पूरा: ${counts['customers']} ग्राहक, ${counts['bookings']} बुकिंग्स, ${counts['walks']} वॉक, ${counts['payments']} पेमेंट, ${counts['expenses']} खर्च डाउनलोड हुए।'
-          : 'Restore complete: ${counts['customers']} customers, ${counts['bookings']} bookings, ${counts['walks']} walks, ${counts['payments']} payments, ${counts['expenses']} expenses downloaded.'),
-        duration: const Duration(seconds: 6),
-      ));
-    } catch (error) {
-      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
-      await dialog;
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('${hindi ? 'Cloud Restore असफल' : 'Cloud restore failed'}: $error'),
-        duration: const Duration(seconds: 6),
-      ));
-    }
-  }
 
   Future<void> _showCloudStatus(BuildContext context, bool hindi) async {
     final future = AuthService.instance.syncStatus();
