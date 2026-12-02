@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key, this.onSuccess});
+  const LoginPage({super.key, this.onSuccess, this.notice});
   final VoidCallback? onSuccess;
+  final String? notice;
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
@@ -42,6 +43,11 @@ class _LoginPageState extends State<LoginPage> {
         const SizedBox(height: 16),
         Text(hi ? 'अपने अकाउंट में लॉगिन करें' : 'Sign in to your account',
           textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
+        if (widget.notice != null) ...[
+          const SizedBox(height: 12),
+          Text(widget.notice!, textAlign: TextAlign.center,
+            style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600)),
+        ],
         const SizedBox(height: 24),
         TextField(controller: email, keyboardType: TextInputType.emailAddress,
           autocorrect: false, decoration: InputDecoration(labelText: hi ? 'ईमेल' : 'Email', border: const OutlineInputBorder())),
