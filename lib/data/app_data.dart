@@ -560,22 +560,47 @@ class AppData extends ChangeNotifier {
     if (!AuthService.instance.isConfigured) {
       throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
     }
+    final records = <WalkBooking>[];
+    if (!bookings.any((item) => item.customerId == booking.customerId)) {
+      WalkCustomer? legacy;
+      for (final candidate in customers) {
+        if (candidate.id == booking.customerId) { legacy = candidate; break; }
+      }
+      if (legacy != null) {
+        records.add(WalkBooking(
+          id: 'legacy-${legacy.id}',
+          customerId: legacy.id,
+          billingPlan: legacy.billingPlan,
+          startDate: DateTime(2000),
+          fee: legacy.fee,
+          days: legacy.days,
+          time: legacy.time,
+          eveningTime: legacy.eveningTime,
+          walkSession: legacy.walkSession,
+          sundaySession: legacy.sundaySession,
+          durationMinutes: legacy.durationMinutes,
+        ));
+      }
+    }
+    records.add(booking);
     final response = await AuthService.instance.syncBatch({
-      'bookings': [booking.toJson()],
+      'bookings': records.map((item) => item.toJson()).toList(),
       if (payment != null) 'payments': [payment],
       'complete': true,
     });
     final accepted = response['accepted'];
     if (accepted is! Map ||
-        accepted['bookings'] != 1 ||
+        accepted['bookings'] != records.length ||
         (payment != null && accepted['payments'] != 1)) {
       throw Exception('Cloud ने Booking और Payment की पूरी पुष्टि नहीं की।');
     }
-    final index = bookings.indexWhere((item) => item.id == booking.id);
-    bookings = index < 0
-        ? [...bookings, booking]
-        : [...bookings]..[index] = booking;
-    _cloudBookingFingerprints[booking.id] = jsonEncode(booking.toJson());
+    for (final item in records) {
+      final index = bookings.indexWhere((existing) => existing.id == item.id);
+      bookings = index < 0
+          ? [...bookings, item]
+          : [...bookings]..[index] = item;
+      _cloudBookingFingerprints[item.id] = jsonEncode(item.toJson());
+    }
     notifyListeners();
     try {
       await WalkNotificationService.instance.sync(this);
