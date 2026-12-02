@@ -8,7 +8,9 @@ class WalkGpsTracker {
   static final WalkGpsTracker instance = WalkGpsTracker._();
 
   StreamSubscription<Position>? _subscription;
-  Future<void> _pendingPointWrites = Future<void>.value();
+  final List<Position> _pendingPositions = <Position>[];
+  AppData? _appData;
+  bool _flushingPoints = false;
 
   /// Values: idle, starting, tracking, location_disabled, permission_denied,
   /// permission_denied_forever, stream_error, save_error, start_error.
@@ -17,19 +19,30 @@ class WalkGpsTracker {
   bool get isTracking => _subscription != null;
 
   void _queuePoint(AppData data, Position position) {
-    _pendingPointWrites = _pendingPointWrites.then((_) async {
-      await data.addGpsPoint(
-        position.latitude,
-        position.longitude,
-        position.accuracy,
-      );
-    }).catchError((Object error) {
+    _pendingPositions.add(position);
+    unawaited(_flushPendingPoints(data).catchError((Object error) {
       debugPrint('Unable to save walk GPS point: $error');
       status.value = 'save_error';
-    });
+    }));
+  }
+
+  Future<void> _flushPendingPoints(AppData data) async {
+    if (_flushingPoints) return;
+    _flushingPoints = true;
+    try {
+      while (_pendingPositions.isNotEmpty) {
+        final point = _pendingPositions.first;
+        await data.addGpsPoint(point.latitude, point.longitude, point.accuracy);
+        _pendingPositions.removeAt(0);
+      }
+      if (_subscription != null) status.value = 'tracking';
+    } finally {
+      _flushingPoints = false;
+    }
   }
 
   Future<bool> start(AppData data, {bool requestPermission = true}) async {
+    _appData = data;
     if (_subscription != null) {
       return true;
     }
@@ -92,7 +105,14 @@ class WalkGpsTracker {
   Future<void> stop() async {
     await _subscription?.cancel();
     _subscription = null;
-    await _pendingPointWrites;
+    final data = _appData;
+    if (data != null && _pendingPositions.isNotEmpty) {
+      await _flushPendingPoints(data);
+    }
+    if (_pendingPositions.isNotEmpty) {
+      status.value = 'save_error';
+      throw StateError('Some GPS route points are still not saved to Cloud.');
+    }
     status.value = 'idle';
   }
 
