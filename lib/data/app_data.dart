@@ -489,6 +489,47 @@ class AppData extends ChangeNotifier {
     await WalkNotificationService.instance.sync(this);
   }
 
+  /// Save a new/updated customer, optional initial booking and optional
+  /// initial payment in one authenticated Cloud request. For these small
+  /// related records the Worker submits the SQL statements in one D1 batch.
+  Future<void> saveCustomerBundle(
+    WalkCustomer customer, {
+    WalkBooking? booking,
+    Map<String, dynamic>? payment,
+  }) async {
+    if (!AuthService.instance.isConfigured) {
+      throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
+    }
+    final response = await AuthService.instance.syncBatch({
+      'customers': [customer.toJson()],
+      if (booking != null) 'bookings': [booking.toJson()],
+      if (payment != null) 'payments': [payment],
+      'complete': true,
+    });
+    final accepted = response['accepted'];
+    if (accepted is! Map ||
+        accepted['customers'] != 1 ||
+        (booking != null && accepted['bookings'] != 1) ||
+        (payment != null && accepted['payments'] != 1)) {
+      throw Exception('Cloud ने Customer, Booking और Payment की पूरी पुष्टि नहीं की।');
+    }
+
+    final customerIndex = customers.indexWhere((item) => item.id == customer.id);
+    customers = customerIndex < 0
+        ? [...customers, customer]
+        : [...customers]..[customerIndex] = customer;
+    _cloudCustomerFingerprints[customer.id] = jsonEncode(customer.toJson());
+    if (booking != null) {
+      final bookingIndex = bookings.indexWhere((item) => item.id == booking.id);
+      bookings = bookingIndex < 0
+          ? [...bookings, booking]
+          : [...bookings]..[bookingIndex] = booking;
+      _cloudBookingFingerprints[booking.id] = jsonEncode(booking.toJson());
+    }
+    notifyListeners();
+    await WalkNotificationService.instance.sync(this);
+  }
+
   Future<void> saveCustomer(WalkCustomer customer) async {
     final previous = customers;
     final i = customers.indexWhere((e) => e.id == customer.id);
