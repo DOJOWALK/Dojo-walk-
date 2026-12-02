@@ -167,7 +167,7 @@ Future<void> _shareCustomerPeriodPdf(BuildContext context, AppData data, WalkCus
           mainAxisSize: MainAxisSize.min,
           children: [
             Text('DOJO WALK • ${monthly ? 'MONTHLY' : 'WEEKLY'} REPORT',
-              style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFF47B20))),
+              style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF475569))),
             const SizedBox(height: 8),
             Text('${customer.petName} • ${customer.name}'),
             Text('${date(range.start)} - ${date(range.end)}'),
@@ -326,7 +326,7 @@ class CustomerProfilePage extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Card(child: Padding(padding: const EdgeInsets.all(18), child: Row(children: [
           const CircleAvatar(radius: 30, backgroundColor: Color(0x1FF47B20),
-            child: Icon(Icons.pets, color: Color(0xFFF47B20), size: 30)),
+            child: Icon(Icons.pets, color: Color(0xFF475569), size: 30)),
           const SizedBox(width: 14),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(c.name, style: Theme.of(context).textTheme.titleLarge),
@@ -447,7 +447,7 @@ class CustomerProfilePage extends StatelessWidget {
   Widget _stat(String label, String value, IconData icon) => Card(
     child: Padding(padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
       child: Column(children: [
-        Icon(icon, color: const Color(0xFFF47B20)),
+        Icon(icon, color: const Color(0xFF475569)),
         const SizedBox(height: 5),
         Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
         Text(label, style: const TextStyle(fontSize: 11), textAlign: TextAlign.center),
@@ -599,7 +599,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(hi ? 'अभी कोई पेमेंट नहीं है' : 'No payments recorded yet')))
         else
           ...payments.map((entry) => Card(child: ListTile(
-            leading: const Icon(Icons.payments_outlined, color: Color(0xFFF47B20)),
+            leading: const Icon(Icons.payments_outlined, color: Color(0xFF475569)),
             title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}'),
             subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod == 'upi' ? 'UPI' : 'Cash'}${entry.note.isEmpty ? '' : ' • ${entry.note}'}'),
           ))),
