@@ -1912,7 +1912,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                         '${hi ? 'प्लान' : 'Plan'}: ${selectedBillingPlan}',
                         '${hi ? 'वॉक समय' : 'Walk session'}: ${selectedSession} • ${selectedSession == 'evening' ? eveningTime.text : time.text}${selectedSession == 'both' ? ' / ' + eveningTime.text : ''}',
                         '${hi ? 'दिन' : 'Days'}: ${(days.toList()..sort()).join(', ')}',
-                        '${hi ? 'फीस' : 'Fee'}: ₹${fee.text.trim()} • ${hi ? 'पेमेंट' : 'Payment'}: ${initialPaymentStatus}',
+                        '${hi ? 'अवधि' : 'Duration'}: ${duration.text.trim()} min',
+                        '${hi ? 'फीस' : 'Fee'}: ₹${fee.text.trim()} • ${hi ? 'पेमेंट' : 'Payment'}: ${initialPaymentStatus}${initialPaymentStatus == 'pay_later' ? '' : ' ₹' + initialPaidAmount.text.trim() + ' • ' + initialPaymentMethod}',
                       ].join('\n')),
                       actions: [
                         TextButton(onPressed: () => Navigator.pop(confirmContext, false), child: Text(hi ? 'वापस जाएँ' : 'Go back')),
