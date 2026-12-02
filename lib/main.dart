@@ -88,9 +88,10 @@ class WalkManagerProApp extends StatelessWidget {
 }
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.controller, required this.data});
+  const HomeShell({super.key, required this.controller, required this.data, required this.onLogout});
   final AppController controller;
   final AppData data;
+  final Future<void> Function() onLogout;
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
@@ -293,7 +294,11 @@ class _HomeShellState extends State<HomeShell> {
                 tooltip: t.settings,
                 icon: const Icon(Icons.settings_outlined),
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => SettingsPage(controller: widget.controller, data: widget.data))),
+                  builder: (_) => SettingsPage(
+                    controller: widget.controller,
+                    data: widget.data,
+                    onLogout: widget.onLogout,
+                  )),
               ),
               const SizedBox(width: 6),
             ],
@@ -441,7 +446,13 @@ class _CloudBootstrapState extends State<CloudBootstrap> {
       return CloudAccessGuard(
         controller: widget.controller,
         data: widget.data,
-        child: DeviceLockGate(child: HomeShell(controller: widget.controller, data: widget.data)),
+        builder: (context, onLogout) => DeviceLockGate(
+          child: HomeShell(
+            controller: widget.controller,
+            data: widget.data,
+            onLogout: onLogout,
+          ),
+        ),
       );
     },
   );
@@ -451,10 +462,10 @@ class _CloudBootstrapState extends State<CloudBootstrap> {
 /// Periodically validates the Cloud session. Business screens are hidden as soon
 /// as the session cannot be verified; cached in-memory data is never shown offline.
 class CloudAccessGuard extends StatefulWidget {
-  const CloudAccessGuard({super.key, required this.controller, required this.data, required this.child});
+  const CloudAccessGuard({super.key, required this.controller, required this.data, required this.builder});
   final AppController controller;
   final AppData data;
-  final Widget child;
+  final Widget Function(BuildContext context, Future<void> Function() onLogout) builder;
 
   @override
   State<CloudAccessGuard> createState() => _CloudAccessGuardState();
@@ -476,6 +487,17 @@ class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBinding
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _checkCloud();
+  }
+
+  Future<void> _logout() async {
+    // Stop collecting GPS before revoking this device's Cloud session.
+    try {
+      await WalkGpsTracker.instance.stop();
+    } catch (error) {
+      debugPrint('GPS stop during logout: $error');
+    }
+    await AuthService.instance.logout();
+    if (mounted) setState(() => _status = AuthSessionStatus.unauthenticated);
   }
 
   Future<void> _checkCloud() async {
@@ -532,7 +554,9 @@ class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBinding
 
   @override
   Widget build(BuildContext context) {
-    if (_status == AuthSessionStatus.authenticated) return widget.child;
+    if (_status == AuthSessionStatus.authenticated) {
+      return widget.builder(context, _logout);
+    }
     if (_status == AuthSessionStatus.unauthenticated || _status == AuthSessionStatus.expired) {
       final expired = _status == AuthSessionStatus.expired;
       final hi = Localizations.localeOf(context).languageCode == 'hi';
