@@ -384,10 +384,14 @@ class AppData extends ChangeNotifier {
         rethrow;
       }
       final accepted = response['accepted'];
-      if (accepted is! Map) throw Exception('Cloud ने डेटा सेव होने की पुष्टि नहीं की।');
+      if (accepted is! Map) {
+        _needsCloudReconciliation = true;
+        throw Exception('Cloud ने डेटा सेव होने की पुष्टि नहीं की।');
+      }
       for (final type in const ['customers', 'bookings', 'walks']) {
         final submitted = (batch[type] as List?)?.length ?? 0;
         if (submitted > 0 && (accepted[type] is! num || (accepted[type] as num).toInt() != submitted)) {
+          _needsCloudReconciliation = true;
           throw Exception('Cloud में $type डेटा पूरा सेव नहीं हुआ।');
         }
       }
@@ -565,6 +569,7 @@ class AppData extends ChangeNotifier {
           accepted['customers'] != 1 ||
           (booking != null && accepted['bookings'] != 1) ||
           (payment != null && accepted['payments'] != 1)) {
+        _needsCloudReconciliation = true;
         throw Exception('Cloud ने Customer, Booking और Payment की पूरी पुष्टि नहीं की।');
       }
 
@@ -660,6 +665,7 @@ class AppData extends ChangeNotifier {
       if (accepted is! Map ||
           accepted['bookings'] != records.length ||
           (payment != null && accepted['payments'] != 1)) {
+        _needsCloudReconciliation = true;
         throw Exception('Cloud ने Booking और Payment की पूरी पुष्टि नहीं की।');
       }
       for (final item in records) {
