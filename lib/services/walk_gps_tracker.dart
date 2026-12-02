@@ -52,7 +52,7 @@ class WalkGpsTracker {
   Future<void> _drainPendingPoints(AppData data) async {
     while (_pendingPositions.isNotEmpty) {
       final point = _pendingPositions.first;
-      await data.addGpsPoint(point.latitude, point.longitude, point.accuracy);
+      await data.addGpsPoint(point.latitude, point.longitude, point.accuracy, recordedAt: point.timestamp);
       _pendingPositions.removeAt(0);
     }
     if (_subscription != null) status.value = 'tracking';
