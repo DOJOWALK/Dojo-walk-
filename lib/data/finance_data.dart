@@ -169,28 +169,32 @@ class FinanceData extends ChangeNotifier {
   }
 
   Future<void> addPayment(FinanceEntry entry) async {
-    payments = [entry, ...payments];
-    try {
-      await _save();
-    } catch (_) {
-      payments = payments.where((item) => item.id != entry.id).toList();
-      notifyListeners();
-      rethrow;
-    }
+    await _serializeCloudWrite(() async {
+      payments = [entry, ...payments];
+      try {
+        await _saveUnlocked();
+      } catch (_) {
+        payments = payments.where((item) => item.id != entry.id).toList();
+        notifyListeners();
+        rethrow;
+      }
+    });
   }
 
-  Future<void> addExpense(FinanceEntry entry) async {
-    expenses = [entry, ...expenses];
-    try {
-      await _save();
-    } catch (_) {
-      expenses = expenses.where((item) => item.id != entry.id).toList();
-      notifyListeners();
-      rethrow;
-    }
+    Future<void> addExpense(FinanceEntry entry) async {
+    await _serializeCloudWrite(() async {
+      expenses = [entry, ...expenses];
+      try {
+        await _saveUnlocked();
+      } catch (_) {
+        expenses = expenses.where((item) => item.id != entry.id).toList();
+        notifyListeners();
+        rethrow;
+      }
+    });
   }
 
-  void _rememberCloudState() {
+    void _rememberCloudState() {
     _cloudFingerprints
       ..clear()
       ..addEntries(payments.map((item) => MapEntry('payment:${item.id}', jsonEncode(item.toJson()))))
