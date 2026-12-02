@@ -19,7 +19,8 @@ class PremiumDashboardPage extends StatelessWidget {
     final today = data.upcoming(daysAhead: 1);
     final active = data.customers.where((c) => c.active).length;
     final completed = data.walks.where((w) => w.finishedAt != null).length;
-    final distance = data.walks.fold<double>(0, (sum, w) => sum + w.distanceMeters);
+    final completedWalks = data.walks.where((w) => !w.customerUnavailable).toList();
+    final distance = completedWalks.fold<double>(0, (sum, w) => sum + w.distanceMeters);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
