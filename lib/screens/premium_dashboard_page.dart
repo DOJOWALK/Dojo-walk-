@@ -42,7 +42,7 @@ class PremiumDashboardPage extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(child: _metric(hi ? 'सक्रिय ग्राहक' : 'Active customers', '$active', Icons.people_alt_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomersPage(data: data, showAppBar: true))))),
+          Expanded(child: _metric(context, hi ? 'सक्रिय ग्राहक' : 'Active customers', '$active', Icons.people_alt_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomersPage(data: data, showAppBar: true))))),
           const SizedBox(width: 10),
           Expanded(child: _metric(hi ? 'पूरी वॉक' : 'Completed walks', '$completed', Icons.pets_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'पूरी वॉक' : 'Completed walks')), body: HistoryPage(data: data)))))),
         ]),
@@ -81,7 +81,7 @@ class PremiumDashboardPage extends StatelessWidget {
     );
   }
 
-  Widget _metric(String label, String value, IconData icon, {VoidCallback? onTap}) => Card(
+  Widget _metric(BuildContext context, String label, String value, IconData icon, {VoidCallback? onTap}) => Card(
     child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(18), child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
       Container(width: 40, height: 40, decoration: BoxDecoration(color: const Color(0x1FF47B20), borderRadius: BorderRadius.circular(13)),
         child: Icon(icon, color: _orange)),
