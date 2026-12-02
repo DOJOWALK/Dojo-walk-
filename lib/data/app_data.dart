@@ -111,11 +111,13 @@ class WalkRecord {
     this.finishedAt, this.durationSeconds = 0, this.distanceMeters = 0,
     this.notes = '', this.route = const [], this.bookingId = '',
     this.customerUnavailable = false, this.unavailableReason = '',
+    this.status = 'completed',
     this.peeCount = 0, this.poopCount = 0,
   });
 
   final String id, customerId, customerName, petName, notes, bookingId, unavailableReason;
   final bool customerUnavailable;
+  final String status;
   final int peeCount, poopCount;
   final DateTime scheduledAt, startedAt;
   final DateTime? finishedAt;
@@ -123,13 +125,14 @@ class WalkRecord {
   final double distanceMeters;
   final List<Map<String, dynamic>> route;
 
-  WalkRecord copyWith({DateTime? finishedAt, int? durationSeconds, double? distanceMeters, String? notes, List<Map<String, dynamic>>? route, int? peeCount, int? poopCount}) =>
+  WalkRecord copyWith({DateTime? finishedAt, int? durationSeconds, double? distanceMeters, String? notes, List<Map<String, dynamic>>? route, String? status, int? peeCount, int? poopCount}) =>
     WalkRecord(id: id, customerId: customerId, customerName: customerName,
       petName: petName, scheduledAt: scheduledAt, startedAt: startedAt,
       bookingId: bookingId, finishedAt: finishedAt ?? this.finishedAt,
       durationSeconds: durationSeconds ?? this.durationSeconds,
       distanceMeters: distanceMeters ?? this.distanceMeters, notes: notes ?? this.notes, route: route ?? this.route,
       customerUnavailable: customerUnavailable, unavailableReason: unavailableReason,
+      status: status ?? this.status,
       peeCount: peeCount ?? this.peeCount, poopCount: poopCount ?? this.poopCount);
 
   Map<String, dynamic> toJson() => {
@@ -139,6 +142,7 @@ class WalkRecord {
     'finishedAt': finishedAt?.toIso8601String(),
     'durationSeconds': durationSeconds, 'distanceMeters': distanceMeters, 'notes': notes, 'route': route, 'bookingId': bookingId,
     'customerUnavailable': customerUnavailable, 'unavailableReason': unavailableReason,
+    'status': status,
     'peeCount': peeCount, 'poopCount': poopCount,
   };
 
@@ -154,6 +158,7 @@ class WalkRecord {
     notes: j['notes'] as String? ?? '', bookingId: j['bookingId'] as String? ?? '',
     customerUnavailable: j['customerUnavailable'] as bool? ?? false,
     unavailableReason: j['unavailableReason'] as String? ?? '',
+    status: j['status'] as String? ?? ((j['customerUnavailable'] as bool? ?? false) ? 'owner_unavailable' : 'completed'),
     peeCount: (j['peeCount'] as num?)?.toInt() ?? 0,
     poopCount: (j['poopCount'] as num?)?.toInt() ?? 0,
     route: (j['route'] as List? ?? const []).map((e) => Map<String, dynamic>.from((e as Map).map((k, v) => MapEntry(k as String, v is num ? v.toDouble() : v)))).toList(),
@@ -248,7 +253,14 @@ class AppData extends ChangeNotifier {
   AppData() {
     _observedRevision = _storageRevision.value;
     _storageRevision.addListener(_handleExternalSave);
+    _missedWalkTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      markOverdueMorningWalksMissed().catchError((Object error) {
+        debugPrint('Automatic missed-walk status update failed: $error');
+      });
+    });
   }
+
+  Timer? _missedWalkTimer;
 
   void _handleExternalSave() {
     if (_storageRevision.value == _observedRevision) return;
@@ -258,6 +270,7 @@ class AppData extends ChangeNotifier {
 
   @override
   void dispose() {
+    _missedWalkTimer?.cancel();
     _storageRevision.removeListener(_handleExternalSave);
     super.dispose();
   }
@@ -301,6 +314,7 @@ class AppData extends ChangeNotifier {
   Future<void> load() async {
     final cloud = await AuthService.instance.downloadAll();
     await replaceWithCloudData(cloud);
+    await markOverdueMorningWalksMissed();
   }
 
   Future<void> _reconcileIfNeeded() async {
@@ -895,7 +909,7 @@ class AppData extends ChangeNotifier {
         customerName: customer.name, petName: customer.petName,
         bookingId: customer.bookingId, scheduledAt: scheduledAt,
         startedAt: scheduledAt, finishedAt: now, customerUnavailable: true,
-        unavailableReason: reason.trim(),
+        unavailableReason: reason.trim(), status: 'owner_unavailable',
       );
       final previous = walks;
       walks = [record, ...walks.where((walk) => walk.id != record.id)];
@@ -909,6 +923,87 @@ class AppData extends ChangeNotifier {
         } catch (error) {
           debugPrint('Notification refresh after unavailable-save failure failed: $error');
         }
+        rethrow;
+      }
+    });
+  }
+
+
+  Future<void> markWalkMissed(WalkCustomer customer, DateTime scheduledAt) async {
+    await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
+      final existing = walks.where((walk) =>
+        walk.customerId == customer.id &&
+        walk.scheduledAt.year == scheduledAt.year &&
+        walk.scheduledAt.month == scheduledAt.month &&
+        walk.scheduledAt.day == scheduledAt.day &&
+        walk.scheduledAt.hour == scheduledAt.hour &&
+        walk.scheduledAt.minute == scheduledAt.minute).firstOrNull;
+      if (existing != null) return;
+      final now = DateTime.now();
+      final record = WalkRecord(
+        id: 'missed-${customer.id}-${scheduledAt.microsecondsSinceEpoch}',
+        customerId: customer.id, customerName: customer.name,
+        petName: customer.petName, bookingId: customer.bookingId,
+        scheduledAt: scheduledAt, startedAt: scheduledAt,
+        finishedAt: now, status: 'missed',
+      );
+      final previous = walks;
+      walks = [record, ...walks];
+      try {
+        await _saveUnlocked();
+      } catch (_) {
+        walks = previous;
+        notifyListeners();
+        rethrow;
+      }
+    });
+  }
+
+  /// Morning slots remain actionable until 12:00 PM. Any still untouched
+  /// slot is then recorded as Missed in Cloud. Existing active/completed or
+  /// owner-unavailable records are left unchanged.
+  Future<void> markOverdueMorningWalksMissed() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final cutoff = DateTime(now.year, now.month, now.day, 12);
+    if (now.isBefore(cutoff)) return;
+    await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
+      final pending = <WalkRecord>[];
+      for (final entry in _scheduledCustomers()) {
+        final customer = entry.customer;
+        if (!customer.days.contains(today.weekday)) continue;
+        if (today.isBefore(DateTime(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
+        for (final slot in customer.scheduleTimesFor(today)) {
+          final at = _scheduledTime(today, slot);
+          if (at == null || !at.isBefore(cutoff)) continue;
+          final handled = walks.any((walk) => walk.customerId == customer.id &&
+            walk.scheduledAt.year == at.year && walk.scheduledAt.month == at.month &&
+            walk.scheduledAt.day == at.day && walk.scheduledAt.hour == at.hour &&
+            walk.scheduledAt.minute == at.minute);
+          final active = activeWalk != null && activeWalk!.customerId == customer.id &&
+            activeWalk!.scheduledAt.year == at.year && activeWalk!.scheduledAt.month == at.month &&
+            activeWalk!.scheduledAt.day == at.day && activeWalk!.scheduledAt.hour == at.hour &&
+            activeWalk!.scheduledAt.minute == at.minute;
+          if (handled || active) continue;
+          pending.add(WalkRecord(
+            id: 'missed-${customer.id}-${at.microsecondsSinceEpoch}',
+            customerId: customer.id, customerName: customer.name,
+            petName: customer.petName, bookingId: customer.bookingId,
+            scheduledAt: at, startedAt: at, finishedAt: now,
+            status: 'missed',
+          ));
+        }
+      }
+      if (pending.isEmpty) return;
+      final previous = walks;
+      walks = [...pending, ...walks];
+      try {
+        await _saveUnlocked();
+      } catch (_) {
+        walks = previous;
+        notifyListeners();
         rethrow;
       }
     });
