@@ -240,8 +240,8 @@ class _HomeShellState extends State<HomeShell> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(!online
-            ? (hi ? 'इंटरनेट कनेक्शन नहीं है। वॉक शुरू नहीं हुई। इंटरनेट चालू करके Retry करें।' : 'No internet connection. The walk was not started. Turn on internet and retry.')
-            : (hi ? 'इंटरनेट चालू है, लेकिन DOJO WALK Cloud Server से कनेक्शन नहीं हुआ। वॉक शुरू नहीं हुई।' : 'Internet is available, but DOJO WALK Cloud Server could not be reached. The walk was not started.')),
+            ? (hi ? 'इंटरनेट कनेक्शन नहीं है। वॉक शुरू होने की Cloud पुष्टि नहीं मिली। इंटरनेट चालू करके इसी वॉक को Retry करें।' : 'No internet connection. Cloud has not confirmed the walk start. Turn on internet and retry this same walk.')
+            : (hi ? 'DOJO WALK Cloud Server से पुष्टि नहीं मिली। कृपया इसी वॉक को दोबारा Retry करें।' : 'DOJO WALK Cloud Server did not confirm the start. Please retry this same walk.')),
           duration: const Duration(seconds: 7),
         ));
       }
