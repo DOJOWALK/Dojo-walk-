@@ -1562,6 +1562,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             _customerField(address, hi ? 'पता *' : 'Address *'),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
+                    menuMaxHeight: 320,
+                    dropdownColor: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(14),
               value: selectedPet,
               isExpanded: true,
               menuMaxHeight: 320,
@@ -1597,6 +1600,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               _customerField(pet, hi ? 'पेट का नाम *' : 'Pet name *'),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
+                    menuMaxHeight: 320,
+                    dropdownColor: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(14),
               value: selectedBreed,
               isExpanded: true,
               menuMaxHeight: 320,
@@ -1625,6 +1631,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               _customerField(breed, hi ? 'नस्ल का नाम लिखें' : 'Enter breed'),
             const SizedBox(height: 8),
             DropdownButtonFormField<int>(
+                    menuMaxHeight: 320,
+                    dropdownColor: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(14),
               value: selectedAge,
               isExpanded: true,
               decoration: InputDecoration(
@@ -1659,6 +1668,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             const Divider(),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
+                    menuMaxHeight: 320,
+                    dropdownColor: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(14),
               value: selectedBillingPlan,
               isExpanded: true,
               decoration: InputDecoration(labelText: hi ? 'प्लान अपडेट करें' : 'Update Plan', border: const OutlineInputBorder(), isDense: true),
@@ -1684,7 +1696,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             const SizedBox(height: 16),
             Card(
               elevation: 0,
-              color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+              color: Theme.of(context).colorScheme.surface.withOpacity(0.65),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
                 side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
@@ -1700,6 +1712,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                   ]),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
+                    menuMaxHeight: 320,
+                    dropdownColor: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(14),
                     value: initialPaymentStatus,
                     isExpanded: true,
                     menuMaxHeight: 260,
@@ -1732,6 +1747,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                   if (initialPaymentStatus != 'pay_later') ...[
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
+                    menuMaxHeight: 320,
+                    dropdownColor: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(14),
                       value: initialPaymentMethod,
                       isExpanded: true,
                       menuMaxHeight: 220,
@@ -1795,6 +1813,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
+                    menuMaxHeight: 320,
+                    dropdownColor: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(14),
               value: selectedSession,
               isExpanded: true,
               decoration: InputDecoration(
@@ -1819,6 +1840,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               _timePickerField(context, eveningTime, hi ? 'शाम की वॉक का समय *' : 'Evening walk time *', allowEmpty: false, onChanged: () => refresh(() => error = null)),
             const SizedBox(height: 8),
             DropdownButtonFormField<int>(
+                    menuMaxHeight: 320,
+                    dropdownColor: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(14),
               value: selectedDuration,
               isExpanded: true,
               decoration: InputDecoration(
@@ -1884,6 +1908,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             if (days.contains(7)) ...[
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                    menuMaxHeight: 320,
+                    dropdownColor: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(14),
                 value: selectedSundaySession == 'off' ? 'morning' : selectedSundaySession,
                 isExpanded: true,
                 decoration: InputDecoration(
@@ -2041,9 +2068,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
           builder: (dialogContext) => AlertDialog(
             icon: const Icon(Icons.error_rounded, color: Colors.red, size: 52),
             title: Text(hi ? 'सेव नहीं हो पाया' : 'Save Failed'),
-            content: Text(hi
+            content: Text((hi
               ? 'Cloud में डेटा सेव नहीं हुआ। इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।'
-              : 'Your data could not be saved to Cloud. Check your internet connection and try again.'),
+              : 'Your data could not be saved to Cloud. Check your internet connection and try again.') + '\\n\\n' + error.toString()),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
             actions: [
               FilledButton(
