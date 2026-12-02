@@ -1032,7 +1032,7 @@ class _WalkTileState extends State<_WalkTile> {
         ),
       ]),
       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ScheduledWalkDetailsPage(
-        customer: c, at: at, start: (_, __) => widget.start(), walkAlreadyActive: widget.walkAlreadyActive,
+        customer: c, at: at, data: widget.data, start: (_, __) => widget.start(), walkAlreadyActive: widget.walkAlreadyActive,
       )))));
   }
 }
