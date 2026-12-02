@@ -760,7 +760,7 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
       (d.inMinutes % 60).toString().padLeft(2, '0') + ':' + (d.inSeconds % 60).toString().padLeft(2, '0');
     return Scaffold(
       appBar: AppBar(
-        title: Text(hi ? 'लाइव वॉक' : 'Live walk'),
+        title: Text(hi ? 'वॉक की जानकारी • लाइव' : 'Walk Details • Live'),
         backgroundColor: Colors.transparent,
         elevation: 0,
       ),
