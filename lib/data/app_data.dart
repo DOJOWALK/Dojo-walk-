@@ -971,12 +971,27 @@ class AppData extends ChangeNotifier {
     });
   }
 
-  Future<void> addGpsPoint(double latitude, double longitude, double accuracy) async {
+  Future<void> addGpsPoint(
+    double latitude,
+    double longitude,
+    double accuracy, {
+    DateTime? recordedAt,
+  }) async {
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
       final current = activeWalk;
       if (current == null) return;
-      final points = [...current.route, {'lat': latitude, 'lon': longitude, 'accuracy': accuracy}];
+      final timestamp = (recordedAt ?? DateTime.now()).toUtc().toIso8601String();
+      // A request may have reached D1 even when its response timed out. The
+      // GPS tracker retries the same Position; its timestamp makes that retry
+      // idempotent after the Cloud snapshot has been reloaded.
+      if (current.route.any((point) => point['recordedAt'] == timestamp)) return;
+      final points = [...current.route, {
+        'lat': latitude,
+        'lon': longitude,
+        'accuracy': accuracy,
+        'recordedAt': timestamp,
+      }];
       var distance = current.distanceMeters;
       if (current.route.isNotEmpty) {
         final last = current.route.last;
