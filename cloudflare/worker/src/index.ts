@@ -321,19 +321,33 @@ export default {
           env.DB.prepare("DELETE FROM auth_login_attempts WHERE bucket_key=?").bind(ipBucket),
           env.DB.prepare("DELETE FROM auth_login_attempts WHERE bucket_key=?").bind(accountBucket)
         ]);
-        const existing=await env.DB.prepare("SELECT revoked_at FROM auth_devices WHERE user_id=? AND device_id=?").bind(user.id,deviceId).first();
-        if(existing?.revoked_at)return json({error:"This device was revoked. Register it again from account security."},403);
-        const count=await env.DB.prepare("SELECT COUNT(*) AS count FROM auth_devices WHERE user_id=? AND revoked_at IS NULL").bind(user.id).first();
-        if(!existing&&(count?.count??0)>=3)return json({error:"Device limit reached (3). Revoke an old device first."},403);
+        // Enforce one active device per account. Revoke every previous device
+        // and session atomically with registering the device that just signed in.
         const now=new Date().toISOString(),expires=new Date(Date.now()+10*365*24*60*60*1000).toISOString();
-        await env.DB.prepare("INSERT INTO auth_devices (user_id,device_id,device_name,created_at,last_seen_at,revoked_at) VALUES (?,?,?,?,?,NULL) ON CONFLICT(user_id,device_id) DO UPDATE SET device_name=excluded.device_name,last_seen_at=excluded.last_seen_at").bind(user.id,deviceId,deviceName,now,now).run();
         const token=randomToken(),sessionId="ses_"+randomToken().slice(0,22);
-        await env.DB.prepare("INSERT INTO auth_sessions (id,user_id,device_id,token_hash,created_at,expires_at,revoked_at) VALUES (?,?,?,?,?,?,NULL)").bind(sessionId,user.id,deviceId,await sha256(token),now,expires).run();
+        await env.DB.batch([
+          env.DB.prepare("UPDATE auth_sessions SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL").bind(now,user.id),
+          env.DB.prepare("UPDATE auth_devices SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL").bind(now,user.id),
+          env.DB.prepare("INSERT INTO auth_devices (user_id,device_id,device_name,created_at,last_seen_at,revoked_at) VALUES (?,?,?,?,?,NULL) ON CONFLICT(user_id,device_id) DO UPDATE SET device_name=excluded.device_name,last_seen_at=excluded.last_seen_at,revoked_at=NULL").bind(user.id,deviceId,deviceName,now,now),
+          env.DB.prepare("INSERT INTO auth_sessions (id,user_id,device_id,token_hash,created_at,expires_at,revoked_at) VALUES (?,?,?,?,?,?,NULL)").bind(sessionId,user.id,deviceId,await sha256(token),now,expires)
+        ]);
         return json({ok:true,token,expiresAt:expires,user:{id:user.id,email:user.email},device:{id:deviceId,name:deviceName}});
       }catch(error){return json({error:error instanceof Error?error.message:"Login failed"},400);}
     }
     if(request.method==="GET"&&url.pathname==="/v1/auth/me"){
-      const session=await authenticated(request,env);return session?json({ok:true,user:{id:session.user_id,email:session.email},device:{id:session.device_id}}):json({error:"Unauthorized"},401);
+      const header=request.headers.get("authorization")??"";
+      const token=header.startsWith("Bearer ")?header.slice(7):"";
+      if(token.length<30||token.length>200)return json({error:"Unauthorized",code:"UNAUTHORIZED"},401);
+      const hash=await sha256(token);
+      const row=await env.DB.prepare(
+        "SELECT s.user_id,s.device_id,s.revoked_at AS session_revoked,s.expires_at,d.revoked_at AS device_revoked " +
+        "FROM auth_sessions s LEFT JOIN auth_devices d ON d.user_id=s.user_id AND d.device_id=s.device_id WHERE s.token_hash=?"
+      ).bind(hash).first();
+      if(!row)return json({error:"Unauthorized",code:"UNAUTHORIZED"},401);
+      if(row.session_revoked||row.device_revoked)return json({error:"This account was signed in on another device.",code:"SESSION_REPLACED"},401);
+      if(row.expires_at<=new Date().toISOString())return json({error:"Session expired",code:"SESSION_EXPIRED"},401);
+      const session=await authenticated(request,env);
+      return session?json({ok:true,user:{id:session.user_id,email:session.email},device:{id:session.device_id}}):json({error:"Unauthorized",code:"UNAUTHORIZED"},401);
     }
     if(request.method==="POST"&&url.pathname==="/v1/auth/logout"){
       const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
