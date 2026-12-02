@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
 import '../data/finance_data.dart';
+import 'customer_profile_edit_pages.dart';
 import '../utils/time_format.dart';
 
 Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, WalkCustomer customer, AppData appData, bool hi) async {
@@ -335,31 +336,50 @@ class CustomerProfilePage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(hi ? 'ग्राहक प्रोफाइल' : 'Customer profile'),
-        actions: [IconButton(tooltip: hi ? 'एडिट' : 'Edit', onPressed: onEdit, icon: const Icon(Icons.edit_outlined))],
+        
       ),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Card(child: Padding(padding: const EdgeInsets.all(18), child: Row(children: [
           const CircleAvatar(radius: 30, backgroundColor: Color(0x1FF47B20),
-            child: Icon(Icons.pets, color: Color(0xFF475569), size: 30)),
+            child: Icon(Icons.person, color: Color(0xFF475569), size: 30)),
           const SizedBox(width: 14),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(c.name, style: Theme.of(context).textTheme.titleLarge),
-            Text(c.petName + (c.breed.isEmpty ? '' : ' • ${c.breed}')),
-            const SizedBox(height: 5),
             Text(c.active ? (hi ? 'सेवा सक्रिय' : 'Service active') : (hi ? 'सेवा रोकी गई' : 'Service paused'),
               style: TextStyle(color: c.active ? Colors.green : Colors.orange, fontWeight: FontWeight.w600)),
           ])),
+          TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EditCustomerNamePage(data: data, customer: c))),
+            child: Text(hi ? 'नाम एडिट' : 'Edit name')),
         ]))),
         const SizedBox(height: 12),
-        _section(context, hi ? 'संपर्क जानकारी' : 'Contact details', [
-          _detail(hi ? 'फोन' : 'Phone', c.phone),
-          _detail(hi ? 'पता' : 'Address', c.address),
-          _detail(hi ? 'उम्र' : 'Age', c.age > 0 ? '${c.age}' : ''),
+        _section(context, hi ? 'मोबाइल नंबर' : 'Mobile number', [
+          _detail(hi ? 'नंबर' : 'Number', c.phone),
+          Align(alignment: Alignment.centerRight, child: TextButton.icon(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChangeCustomerPhonePage(data: data, customer: c))),
+            icon: const Icon(Icons.edit, size: 18), label: Text(hi ? 'नंबर बदलें' : 'Change number'))),
+        ]),
+        _section(context, hi ? 'पता' : 'Address', [
+          _detail(hi ? 'पूरा पता' : 'Full address', c.address),
+          Align(alignment: Alignment.centerRight, child: TextButton.icon(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EditCustomerAddressPage(data: data, customer: c))),
+            icon: const Icon(Icons.edit, size: 18), label: Text(hi ? 'पता एडिट करें' : 'Edit address'))),
         ]),
         _section(context, hi ? 'पेट की जानकारी' : 'Pet details', [
-          _detail(hi ? 'पेट का नाम' : 'Pet name', c.petName),
-          _detail(hi ? 'नस्ल' : 'Breed', c.breed),
-          _detail(hi ? 'नोट्स' : 'Notes', c.notes),
+          ...c.customerPets.map((pet) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ListTile(contentPadding: EdgeInsets.zero, title: Text(pet.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text([pet.breed, if (pet.age > 0) '${pet.age} years', pet.notes].where((v) => v.isNotEmpty).join(' • ')),
+              trailing: PopupMenuButton<String>(onSelected: (value) {
+                if (value == 'edit') Navigator.push(context, MaterialPageRoute(builder: (_) => EditCustomerPetPage(data: data, customer: c, pet: pet)));
+                if (value == 'remove') removeCustomerPet(context, data, c, pet, hi);
+              }, itemBuilder: (_) => [
+                PopupMenuItem(value: 'edit', child: Text(hi ? 'एडिट करें' : 'Edit')),
+                if (c.customerPets.length > 1) PopupMenuItem(value: 'remove', child: Text(hi ? 'हटाएँ' : 'Remove')),
+              ])),
+            const Divider(height: 1),
+          ])),
+          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AddCustomerPetPage(data: data, customer: c))),
+            icon: const Icon(Icons.add), label: Text(hi ? 'पेट जोड़ें' : 'Add pet'))),
         ]),
         _section(context, hi ? 'वॉक शेड्यूल' : 'Walk schedule', [
           _detail(hi ? 'दिन' : 'Days', selectedDays),
