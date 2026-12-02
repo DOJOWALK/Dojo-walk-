@@ -101,25 +101,26 @@ class WalkNotificationService {
       final customer = item.customer;
       final at = item.at;
       final key = _key(customer, at);
-      final reminderAt = at.subtract(const Duration(minutes: 30));
-      final missedAt = at.add(const Duration(minutes: 1));
+      final lateAt = at.add(const Duration(minutes: 15));
+      final missedAt = at.add(const Duration(hours: 4));
       final pet = customer.petName.isEmpty ? customer.name : customer.petName;
 
-      if (reminderAt.isAfter(DateTime.now())) {
+      // Only send actionable alerts: late at +15 minutes and missed after
+      // the same four-hour grace period used by AppData.
+      if (lateAt.isAfter(DateTime.now())) {
         await _scheduleReminder(
           id: _id(key, 1),
-          title: 'Walk in 30 minutes',
-          body: '$pet • ${customer.name}',
-          scheduledAt: reminderAt,
+          title: 'Walk is late',
+          body: '$pet • ${customer.name} की वॉक 15 मिनट से शुरू नहीं हुई है।',
+          scheduledAt: lateAt,
           payload: key,
         );
       }
-
       if (missedAt.isAfter(DateTime.now())) {
         await _scheduleReminder(
           id: _id(key, 2),
-          title: 'Walk not started',
-          body: '$pet की वॉक 1 मिनट पहले शुरू होनी थी। अभी तक शुरू नहीं हुई है।',
+          title: 'Missed Walk',
+          body: '$pet • ${customer.name} की वॉक 4 घंटे बाद भी शुरू नहीं हुई।',
           scheduledAt: missedAt,
           payload: key,
         );
@@ -130,8 +131,8 @@ class WalkNotificationService {
         if (!(prefs.getBool(sentKey) ?? false)) {
           await _plugin.show(
             _id(key, 2),
-            'Walk not started yet',
-            '$pet की वॉक शुरू नहीं हुई है। ऐप खोलकर वॉक शुरू करें।',
+            'Missed Walk',
+            '$pet • ${customer.name} की वॉक शुरू नहीं हुई।',
             _details,
             payload: key,
           );
