@@ -419,7 +419,7 @@ class AppData extends ChangeNotifier {
   Future<void> closeBooking(String bookingId, {String reason = ''}) async {
     final i = bookings.indexWhere((e) => e.id == bookingId);
     if (i < 0 || !bookings[i].isOpen) return;
-    bookings = [...bookings]..[i] = bookings[i].close(DateTime.now());
+    bookings = [...bookings]..[i] = bookings[i].close(DateTime.now(), reason);
     await _save();
     await WalkNotificationService.instance.sync(this);
   }
