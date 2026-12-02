@@ -609,15 +609,30 @@ class _LiveWalkMap extends StatelessWidget {
   }
 }
 
-class _WalkTile extends StatelessWidget {
+class _WalkTile extends StatefulWidget {
   const _WalkTile({required this.item, required this.start, required this.unavailable});
   final ({WalkCustomer customer, DateTime at}) item;
   final VoidCallback start;
   final Future<void> Function(String reason) unavailable;
   @override
+  State<_WalkTile> createState() => _WalkTileState();
+}
+
+class _WalkTileState extends State<_WalkTile> {
+  Timer? _statusTimer;
+  @override
+  void initState() {
+    super.initState();
+    _statusTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+  @override
+  void dispose() { _statusTimer?.cancel(); super.dispose(); }
+  @override
   Widget build(BuildContext context) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
-    final c = item.customer; final at = item.at;
+    final c = widget.item.customer; final at = widget.item.at;
     final date = DateUtils.isSameDay(at, DateTime.now()) ? (hi ? 'आज' : 'Today') : at.day.toString() + '/' + at.month.toString();
     final clock = formatClock(at);
     final late = !DateTime.now().isBefore(at.add(const Duration(minutes: 5)));
@@ -632,20 +647,20 @@ class _WalkTile extends StatelessWidget {
       ]),
       isThreeLine: true,
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        IconButton(tooltip: hi ? 'वॉक शुरू करें' : 'Start walk', onPressed: start,
+        IconButton(tooltip: hi ? 'वॉक शुरू करें' : 'Start walk', onPressed: widget.start,
           icon: const Icon(Icons.play_circle_fill, color: appOrange, size: 30)),
         PopupMenuButton<String>(
           tooltip: hi ? 'अन्य विकल्प' : 'More options',
           onSelected: (value) async {
             if (value != 'unavailable') return;
             final reason = await _askUnavailableReason(context, hi);
-            if (reason != null && reason.trim().isNotEmpty) await unavailable(reason.trim());
+            if (reason != null && reason.trim().isNotEmpty) await widget.unavailable(reason.trim());
           },
           itemBuilder: (_) => [PopupMenuItem(value: 'unavailable',
             child: Text(hi ? 'Customer Not Available' : 'Customer Not Available'))],
         ),
       ]),
-      onTap: start));
+      onTap: widget.start));
   }
 }
 
