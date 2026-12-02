@@ -109,9 +109,11 @@ class WalkRecord {
     required this.petName, required this.scheduledAt, required this.startedAt,
     this.finishedAt, this.durationSeconds = 0, this.distanceMeters = 0,
     this.notes = '', this.route = const [], this.bookingId = '',
+    this.customerUnavailable = false, this.unavailableReason = '',
   });
 
-  final String id, customerId, customerName, petName, notes, bookingId;
+  final String id, customerId, customerName, petName, notes, bookingId, unavailableReason;
+  final bool customerUnavailable;
   final DateTime scheduledAt, startedAt;
   final DateTime? finishedAt;
   final int durationSeconds;
@@ -123,7 +125,8 @@ class WalkRecord {
       petName: petName, scheduledAt: scheduledAt, startedAt: startedAt,
       bookingId: bookingId, finishedAt: finishedAt ?? this.finishedAt,
       durationSeconds: durationSeconds ?? this.durationSeconds,
-      distanceMeters: distanceMeters ?? this.distanceMeters, notes: notes ?? this.notes, route: route ?? this.route);
+      distanceMeters: distanceMeters ?? this.distanceMeters, notes: notes ?? this.notes, route: route ?? this.route,
+      customerUnavailable: customerUnavailable, unavailableReason: unavailableReason);
 
   Map<String, dynamic> toJson() => {
     'id': id, 'customerId': customerId, 'customerName': customerName,
@@ -131,6 +134,7 @@ class WalkRecord {
     'startedAt': startedAt.toIso8601String(),
     'finishedAt': finishedAt?.toIso8601String(),
     'durationSeconds': durationSeconds, 'distanceMeters': distanceMeters, 'notes': notes, 'route': route, 'bookingId': bookingId,
+    'customerUnavailable': customerUnavailable, 'unavailableReason': unavailableReason,
   };
 
   factory WalkRecord.fromJson(Map<String, dynamic> j) => WalkRecord(
@@ -143,6 +147,8 @@ class WalkRecord {
     durationSeconds: (j['durationSeconds'] as num?)?.toInt() ?? 0,
     distanceMeters: (j['distanceMeters'] as num?)?.toDouble() ?? 0,
     notes: j['notes'] as String? ?? '', bookingId: j['bookingId'] as String? ?? '',
+    customerUnavailable: j['customerUnavailable'] as bool? ?? false,
+    unavailableReason: j['unavailableReason'] as String? ?? '',
     route: (j['route'] as List? ?? const []).map((e) => Map<String, double>.from((e as Map).map((k, v) => MapEntry(k as String, (v as num).toDouble())))).toList(),
   );
 }
@@ -496,7 +502,10 @@ class AppData extends ChangeNotifier {
         for (final slot in slots) {
           final at = _scheduledTime(day, slot);
           if (at == null) continue;
-          if (at.isBefore(now) && offset == 0) continue;
+          final currentlyActive = activeWalk != null && activeWalk!.customerId == c.id &&
+            activeWalk!.scheduledAt.year == at.year && activeWalk!.scheduledAt.month == at.month &&
+            activeWalk!.scheduledAt.day == at.day && activeWalk!.scheduledAt.hour == at.hour &&
+            activeWalk!.scheduledAt.minute == at.minute;
           final already = walks.any((w) => w.customerId == c.id &&
             w.scheduledAt.year == at.year && w.scheduledAt.month == at.month &&
             w.scheduledAt.day == at.day && w.scheduledAt.hour == at.hour &&
@@ -504,7 +513,7 @@ class AppData extends ChangeNotifier {
           final alreadyQueued = result.any((item) => item.customer.id == c.id &&
             item.at.year == at.year && item.at.month == at.month && item.at.day == at.day &&
             item.at.hour == at.hour && item.at.minute == at.minute);
-          if (!already && !alreadyQueued) result.add((customer: c, at: at));
+          if (!already && !currentlyActive && !alreadyQueued) result.add((customer: c, at: at));
         }
       }
     }
@@ -525,6 +534,20 @@ class AppData extends ChangeNotifier {
           debugPrint('Live-walk note save failed: $error');
         });
     return _activeNotesWrite;
+  }
+
+  Future<void> markCustomerUnavailable(WalkCustomer customer, DateTime scheduledAt, String reason) async {
+    final now = DateTime.now();
+    await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
+    final record = WalkRecord(
+      id: 'unavailable-${now.microsecondsSinceEpoch}', customerId: customer.id,
+      customerName: customer.name, petName: customer.petName,
+      bookingId: customer.bookingId, scheduledAt: scheduledAt,
+      startedAt: scheduledAt, finishedAt: now, customerUnavailable: true,
+      unavailableReason: reason.trim(),
+    );
+    walks = [record, ...walks];
+    await _save();
   }
 
   Future<void> startWalk(WalkCustomer customer, DateTime scheduledAt) async {
