@@ -266,6 +266,10 @@ class AppData extends ChangeNotifier {
   List<WalkBooking> bookings = [];
   WalkRecord? activeWalk;
   Future<void> _activeNotesWrite = Future<void>.value();
+  final Map<String, String> _cloudCustomerFingerprints = {};
+  final Map<String, String> _cloudBookingFingerprints = {};
+  final Map<String, String> _cloudWalkFingerprints = {};
+  final Map<String, int> _cloudRouteLengths = {};
 
   /// Load business records only from the authenticated Cloud account.
   Future<void> load() async {
@@ -273,15 +277,52 @@ class AppData extends ChangeNotifier {
     await replaceWithCloudData(cloud);
   }
 
+  void _rememberCloudState() {
+    _cloudCustomerFingerprints
+      ..clear()
+      ..addEntries(customers.map((item) => MapEntry(item.id, jsonEncode(item.toJson()))));
+    _cloudBookingFingerprints
+      ..clear()
+      ..addEntries(bookings.map((item) => MapEntry(item.id, jsonEncode(item.toJson()))));
+    _cloudWalkFingerprints.clear();
+    _cloudRouteLengths.clear();
+    final allWalks = [...walks, if (activeWalk != null) activeWalk!];
+    for (final item in allWalks) {
+      final record = item.toJson();
+      final route = (record['route'] as List? ?? const []);
+      record.remove('route');
+      _cloudWalkFingerprints[item.id] = jsonEncode(record);
+      _cloudRouteLengths[item.id] = route.length;
+    }
+  }
+
   Future<void> _save() async {
     if (!AuthService.instance.isConfigured) {
       throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
     }
-    final customerRecords = customers.map((e) => e.toJson()).toList();
-    final bookingRecords = bookings.map((e) => e.toJson()).toList();
-    final walkRecords = walks.map((e) => e.toJson()).toList();
-    if (activeWalk != null && !walkRecords.any((e) => e['id'] == activeWalk!.id)) {
-      walkRecords.add(activeWalk!.toJson());
+    final customerRecords = customers.map((e) => e.toJson())
+      .where((record) => _cloudCustomerFingerprints[record['id']] != jsonEncode(record)).toList();
+    final bookingRecords = bookings.map((e) => e.toJson())
+      .where((record) => _cloudBookingFingerprints[record['id']] != jsonEncode(record)).toList();
+    final allWalks = [...walks, if (activeWalk != null) activeWalk!];
+    final walkRecords = <Map<String, dynamic>>[];
+    final pendingRouteLengths = <String, int>{};
+    for (final item in allWalks) {
+      final record = item.toJson();
+      final route = List<dynamic>.from(record['route'] as List? ?? const []);
+      record.remove('route');
+      final metadataChanged = _cloudWalkFingerprints[item.id] != jsonEncode(record);
+      final previousLength = _cloudRouteLengths[item.id] ?? 0;
+      final routeChanged = route.length != previousLength;
+      if (!metadataChanged && !routeChanged) continue;
+      final offset = route.length < previousLength ? 0 : previousLength;
+      final routeDelta = route.skip(offset).toList();
+      if (routeDelta.isNotEmpty) {
+        record['route'] = routeDelta;
+        record['routeOffset'] = offset;
+      }
+      walkRecords.add(record);
+      pendingRouteLengths[item.id] = route.length;
     }
     final batches = <Map<String, dynamic>>[];
     for (var i = 0; i < customerRecords.length; i += 10) {
@@ -291,20 +332,9 @@ class AppData extends ChangeNotifier {
       batches.add({'bookings': bookingRecords.skip(i).take(10).toList()});
     }
     for (final walk in walkRecords) {
-      final route = (walk['route'] as List? ?? const []);
-      if (route.isEmpty) {
-        final metadata = Map<String, dynamic>.from(walk)..remove('route');
-        batches.add({'walks': [metadata]});
-      } else {
-        for (var offset = 0; offset < route.length; offset += 100) {
-          final metadata = Map<String, dynamic>.from(walk)
-            ..['route'] = route.skip(offset).take(100).toList()
-            ..['routeOffset'] = offset;
-          batches.add({'walks': [metadata]});
-        }
-      }
+      batches.add({'walks': [walk]});
     }
-    if (batches.isEmpty) batches.add(<String, dynamic>{});
+    if (batches.isEmpty) return;
     for (var i = 0; i < batches.length; i++) {
       final batch = batches[i];
       final response = await AuthService.instance.syncBatch({
@@ -320,8 +350,19 @@ class AppData extends ChangeNotifier {
         }
       }
     }
-    _observedRevision = _storageRevision.value + 1;
-    _storageRevision.value++;
+    for (final record in customerRecords) {
+      _cloudCustomerFingerprints[record['id'] as String] = jsonEncode(record);
+    }
+    for (final record in bookingRecords) {
+      _cloudBookingFingerprints[record['id'] as String] = jsonEncode(record);
+    }
+    for (final item in allWalks) {
+      final record = item.toJson();
+      final route = (record['route'] as List? ?? const []);
+      record.remove('route');
+      _cloudWalkFingerprints[item.id] = jsonEncode(record);
+      _cloudRouteLengths[item.id] = route.length;
+    }
     notifyListeners();
   }
 
@@ -371,6 +412,7 @@ class AppData extends ChangeNotifier {
     bookings = nextBookings;
     walks = nextWalks;
     activeWalk = activeCandidates.isEmpty ? null : activeCandidates.first;
+    _rememberCloudState();
     notifyListeners();
     await WalkNotificationService.instance.sync(this);
   }

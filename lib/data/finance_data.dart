@@ -50,6 +50,7 @@ class FinanceData extends ChangeNotifier {
 
   List<FinanceEntry> payments = [];
   List<FinanceEntry> expenses = [];
+  final Map<String, String> _cloudFingerprints = {};
 
   Future<void> load() async {
     final cloud = await AuthService.instance.downloadAll();
@@ -90,6 +91,7 @@ class FinanceData extends ChangeNotifier {
     }
     payments = decode('payments', 'payment');
     expenses = decode('expenses', 'expense');
+    _rememberCloudState();
     notifyListeners();
   }
 
@@ -145,12 +147,21 @@ class FinanceData extends ChangeNotifier {
     await _save();
   }
 
+  void _rememberCloudState() {
+    _cloudFingerprints
+      ..clear()
+      ..addEntries(payments.map((item) => MapEntry('payment:${item.id}', jsonEncode(item.toJson()))))
+      ..addEntries(expenses.map((item) => MapEntry('expense:${item.id}', jsonEncode(item.toJson()))));
+  }
+
   Future<void> _save() async {
     if (!AuthService.instance.isConfigured) {
       throw Exception('Cloud Server उपलब्ध नहीं है। Finance डेटा सेव नहीं किया गया।');
     }
-    final paymentRecords = payments.map((e) => e.toJson()).toList();
-    final expenseRecords = expenses.map((e) => e.toJson()).toList();
+    final paymentRecords = payments.map((e) => e.toJson())
+      .where((record) => _cloudFingerprints['payment:${record['id']}'] != jsonEncode(record)).toList();
+    final expenseRecords = expenses.map((e) => e.toJson())
+      .where((record) => _cloudFingerprints['expense:${record['id']}'] != jsonEncode(record)).toList();
     final batches = <Map<String, dynamic>>[];
     for (var i = 0; i < paymentRecords.length; i += 40) {
       batches.add({'payments': paymentRecords.skip(i).take(40).toList()});
@@ -158,7 +169,7 @@ class FinanceData extends ChangeNotifier {
     for (var i = 0; i < expenseRecords.length; i += 40) {
       batches.add({'expenses': expenseRecords.skip(i).take(40).toList()});
     }
-    if (batches.isEmpty) batches.add(<String, dynamic>{});
+    if (batches.isEmpty) return;
     for (final batch in batches) {
       final response = await AuthService.instance.syncBatch(batch);
       final accepted = response['accepted'];
@@ -170,6 +181,7 @@ class FinanceData extends ChangeNotifier {
         }
       }
     }
+    _rememberCloudState();
     _observedRevision = _storageRevision.value + 1;
     _storageRevision.value++;
     notifyListeners();
