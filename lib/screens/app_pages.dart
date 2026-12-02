@@ -1562,14 +1562,11 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             _customerField(address, hi ? 'पता *' : 'Address *'),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-                    menuMaxHeight: 320,
-                    dropdownColor: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(14),
-              value: selectedPet,
-              isExpanded: true,
               menuMaxHeight: 320,
               dropdownColor: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(14),
+              value: selectedPet,
+              isExpanded: true,
               decoration: InputDecoration(
                 labelText: hi ? 'पेट का नाम * (चुनें या नया जोड़ें)' : 'Pet name * (select or add new)',
                 helperText: hi ? 'ड्रॉपडाउन से सेव नाम चुनें या नया नाम जोड़ें।' : 'Choose a saved name or add a new one from the dropdown.',
@@ -1600,14 +1597,11 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               _customerField(pet, hi ? 'पेट का नाम *' : 'Pet name *'),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-                    menuMaxHeight: 320,
-                    dropdownColor: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(14),
-              value: selectedBreed,
-              isExpanded: true,
               menuMaxHeight: 320,
               dropdownColor: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(14),
+              value: selectedBreed,
+              isExpanded: true,
               decoration: InputDecoration(
                 labelText: hi ? 'नस्ल चुनें' : 'Choose breed',
                 border: const OutlineInputBorder(),
@@ -1631,9 +1625,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               _customerField(breed, hi ? 'नस्ल का नाम लिखें' : 'Enter breed'),
             const SizedBox(height: 8),
             DropdownButtonFormField<int>(
-                    menuMaxHeight: 320,
-                    dropdownColor: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(14),
+              menuMaxHeight: 320,
+              dropdownColor: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(14),
               value: selectedAge,
               isExpanded: true,
               decoration: InputDecoration(
@@ -1668,14 +1662,12 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             const Divider(),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-                    menuMaxHeight: 320,
-                    dropdownColor: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(14),
+              menuMaxHeight: 320,
+              dropdownColor: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(14),
               value: selectedBillingPlan,
               isExpanded: true,
               decoration: InputDecoration(labelText: hi ? 'प्लान अपडेट करें' : 'Update Plan', border: const OutlineInputBorder(), isDense: true),
-              menuMaxHeight: 320,
-              dropdownColor: Theme.of(context).colorScheme.surface,
               items: [
                 DropdownMenuItem(value: 'monthly_both', child: Text(hi ? 'मंथली – सुबह + शाम ₹2,999' : 'Monthly – Morning + Evening ₹2,999')),
                 DropdownMenuItem(value: 'monthly_once', child: Text(hi ? 'मंथली – एक वॉक ₹1,999' : 'Monthly – One walk ₹1,999')),
@@ -1712,14 +1704,11 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                   ]),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
-                    menuMaxHeight: 320,
-                    dropdownColor: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(14),
+              menuMaxHeight: 320,
+              dropdownColor: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(14),
                     value: initialPaymentStatus,
                     isExpanded: true,
-                    menuMaxHeight: 260,
-                    dropdownColor: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(14),
                     decoration: InputDecoration(
                       labelText: hi ? 'पेमेंट स्टेटस' : 'Payment Status',
                       prefixIcon: const Icon(Icons.verified_outlined),
@@ -1747,14 +1736,11 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                   if (initialPaymentStatus != 'pay_later') ...[
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                    menuMaxHeight: 320,
-                    dropdownColor: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(14),
+              menuMaxHeight: 320,
+              dropdownColor: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(14),
                       value: initialPaymentMethod,
                       isExpanded: true,
-                      menuMaxHeight: 220,
-                      dropdownColor: Theme.of(context).colorScheme.surface,
-                      borderRadius: BorderRadius.circular(14),
                       decoration: InputDecoration(
                         labelText: hi ? 'पेमेंट मेथड' : 'Payment Method',
                         prefixIcon: const Icon(Icons.account_balance_wallet_outlined),
@@ -1813,9 +1799,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-                    menuMaxHeight: 320,
-                    dropdownColor: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(14),
+              menuMaxHeight: 320,
+              dropdownColor: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(14),
               value: selectedSession,
               isExpanded: true,
               decoration: InputDecoration(
@@ -1840,9 +1826,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               _timePickerField(context, eveningTime, hi ? 'शाम की वॉक का समय *' : 'Evening walk time *', allowEmpty: false, onChanged: () => refresh(() => error = null)),
             const SizedBox(height: 8),
             DropdownButtonFormField<int>(
-                    menuMaxHeight: 320,
-                    dropdownColor: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(14),
+              menuMaxHeight: 320,
+              dropdownColor: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(14),
               value: selectedDuration,
               isExpanded: true,
               decoration: InputDecoration(
@@ -1908,9 +1894,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             if (days.contains(7)) ...[
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                    menuMaxHeight: 320,
-                    dropdownColor: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(14),
+              menuMaxHeight: 320,
+              dropdownColor: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(14),
                 value: selectedSundaySession == 'off' ? 'morning' : selectedSundaySession,
                 isExpanded: true,
                 decoration: InputDecoration(
