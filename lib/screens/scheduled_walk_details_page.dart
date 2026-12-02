@@ -37,7 +37,7 @@ class ScheduledWalkDetailsPage extends StatelessWidget {
                     const CircleAvatar(
                       radius: 28,
                       backgroundColor: Color(0x1FF47B20),
-                      child: Icon(Icons.pets, color: Color(0xFFF47B20), size: 30),
+                      child: Icon(Icons.pets, color: Color(0xFF475569), size: 30),
                     ),
                     const SizedBox(width: 12),
                     Expanded(child: Column(
@@ -77,7 +77,7 @@ class ScheduledWalkDetailsPage extends StatelessWidget {
               width: double.infinity,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFF47B20),
+                  backgroundColor: const Color(0xFF475569),
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
                 onPressed: walkAlreadyActive ? null : () {
