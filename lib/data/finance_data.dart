@@ -95,8 +95,21 @@ class FinanceData extends ChangeNotifier {
       result.sort((a, b) => b.date.compareTo(a.date));
       return result;
     }
-    payments = merge(payments, cloud['payments'] as List, 'payment');
-    expenses = merge(expenses, cloud['expenses'] as List, 'expense');
+    final deletedIds = <String, Set<String>>{};
+    for (final raw in cloud['deletions'] as List? ?? const []) {
+      if (raw is! Map) throw const FormatException('Invalid cloud deletion record');
+      final item = Map<String, dynamic>.from(raw);
+      final type = item['entityType']?.toString() ?? '';
+      final id = item['id']?.toString() ?? '';
+      if (!const {'customer', 'booking', 'walk', 'payment', 'expense'}.contains(type) || id.isEmpty) {
+        throw const FormatException('Invalid cloud deletion marker');
+      }
+      (deletedIds[type] ??= <String>{}).add(id);
+    }
+    payments = merge(payments, cloud['payments'] as List, 'payment')
+        .where((entry) => !deletedIds['payment']!.contains(entry.id)).toList();
+    expenses = merge(expenses, cloud['expenses'] as List, 'expense')
+        .where((entry) => !deletedIds['expense']!.contains(entry.id)).toList();
     await _save();
   }
 
