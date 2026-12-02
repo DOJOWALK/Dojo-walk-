@@ -17,7 +17,7 @@ import 'finance_page.dart';
 import 'customer_profile_page.dart';
 import 'walk_details_page.dart';
 import 'notifications_page.dart';
-const appOrange = Color(0xFFF47B20);
+const appOrange = Color(0xFF475569);
 
 /// Encodes a full 10-digit Open Location Code (Plus Code).
 String _fullPlusCode(double latitude, double longitude) {
