@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
@@ -266,6 +267,27 @@ class AppData extends ChangeNotifier {
   List<WalkBooking> bookings = [];
   WalkRecord? activeWalk;
   Future<void> _activeNotesWrite = Future<void>.value();
+  Future<void> _cloudWriteTail = Future<void>.value();
+
+  /// Serialize Cloud writes so concurrent edits cannot race route offsets or
+  /// overwrite the ordering of related business-record saves.
+  Future<T> _serializeCloudWrite<T>(Future<T> Function() operation) {
+    final completer = Completer<T>();
+    final previous = _cloudWriteTail;
+    final next = Completer<void>();
+    _cloudWriteTail = next.future;
+    () async {
+      await previous;
+      try {
+        completer.complete(await operation());
+      } catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      } finally {
+        next.complete();
+      }
+    }();
+    return completer.future;
+  }
   final Map<String, String> _cloudCustomerFingerprints = {};
   final Map<String, String> _cloudBookingFingerprints = {};
   final Map<String, String> _cloudWalkFingerprints = {};
@@ -296,7 +318,9 @@ class AppData extends ChangeNotifier {
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _save() => _serializeCloudWrite(_saveUnlocked);
+
+  Future<void> _saveUnlocked() async {
     if (!AuthService.instance.isConfigured) {
       throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
     }
@@ -500,12 +524,12 @@ class AppData extends ChangeNotifier {
     if (!AuthService.instance.isConfigured) {
       throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
     }
-    final response = await AuthService.instance.syncBatch({
+    final response = await _serializeCloudWrite(() => AuthService.instance.syncBatch({
       'customers': [customer.toJson()],
       if (booking != null) 'bookings': [booking.toJson()],
       if (payment != null) 'payments': [payment],
       'complete': true,
-    });
+    }));
     final accepted = response['accepted'];
     if (accepted is! Map ||
         accepted['customers'] != 1 ||
@@ -583,11 +607,11 @@ class AppData extends ChangeNotifier {
       }
     }
     records.add(booking);
-    final response = await AuthService.instance.syncBatch({
+    final response = await _serializeCloudWrite(() => AuthService.instance.syncBatch({
       'bookings': records.map((item) => item.toJson()).toList(),
       if (payment != null) 'payments': [payment],
       'complete': true,
-    });
+    }));
     final accepted = response['accepted'];
     if (accepted is! Map ||
         accepted['bookings'] != records.length ||
