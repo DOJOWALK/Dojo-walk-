@@ -14,56 +14,51 @@ class NotificationsPage extends StatelessWidget {
     return AnimatedBuilder(
       animation: data,
       builder: (context, _) {
-    final hi = Localizations.localeOf(context).languageCode == 'hi';
-    final upcoming = data.upcoming(daysAhead: 7);
-    final recent = data.walks.take(10).toList();
-    final active = data.activeWalk;
-    return Scaffold(
-      appBar: AppBar(title: Text(hi ? 'नोटिफिकेशन' : 'Notifications')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        if (active != null) ...[
-          _sectionTitle(context, hi ? 'अभी चल रही वॉक' : 'Active walk'),
-          Card(child: ListTile(
-            leading: const CircleAvatar(backgroundColor: Color(0x2228A745), child: Icon(Icons.directions_walk, color: Colors.green)),
-            title: Text(active.petName.isEmpty ? active.customerName : active.petName),
-            subtitle: Text(hi ? 'वॉक जारी है • वापस जाने के लिए लाइव वॉक पट्टी टैप करें' : 'Walk in progress • Tap the Live Walk strip to return'),
-            trailing: const Icon(Icons.radio_button_checked, color: Colors.green),
-          )),
-        ],
-        _sectionTitle(context, hi ? 'आने वाली वॉक रिमाइंडर' : 'Upcoming walk reminders'),
-        if (upcoming.isEmpty) _empty(hi ? 'अगले 7 दिनों में कोई आगामी वॉक नहीं है।' : 'No upcoming walks in the next 7 days.')
-        else ...upcoming.map((item) {
-          final at = item.at;
-          final date = DateUtils.isSameDay(at, DateTime.now()) ? (hi ? 'आज' : 'Today') : '${at.day.toString().padLeft(2, '0')}/${at.month.toString().padLeft(2, '0')}';
-          final time = formatClock(at);
-          return Card(child: ListTile(
-            leading: const CircleAvatar(backgroundColor: Color(0x22F47B20), child: Icon(Icons.notifications_active_outlined, color: _orange)),
-            title: Text(item.customer.petName.isEmpty ? item.customer.name : item.customer.petName),
-            subtitle: Text('${item.customer.name} • $date • $time'),
-            trailing: const Icon(Icons.schedule, color: _orange),
-          ));
-        }),
-        const SizedBox(height: 12),
-        _sectionTitle(context, hi ? 'हाल की पूरी हुई वॉक' : 'Recent completed walks'),
-        if (recent.isEmpty) _empty(hi ? 'पूरी हुई वॉक की सूचना यहाँ दिखाई देगी।' : 'Completed walk updates will appear here.')
-        else ...recent.map((walk) => Card(child: ListTile(
-          leading: CircleAvatar(
-            backgroundColor: walk.customerUnavailable ? const Color(0x22E65100) : const Color(0x2234A853),
-            child: Icon(walk.customerUnavailable ? Icons.person_off : Icons.check_circle_outline,
-              color: walk.customerUnavailable ? Colors.deepOrange : Colors.green)),
-          title: Text('${walk.petName} • ${walk.customerName}' +
-            (walk.customerUnavailable ? (hi ? ' • ग्राहक उपलब्ध नहीं' : ' • Customer unavailable') : '')),
-          subtitle: Text(walk.customerUnavailable
-            ? '${formatDateTime(walk.scheduledAt)} • ${walk.unavailableReason}'
-            : '${formatDateTime(walk.startedAt)} • ${walk.durationSeconds ~/ 60} ${hi ? 'मिनट' : 'min'}'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: walk))),
-        ))),
-        const SizedBox(height: 12),
-        Text(hi ? 'ये रिमाइंडर ऐप के अंदर दिखते हैं। अभी लॉक स्क्रीन या ऐप बंद होने पर Push/फोन नोटिफिकेशन नहीं भेजे जाते।' : 'These reminders appear inside the app. Push or lock-screen notifications are not sent when the app is closed.', style: Theme.of(context).textTheme.bodySmall),
-      ]),
+        final hi = Localizations.localeOf(context).languageCode == 'hi';
+        final active = data.activeWalk;
+        final alerts = data.walks.where((walk) {
+          if (walk.status == 'missed') return true;
+          return walk.status == 'completed' &&
+              walk.startedAt.isAfter(walk.scheduledAt.add(const Duration(minutes: 15)));
+        }).toList()..sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
+        final activeIsLate = active != null &&
+            DateTime.now().isAfter(active.scheduledAt.add(const Duration(minutes: 15)));
+        return Scaffold(
+          appBar: AppBar(title: Text(hi ? 'जरूरी अलर्ट' : 'Important alerts')),
+          body: ListView(padding: const EdgeInsets.all(16), children: [
+            if (activeIsLate) ...[
+              _sectionTitle(context, hi ? 'लेट वॉक' : 'Late walk'),
+              Card(child: ListTile(
+                leading: const CircleAvatar(backgroundColor: Color(0x22F47B20), child: Icon(Icons.warning_amber_rounded, color: _orange)),
+                title: Text(active!.petName.isEmpty ? active.customerName : active.petName),
+                subtitle: Text(hi ? 'निर्धारित समय से 15 मिनट से ज्यादा हो गए हैं।' : 'More than 15 minutes past the scheduled start.'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: active))),
+              )),
+            ],
+            _sectionTitle(context, hi ? 'मिस्ड और लेट वॉक' : 'Missed and late walks'),
+            if (alerts.isEmpty && !activeIsLate)
+              _empty(hi ? 'अभी कोई जरूरी अलर्ट नहीं है।' : 'No important alerts right now.')
+            else
+              ...alerts.map((walk) {
+                final missed = walk.status == 'missed';
+                return Card(child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: missed ? const Color(0x22E53935) : const Color(0x22F47B20),
+                    child: Icon(missed ? Icons.error_outline : Icons.warning_amber_rounded, color: missed ? Colors.red : _orange),
+                  ),
+                  title: Text('${walk.petName.isEmpty ? walk.customerName : walk.petName} • ${missed ? (hi ? 'मिस्ड वॉक' : 'Missed Walk') : (hi ? 'लेट वॉक' : 'Late Walk')}'),
+                  subtitle: Text('${walk.customerName} • ${formatDateTime(walk.scheduledAt)}'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: walk))),
+                ));
+              }),
+            const SizedBox(height: 12),
+            Text(hi ? 'यहाँ केवल जरूरी अलर्ट दिखते हैं। ग्राहक जोड़ने, बुकिंग बनाने और सामान्य वॉक अपडेट की नोटिफिकेशन नहीं दिखाई जाती।' : 'Only important alerts appear here. Customer creation, new bookings and routine walk updates are not shown.', style: Theme.of(context).textTheme.bodySmall),
+          ]),
+        );
+      },
     );
-      });
   }
 
   Widget _sectionTitle(BuildContext context, String title) => Padding(
