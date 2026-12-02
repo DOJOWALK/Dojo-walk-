@@ -552,6 +552,38 @@ class AppData extends ChangeNotifier {
   }
 
 
+  /// Save a booking and its initial payment together in one Cloud batch.
+  Future<void> saveBookingBundle(
+    WalkBooking booking, {
+    Map<String, dynamic>? payment,
+  }) async {
+    if (!AuthService.instance.isConfigured) {
+      throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
+    }
+    final response = await AuthService.instance.syncBatch({
+      'bookings': [booking.toJson()],
+      if (payment != null) 'payments': [payment],
+      'complete': true,
+    });
+    final accepted = response['accepted'];
+    if (accepted is! Map ||
+        accepted['bookings'] != 1 ||
+        (payment != null && accepted['payments'] != 1)) {
+      throw Exception('Cloud ने Booking और Payment की पूरी पुष्टि नहीं की।');
+    }
+    final index = bookings.indexWhere((item) => item.id == booking.id);
+    bookings = index < 0
+        ? [...bookings, booking]
+        : [...bookings]..[index] = booking;
+    _cloudBookingFingerprints[booking.id] = jsonEncode(booking.toJson());
+    notifyListeners();
+    try {
+      await WalkNotificationService.instance.sync(this);
+    } catch (error) {
+      debugPrint('Booking bundle saved; notification refresh failed: $error');
+    }
+  }
+
   Future<void> saveBooking(WalkBooking booking) async {
     final previous = bookings;
     final existingForCustomer = bookings.where((e) => e.customerId == booking.customerId).toList();
