@@ -539,8 +539,15 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
       await WalkGpsTracker.instance.stop();
       await widget.data.finishWalk(notes: notes.text.trim());
       final completed = widget.data.walks.firstWhere((walk) => walk.finishedAt != null);
-      final profilePrefs = await SharedPreferences.getInstance();
-      final walkerName = profilePrefs.getString('dojo_walk_owner_profile_name_v1') ?? 'Bapan Rajbanshi';
+      // Cloud has already confirmed completion. A local profile-preference
+      // read must never turn a completed walk into a misleading save failure.
+      var walkerName = 'Bapan Rajbanshi';
+      try {
+        final profilePrefs = await SharedPreferences.getInstance();
+        walkerName = profilePrefs.getString('dojo_walk_owner_profile_name_v1') ?? walkerName;
+      } catch (_) {
+        // Keep the same default shown in Settings if preferences are unavailable.
+      }
       final startPoint = completed.route.isNotEmpty ? completed.route.first : null;
       final endPoint = completed.route.isNotEmpty ? completed.route.last : null;
       String coordinate(Map<String, double>? point) => point == null
