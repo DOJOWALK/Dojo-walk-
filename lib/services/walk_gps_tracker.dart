@@ -10,7 +10,7 @@ class WalkGpsTracker {
   StreamSubscription<Position>? _subscription;
   final List<Position> _pendingPositions = <Position>[];
   AppData? _appData;
-  bool _flushingPoints = false;
+  Future<void>? _flushFuture;
 
   /// Values: idle, starting, tracking, location_disabled, permission_denied,
   /// permission_denied_forever, stream_error, save_error, start_error.
@@ -26,19 +26,27 @@ class WalkGpsTracker {
     }));
   }
 
-  Future<void> _flushPendingPoints(AppData data) async {
-    if (_flushingPoints) return;
-    _flushingPoints = true;
-    try {
-      while (_pendingPositions.isNotEmpty) {
-        final point = _pendingPositions.first;
-        await data.addGpsPoint(point.latitude, point.longitude, point.accuracy);
-        _pendingPositions.removeAt(0);
-      }
-      if (_subscription != null) status.value = 'tracking';
-    } finally {
-      _flushingPoints = false;
+  Future<void> _flushPendingPoints(AppData data) {
+    // Concurrent callers (especially Stop) must await the same in-flight
+    // Cloud write instead of returning early while points are still pending.
+    final active = _flushFuture;
+    if (active != null) return active;
+
+    late final Future<void> run;
+    run = _drainPendingPoints(data).whenComplete(() {
+      if (identical(_flushFuture, run)) _flushFuture = null;
+    });
+    _flushFuture = run;
+    return run;
+  }
+
+  Future<void> _drainPendingPoints(AppData data) async {
+    while (_pendingPositions.isNotEmpty) {
+      final point = _pendingPositions.first;
+      await data.addGpsPoint(point.latitude, point.longitude, point.accuracy);
+      _pendingPositions.removeAt(0);
     }
+    if (_subscription != null) status.value = 'tracking';
   }
 
   Future<bool> start(AppData data, {bool requestPermission = true}) async {
