@@ -37,7 +37,7 @@ Apply `cloudflare/d1/migrations/0002_auth.sql` to `dojo-walk-main` before using 
 The setup endpoint refuses to create another owner once an account exists. Do not enable public sign-up without adding email verification and abuse controls.
 
 ## Deployment status
-The Worker `dojo-walk-api` is deployed to `https://dojo-walk-api.dojowalkadmin.workers.dev`, the `/setup` page is deployed, and the owner account has been created. The one-time `BOOTSTRAP_SECRET` was removed after setup. D1 authentication and tenant-isolation migrations (`0002_auth.sql` and `0003_tenant_isolation.sql`) have been applied. Migration `0004_bookings.sql` has been applied to the live D1 database. The Flutter login, session gate, logout and device-management UI are committed but have not been compiled or device-tested. Build the Android app with `--dart-define=DOJO_API_URL=https://dojo-walk-api.dojowalkadmin.workers.dev`. Do not delete phone data until a tested restore path exists.
+The Worker `dojo-walk-api` is deployed to `https://dojo-walk-api.dojowalkadmin.workers.dev`, the `/setup` page is deployed, and the owner account has been created. The one-time `BOOTSTRAP_SECRET` was removed after setup. D1 authentication and tenant-isolation migrations (`0002_auth.sql` and `0003_tenant_isolation.sql`) have been applied. Migration `0004_bookings.sql` has been applied to the live D1 database. The Flutter login, session gate, logout and device-management UI are included in the source. CI build verification is recorded in the repository Actions history; physical-device login and recovery still require testing. Build the Android app with `--dart-define=DOJO_API_URL=https://dojo-walk-api.dojowalkadmin.workers.dev`. Do not delete phone data until a tested restore path exists.
 
 
 ## Flutter client
@@ -46,11 +46,11 @@ The Android client includes a login screen, persistent random device ID, Android
 Configure the deployed HTTPS Worker URL at build time with:
 `--dart-define=DOJO_API_URL=https://YOUR-WORKER-DOMAIN`
 
-Do not use a placeholder URL in a production build. If the define is omitted, the app remains in its current local-only mode and cloud login is shown as unavailable. After the Worker is deployed and the owner account is provisioned, build the APK with the real HTTPS URL. The current repository changes have not been compiled or device-tested.
+Do not use a placeholder URL in a production build. If the define is omitted, the app remains in its current local-only mode and cloud login is shown as unavailable. After the Worker is deployed and the owner account is provisioned, build the APK with the real HTTPS URL. The repository's GitHub Actions workflow performs Flutter tests, analysis and APK compilation. Physical-device behavior still requires testing.
 
 
 ## Manual sync client
-The Android Settings screen exposes manual sync, cloud status and merge-restore actions after a successful login. The client uploads customers and bookings, then completed/active walks and route slices, then payments and expenses. It marks the sync complete only on the final successful request. Restore adds cloud-only records by ID; existing local records win conflicts. The client never deletes local records. Background sync is not implemented.
+The Android Settings screen exposes manual sync, cloud status and merge-restore actions after a successful login. The client uploads customers and bookings, then completed/active walks and route slices, then payments and expenses. It marks the sync complete only on the final successful request. Restore adds cloud-only records by ID; existing local records win conflicts. The client never deletes local records. Background sync is not implemented. Cloud merge restore validates downloaded records before applying them and attempts to roll both local data stores back if a persistence step fails.
 
 
 ## Account data isolation

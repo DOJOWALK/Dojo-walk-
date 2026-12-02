@@ -33,12 +33,44 @@ class CloudSyncService {
     try {
       await finance.load();
       final cloud = await AuthService.instance.downloadAll();
+
+      // Validate the complete download before writing either local data store.
+      List<dynamic> records(String key) {
+        final value = cloud[key];
+        if (value is! List) throw FormatException('Cloud $key data is invalid');
+        return value;
+      }
+      void validate(String key, void Function(Map<String, dynamic>) decode) {
+        for (final raw in records(key)) {
+          if (raw is! Map) throw FormatException('Invalid cloud $key record');
+          decode(Map<String, dynamic>.from(raw));
+        }
+      }
+      validate('customers', (json) => WalkCustomer.fromJson(json));
+      validate('bookings', (json) => WalkBooking.fromJson(json));
+      validate('walks', (json) => WalkRecord.fromJson(json));
+      validate('payments', (json) => FinanceEntry.fromJson(json));
+      validate('expenses', (json) => FinanceEntry.fromJson(json));
+
+      final previousApp = appData.exportBackup();
+      final previousFinance = finance.exportBackup();
       final hadActiveWalk = appData.activeWalk != null;
-      await appData.mergeCloudData(cloud);
+      try {
+        await appData.mergeCloudData(cloud);
+        await finance.mergeCloudData(cloud);
+      } catch (restoreError) {
+        try {
+          await appData.restoreBackup(previousApp);
+          await finance.restoreBackup(previousFinance);
+        } catch (rollbackError) {
+          throw Exception('Cloud restore failed ($restoreError); local rollback also failed ($rollbackError).');
+        }
+        rethrow;
+      }
+
       if (!hadActiveWalk && appData.activeWalk != null) {
         await WalkGpsTracker.instance.start(appData, requestPermission: false);
       }
-      await finance.mergeCloudData(cloud);
       return {
         'customers': (cloud['customers'] as List).length,
         'bookings': (cloud['bookings'] as List).length,

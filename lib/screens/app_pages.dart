@@ -406,7 +406,6 @@ class LiveWalkPage extends StatefulWidget {
 class _LiveWalkPageState extends State<LiveWalkPage> {
   Timer? timer;
   final notes = TextEditingController();
-  String gpsStatus = 'GPS status not checked';
   bool _finishing = false;
 
   @override
@@ -420,14 +419,8 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
   }
 
   Future<void> _startGps() async {
-    final started = await WalkGpsTracker.instance.start(widget.data);
-    if (!mounted) return;
-    final hi = Localizations.localeOf(context).languageCode == 'hi';
-    setState(() {
-      gpsStatus = started
-          ? (hi ? 'GPS ट्रैकिंग शुरू है। Android की स्थायी notification दिखनी चाहिए।' : 'GPS tracking started. The Android ongoing notification should be visible.')
-          : (hi ? 'GPS शुरू नहीं हुआ। Location चालू करें और ऐप को Location permission दें।' : 'GPS did not start. Turn on Location and grant the app location permission.');
-    });
+    await WalkGpsTracker.instance.start(widget.data);
+    if (mounted) setState(() {});
   }
   Future<void> _changeReliefCount({required bool pee, required int delta}) async {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
@@ -572,11 +565,40 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
                     Expanded(child: _liveMetric(hi ? 'GPS पॉइंट' : 'GPS points', w.route.length.toString(), Icons.location_on_outlined)),
                   ]),
                   const SizedBox(height: 14),
-                  Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(hi ? 'GPS ट्रैकिंग स्थिति' : 'GPS tracking status', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 6),
-                    Text(gpsStatus),
-                  ]))),
+                  Card(child: Padding(padding: const EdgeInsets.all(14), child: ValueListenableBuilder<String>(
+                    valueListenable: WalkGpsTracker.instance.status,
+                    builder: (context, status, _) {
+                      final message = status == 'tracking'
+                          ? (hi ? 'GPS ट्रैकिंग चालू है। Android की स्थायी notification दिखनी चाहिए।' : 'GPS tracking is active. The Android ongoing notification should be visible.')
+                          : status == 'location_disabled'
+                              ? (hi ? 'फोन की Location बंद है। Location चालू करके दोबारा कोशिश करें।' : 'Phone Location is turned off. Enable Location and retry.')
+                              : status == 'permission_denied'
+                                  ? (hi ? 'Location permission नहीं मिली। अनुमति देकर दोबारा कोशिश करें।' : 'Location permission was denied. Grant permission and retry.')
+                                  : status == 'permission_denied_forever'
+                                      ? (hi ? 'Location permission स्थायी रूप से बंद है। Android App Settings में अनुमति दें।' : 'Location permission is blocked. Allow it in Android App Settings.')
+                                      : status == 'stream_error'
+                                          ? (hi ? 'GPS stream में समस्या आई। दोबारा ट्रैकिंग शुरू करें।' : 'The GPS stream failed. Restart tracking.')
+                                          : status == 'save_error'
+                                              ? (hi ? 'GPS पॉइंट सेव नहीं हो पाया। अगला पॉइंट आने पर फिर कोशिश होगी।' : 'A GPS point could not be saved. The next point will retry.')
+                                              : status == 'start_error'
+                                                  ? (hi ? 'GPS शुरू नहीं हो पाया। Location और permission जाँचें।' : 'GPS could not start. Check Location and permissions.')
+                                                  : (hi ? 'GPS शुरू किया जा रहा है…' : 'Starting GPS…');
+                      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(hi ? 'GPS ट्रैकिंग स्थिति' : 'GPS tracking status', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 6),
+                        Text(message),
+                        if (status != 'tracking')
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: _startGps,
+                              icon: const Icon(Icons.gps_fixed),
+                              label: Text(hi ? 'GPS दोबारा शुरू करें' : 'Retry GPS tracking'),
+                            ),
+                          ),
+                      ]);
+                    },
+                  ))),
                   TextField(
                     controller: notes,
                     maxLines: 3,
