@@ -167,7 +167,7 @@ Future<void> _shareCustomerPeriodPdf(BuildContext context, AppData data, WalkCus
           mainAxisSize: MainAxisSize.min,
           children: [
             Text('DOJO WALK • ${monthly ? 'MONTHLY' : 'WEEKLY'} REPORT',
-              style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF475569))),
+              style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFF47B20))),
             const SizedBox(height: 8),
             Text('${customer.petName} • ${customer.name}'),
             Text('${date(range.start)} - ${date(range.end)}'),
