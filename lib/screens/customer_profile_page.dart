@@ -10,7 +10,19 @@ import '../utils/time_format.dart';
 
 Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, WalkCustomer customer, AppData appData, bool hi) async {
   final finance = FinanceData();
-  await finance.load();
+  try {
+    await finance.load();
+  } catch (error) {
+    finance.dispose();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(hi
+            ? 'Cloud से Finance डेटा नहीं मिला। इंटरनेट जाँचकर दोबारा कोशिश करें।'
+            : 'Could not load Finance data from Cloud. Check your connection and retry.'),
+      ));
+    }
+    return;
+  }
   final now = DateTime.now();
   final monthStart = DateTime(now.year, now.month);
   final nextMonth = DateTime(now.year, now.month + 1);
