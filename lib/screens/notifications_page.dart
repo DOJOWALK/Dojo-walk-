@@ -30,7 +30,7 @@ class NotificationsPage extends StatelessWidget {
               _sectionTitle(context, hi ? 'लेट वॉक' : 'Late walk'),
               Card(child: ListTile(
                 leading: const CircleAvatar(backgroundColor: Color(0x22F47B20), child: Icon(Icons.warning_amber_rounded, color: _orange)),
-                title: Text(active!.petName.isEmpty ? active.customerName : active.petName),
+                title: Text(active.petName.isEmpty ? active.customerName : active.petName),
                 subtitle: Text(hi ? 'निर्धारित समय से 15 मिनट से ज्यादा हो गए हैं।' : 'More than 15 minutes past the scheduled start.'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: active))),
