@@ -476,7 +476,9 @@ class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBinding
   }
 
   Future<void> _checkCloud() async {
-    if (_checking || !mounted) return;
+    if (_checking || !mounted ||
+        _status == AuthSessionStatus.expired ||
+        _status == AuthSessionStatus.unauthenticated) return;
     _checking = true;
     try {
       final next = await AuthService.instance.checkSession();
