@@ -530,7 +530,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
         ? (hi ? 'एक वॉक रोज • ₹1,999/माह' : 'One walk daily • ₹1,999/month')
         : booking.billingPlan == 'temporary'
           ? (hi ? 'टेम्पररी • ₹75/वॉक' : 'Temporary • ₹75/walk')
-          : (hi ? 'कस्टम • ₹${booking.fee}' : 'Custom • ₹${booking.fee}');
+          : (hi ? 'अन्य पुराना प्लान • ₹${booking.fee}' : 'Other existing plan • ₹${booking.fee}');
     return Scaffold(
       appBar: AppBar(
         title: Text(hi ? 'Booking Details' : 'Booking Details'),
