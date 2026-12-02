@@ -3,7 +3,7 @@ import '../data/app_data.dart';
 import '../utils/time_format.dart';
 import 'app_pages.dart';
 import 'calendar_page.dart';
-import 'scheduled_walk_details_page.dart';
+import 'walk_details_page.dart';
 import 'reports_page.dart';
 
 const _orange = Color(0xFFF47B20);
@@ -73,7 +73,7 @@ class PremiumDashboardPage extends StatelessWidget {
             title: Text(item.customer.petName, style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text('${item.customer.name} • ${formatClock(item.at)}'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ScheduledWalkDetailsPage(customer: item.customer, at: item.at, data: data, start: start, walkAlreadyActive: data.activeWalk != null))),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(customer: item.customer, at: item.at, data: data, start: start))),
           ),
         )),
 
