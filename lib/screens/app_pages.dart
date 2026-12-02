@@ -1859,6 +1859,10 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       final received = initialPaymentStatus == 'pay_later'
           ? 0
           : (int.tryParse(initialPaidAmount.text.trim()) ?? 0);
+      final charge = selectedBillingPlan == 'monthly_both' ? 2999
+          : selectedBillingPlan == 'monthly_once' ? 1999
+          : selectedBillingPlan == 'temporary' ? 0
+          : (int.tryParse(fee.text.trim()) ?? 0);
       final initialPayment = received > 0
           ? FinanceEntry(
               id: 'finance-${DateTime.now().microsecondsSinceEpoch}',
@@ -1869,7 +1873,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               customerId: savedCustomer.id,
               bookingId: initialBookingId,
               paymentMethod: initialPaymentMethod,
-              paymentStatus: 'paid',
+              paymentStatus: charge > 0 && received >= charge ? 'paid' : 'advance',
             )
           : null;
       await data.saveCustomerBundle(
@@ -1878,10 +1882,6 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
         payment: initialPayment?.toJson(),
       );
       if (initialPayment != null) FinanceData.notifyExternalCloudWrite();
-      final charge = selectedBillingPlan == 'monthly_both' ? 2999
-          : selectedBillingPlan == 'monthly_once' ? 1999
-          : selectedBillingPlan == 'temporary' ? 0
-          : (int.tryParse(fee.text.trim()) ?? 0);
       if (initialPaymentStatus == 'paid' && charge > 0 && received != charge) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'ग्राहक सेव हुआ, लेकिन पूरी फीस की रकम नहीं मिली। पेमेंट Finance में जोड़ें।' : 'Customer saved, but the full fee amount was not entered. Add payment in Finance.')));
       }
