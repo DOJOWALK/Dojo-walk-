@@ -939,18 +939,20 @@ class AppData extends ChangeNotifier {
     final sunday = DateTime(missed.scheduledAt.year, missed.scheduledAt.month, missed.scheduledAt.day)
         .add(Duration(days: offset));
     final time = '${missed.scheduledAt.hour.toString().padLeft(2, '0')}:${missed.scheduledAt.minute.toString().padLeft(2, '0')}';
+    final sourceBooking = bookings.where((item) => item.id == missed.bookingId).firstOrNull;
+    final sourceCustomer = customers.where((item) => item.id == missed.customerId).firstOrNull;
     final booking = WalkBooking(
       id: 'reschedule-${missed.id}',
       customerId: missed.customerId,
-      billingPlan: 'custom',
+      billingPlan: sourceBooking?.billingPlan ?? sourceCustomer?.billingPlan ?? 'custom',
       startDate: sunday,
       endDate: sunday,
-      fee: 0,
+      fee: sourceBooking?.fee ?? sourceCustomer?.fee ?? 0,
       days: const [DateTime.sunday],
       time: time,
       walkSession: 'morning',
       sundaySession: 'off',
-      durationMinutes: 30,
+      durationMinutes: sourceBooking?.durationMinutes ?? sourceCustomer?.durationMinutes ?? 30,
     );
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
