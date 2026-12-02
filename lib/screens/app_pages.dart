@@ -1357,18 +1357,30 @@ class _AddCustomerSearchPageState extends State<AddCustomerSearchPage> {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final results = matches;
     final query = search.text.trim();
+    final secondary = Theme.of(context).colorScheme.secondary;
+    final onSecondary = Theme.of(context).colorScheme.onSecondary;
     return Scaffold(
       appBar: AppBar(title: Text(hi ? 'ग्राहक जोड़ें' : 'Add Customer')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         TextField(
           controller: search,
           autofocus: true,
+          cursorColor: secondary,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
             labelText: hi ? 'मोबाइल नंबर, ग्राहक का नाम या डॉग का नाम खोजें' : 'Search mobile number, customer name or dog name',
             hintText: hi ? 'मोबाइल नंबर / ग्राहक का नाम / डॉग का नाम' : 'Mobile number / customer name / dog name',
-            prefixIcon: const Icon(Icons.search),
-            border: const OutlineInputBorder(),
+            labelStyle: TextStyle(color: secondary),
+            floatingLabelStyle: TextStyle(color: secondary),
+            prefixIcon: Icon(Icons.search, color: secondary),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: secondary.withOpacity(0.65)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: secondary, width: 2),
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -1396,6 +1408,12 @@ class _AddCustomerSearchPageState extends State<AddCustomerSearchPage> {
         const SizedBox(height: 12),
         if (query.isNotEmpty)
           SizedBox(width: double.infinity, child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: secondary,
+              foregroundColor: onSecondary,
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
             onPressed: _addNew,
             icon: const Icon(Icons.person_add_alt_1),
             label: Text(results.isEmpty
