@@ -29,7 +29,7 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
   final appliesThisMonth = booking.startDate.isBefore(nextMonth) &&
       (booking.closedAt == null || booking.closedAt!.isAfter(monthStart));
   final completedWalks = appData.walks.where((walk) =>
-      walk.bookingId == booking.id && walk.finishedAt != null && !walk.customerUnavailable &&
+      walk.bookingId == booking.id && walk.finishedAt != null && !walk.customerUnavailable && walk.status != 'missed' &&
       !walk.startedAt.isBefore(monthStart) && walk.startedAt.isBefore(nextMonth)).length;
   final charge = !appliesThisMonth ? 0
       : booking.billingPlan == 'monthly_both' ? 2999
@@ -142,7 +142,7 @@ Future<void> _shareCustomerPeriodPdf(BuildContext context, AppData data, WalkCus
     saveText: hi ? 'शेयर करें' : 'Share',
   );
   if (range == null || !context.mounted) return;
-  final records = data.walks.where((w) => w.customerId == customer.id && w.finishedAt != null && !w.customerUnavailable &&
+  final records = data.walks.where((w) => w.customerId == customer.id && w.finishedAt != null && !w.customerUnavailable && w.status != 'missed' &&
     !w.startedAt.isBefore(DateTime(range.start.year, range.start.month, range.start.day)) &&
     w.startedAt.isBefore(DateTime(range.end.year, range.end.month, range.end.day + 1)))
     .toList()..sort((a,b) => a.startedAt.compareTo(b.startedAt));
@@ -286,7 +286,7 @@ class CustomerProfilePage extends StatelessWidget {
     final c = data.customers.firstWhere((item) => item.id == customer.id, orElse: () => customer);
     final history = data.walks.where((w) => w.customerId == c.id).toList()
       ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
-    final completedHistory = history.where((w) => w.finishedAt != null && !w.customerUnavailable).toList();
+    final completedHistory = history.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').toList();
     final count = completedHistory.length;
     final distance = completedHistory.fold<double>(0, (sum, w) => sum + w.distanceMeters);
     final minutes = completedHistory.fold<int>(0, (sum, w) => sum + w.durationSeconds) ~/ 60;
