@@ -170,29 +170,6 @@ Future<void> _confirmAndStart(
   void Function(WalkCustomer, DateTime) start, {
   bool closeDetails = false,
 }) async {
-  final hi = Localizations.localeOf(context).languageCode == 'hi';
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(hi ? 'वॉक शुरू करें?' : 'Start this walk?'),
-      content: Text(hi
-          ? '${customer.petName.isEmpty ? customer.name : customer.petName} की वॉक अभी शुरू होगी। क्या आप जारी रखना चाहते हैं?'
-          : 'The walk for ${customer.petName.isEmpty ? customer.name : customer.petName} will start now. Do you want to continue?'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext, false),
-          child: Text(hi ? 'नहीं, वापस जाएँ' : 'Cancel'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: _orange),
-          onPressed: () => Navigator.pop(dialogContext, true),
-          child: Text(hi ? 'हाँ, शुरू करें' : 'Yes, start'),
-        ),
-      ],
-    ),
-  );
-
-  if (confirmed != true || !context.mounted) return;
-  if (closeDetails) Navigator.pop(context);
+  if (closeDetails && context.mounted) Navigator.pop(context);
   start(customer, at);
 }
