@@ -663,6 +663,7 @@ class AppData extends ChangeNotifier {
   Future<void> updateActiveWalkNotes(String value) {
     final current = activeWalk;
     if (current == null) return Future<void>.value();
+    final previousNotes = current.notes;
     activeWalk = current.copyWith(notes: value);
     _activeNotesWrite = _activeNotesWrite
         .catchError((Object error) {
@@ -672,8 +673,13 @@ class AppData extends ChangeNotifier {
           try {
             await _save();
           } catch (_) {
-            activeWalk = current;
-            notifyListeners();
+            // Do not roll back a newer note edit or overwrite GPS/count changes
+            // that may have arrived while this Cloud write was in flight.
+            final latest = activeWalk;
+            if (latest != null && latest.id == current.id && latest.notes == value) {
+              activeWalk = latest.copyWith(notes: previousNotes);
+              notifyListeners();
+            }
             rethrow;
           }
         });
