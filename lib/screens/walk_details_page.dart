@@ -91,7 +91,7 @@ class WalkDetailsPage extends StatelessWidget {
                           boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8)],
                         ),
                         child: Text(
-                          hi ? 'वॉक हिस्ट्री डिटेल्स' : 'Walk History Details',
+                          hi ? 'वॉक की जानकारी' : 'Walk Details',
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
@@ -368,6 +368,7 @@ class WalkDetailsPage extends StatelessWidget {
   }
 
   Future<void> _shareReport(BuildContext context, bool hi) async {
+    final walk = this.walk!;
     final started = walk.startedAt.toLocal();
     final finished = walk.finishedAt?.toLocal();
     final date = '${started.day.toString().padLeft(2, '0')}/${started.month.toString().padLeft(2, '0')}/${started.year}';
