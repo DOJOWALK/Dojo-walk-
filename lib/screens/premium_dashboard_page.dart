@@ -38,18 +38,11 @@ class PremiumDashboardPage extends StatelessWidget {
             const SizedBox(height: 6),
             Text(hi ? 'अपने ग्राहकों और वॉक को आसानी से मैनेज करें।' : 'Manage your customers and walks with ease.',
               style: const TextStyle(color: Colors.white, fontSize: 13)),
-            const SizedBox(height: 18),
-            SizedBox(width: double.infinity, child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: _orange, padding: const EdgeInsets.symmetric(vertical: 13)),
-              onPressed: data.activeWalk != null ? null : today.isEmpty ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data, start: start))) : () => _confirmAndStart(context, today.first.customer, today.first.at, start),
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: Text(data.activeWalk != null ? (hi ? 'पहले मौजूदा वॉक पूरी करें' : 'Finish current walk first') : today.isEmpty ? (hi ? 'शेड्यूल देखें' : 'View schedule') : (hi ? 'वॉक शुरू करें' : 'Start a walk')),
-            )),
           ]),
         ),
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(child: _metric(hi ? 'सक्रिय ग्राहक' : 'Active customers', '$active', Icons.people_alt_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomersPage(data: data))))),
+          Expanded(child: _metric(hi ? 'सक्रिय ग्राहक' : 'Active customers', '$active', Icons.people_alt_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'ग्राहक' : 'Customers')), body: CustomersPage(data: data)))))),
           const SizedBox(width: 10),
           Expanded(child: _metric(hi ? 'पूरी वॉक' : 'Completed walks', '$completed', Icons.pets_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'पूरी वॉक' : 'Completed walks')), body: HistoryPage(data: data)))))),
         ]),
@@ -94,8 +87,8 @@ class PremiumDashboardPage extends StatelessWidget {
         child: Icon(icon, color: _orange)),
       const SizedBox(width: 10),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: _ink)),
-        Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+        Text(value, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
+        Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ])),
     ]))),
   );
