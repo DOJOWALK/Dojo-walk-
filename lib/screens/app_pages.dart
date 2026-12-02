@@ -1060,13 +1060,24 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
 
   final result = await showDialog<bool>(
     context: context,
+    barrierDismissible: false,
     builder: (dialogContext) {
       String? error;
-      return StatefulBuilder(builder: (context, refresh) => AlertDialog(
-        title: Text(old == null ? (hi ? 'नया ग्राहक' : 'New customer')
-            : (hi ? 'ग्राहक एडिट करें' : 'Edit customer')),
-        content: SizedBox(width: 420, child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+      return Dialog.fullscreen(
+        child: StatefulBuilder(
+          builder: (context, refresh) => Scaffold(
+            appBar: AppBar(
+              title: Text(old == null ? (hi ? 'नया ग्राहक' : 'New customer')
+                  : (hi ? 'ग्राहक एडिट करें' : 'Edit customer')),
+              leading: IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.pop(dialogContext, false),
+              ),
+            ),
+            body: SafeArea(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                children: [
             _field(name, hi ? 'ग्राहक का नाम (वैकल्पिक)' : 'Customer name (optional)'),
             _field(phone, hi ? 'फोन नंबर *' : 'Phone number *', keyboard: TextInputType.phone),
             _field(address, hi ? 'पता *' : 'Address *'),
@@ -1308,18 +1319,34 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               Align(alignment: Alignment.centerLeft,
                 child: Text(error!, style: const TextStyle(color: Colors.red))),
             ],
-          ]),
-        )),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(hi ? 'रद्द करें' : 'Cancel')),
-          FilledButton(onPressed: () {
-            final problem = validate();
-            if (problem != null) { refresh(() => error = problem); return; }
-            Navigator.pop(dialogContext, true);
-          }, child: Text(hi ? 'सेव करें' : 'Save')),
-        ],
-      ));
+                ],
+              ),
+            ),
+            bottomNavigationBar: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                child: Row(
+                  children: [
+                    Expanded(child: OutlinedButton(
+                      onPressed: () => Navigator.pop(dialogContext, false),
+                      child: Text(hi ? 'रद्द करें' : 'Cancel'),
+                    )),
+                    const SizedBox(width: 12),
+                    Expanded(child: FilledButton(
+                      onPressed: () {
+                        final problem = validate();
+                        if (problem != null) { refresh(() => error = problem); return; }
+                        Navigator.pop(dialogContext, true);
+                      },
+                      child: Text(hi ? 'सेव करें' : 'Save'),
+                    )),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     },
   );
 
