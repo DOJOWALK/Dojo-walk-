@@ -358,9 +358,9 @@ class AppData extends ChangeNotifier {
       (deletedIds[type] ??= <String>{}).add(id);
     }
     final nextCustomers = mergeById(customers, cloud['customers'] as List, WalkCustomer.fromJson, 'customer')
-        .where((item) => !deletedIds['customer']!.contains(item.id)).toList();
+        .where((item) => deletedIds['customer']?.contains(item.id) != true).toList();
     final nextBookings = mergeById(bookings, cloud['bookings'] as List, WalkBooking.fromJson, 'booking')
-        .where((item) => !deletedIds['booking']!.contains(item.id)).toList();
+        .where((item) => deletedIds['booking']?.contains(item.id) != true).toList();
     final incomingWalks = (cloud['walks'] as List)
         .map((raw) {
           if (raw is! Map) throw const FormatException('Invalid cloud walk record');
