@@ -345,8 +345,22 @@ class AppData extends ChangeNotifier {
       }
       return result;
     }
-    final nextCustomers = mergeById(customers, cloud['customers'] as List, WalkCustomer.fromJson, 'customer');
-    final nextBookings = mergeById(bookings, cloud['bookings'] as List, WalkBooking.fromJson, 'booking');
+    final deletedIds = <String, Set<String>>{};
+    final rawDeletions = cloud['deletions'] as List? ?? const [];
+    for (final raw in rawDeletions) {
+      if (raw is! Map) throw const FormatException('Invalid cloud deletion record');
+      final item = Map<String, dynamic>.from(raw);
+      final type = item['entityType']?.toString() ?? '';
+      final id = item['id']?.toString() ?? '';
+      if (!const {'customer', 'booking', 'walk', 'payment', 'expense'}.contains(type) || id.isEmpty) {
+        throw const FormatException('Invalid cloud deletion marker');
+      }
+      (deletedIds[type] ??= <String>{}).add(id);
+    }
+    final nextCustomers = mergeById(customers, cloud['customers'] as List, WalkCustomer.fromJson, 'customer')
+        .where((item) => !deletedIds['customer']!.contains(item.id)).toList();
+    final nextBookings = mergeById(bookings, cloud['bookings'] as List, WalkBooking.fromJson, 'booking')
+        .where((item) => !deletedIds['booking']!.contains(item.id)).toList();
     final incomingWalks = (cloud['walks'] as List)
         .map((raw) {
           if (raw is! Map) throw const FormatException('Invalid cloud walk record');
@@ -354,8 +368,8 @@ class AppData extends ChangeNotifier {
         }).toList();
     final completedWalks = incomingWalks.where((walk) => walk.finishedAt != null).toList();
     final unfinishedWalks = incomingWalks.where((walk) => walk.finishedAt == null).toList();
-    final nextWalks = mergeById(walks, completedWalks.map((walk) => walk.toJson()).toList(), WalkRecord.fromJson, 'walk');
-    var nextActiveWalk = activeWalk;
+    final nextWalks = mergeById(walks, completedWalks.map((walk) => walk.toJson()).toList(), WalkRecord.fromJson, 'walk')\n        .where((item) => !deletedIds['walk']!.contains(item.id)).toList();
+    var nextActiveWalk = activeWalk != null && deletedIds['walk']!.contains(activeWalk!.id) ? null : activeWalk;
     if (nextActiveWalk == null && unfinishedWalks.isNotEmpty) {
       unfinishedWalks.sort((a, b) => b.startedAt.compareTo(a.startedAt));
       nextActiveWalk = unfinishedWalks.first;
