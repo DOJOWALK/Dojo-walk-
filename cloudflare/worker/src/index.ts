@@ -136,7 +136,7 @@ function dojoLocalEpoch(year, month, day, hour, minute) {
 }
 function dojoParseDateTime(value) {
   if (typeof value !== "string") return NaN;
-  const local = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d+))?)?$/.exec(value);
+  const local = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\\.(\d+))?)?$/.exec(value);
   if (local) return dojoLocalEpoch(Number(local[1]), Number(local[2]), Number(local[3]), Number(local[4]), Number(local[5])) + Number(local[6] ?? 0) * 1000;
   return Date.parse(value);
 }
