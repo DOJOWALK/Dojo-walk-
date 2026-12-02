@@ -5,7 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 /// API URL is injected at build time; never hard-code secrets or credentials.
-enum AuthSessionStatus { authenticated, unauthenticated, expired, noInternet, unavailable }
+enum AuthSessionStatus { authenticated, unauthenticated, expired, replaced, noInternet, unavailable }
 
 class NoInternetException implements Exception {
   const NoInternetException();
@@ -102,6 +102,14 @@ class AuthService {
       ).timeout(const Duration(seconds: 15));
       if (response.statusCode == 200) return AuthSessionStatus.authenticated;
       if (response.statusCode == 401 || response.statusCode == 403) {
+        Map<String, dynamic> body = {};
+        try {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map<String, dynamic>) body = decoded;
+        } catch (_) {}
+        if (body['code'] == 'SESSION_REPLACED') {
+          return AuthSessionStatus.replaced;
+        }
         await _storage.delete(key: _tokenKey);
         return AuthSessionStatus.expired;
       }
@@ -301,6 +309,10 @@ class AuthService {
     } catch (_) {
       // Keep the encrypted token and retry revocation on the next launch/login.
     }
+  }
+
+  Future<void> clearLocalSession() async {
+    await _storage.delete(key: _tokenKey);
   }
 
   Future<void> logout() async {
