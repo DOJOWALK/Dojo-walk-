@@ -360,12 +360,6 @@ class _WalksPageState extends State<WalksPage> {
   Widget build(BuildContext context) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final data = widget.data;
-    final ready = data.upcoming(daysAhead: 1).where((item) =>
-      DateUtils.isSameDay(item.at, DateTime.now()) &&
-      (query.trim().isEmpty ||
-        item.customer.name.toLowerCase().contains(query.toLowerCase()) ||
-        item.customer.petName.toLowerCase().contains(query.toLowerCase()))
-    ).toList();
     final active = data.activeWalk;
     final history = data.walks.where((walk) => walk.finishedAt != null)
       .where((walk) {
@@ -379,7 +373,6 @@ class _WalksPageState extends State<WalksPage> {
     final completedCount = history.where((w) => !w.customerUnavailable && w.status != 'missed').length;
     final missedCount = history.where((w) => w.status == 'missed').length;
     final unavailableCount = history.where((w) => w.customerUnavailable).length;
-    final showReady = filter == 'all' || filter == 'ready';
     final showLive = filter == 'all' || filter == 'live';
     final filteredHistory = history.where((w) {
       if (filter == 'completed') return !w.customerUnavailable && w.status != 'missed';
@@ -389,16 +382,6 @@ class _WalksPageState extends State<WalksPage> {
     }).toList();
 
     final sections = <Widget>[];
-    if (showReady && ready.isNotEmpty) {
-      sections.add(_walkSectionTitle(hi ? 'शुरू होने वाली वॉक्स' : 'Ready to Start', ready.length));
-      sections.addAll(ready.map((item) => _WalkTile(
-        item: item,
-        data: data,
-        start: () => widget.start(item.customer, item.at),
-        walkAlreadyActive: data.activeWalk != null,
-        unavailable: (reason) => data.markCustomerUnavailable(item.customer, item.at, reason),
-      )));
-    }
     if (showLive && active != null && (query.trim().isEmpty || active.customerName.toLowerCase().contains(query.toLowerCase()) || active.petName.toLowerCase().contains(query.toLowerCase()))) {
       sections.add(_walkSectionTitle(hi ? 'अभी चल रही वॉक' : 'Live Walk', 1));
       sections.add(Card(child: ListTile(
@@ -503,7 +486,6 @@ class _WalksPageState extends State<WalksPage> {
             scrollDirection: Axis.horizontal,
             child: Row(children: [
               _walkFilterChip(hi ? 'सभी' : 'All', 'all'),
-              _walkFilterChip(hi ? 'शुरू होने वाली' : 'Ready', 'ready'),
               _walkFilterChip(hi ? 'लाइव' : 'Live', 'live'),
               _walkFilterChip(hi ? 'पूरी' : 'Completed', 'completed'),
               _walkFilterChip(hi ? 'छूटी हुई' : 'Missed Walk', 'missed'),
