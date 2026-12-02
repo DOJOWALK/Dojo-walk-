@@ -173,123 +173,16 @@ class WalkDetailsPage extends StatelessWidget {
   }
 
   Future<void> _shareReport(BuildContext context, bool hi) async {
-    final png = await _buildShareCard(hi);
-    final safeId = walk.id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '-');
-    await Share.shareXFiles(
-      [
-        XFile.fromData(
-          png,
-          mimeType: 'image/png',
-          name: 'DOJO-WALK-$safeId.png',
-        ),
-      ],
-      text: hi ? '🐾 DOJO WALK – वॉक पूरी हुई! 💛' : '🐾 DOJO WALK – Walk completed! 💛',
-      subject: hi ? 'DOJO WALK वॉक कार्ड' : 'DOJO WALK completion card',
-    );
-  }
-
-  Future<Uint8List> _buildShareCard(bool hi) async {
-    const width = 1080.0;
-    const height = 1350.0;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, width, height));
-
-    final background = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFFFFF4E8), Color(0xFFFFE2C5), Color(0xFFFFF9F2)],
-      ).createShader(const Rect.fromLTWH(0, 0, width, height));
-    canvas.drawRect(const Rect.fromLTWH(0, 0, width, height), background);
-
-    final card = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(54, 54, 972, 1242),
-      const Radius.circular(48),
-    );
-    canvas.drawRRect(card, Paint()..color = Colors.white);
-    canvas.drawRRect(
-      card,
-      Paint()
-        ..color = const Color(0xFFF47B20)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 5,
-    );
-
-    void drawText(String value, double x, double y, double maxWidth,
-        {double size = 42, Color color = const Color(0xFF292929),
-        FontWeight weight = FontWeight.w500, TextAlign align = TextAlign.left}) {
-      final painter = TextPainter(
-        text: TextSpan(
-          text: value,
-          style: TextStyle(fontSize: size, color: color, fontWeight: weight),
-        ),
-        textDirection: TextDirection.ltr,
-        textAlign: align,
-        maxLines: 2,
-        ellipsis: '…',
-      )..layout(maxWidth: maxWidth);
-      painter.paint(canvas, Offset(x, y));
-    }
-
-    void drawStat(double x, double y, String label, String value) {
-      final rect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(x, y, 430, 150),
-        const Radius.circular(28),
-      );
-      canvas.drawRRect(rect, Paint()..color = const Color(0xFFFFF1E5));
-      drawText(label, x + 28, y + 22, 374,
-          size: 30, color: const Color(0xFF77716B));
-      drawText(value, x + 28, y + 70, 374,
-          size: 48, color: const Color(0xFF292929), weight: FontWeight.bold);
-    }
-
     final started = walk.startedAt.toLocal();
     final finished = walk.finishedAt?.toLocal();
     final date = '${started.day.toString().padLeft(2, '0')}/${started.month.toString().padLeft(2, '0')}/${started.year}';
-    final duration = '${walk.durationSeconds ~/ 60} min';
-    final distance = walk.distanceMeters >= 1000
-        ? '${(walk.distanceMeters / 1000).toStringAsFixed(2)} km'
-        : '${walk.distanceMeters.toStringAsFixed(0)} m';
-
-    drawText('🐾 DOJO WALK', 100, 112, 880,
-        size: 72, color: const Color(0xFFF47B20), weight: FontWeight.bold);
-    drawText(hi ? 'वॉक सफलतापूर्वक पूरी हुई!' : 'WALK COMPLETED!',
-        104, 225, 870, size: 48, weight: FontWeight.bold);
-    canvas.drawCircle(const Offset(540, 430), 112,
-        Paint()..color = const Color(0xFFFFE7D2));
-    drawText('🐶', 440, 350, 200, size: 120, align: TextAlign.center);
-    drawText(walk.petName, 120, 570, 840,
-        size: 64, weight: FontWeight.bold, align: TextAlign.center);
-    drawText(hi ? 'ग्राहक' : 'CUSTOMER', 120, 660, 840,
-        size: 28, color: const Color(0xFF77716B), align: TextAlign.center);
-    drawText(walk.customerName, 120, 705, 840,
-        size: 42, weight: FontWeight.w600, align: TextAlign.center);
-
-    drawStat(110, 810, hi ? 'तारीख' : 'DATE', date);
-    drawStat(540, 810, hi ? 'समय' : 'TIME',
-        '${formatClock(started)} – ${finished == null ? '-' : formatClock(finished)}');
-    drawStat(110, 990, hi ? 'वॉक की अवधि' : 'DURATION', duration);
-    drawStat(540, 990, hi ? 'कुल दूरी' : 'DISTANCE', distance);
-
-    drawText(
-      hi
-          ? '🐾 Pee: ${walk.peeCount}     💩 Poop: ${walk.poopCount}'
-          : '🐾 Pee: ${walk.peeCount}     💩 Poop: ${walk.poopCount}',
-      120, 1180, 840, size: 34, color: const Color(0xFF5F5147),
-      weight: FontWeight.w600, align: TextAlign.center,
-    );
-    drawText(hi ? 'आपका दिन अच्छा रहे! 💛' : 'Have a pawsome day! 💛',
-        120, 1240, 840, size: 32, color: const Color(0xFFF47B20),
-        weight: FontWeight.bold, align: TextAlign.center);
-
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(width.toInt(), height.toInt());
-    final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    picture.dispose();
-    if (data == null) throw StateError('Could not create walk share card');
-    return data.buffer.asUint8List();
+    final distance = walk.distanceMeters >= 1000 ? '${(walk.distanceMeters / 1000).toStringAsFixed(2)} km' : '${walk.distanceMeters.toStringAsFixed(0)} m';
+    final report = hi
+      ? '🐾 *DOJO WALK – वॉक रिपोर्ट*\\n\\n🐶 *${walk.petName} की वॉक पूरी हुई!*\\n\\nनमस्ते ${walk.customerName}! 😊\\n\\n📅 तारीख: $date\\n🕖 समय: ${formatClock(started)} – ${finished == null ? '-' : formatClock(finished)}\\n⏱️ अवधि: ${walk.durationSeconds ~/ 60} मिनट\\n📍 दूरी: $distance\\n\\n🐾 Pee: ${walk.peeCount}\\n💩 Poop: ${walk.poopCount}\\n\\nआपके पेट की खुशहाली हमारे लिए सबसे ज़रूरी है। ❤️\\n*DOJO WALK*'
+      : '🐾 *DOJO WALK – Walk Report*\\n\\n🐶 *${walk.petName}’s walk is completed!*\\n\\nHello ${walk.customerName}! 😊\\n\\n📅 Date: $date\\n🕖 Time: ${formatClock(started)} – ${finished == null ? '-' : formatClock(finished)}\\n⏱️ Duration: ${walk.durationSeconds ~/ 60} min\\n📍 Distance: $distance\\n\\n🐾 Pee: ${walk.peeCount}\\n💩 Poop: ${walk.poopCount}\\n\\nThank you for choosing *DOJO WALK*. Your pet’s happiness is our priority! ❤️';
+    await Share.share(report, subject: hi ? 'DOJO WALK वॉक रिपोर्ट' : 'DOJO WALK Walk Report');
   }
+
   Widget _line(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 5),
     child: Row(children: [
