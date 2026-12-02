@@ -7,7 +7,6 @@ import 'scheduled_walk_details_page.dart';
 import 'reports_page.dart';
 
 const _orange = Color(0xFFF47B20);
-const _ink = Color(0xFF202536);
 
 class PremiumDashboardPage extends StatelessWidget {
   const PremiumDashboardPage({super.key, required this.data, required this.start});
@@ -97,73 +96,4 @@ class PremiumDashboardPage extends StatelessWidget {
     padding: const EdgeInsets.all(20),
     child: Row(children: [const Icon(Icons.event_available, color: _orange), const SizedBox(width: 12), Expanded(child: Text(message))]),
   ));
-}
-
-
-class _ScheduledWalkDetailsPage extends StatelessWidget {
-  const _ScheduledWalkDetailsPage({required this.customer, required this.at, required this.start, required this.walkAlreadyActive});
-  final WalkCustomer customer;
-  final DateTime at;
-  final void Function(WalkCustomer, DateTime) start;
-  final bool walkAlreadyActive;
-
-  @override
-  Widget build(BuildContext context) {
-    final hi = Localizations.localeOf(context).languageCode == 'hi';
-    return Scaffold(
-      appBar: AppBar(title: Text(hi ? 'वॉक की जानकारी' : 'Walk details')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const CircleAvatar(radius: 28, backgroundColor: Color(0x1FF47B20),
-              child: Icon(Icons.pets, color: _orange, size: 30)),
-            const SizedBox(height: 12),
-            Text(customer.petName.isEmpty ? customer.name : customer.petName,
-              style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: _ink)),
-            const SizedBox(height: 6),
-            Text(customer.name, style: const TextStyle(fontSize: 15)),
-            const Divider(height: 28),
-            _detail(hi ? 'तारीख और समय' : 'Date & time', formatDateTime(at)),
-            _detail(hi ? 'फोन' : 'Phone', customer.phone),
-            _detail(hi ? 'पता' : 'Address', customer.address),
-            _detail(hi ? 'अवधि' : 'Duration', '${customer.durationMinutes} min'),
-            _detail(hi ? 'फीस' : 'Fee', '₹${customer.fee}'),
-          ],
-        ))),
-        const SizedBox(height: 18),
-        if (walkAlreadyActive) Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Text(hi ? 'पहले चल रही वॉक पूरी करें। उसके बाद नई वॉक शुरू कर पाएँगे।' : 'Finish the active walk before starting a new one.',
-            style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
-        ),
-        SizedBox(width: double.infinity, child: FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: _orange, padding: const EdgeInsets.symmetric(vertical: 16)),
-          onPressed: walkAlreadyActive ? null : () => _confirmAndStart(context, customer, at, start, closeDetails: true),
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: Text(hi ? 'वॉक शुरू करें' : 'Start Walk'),
-        )),
-      ]),
-    );
-  }
-
-  Widget _detail(String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 7),
-    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(width: 112, child: Text(label, style: const TextStyle(color: Colors.black54))),
-      Expanded(child: Text(value.isEmpty ? '-' : value)),
-    ]),
-  );
-}
-
-
-Future<void> _confirmAndStart(
-  BuildContext context,
-  WalkCustomer customer,
-  DateTime at,
-  void Function(WalkCustomer, DateTime) start, {
-  bool closeDetails = false,
-}) async {
-  if (closeDetails && context.mounted) Navigator.pop(context);
-  start(customer, at);
 }
