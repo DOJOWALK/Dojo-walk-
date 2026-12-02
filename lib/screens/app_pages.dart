@@ -349,6 +349,9 @@ class _HistoryPageState extends State<HistoryPage> {
             final color = isUnavailable ? Colors.deepOrange : Colors.green;
             final when = formatDateTime(isUnavailable ? w.scheduledAt : (w.finishedAt ?? w.startedAt));
             final distance = w.distanceMeters >= 1000 ? (w.distanceMeters / 1000).toStringAsFixed(2) + ' km' : w.distanceMeters.toStringAsFixed(0) + ' m';
+            final duration = w.durationSeconds >= 60
+              ? (w.durationSeconds ~/ 60).toString() + ' min'
+              : w.durationSeconds.toString() + ' sec';
             return Card(clipBehavior: Clip.antiAlias, child: InkWell(
               onTap: isUnavailable ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: w))),
               child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -367,7 +370,7 @@ class _HistoryPageState extends State<HistoryPage> {
                 Row(children: [
                   const Icon(Icons.calendar_today_outlined, size: 14), const SizedBox(width: 6),
                   Expanded(child: Text(when, style: const TextStyle(fontSize: 12))),
-                  if (!isUnavailable) Text(w.durationSeconds.toString() + ' sec  •  ' + distance, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  if (!isUnavailable) Text(duration + '  •  ' + distance, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                 ]),
                 if (isUnavailable && w.unavailableReason.isNotEmpty) ...[
                   const SizedBox(height: 10),
