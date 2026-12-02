@@ -14,7 +14,7 @@ class WalkDetailsPage extends StatelessWidget {
     required this.customer,
     required this.at,
     required this.data,
-    required this.start,
+    this.start,
   }) : walk = null;
 
   final WalkRecord? walk;
@@ -335,7 +335,7 @@ class WalkDetailsPage extends StatelessWidget {
                     style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w600),
                   ),
                 ),
-              if (record == null) ...[
+              if (record == null && start != null) ...[
                 const SizedBox(height: 18),
                 SizedBox(width: double.infinity,
                   child: FilledButton.icon(
