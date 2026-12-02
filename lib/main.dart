@@ -356,7 +356,7 @@ class _HomeShellState extends State<HomeShell> {
           PremiumDashboardPage(data: widget.data, start: _start),
           CustomersPage(data: widget.data),
           null,
-          HistoryPage(data: widget.data, start: _start),
+          WalksPage(data: widget.data, start: _start),
           FinancePage(appData: widget.data),
         ];
         final active = widget.data.activeWalk;
