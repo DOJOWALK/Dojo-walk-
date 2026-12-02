@@ -42,7 +42,7 @@ class PremiumDashboardPage extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(child: _metric(hi ? 'सक्रिय ग्राहक' : 'Active customers', '$active', Icons.people_alt_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'ग्राहक' : 'Customers')), body: CustomersPage(data: data)))))),
+          Expanded(child: _metric(hi ? 'सक्रिय ग्राहक' : 'Active customers', '$active', Icons.people_alt_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomersPage(data: data, showAppBar: true))))),
           const SizedBox(width: 10),
           Expanded(child: _metric(hi ? 'पूरी वॉक' : 'Completed walks', '$completed', Icons.pets_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'पूरी वॉक' : 'Completed walks')), body: HistoryPage(data: data)))))),
         ]),
