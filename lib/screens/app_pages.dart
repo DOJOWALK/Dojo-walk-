@@ -355,7 +355,7 @@ class SchedulePage extends StatelessWidget {
     return ListView(padding: const EdgeInsets.all(12), children: [
       Text(hi ? 'अगले 7 दिनों का शेड्यूल' : 'Next 7 days', style: Theme.of(context).textTheme.titleLarge),
       if (items.isEmpty) _empty(hi ? 'शेड्यूल बनाने के लिए ग्राहक जोड़ें' : 'Add customers to create a schedule'),
-      ...items.map((e) => _WalkTile(item: e, start: () => start(e.customer, e.at), walkAlreadyActive: data.activeWalk != null, unavailable: (reason) => data.markCustomerUnavailable(e.customer, e.at, reason))),
+      ...items.map((e) => _WalkTile(item: e, data: data, start: () => start(e.customer, e.at), walkAlreadyActive: data.activeWalk != null, unavailable: (reason) => data.markCustomerUnavailable(e.customer, e.at, reason))),
     ]);
   }
 }
