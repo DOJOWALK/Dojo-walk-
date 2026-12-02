@@ -325,9 +325,12 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
           final hi = Localizations.localeOf(context).languageCode == 'hi';
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(hi
-              ? 'Cloud में सेव नहीं हुआ। कृपया इंटरनेट जाँचकर दोबारा कोशिश करें।'
-              : 'Not saved to Cloud. Check your connection and try again.'),
+              ? 'Cloud से Save की पुष्टि नहीं मिली। सूची को दोबारा जाँचा जा रहा है।'
+              : 'Cloud did not confirm the save. Refreshing the list to check whether it was accepted.'),
           ));
+          // A timed-out request may already have committed. Refresh now so the
+          // same payment/expense is visible before the user attempts another entry.
+          try { await data.load(); } catch (_) {}
         }
       }
     }
