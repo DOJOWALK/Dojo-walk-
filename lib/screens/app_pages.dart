@@ -71,7 +71,8 @@ class DashboardPage extends StatelessWidget {
           title: Text(data.activeWalk!.petName), subtitle: Text(hi ? 'वॉक जारी है' : 'Walk in progress'),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LiveWalkPage(data: data))))),
       if (items.isEmpty) _empty(hi ? 'आज कोई वॉक बाकी नहीं है' : 'No more walks scheduled today')
-      else ...items.map((e) => _WalkTile(item: e, start: () => start(e.customer, e.at))),
+      else ...items.map((e) => _WalkTile(item: e, start: () => start(e.customer, e.at),
+        unavailable: (reason) => data.markCustomerUnavailable(e.customer, e.at, reason))),
     ]);
   }
 }
@@ -299,12 +300,20 @@ class HistoryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
-    if (data.walks.isEmpty) return _empty(hi ? 'अभी कोई पूरी हुई वॉक नहीं है' : 'Completed walks will appear here');
-    return ListView(padding: const EdgeInsets.all(12), children: data.walks.map((w) => Card(
-      child: ListTile(leading: const Icon(Icons.check_circle, color: Colors.green),
-        title: Text(w.petName + ' • ' + w.customerName),
-        subtitle: Text(formatDateTime(w.startedAt) + ' • ' + (w.durationSeconds ~/ 60).toString() + ' min'),
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: w)))))).toList());
+    if (data.walks.isEmpty) return _empty(hi ? 'अभी कोई वॉक हिस्ट्री नहीं है' : 'Walk history will appear here');
+    return ListView(padding: const EdgeInsets.all(12), children: data.walks.map((w) {
+      final unavailable = w.customerUnavailable;
+      return Card(child: ListTile(
+        leading: Icon(unavailable ? Icons.person_off : Icons.check_circle,
+          color: unavailable ? Colors.orange : Colors.green),
+        title: Text((w.petName.isEmpty ? w.customerName : w.petName) + ' • ' + w.customerName),
+        subtitle: Text(unavailable
+          ? ((hi ? 'Customer Not Available' : 'Customer Not Available') + ' • ' + formatDateTime(w.scheduledAt) + '\\n' + w.unavailableReason)
+          : ((hi ? 'Completed' : 'Completed') + ' • ' + formatDateTime(w.startedAt) + ' • ' + (w.durationSeconds ~/ 60).toString() + ' min')),
+        isThreeLine: unavailable,
+        onTap: unavailable ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: w))),
+      ));
+    }).toList());
   }
 }
 
@@ -601,21 +610,70 @@ class _LiveWalkMap extends StatelessWidget {
 }
 
 class _WalkTile extends StatelessWidget {
-  const _WalkTile({required this.item, required this.start});
+  const _WalkTile({required this.item, required this.start, required this.unavailable});
   final ({WalkCustomer customer, DateTime at}) item;
   final VoidCallback start;
+  final Future<void> Function(String reason) unavailable;
   @override
   Widget build(BuildContext context) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final c = item.customer; final at = item.at;
     final date = DateUtils.isSameDay(at, DateTime.now()) ? (hi ? 'आज' : 'Today') : at.day.toString() + '/' + at.month.toString();
     final clock = formatClock(at);
-    return Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.pets, color: appOrange)),
+    final late = !DateTime.now().isBefore(at.add(const Duration(minutes: 5)));
+    return Card(child: ListTile(
+      leading: const CircleAvatar(child: Icon(Icons.pets, color: appOrange)),
       title: Text(c.petName.isEmpty ? c.name : c.petName),
-      subtitle: Text(c.name + ' • ' + date + ' • ' + clock),
-      trailing: IconButton(onPressed: start, icon: const Icon(Icons.play_circle_fill, color: appOrange, size: 32)),
+      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(c.name + ' • ' + date + ' • ' + clock),
+        const SizedBox(height: 4),
+        Text(late ? (hi ? 'लेट (Late)' : 'Late') : (hi ? 'शेड्यूल्ड' : 'Scheduled'),
+          style: TextStyle(fontWeight: FontWeight.w600, color: late ? Colors.deepOrange : Colors.blueGrey)),
+      ]),
+      isThreeLine: true,
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(tooltip: hi ? 'वॉक शुरू करें' : 'Start walk', onPressed: start,
+          icon: const Icon(Icons.play_circle_fill, color: appOrange, size: 30)),
+        PopupMenuButton<String>(
+          tooltip: hi ? 'अन्य विकल्प' : 'More options',
+          onSelected: (value) async {
+            if (value != 'unavailable') return;
+            final reason = await _askUnavailableReason(context, hi);
+            if (reason != null && reason.trim().isNotEmpty) await unavailable(reason.trim());
+          },
+          itemBuilder: (_) => [PopupMenuItem(value: 'unavailable',
+            child: Text(hi ? 'Customer Not Available' : 'Customer Not Available'))],
+        ),
+      ]),
       onTap: start));
   }
+}
+
+Future<String?> _askUnavailableReason(BuildContext context, bool hi) async {
+  final controller = TextEditingController();
+  final reason = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(hi ? 'कस्टमर उपलब्ध नहीं' : 'Customer Not Available'),
+      content: TextField(
+        controller: controller, autofocus: true, maxLines: 3,
+        decoration: InputDecoration(
+          labelText: hi ? 'कारण लिखें' : 'Reason',
+          hintText: hi ? 'जैसे: घर पर कोई नहीं था' : 'e.g. Nobody was home',
+          border: const OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext),
+          child: Text(hi ? 'रद्द करें' : 'Cancel')),
+        FilledButton(onPressed: () {
+          if (controller.text.trim().isNotEmpty) Navigator.pop(dialogContext, controller.text.trim());
+        }, child: Text(hi ? 'सेव करें' : 'Save')),
+      ],
+    ),
+  );
+  controller.dispose();
+  return reason;
 }
 
 Widget _empty(String message) => Card(child: Padding(padding: const EdgeInsets.all(28),
