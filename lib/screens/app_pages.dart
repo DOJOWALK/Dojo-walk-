@@ -361,96 +361,193 @@ class SchedulePage extends StatelessWidget {
 }
 
 class HistoryPage extends StatefulWidget {
-  const HistoryPage({super.key, required this.data});
+  const HistoryPage({super.key, required this.data, required this.start});
   final AppData data;
+  final void Function(WalkCustomer, DateTime) start;
   @override
   State<HistoryPage> createState() => _HistoryPageState();
 }
+
 class _HistoryPageState extends State<HistoryPage> {
   String filter = 'all';
   String query = '';
+
   @override
   Widget build(BuildContext context) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
-    final all = widget.data.walks.where((w) => w.finishedAt != null || w.customerUnavailable).toList()
-      ..sort((a,b) => (b.finishedAt ?? b.scheduledAt).compareTo(a.finishedAt ?? a.scheduledAt));
-    final completed = all.where((w) => !w.customerUnavailable && w.status != 'missed').length;
-    final unavailable = all.where((w) => w.customerUnavailable).length;
-    final items = all.where((w) {
-      final q = query.toLowerCase().trim();
-      final matchFilter = filter == 'all' || (filter == 'completed' && !w.customerUnavailable && w.status != 'missed') || (filter == 'unavailable' && w.customerUnavailable);
-      return matchFilter && (q.isEmpty || w.customerName.toLowerCase().contains(q) || w.petName.toLowerCase().contains(q) || w.unavailableReason.toLowerCase().contains(q));
+    final data = widget.data;
+    final ready = data.upcoming(daysAhead: 1).where((item) =>
+      DateUtils.isSameDay(item.at, DateTime.now()) &&
+      (query.trim().isEmpty ||
+        item.customer.name.toLowerCase().contains(query.toLowerCase()) ||
+        item.customer.petName.toLowerCase().contains(query.toLowerCase()))
+    ).toList();
+    final active = data.activeWalk;
+    final history = data.walks.where((walk) => walk.finishedAt != null)
+      .where((walk) {
+        final q = query.trim().toLowerCase();
+        return q.isEmpty || walk.customerName.toLowerCase().contains(q) ||
+          walk.petName.toLowerCase().contains(q) ||
+          walk.unavailableReason.toLowerCase().contains(q);
+      }).toList()
+      ..sort((a, b) => (b.finishedAt ?? b.scheduledAt).compareTo(a.finishedAt ?? a.scheduledAt));
+
+    final completedCount = history.where((w) => !w.customerUnavailable && w.status != 'missed').length;
+    final missedCount = history.where((w) => w.status == 'missed').length;
+    final unavailableCount = history.where((w) => w.customerUnavailable).length;
+    final showReady = filter == 'all' || filter == 'ready';
+    final showLive = filter == 'all' || filter == 'live';
+    final filteredHistory = history.where((w) {
+      if (filter == 'completed') return !w.customerUnavailable && w.status != 'missed';
+      if (filter == 'missed') return w.status == 'missed';
+      if (filter == 'unavailable') return w.customerUnavailable;
+      return filter == 'all';
     }).toList();
+
+    final sections = <Widget>[];
+    if (showReady && ready.isNotEmpty) {
+      sections.add(_walkSectionTitle(hi ? 'शुरू होने वाली वॉक्स' : 'Ready to Start', ready.length));
+      sections.addAll(ready.map((item) => _WalkTile(
+        item: item,
+        start: () => widget.start(item.customer, item.at),
+        walkAlreadyActive: data.activeWalk != null,
+        unavailable: (reason) => data.markCustomerUnavailable(item.customer, item.at, reason),
+      )));
+    }
+    if (showLive && active != null) {
+      sections.add(_walkSectionTitle(hi ? 'अभी चल रही वॉक' : 'Live Walk', 1));
+      sections.add(Card(child: ListTile(
+        leading: const CircleAvatar(child: Icon(Icons.directions_walk, color: Colors.green)),
+        title: Text(active.petName.isEmpty ? active.customerName : active.petName),
+        subtitle: Text((hi ? 'लाइव वॉक • शुरू ' : 'Live Walk • Started ') + formatDateTime(active.startedAt)),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LiveWalkPage(data: data))),
+      )));
+    }
+    if (filter == 'all' || filter == 'completed' || filter == 'missed' || filter == 'unavailable') {
+      if (filteredHistory.isNotEmpty) {
+        sections.add(_walkSectionTitle(hi ? 'वॉक रिकॉर्ड' : 'Walk Records', filteredHistory.length));
+        sections.addAll(filteredHistory.map((walk) {
+          final isMissed = walk.status == 'missed';
+          final isUnavailable = walk.customerUnavailable;
+          final color = isMissed ? Colors.red : isUnavailable ? Colors.deepOrange : Colors.green;
+          final status = isMissed
+            ? (hi ? 'Missed Walk' : 'Missed Walk')
+            : isUnavailable ? 'Customer Unavailable' : 'Completed';
+          final when = formatDateTime(walk.scheduledAt);
+          final distance = walk.distanceMeters >= 1000
+            ? '${(walk.distanceMeters / 1000).toStringAsFixed(2)} km'
+            : '${walk.distanceMeters.toStringAsFixed(0)} m';
+          final duration = walk.durationSeconds >= 60
+            ? '${walk.durationSeconds ~/ 60} min'
+            : '${walk.durationSeconds} sec';
+          return Card(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: (!isUnavailable && !isMissed)
+                ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: walk)))
+                : null,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    CircleAvatar(backgroundColor: color.withOpacity(.12),
+                      child: Icon(isMissed ? Icons.event_busy : isUnavailable ? Icons.person_off : Icons.pets, color: color)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(walk.petName.isEmpty ? walk.customerName : walk.petName,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                      Text(walk.customerName, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                    ])),
+                    Flexible(child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                      decoration: BoxDecoration(color: color.withOpacity(.12), borderRadius: BorderRadius.circular(18)),
+                      child: Text(status, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800)),
+                    )),
+                  ]),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    const Icon(Icons.calendar_today_outlined, size: 14),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(when, style: const TextStyle(fontSize: 12))),
+                    if (!isUnavailable && !isMissed)
+                      Text('$duration • $distance', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  ]),
+                  if ((isUnavailable || isMissed) && walk.unavailableReason.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(width: double.infinity, padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
+                      child: Text((hi ? 'कारण: ' : 'Reason: ') + walk.unavailableReason, style: const TextStyle(fontSize: 12))),
+                  ],
+                  if (!isUnavailable && !isMissed)
+                    Align(alignment: Alignment.centerRight, child: Text(
+                      hi ? 'रूट और डिटेल देखें  ›' : 'View route & details  ›',
+                      style: const TextStyle(color: appOrange, fontWeight: FontWeight.w700, fontSize: 12))),
+                ]),
+              ),
+            ),
+          );
+        }));
+      }
+    }
+
     return Column(children: [
-      Padding(padding: const EdgeInsets.fromLTRB(16,12,16,8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(hi ? 'वॉक हिस्ट्री' : 'Walk history', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-        const SizedBox(height: 4),
-        Text(hi ? 'पूरी हुई और Customer Unavailable वॉक्स' : 'Completed and Customer Unavailable walks'),
-        const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: _historyCount(context, 'Completed', completed, Icons.check_circle, Colors.green)),
-          const SizedBox(width: 10),
-          Expanded(child: _historyCount(context, 'Customer Unavailable', unavailable, Icons.person_off, Colors.deepOrange)),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(hi ? 'वॉक्स' : 'Walks',
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text(hi ? 'आज की वॉक, लाइव वॉक और पूरी वॉक हिस्ट्री' : 'Today’s walks, live walk and walk history'),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: _historyCount(context, hi ? 'पूरी' : 'Completed', completedCount, Icons.check_circle, Colors.green)),
+            const SizedBox(width: 8),
+            Expanded(child: _historyCount(context, hi ? 'छूटी' : 'Missed', missedCount, Icons.event_busy, Colors.red)),
+            const SizedBox(width: 8),
+            Expanded(child: _historyCount(context, hi ? 'ग्राहक नहीं मिला' : 'Unavailable', unavailableCount, Icons.person_off, Colors.deepOrange)),
+          ]),
+          const SizedBox(height: 12),
+          TextField(onChanged: (value) => setState(() => query = value),
+            decoration: InputDecoration(
+              hintText: hi ? 'ग्राहक या पेट खोजें' : 'Search customer or pet',
+              prefixIcon: const Icon(Icons.search), filled: true,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none))),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              _walkFilterChip(hi ? 'सभी' : 'All', 'all'),
+              _walkFilterChip(hi ? 'शुरू होने वाली' : 'Ready', 'ready'),
+              _walkFilterChip(hi ? 'लाइव' : 'Live', 'live'),
+              _walkFilterChip(hi ? 'पूरी' : 'Completed', 'completed'),
+              _walkFilterChip('Missed Walk', 'missed'),
+              _walkFilterChip('Customer Unavailable', 'unavailable'),
+            ]),
+          ),
         ]),
-        const SizedBox(height: 12),
-        TextField(onChanged: (v) => setState(() => query = v),
-          decoration: InputDecoration(hintText: hi ? 'ग्राहक या पेट खोजें' : 'Search customer or pet', prefixIcon: const Icon(Icons.search), filled: true,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none))),
-        const SizedBox(height: 8),
-        SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-          ChoiceChip(label: Text(hi ? 'सभी' : 'All'), selected: filter == 'all', onSelected: (_) => setState(() => filter = 'all')),
-          const SizedBox(width: 8),
-          ChoiceChip(label: const Text('Completed'), selected: filter == 'completed', onSelected: (_) => setState(() => filter = 'completed')),
-          const SizedBox(width: 8),
-          ChoiceChip(label: const Text('Customer Unavailable'), selected: filter == 'unavailable', onSelected: (_) => setState(() => filter = 'unavailable')),
-        ])),
-      ])),
-      Expanded(child: items.isEmpty
-        ? Center(child: _empty(hi ? 'इस फ़िल्टर में कोई रिकॉर्ड नहीं है' : 'No walks match this filter'))
-        : ListView.separated(padding: const EdgeInsets.fromLTRB(12,4,12,20), itemCount: items.length,
-          separatorBuilder: (_,__) => const SizedBox(height: 8),
-          itemBuilder: (context,index) {
-            final w = items[index];
-            final isUnavailable = w.customerUnavailable;
-            final color = isUnavailable ? Colors.deepOrange : Colors.green;
-            final when = formatDateTime(isUnavailable ? w.scheduledAt : (w.finishedAt ?? w.startedAt));
-            final distance = w.distanceMeters >= 1000 ? (w.distanceMeters / 1000).toStringAsFixed(2) + ' km' : w.distanceMeters.toStringAsFixed(0) + ' m';
-            final duration = w.durationSeconds >= 60
-              ? (w.durationSeconds ~/ 60).toString() + ' min'
-              : w.durationSeconds.toString() + ' sec';
-            return Card(clipBehavior: Clip.antiAlias, child: InkWell(
-              onTap: isUnavailable ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: w))),
-              child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  CircleAvatar(backgroundColor: color.withOpacity(.12), child: Icon(isUnavailable ? Icons.person_off : Icons.pets, color: color)),
-                  const SizedBox(width: 12),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(w.petName.isEmpty ? w.customerName : w.petName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                    Text(w.customerName, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                  ])),
-                  Flexible(child: Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                    decoration: BoxDecoration(color: color.withOpacity(.12), borderRadius: BorderRadius.circular(18)),
-                    child: Text(isUnavailable ? 'Customer Unavailable' : 'Completed', style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800)))),
-                ]),
-                const SizedBox(height: 12),
-                Row(children: [
-                  const Icon(Icons.calendar_today_outlined, size: 14), const SizedBox(width: 6),
-                  Expanded(child: Text(when, style: const TextStyle(fontSize: 12))),
-                  if (!isUnavailable) Text(duration + '  •  ' + distance, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                ]),
-                if (isUnavailable && w.unavailableReason.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Container(width: double.infinity, padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
-                    child: Text('Reason: ' + w.unavailableReason, style: const TextStyle(fontSize: 12))),
-                ],
-                if (!isUnavailable) Align(alignment: Alignment.centerRight, child: Text(hi ? 'रूट और डिटेल देखें  ›' : 'View route & details  ›',
-                  style: const TextStyle(color: appOrange, fontWeight: FontWeight.w700, fontSize: 12))),
-              ])),
-            ));
-          })),
+      ),
+      Expanded(
+        child: sections.isEmpty
+          ? Center(child: _empty(hi ? 'इस फ़िल्टर में कोई वॉक नहीं है।' : 'No walks match this filter.'))
+          : ListView(padding: const EdgeInsets.fromLTRB(12, 4, 12, 20), children: sections),
+      ),
     ]);
   }
+
+  Widget _walkFilterChip(String label, String value) => Padding(
+    padding: const EdgeInsets.only(right: 8),
+    child: ChoiceChip(label: Text(label), selected: filter == value,
+      onSelected: (_) => setState(() => filter = value)),
+  );
+
+  Widget _walkSectionTitle(String title, int count) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+    child: Row(children: [
+      Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+      Text(count.toString(), style: const TextStyle(fontWeight: FontWeight.w700, color: appOrange)),
+    ]),
+  );
 }
 Widget _historyCount(BuildContext context, String label, int count, IconData icon, Color color) =>
   Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: color.withOpacity(.08), borderRadius: BorderRadius.circular(15)),
