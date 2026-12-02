@@ -28,6 +28,37 @@ jobs:
       - name: Generate Android platform files
         run: flutter create --platforms=android --org com.dojowalk .
 
+      - name: Configure Android biometric lock support
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          kotlin = list(Path('android/app/src/main/kotlin').rglob('MainActivity.kt'))
+          java = list(Path('android/app/src/main/java').rglob('MainActivity.java'))
+          if kotlin:
+              p = kotlin[0]
+              s = p.read_text()
+              s = s.replace('import io.flutter.embedding.android.FlutterActivity',
+                            'import io.flutter.embedding.android.FlutterFragmentActivity')
+              s = s.replace(': FlutterActivity()', ': FlutterFragmentActivity()')
+              p.write_text(s)
+          elif java:
+              p = java[0]
+              s = p.read_text()
+              s = s.replace('import io.flutter.embedding.android.FlutterActivity;',
+                            'import io.flutter.embedding.android.FlutterFragmentActivity;')
+              s = s.replace('extends FlutterActivity', 'extends FlutterFragmentActivity')
+              p.write_text(s)
+          else:
+              raise SystemExit('Generated Android MainActivity not found')
+          styles = Path('android/app/src/main/res/values/styles.xml')
+          if styles.exists():
+              s = styles.read_text()
+              s = re.sub(r'(<style name="LaunchTheme" parent=")[^"]+(")',
+                         r'\g<1>Theme.AppCompat.DayNight\2', s, count=1)
+              styles.write_text(s)
+          PY
+
       - name: Set Android app display name
         run: |
           python3 - <<'PY'
@@ -58,6 +89,7 @@ jobs:
               'android.permission.POST_NOTIFICATIONS',
               'android.permission.RECEIVE_BOOT_COMPLETED',
               'android.permission.SCHEDULE_EXACT_ALARM',
+              'android.permission.USE_BIOMETRIC',
           ]
           pos = s.find('>', s.find('<manifest')) + 1
           block = ''.join(f'\n    <uses-permission android:name="{name}" />' for name in permissions)

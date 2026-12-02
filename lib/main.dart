@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:local_auth/local_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:geolocator/geolocator.dart';
 import 'app/app_controller.dart';
@@ -15,6 +17,7 @@ import 'screens/premium_dashboard_page.dart';
 import 'screens/finance_page.dart';
 import 'data/finance_data.dart';
 import 'services/cloud_sync_service.dart';
+import 'services/device_lock_service.dart';
 
 const brandOrange = Color(0xFFF47B20);
 
@@ -399,9 +402,128 @@ class _CloudBootstrapState extends State<CloudBootstrap> {
           )),
         );
       }
-      return HomeShell(controller: widget.controller, data: widget.data);
+      return DeviceLockGate(child: HomeShell(controller: widget.controller, data: widget.data));
     },
   );
+}
+
+class DeviceLockGate extends StatefulWidget {
+  const DeviceLockGate({super.key, required this.child});
+  final Widget child;
+  @override
+  State<DeviceLockGate> createState() => _DeviceLockGateState();
+}
+
+class _DeviceLockGateState extends State<DeviceLockGate> with WidgetsBindingObserver {
+  final LocalAuthentication _auth = LocalAuthentication();
+  bool _ready = false;
+  bool _enabled = false;
+  bool _locked = false;
+  bool _authenticating = false;
+  bool _deviceSupported = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    DeviceLockService.enabled.addListener(_onSettingChanged);
+    _load();
+  }
+
+  Future<void> _load() async {
+    final enabled = await DeviceLockService.load();
+    final supported = await _auth.isDeviceSupported();
+    if (!mounted) return;
+    setState(() {
+      _enabled = enabled;
+      _locked = enabled;
+      _deviceSupported = supported;
+      _ready = true;
+    });
+    if (enabled) await _authenticate();
+  }
+
+  void _onSettingChanged() {
+    final enabled = DeviceLockService.enabled.value;
+    if (!mounted) return;
+    setState(() {
+      _enabled = enabled;
+      if (!enabled) _locked = false;
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_enabled) return;
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+      if (mounted) setState(() => _locked = true);
+    } else if (state == AppLifecycleState.resumed && _locked) {
+      _authenticate();
+    }
+  }
+
+  Future<void> _authenticate() async {
+    if (!_enabled || _authenticating) return;
+    _authenticating = true;
+    try {
+      final success = await _auth.authenticate(
+        localizedReason: 'Unlock DOJO WALK to view your Cloud business data',
+        options: const AuthenticationOptions(biometricOnly: false, stickyAuth: true),
+      );
+      if (mounted && success) setState(() => _locked = false);
+    } catch (_) {
+      // Keep the Cloud data behind the lock and let the user retry.
+    } finally {
+      _authenticating = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _disableUnavailableLock() async {
+    await DeviceLockService.setEnabled(false);
+  }
+
+  @override
+  void dispose() {
+    DeviceLockService.enabled.removeListener(_onSettingChanged);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (!_enabled || !_locked) return widget.child;
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    return Scaffold(
+      body: Center(child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.lock, size: 64, color: Color(0xFFF47B20)),
+          const SizedBox(height: 18),
+          Text(hi ? 'DOJO WALK लॉक है' : 'DOJO WALK is locked',
+            style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          Text(hi ? 'Cloud डेटा देखने के लिए फ़ोन PIN, Pattern या Biometrics से अनलॉक करें।'
+            : 'Unlock with your phone PIN, pattern, fingerprint or face to view Cloud data.',
+            textAlign: TextAlign.center),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: _authenticating ? null : _authenticate,
+            icon: const Icon(Icons.fingerprint),
+            label: Text(_authenticating ? (hi ? 'जाँच हो रही है…' : 'Checking…') : (hi ? 'अनलॉक करें' : 'Unlock')),
+          ),
+          if (!_deviceSupported) ...[
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: _disableUnavailableLock,
+              child: Text(hi ? 'डिवाइस लॉक उपलब्ध नहीं — App Lock बंद करें' : 'Device lock unavailable — disable App Lock'),
+            ),
+          ],
+        ]),
+      )),
+    );
+  }
 }
 
 class AuthGate extends StatefulWidget {

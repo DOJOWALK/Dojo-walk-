@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:local_auth/local_auth.dart';
 import '../app/app_controller.dart';
 import '../data/app_data.dart';
 import '../app/app_localizations.dart';
@@ -24,6 +25,8 @@ class SettingsPage extends StatelessWidget {
           Text(t.preferences, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 12),
           const OwnerProfileCard(),
+          const SizedBox(height: 12),
+          const DeviceLockCard(),
           const SizedBox(height: 12),
           Card(
             child: Padding(
@@ -290,6 +293,89 @@ class SettingsPage extends StatelessWidget {
       );
 }
 
+
+class DeviceLockCard extends StatefulWidget {
+  const DeviceLockCard({super.key});
+  @override
+  State<DeviceLockCard> createState() => _DeviceLockCardState();
+}
+
+class _DeviceLockCardState extends State<DeviceLockCard> {
+  final LocalAuthentication _auth = LocalAuthentication();
+  bool _enabled = false;
+  bool _supported = false;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final enabled = await DeviceLockService.load();
+    final supported = await _auth.isDeviceSupported();
+    if (!mounted) return;
+    setState(() {
+      _enabled = enabled;
+      _supported = supported;
+      _loading = false;
+    });
+  }
+
+  Future<void> _change(bool value) async {
+    if (_loading) return;
+    if (value && !_supported) {
+      final hi = Localizations.localeOf(context).languageCode == 'hi';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        hi ? 'पहले फ़ोन में Screen Lock (PIN/Pattern/Fingerprint) सेट करें।'
+           : 'Set a phone screen lock (PIN, pattern or biometrics) first.')));
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      if (_supported) {
+        final verified = await _auth.authenticate(
+          localizedReason: value
+            ? 'Confirm to enable DOJO WALK App Lock'
+            : 'Confirm to disable DOJO WALK App Lock',
+          options: const AuthenticationOptions(biometricOnly: false, stickyAuth: true),
+        );
+        if (!verified) throw Exception('Authentication was not completed');
+      }
+      await DeviceLockService.setEnabled(value);
+      if (mounted) setState(() { _enabled = value; _loading = false; });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _loading = false);
+        final hi = Localizations.localeOf(context).languageCode == 'hi';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+          hi ? 'डिवाइस सत्यापन पूरा नहीं हुआ। App Lock में बदलाव नहीं किया गया।'
+             : 'Device verification did not complete. App Lock was not changed.')));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    return Card(
+      child: SwitchListTile(
+        secondary: const Icon(Icons.fingerprint, color: Color(0xFFF47B20)),
+        title: Text(hi ? 'PIN / Fingerprint / Phone Lock' : 'PIN / Fingerprint / Phone Lock'),
+        subtitle: Text(_loading
+          ? (hi ? 'जाँच हो रही है…' : 'Checking device security…')
+          : _supported
+            ? (hi ? 'ऐप खोलने या वापस आने पर फ़ोन PIN, Pattern, Fingerprint या Face से अनलॉक करें।'
+                 : 'Unlock with phone PIN, pattern, fingerprint or face when opening or returning to the app.')
+            : (hi ? 'इस फ़ोन पर Screen Lock उपलब्ध नहीं है। पहले Android Settings में Screen Lock सेट करें।'
+                 : 'Device screen lock is unavailable. Set one in Android Settings first.')),
+        value: _enabled,
+        onChanged: _loading ? null : _change,
+      ),
+    );
+  }
+}
 
 class OwnerProfileCard extends StatefulWidget {
   const OwnerProfileCard({super.key});
