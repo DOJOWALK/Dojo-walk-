@@ -1341,6 +1341,12 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   final name = TextEditingController(text: old?.name ?? '');
   final phone = TextEditingController(text: old?.phone ?? initialPhone);
   final address = TextEditingController(text: old?.address ?? '');
+  final addressFlat = TextEditingController(text: old?.addressFlat ?? '');
+  final addressSociety = TextEditingController(text: old?.addressSociety ?? '');
+  final addressCity = TextEditingController(text: old?.addressCity.isNotEmpty == true ? old!.addressCity : 'Greater Noida West');
+  final addressPin = TextEditingController(text: old?.addressPin ?? '');
+  String addressArea = old?.addressArea.isNotEmpty == true ? old!.addressArea : 'Gaur City 1';
+  final extraPetNames = <TextEditingController>[];
   final pet = TextEditingController(text: old?.petName ?? '');
   final breed = TextEditingController(text: old?.breed ?? '');
   final age = TextEditingController(text: old == null ? '' : old.age.toString());
@@ -1427,8 +1433,11 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
     if (phone.text.trim().isEmpty) {
       return hi ? 'फोन नंबर भरें।' : 'Enter the phone number.';
     }
-    if (address.text.trim().isEmpty) {
-      return hi ? 'पता भरें।' : 'Enter the address.';
+    if (addressFlat.text.trim().isEmpty || addressSociety.text.trim().isEmpty || addressCity.text.trim().isEmpty) {
+      return hi ? 'फ्लैट नंबर, सोसाइटी और शहर भरें।' : 'Enter flat number, society and city.';
+    }
+    if (extraPetNames.any((controller) => controller.text.trim().isEmpty)) {
+      return hi ? 'हर पेट का नाम भरें।' : 'Enter each additional pet name.';
     }
     if (selectedBreed == 'Other' && breed.text.trim().isEmpty) {
       return hi ? 'कुत्ते की नस्ल भरें।' : 'Enter the dog breed.';
@@ -1488,7 +1497,20 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                 children: [
             _customerField(name, hi ? 'ग्राहक का नाम (वैकल्पिक)' : 'Customer name (optional)'),
             _customerField(phone, hi ? 'फोन नंबर *' : 'Phone number *', keyboard: TextInputType.phone),
-            _customerField(address, hi ? 'पता *' : 'Address *'),
+            _customerField(addressFlat, hi ? 'फ्लैट / मकान नंबर *' : 'Flat / House Number *'),
+            _customerField(addressSociety, hi ? 'सोसाइटी का नाम *' : 'Society Name *'),
+            DropdownButtonFormField<String>(
+              value: addressArea,
+              decoration: InputDecoration(labelText: hi ? 'एरिया *' : 'Area *', border: const OutlineInputBorder()),
+              items: const [
+                DropdownMenuItem(value: 'Gaur City 1', child: Text('Gaur City 1')),
+                DropdownMenuItem(value: 'Gaur City 2', child: Text('Gaur City 2')),
+              ],
+              onChanged: (v) => refresh(() => addressArea = v ?? addressArea),
+            ),
+            _customerField(addressCity, hi ? 'शहर / लोकेशन *' : 'City / Location *'),
+            _customerField(addressPin, hi ? 'पिन कोड (मैन्युअल)' : 'PIN Code (manual)', keyboard: TextInputType.number),
+            const SizedBox(height: 8),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               menuMaxHeight: 320,
@@ -1524,6 +1546,15 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             ),
             if (selectedPet == newPetValue)
               _customerField(pet, hi ? 'पेट का नाम *' : 'Pet name *'),
+            const SizedBox(height: 6),
+            ...extraPetNames.asMap().entries.map((entry) => Row(children: [
+              Expanded(child: _customerField(entry.value, hi ? 'अतिरिक्त पेट का नाम *' : 'Additional pet name *')),
+              IconButton(icon: const Icon(Icons.remove_circle_outline, color: Colors.red),
+                onPressed: () => refresh(() { entry.value.dispose(); extraPetNames.removeAt(entry.key); })),
+            ])),
+            Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+              onPressed: () => refresh(() => extraPetNames.add(TextEditingController())),
+              icon: const Icon(Icons.add), label: Text(hi ? 'एक और पेट जोड़ें' : 'Add another pet'))),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               menuMaxHeight: 320,
@@ -1869,7 +1900,19 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                   onPressed: () {
                     final problem = validate();
                     if (problem != null) { refresh(() => error = problem); return; }
-                    Navigator.pop(dialogContext, true);
+                    showDialog<bool>(context: context, barrierDismissible: false, builder: (confirmContext) => AlertDialog(
+                      title: Text(hi ? 'जानकारी जाँचें' : 'Review customer details'),
+                      content: Text([
+                        '${hi ? 'नाम' : 'Name'}: ${name.text.trim()}',
+                        '${hi ? 'मोबाइल' : 'Mobile'}: ${phone.text.trim()}',
+                        '${hi ? 'पता' : 'Address'}: ${[addressFlat.text.trim(), addressSociety.text.trim(), addressArea, addressCity.text.trim(), addressPin.text.trim()].where((v) => v.isNotEmpty).join(', ')}',
+                        '${hi ? 'पेट' : 'Pets'}: ${[selectedPet == newPetValue ? pet.text.trim() : selectedPet, ...extraPetNames.map((e) => e.text.trim())].join(', ')}',
+                      ].join('\\n')),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(confirmContext, false), child: Text(hi ? 'वापस जाएँ' : 'Go back')),
+                        FilledButton(onPressed: () => Navigator.pop(confirmContext, true), child: Text(hi ? 'पुष्टि करें और सेव करें' : 'Confirm & Save')),
+                      ],
+                    )).then((confirmed) { if (confirmed == true) Navigator.pop(dialogContext, true); });
                   },
                   child: Text(hi ? 'सेव करें' : 'Save'),
                 )),
@@ -1897,7 +1940,13 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
         : previousBookings.isNotEmpty ? previousBookings.first.id : 'legacy-$savedCustomerId';
     final savedCustomer = WalkCustomer(
       id: savedCustomerId,
-      name: name.text.trim(), phone: phone.text.trim(), address: address.text.trim(),
+      name: name.text.trim(), phone: phone.text.trim(),
+      address: [addressFlat.text.trim(), addressSociety.text.trim(), addressArea, addressCity.text.trim(), addressPin.text.trim()].where((v) => v.isNotEmpty).join(', '),
+      addressFlat: addressFlat.text.trim(), addressSociety: addressSociety.text.trim(), addressArea: addressArea, addressCity: addressCity.text.trim(), addressPin: addressPin.text.trim(),
+      pets: [
+        CustomerPet(id: old?.customerPets.first.id ?? 'pet-${DateTime.now().microsecondsSinceEpoch}', name: selectedPet == newPetValue ? pet.text.trim() : selectedPet, breed: selectedBreed == 'Other' ? breed.text.trim() : selectedBreed, age: int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim()) ?? 0, notes: notes.text.trim()),
+        ...extraPetNames.where((e) => e.text.trim().isNotEmpty).map((e) => CustomerPet(id: 'pet-${DateTime.now().microsecondsSinceEpoch}-${extraPetNames.indexOf(e)}', name: e.text.trim())),
+      ],
       petName: selectedPet == newPetValue ? pet.text.trim() : selectedPet,
       breed: selectedBreed == 'Other' ? breed.text.trim() : selectedBreed,
       age: int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim()) ?? 0,
@@ -2009,8 +2058,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
     }
   }
 
-  for (final c in [name, phone, address, pet, breed, age, time,
-    eveningTime, fee, duration, notes, initialPaidAmount]) { c.dispose(); }
+  for (final c in [name, phone, address, addressFlat, addressSociety, addressCity, addressPin, pet, breed, age, time,
+    eveningTime, fee, duration, notes, initialPaidAmount, ...extraPetNames]) { c.dispose(); }
 }
 
 
