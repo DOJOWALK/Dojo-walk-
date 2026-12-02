@@ -69,7 +69,7 @@ class _ChangeCustomerPhonePageState extends State<ChangeCustomerPhonePage> {
         const SizedBox(height: 18),
         FilledButton(onPressed: () async {
           final a = first.text.trim(), b = second.text.trim();
-          if (!RegExp(r'^\d{10}).hasMatch(a) || a != b || a == widget.customer.phone) {
+          if (!RegExp(r'^\d{10}$').hasMatch(a) || a != b || a == widget.customer.phone) {
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'दोनों जगह एक जैसा नया 10 अंकों का नंबर लिखें।' : 'Enter the same new 10-digit number twice.'))); return;
           }
           if (!await _confirmChange(context, hi ? 'मोबाइल नंबर की पुष्टि करें' : 'Confirm mobile number', widget.customer.phone, a, hi)) return;
