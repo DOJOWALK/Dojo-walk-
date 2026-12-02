@@ -14,6 +14,8 @@ class CalendarPage extends StatefulWidget {
 class _CalendarPageState extends State<CalendarPage> {
   late DateTime month;
   DateTime? selected;
+  String sessionFilter = 'all';
+  String query = '';
   @override
   void initState() {
     super.initState();
@@ -40,13 +42,28 @@ class _CalendarPageState extends State<CalendarPage> {
       }
     }
     final chosen = selected == null ? <({WalkCustomer customer, DateTime at})>[] :
-      all.where((e) => DateUtils.isSameDay(e.at, selected)).toList();
+      all.where((e) => DateUtils.isSameDay(e.at, selected) &&
+        (sessionFilter == 'all' || (sessionFilter == 'morning' ? e.at.hour < 12 : e.at.hour >= 12)) &&
+        (query.trim().isEmpty || e.customer.name.toLowerCase().contains(query.toLowerCase()) ||
+          e.customer.petName.toLowerCase().contains(query.toLowerCase()))).toList();
     final labels = hi ? ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
     final title = hi
       ? '${_monthsHi[month.month - 1]} ${month.year}'
       : '${_monthsEn[month.month - 1]} ${month.year}';
     return Scaffold(
-      appBar: AppBar(title: Text(hi ? 'शेड्यूल' : 'Schedule')),
+      appBar: AppBar(
+        title: Text(hi ? 'शेड्यूल' : 'Schedule'),
+        actions: [TextButton(
+          onPressed: () => setState(() {
+            final now = DateTime.now();
+            month = DateTime(now.year, now.month);
+            selected = DateUtils.dateOnly(now);
+            sessionFilter = 'all';
+            query = '';
+          }),
+          child: Text(hi ? 'आज' : 'Today', style: const TextStyle(color: Colors.white)),
+        )],
+      ),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Row(children: [
           IconButton(onPressed: () => setState(() => month = DateTime(month.year, month.month - 1)), icon: const Icon(Icons.chevron_left)),
@@ -88,7 +105,23 @@ class _CalendarPageState extends State<CalendarPage> {
             );
           },
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
+        TextField(
+          onChanged: (value) => setState(() => query = value),
+          decoration: InputDecoration(
+            hintText: hi ? 'ग्राहक या पेट खोजें' : 'Search customer or pet',
+            prefixIcon: const Icon(Icons.search),
+            isDense: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          ChoiceChip(label: Text(hi ? 'सभी' : 'All'), selected: sessionFilter == 'all', onSelected: (_) => setState(() => sessionFilter = 'all')),
+          ChoiceChip(label: Text(hi ? 'सुबह' : 'Morning'), selected: sessionFilter == 'morning', onSelected: (_) => setState(() => sessionFilter = 'morning')),
+          ChoiceChip(label: Text(hi ? 'शाम' : 'Evening'), selected: sessionFilter == 'evening', onSelected: (_) => setState(() => sessionFilter = 'evening')),
+        ]),
+        const SizedBox(height: 12),
         Text(selected == null ? (hi ? 'दिन चुनें' : 'Select a day') :
           (hi ? '${selected!.day} ${_monthsHi[selected!.month - 1]} की वॉक' : 'Walks on ${_monthsEn[selected!.month - 1]} ${selected!.day}'),
           style: Theme.of(context).textTheme.titleMedium),
