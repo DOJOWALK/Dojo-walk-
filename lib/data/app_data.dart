@@ -938,8 +938,8 @@ class AppData extends ChangeNotifier {
         walk.scheduledAt.month == scheduledAt.month &&
         walk.scheduledAt.day == scheduledAt.day &&
         walk.scheduledAt.hour == scheduledAt.hour &&
-        walk.scheduledAt.minute == scheduledAt.minute).firstOrNull;
-      if (existing != null) return;
+        walk.scheduledAt.minute == scheduledAt.minute).toList();
+      if (existing.isNotEmpty) return;
       final now = DateTime.now();
       final record = WalkRecord(
         id: 'missed-${customer.id}-${scheduledAt.microsecondsSinceEpoch}',
