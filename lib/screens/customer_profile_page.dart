@@ -480,18 +480,24 @@ class CustomerProfilePage extends StatelessWidget {
           ),
         ]))),
         if (customerBookings.length > 2)
-          Card(child: ExpansionTile(
-            title: Text(hi ? 'सभी बुकिंग देखें (${customerBookings.length})' : 'View all bookings (${customerBookings.length})'),
-            children: [SizedBox(height: 320, child: ListView(children: customerBookings.skip(2).map((booking) => ListTile(
-              leading: Icon(booking.isOpen ? Icons.event_available : Icons.event_busy),
-              title: Text(booking.billingPlan == 'monthly_both' ? 'Morning + Evening • ₹2,999/month'
-                : booking.billingPlan == 'monthly_once' ? 'One walk daily • ₹1,999/month'
-                : booking.billingPlan == 'temporary' ? 'Temporary • ₹75/walk' : 'Other existing plan'),
-              subtitle: Text('Start: ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'),
-              onTap: () => Navigator.push(context, MaterialPageRoute(
-                builder: (_) => BookingDetailsPage(data: data, customer: c, booking: booking))),
-            )).toList()))],
-          )),
+          Builder(builder: (context) {
+            var expanded = false;
+            return StatefulBuilder(builder: (context, refresh) => Card(child: ExpansionTile(
+              onExpansionChanged: (value) => refresh(() => expanded = value),
+              title: Text(expanded
+                ? (hi ? 'कम बुकिंग दिखाएँ' : 'Show less')
+                : (hi ? 'सभी बुकिंग देखें (${customerBookings.length})' : 'View all bookings (${customerBookings.length})')),
+              children: [SizedBox(height: 320, child: ListView(children: customerBookings.skip(2).map((booking) => ListTile(
+                leading: Icon(booking.isOpen ? Icons.event_available : Icons.event_busy),
+                title: Text(booking.billingPlan == 'monthly_both' ? 'Morning + Evening • ₹2,999/month'
+                  : booking.billingPlan == 'monthly_once' ? 'One walk daily • ₹1,999/month'
+                  : booking.billingPlan == 'temporary' ? 'Temporary • ₹75/walk' : 'Other existing plan'),
+                subtitle: Text('Start: ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'),
+                onTap: () => Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => BookingDetailsPage(data: data, customer: c, booking: booking))),
+              )).toList()))],
+            )));
+          }),
         const SizedBox(height: 12),
         Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
           child: Text(hi ? 'पेमेंट हिस्ट्री' : 'Payment history', style: Theme.of(context).textTheme.titleLarge)),
