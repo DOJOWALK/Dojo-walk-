@@ -131,6 +131,49 @@ Future<void> _shareCustomerPeriodPdf(BuildContext context, AppData data, WalkCus
   final pee = records.fold<int>(0,(s,w)=>s+w.peeCount);
   final poop = records.fold<int>(0,(s,w)=>s+w.poopCount);
   String date(DateTime d) => '${d.day.toString().padLeft(2,'0')}/${d.month.toString().padLeft(2,'0')}/${d.year}';
+  final totalKm = (meters / 1000).toStringAsFixed(2);
+  final preview = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(hi ? 'PDF प्रीव्यू' : 'PDF Preview'),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: SingleChildScrollView(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('DOJO WALK • ${monthly ? 'MONTHLY' : 'WEEKLY'} REPORT',
+              style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFF47B20))),
+            const SizedBox(height: 8),
+            Text('${customer.petName} • ${customer.name}'),
+            Text('${date(range.start)} - ${date(range.end)}'),
+            const Divider(),
+            Text('${hi ? 'कुल वॉक' : 'Total walks'}: ${records.length}'),
+            Text('${hi ? 'कुल दूरी' : 'Total distance'}: $totalKm km'),
+            Text('${hi ? 'कुल समय' : 'Total duration'}: ${seconds ~/ 60} min'),
+            Text('Pee: $pee • Poop: $poop'),
+            const Divider(),
+            ...records.take(12).map((w) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Text('${date(w.startedAt.toLocal())} • ${formatClock(w.startedAt)} • ${w.durationSeconds ~/ 60} min • ${(w.distanceMeters / 1000).toStringAsFixed(2)} km'),
+            )),
+            if (records.length > 12)
+              Text(hi ? 'और ${records.length - 12} वॉक PDF में दिखाई जाएंगी।' : 'And ${records.length - 12} more walks will appear in the PDF.'),
+            const SizedBox(height: 8),
+            Text(hi ? 'PDF केवल शेयर करने के लिए बनेगी; ऐप में रिपोर्ट सेव नहीं होगी।' : 'The PDF is generated only for sharing and is not saved in app records.',
+              style: Theme.of(context).textTheme.bodySmall),
+          ],
+        )),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(hi ? 'रद्द करें' : 'Cancel')),
+        FilledButton.icon(onPressed: () => Navigator.pop(dialogContext, true),
+          icon: const Icon(Icons.share), label: Text(hi ? 'WhatsApp शेयर' : 'Share')),
+      ],
+    ),
+  );
+  if (preview != true || !context.mounted) return;
+
   final pdf = pw.Document();
   pdf.addPage(pw.MultiPage(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.all(30), build: (_) => [
     pw.Container(padding: const pw.EdgeInsets.all(18), decoration: pw.BoxDecoration(
