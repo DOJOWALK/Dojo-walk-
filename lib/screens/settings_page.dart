@@ -128,7 +128,19 @@ class SettingsPage extends StatelessWidget {
                       ],
                     ),
                   );
-                  if (confirm == true) await onLogout!();
+                  if (confirm == true) {
+                    try {
+                      await onLogout!();
+                    } catch (_) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(t.locale.languageCode == 'hi'
+                            ? 'Logout पूरा नहीं हो पाया। कृपया दोबारा कोशिश करें।'
+                            : 'Sign out could not be completed. Please try again.'),
+                        ));
+                      }
+                    }
+                  }
                 },
               ),
             ),
