@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cross_file/cross_file.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
@@ -132,7 +133,7 @@ Future<void> _shareCustomerPeriodPdf(BuildContext context, AppData data, WalkCus
   final poop = records.fold<int>(0,(s,w)=>s+w.poopCount);
   String date(DateTime d) => '${d.day.toString().padLeft(2,'0')}/${d.month.toString().padLeft(2,'0')}/${d.year}';
   final totalKm = (meters / 1000).toStringAsFixed(2);
-  final preview = await showDialog<bool>(
+  final action = await showDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: Text(hi ? 'PDF प्रीव्यू' : 'PDF Preview'),
@@ -160,19 +161,21 @@ Future<void> _shareCustomerPeriodPdf(BuildContext context, AppData data, WalkCus
             if (records.length > 12)
               Text(hi ? 'और ${records.length - 12} वॉक PDF में दिखाई जाएंगी।' : 'And ${records.length - 12} more walks will appear in the PDF.'),
             const SizedBox(height: 8),
-            Text(hi ? 'PDF केवल शेयर करने के लिए बनेगी; ऐप में रिपोर्ट सेव नहीं होगी।' : 'The PDF is generated only for sharing and is not saved in app records.',
+            Text(hi ? 'PDF अपने आप नहीं बनेगी। आप इसे WhatsApp पर शेयर कर सकते हैं या फोन में स्थायी रूप से सेव कर सकते हैं।' : 'The PDF is created only when requested. You can share it or save a permanent copy on your phone.',
               style: Theme.of(context).textTheme.bodySmall),
           ],
         )),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(hi ? 'रद्द करें' : 'Cancel')),
-        FilledButton.icon(onPressed: () => Navigator.pop(dialogContext, true),
+        TextButton(onPressed: () => Navigator.pop(dialogContext, null), child: Text(hi ? 'रद्द करें' : 'Cancel')),
+        OutlinedButton.icon(onPressed: () => Navigator.pop(dialogContext, 'save'),
+          icon: const Icon(Icons.download_outlined), label: Text(hi ? 'फोन में सेव' : 'Save to phone')),
+        FilledButton.icon(onPressed: () => Navigator.pop(dialogContext, 'share'),
           icon: const Icon(Icons.share), label: Text(hi ? 'WhatsApp शेयर' : 'Share')),
       ],
     ),
   );
-  if (preview != true || !context.mounted) return;
+  if (action == null || !context.mounted) return;
 
   final pdf = pw.Document();
   pdf.addPage(pw.MultiPage(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.all(30), build: (_) => [
@@ -213,11 +216,27 @@ Future<void> _shareCustomerPeriodPdf(BuildContext context, AppData data, WalkCus
   try {
     final bytes=await pdf.save();
     final safe=customer.petName.replaceAll(RegExp(r'[^A-Za-z0-9_-]'),'_');
-    await Share.shareXFiles([XFile.fromData(bytes,mimeType:'application/pdf',name:'DOJO-WALK-${monthly?'Monthly':'Weekly'}-$safe.pdf')],
-      text:'🐾 DOJO WALK – ${monthly?'Monthly':'Weekly'} Walk Report: ${customer.petName}',
-      subject:'DOJO WALK ${monthly?'Monthly':'Weekly'} Report');
+    final fileName='DOJO-WALK-${monthly?'Monthly':'Weekly'}-$safe.pdf';
+    if (action == 'save') {
+      final savedPath = await FilePicker.platform.saveFile(
+        dialogTitle: hi ? 'PDF फोन में सेव करें' : 'Save PDF to phone',
+        fileName: fileName,
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+        bytes: bytes,
+      );
+      if (context.mounted && savedPath != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(hi ? 'PDF फोन में सेव हो गई।' : 'PDF saved to your selected phone location.'),
+        ));
+      }
+    } else {
+      await Share.shareXFiles([XFile.fromData(bytes,mimeType:'application/pdf',name:fileName)],
+        text:'🐾 DOJO WALK – ${monthly?'Monthly':'Weekly'} Walk Report: ${customer.petName}',
+        subject:'DOJO WALK ${monthly?'Monthly':'Weekly'} Report');
+    }
   } catch (_) {
-    if(context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(hi?'PDF शेयर नहीं हो सकी।':'Could not share PDF.')));
+    if(context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(hi?'PDF सेव या शेयर नहीं हो सकी।':'Could not save or share PDF.')));
   }
 }
 
