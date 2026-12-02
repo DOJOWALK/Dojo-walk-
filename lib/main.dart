@@ -351,7 +351,25 @@ class _AuthGateState extends State<AuthGate> {
   @override
   Widget build(BuildContext context) {
     if (!AuthService.instance.isConfigured) {
-      return HomeShell(controller: widget.controller, data: widget.data);
+      return Scaffold(
+        appBar: AppBar(title: const Text('DOJO WALK')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: const [
+                Icon(Icons.cloud_off, size: 52),
+                SizedBox(height: 16),
+                Text(
+                  'Cloud Server configured नहीं है। सुरक्षित Cloud access के बिना business data नहीं खोला जा सकता।',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
     }
     return FutureBuilder<bool>(
       future: _session,
