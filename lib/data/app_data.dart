@@ -527,7 +527,13 @@ class AppData extends ChangeNotifier {
       _cloudBookingFingerprints[booking.id] = jsonEncode(booking.toJson());
     }
     notifyListeners();
-    await WalkNotificationService.instance.sync(this);
+    try {
+      await WalkNotificationService.instance.sync(this);
+    } catch (error) {
+      // Cloud accepted the customer bundle already; a local notification
+      // scheduling issue must not report the Cloud save as failed.
+      debugPrint('Customer bundle saved; notification refresh failed: $error');
+    }
   }
 
   Future<void> saveCustomer(WalkCustomer customer) async {
