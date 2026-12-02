@@ -81,11 +81,12 @@ class WalkManagerProApp extends StatelessWidget {
         centerTitle: false,
       ),
       navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: dark ? const Color(0xFF202A35) : Colors.white,
         indicatorColor: brandSlate.withValues(alpha: 0.12),
         labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
-          color: states.contains(WidgetState.selected) ? brandSlate : null,
+          color: states.contains(WidgetState.selected) ? brandSlate : const Color(0xFF64748B),
         )),
         iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
           color: states.contains(WidgetState.selected) ? brandSlate : null,
@@ -273,6 +274,83 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  void _showManageMenu(BuildContext context) {
+    final hi = AppLocalizations.of(context).locale.languageCode == 'hi';
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(hi ? 'मैनेज' : 'Manage',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(height: 12),
+              GridView.count(
+                crossAxisCount: 3,
+                shrinkWrap: true,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 1.25,
+                physics: const NeverScrollableScrollPhysics(),
+                children: [
+                  _manageTile(sheetContext, Icons.account_balance_wallet_outlined, hi ? 'फाइनेंस' : 'Finance', () {
+                    Navigator.pop(sheetContext);
+                    setState(() => index = 4);
+                  }),
+                  _manageTile(sheetContext, Icons.settings_outlined, hi ? 'सेटिंग्स' : 'Settings', () {
+                    Navigator.pop(sheetContext);
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsPage(
+                      controller: widget.controller, data: widget.data, onLogout: widget.onLogout,
+                    )));
+                  }),
+                  _manageTile(sheetContext, Icons.notifications_none, hi ? 'नोटिफिकेशन' : 'Notifications', () {
+                    Navigator.pop(sheetContext);
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => NotificationsPage(data: widget.data)));
+                  }),
+                  _manageTile(sheetContext, Icons.analytics_outlined, hi ? 'रिपोर्ट' : 'Reports', () {
+                    Navigator.pop(sheetContext);
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReportsPage(data: widget.data)));
+                  }),
+                  _manageTile(sheetContext, Icons.calendar_month_outlined, hi ? 'कैलेंडर' : 'Calendar', () {
+                    Navigator.pop(sheetContext);
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => CalendarPage(data: widget.data, start: _start)));
+                  }),
+                  _manageTile(sheetContext, Icons.history, hi ? 'वॉक हिस्ट्री' : 'Walk History', () {
+                    Navigator.pop(sheetContext);
+                    setState(() => index = 3);
+                  }),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _manageTile(BuildContext context, IconData icon, String label, VoidCallback onTap) {
+    return Material(
+      color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF202A35) : const Color(0xFFF5F6F8),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(icon, color: brandSlate, size: 25),
+          const SizedBox(height: 6),
+          Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
@@ -288,35 +366,9 @@ class _HomeShellState extends State<HomeShell> {
         ];
         final active = widget.data.activeWalk;
         return Scaffold(
-          appBar: index != 4 ? AppBar(
+          appBar: AppBar(
             title: const Text('DOJO WALK', style: TextStyle(fontWeight: FontWeight.w800)),
-            actions: [
-              IconButton(
-                tooltip: t.locale.languageCode == 'hi' ? 'नोटिफिकेशन' : 'Notifications',
-                icon: Stack(clipBehavior: Clip.none, children: [
-                  const Icon(Icons.notifications_none),
-                  if (widget.data.upcoming(daysAhead: 7).isNotEmpty || widget.data.activeWalk != null)
-                    Positioned(right: -2, top: -2, child: Container(
-                      width: 9, height: 9,
-                      decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-                    )),
-                ]),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => NotificationsPage(data: widget.data))),
-              ),
-              IconButton(
-                tooltip: t.settings,
-                icon: const Icon(Icons.settings_outlined),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => SettingsPage(
-                    controller: widget.controller,
-                    data: widget.data,
-                    onLogout: widget.onLogout,
-                  ))),
-              ),
-              const SizedBox(width: 6),
-            ],
-          ) : null,
+          ),
           body: Column(children: [
             Expanded(child: IndexedStack(
               index: index,
@@ -350,14 +402,23 @@ class _HomeShellState extends State<HomeShell> {
               ),
           ]),
           bottomNavigationBar: NavigationBar(
-            height: 84,
-            labelTextStyle: WidgetStateProperty.resolveWith((states) => const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+            height: 72,
+            backgroundColor: Theme.of(context).brightness == Brightness.dark
+                ? const Color(0xFF202A35)
+                : Colors.white,
+            labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: states.contains(WidgetState.selected) ? brandSlate : const Color(0xFF64748B),
+            )),
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             indicatorColor: Colors.transparent,
             selectedIndex: index,
             onDestinationSelected: (value) {
               if (value == 2) {
                 openAddCustomerSearch(context, widget.data);
+              } else if (value == 4) {
+                _showManageMenu(context);
               } else {
                 setState(() => index = value);
               }
@@ -366,23 +427,17 @@ class _HomeShellState extends State<HomeShell> {
               NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: t.home),
               NavigationDestination(icon: const Icon(Icons.people_outline), selectedIcon: const Icon(Icons.people), label: t.customers),
               NavigationDestination(
-                icon: Container(
-                  width: 46, height: 46,
-                  decoration: const BoxDecoration(color: brandOrange, shape: BoxShape.circle),
-                  alignment: Alignment.center,
-                  child: const Icon(Icons.person_add_alt_1, color: Colors.white, size: 25),
-                ),
-                selectedIcon: Container(
-                  width: 46, height: 46,
-                  decoration: const BoxDecoration(color: brandOrange, shape: BoxShape.circle),
-                  alignment: Alignment.center,
-                  child: const Icon(Icons.person_add_alt_1, color: Colors.white, size: 25),
-                ),
-                label: '',
+                icon: const Icon(Icons.person_add_alt_1, color: brandOrange, size: 22),
+                selectedIcon: const Icon(Icons.person_add_alt_1, color: brandOrange, size: 22),
+                label: t.locale.languageCode == 'hi' ? 'जोड़ें' : 'Add',
                 tooltip: t.locale.languageCode == 'hi' ? 'ग्राहक जोड़ें' : 'Add Customer',
               ),
               NavigationDestination(icon: const Icon(Icons.pets_outlined), selectedIcon: const Icon(Icons.pets), label: t.locale.languageCode == 'hi' ? 'वॉक' : 'Walks'),
-              NavigationDestination(icon: const Icon(Icons.account_balance_wallet_outlined), selectedIcon: const Icon(Icons.account_balance_wallet), label: t.locale.languageCode == 'hi' ? 'फाइनेंस' : 'Finance'),
+              NavigationDestination(
+                icon: const Icon(Icons.grid_view_rounded, color: brandSlate),
+                selectedIcon: const Icon(Icons.grid_view_rounded, color: brandSlate),
+                label: t.locale.languageCode == 'hi' ? 'मैनेज' : 'Manage',
+              ),
             ],
           ),
         );
