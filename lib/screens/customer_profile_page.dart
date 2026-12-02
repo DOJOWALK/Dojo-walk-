@@ -271,6 +271,19 @@ pw.Widget _pdfSummary(String label,String value) => pw.Container(
     pw.SizedBox(height:4),pw.Text(value,style:pw.TextStyle(fontSize:13,fontWeight: pw.FontWeight.bold)),
   ]));
 
+Future<List<FinanceEntry>> _loadCustomerProfilePayments(String customerId, Set<String> bookingIds) async {
+  final finance = FinanceData();
+  try {
+    await finance.load();
+    final entries = finance.payments.where((entry) =>
+      entry.customerId == customerId || (entry.bookingId != null && bookingIds.contains(entry.bookingId)))
+      .toList()..sort((a, b) => b.date.compareTo(a.date));
+    return entries;
+  } finally {
+    finance.dispose();
+  }
+}
+
 class CustomerProfilePage extends StatelessWidget {
   const CustomerProfilePage({super.key, required this.data, required this.customer, required this.onEdit});
   final AppData data;
@@ -295,6 +308,7 @@ class CustomerProfilePage extends StatelessWidget {
     final monthStart = DateTime(now.year, now.month);
     final nextMonth = DateTime(now.year, now.month + 1);
     final customerBookings = data.bookings.where((b) => b.customerId == c.id).toList();
+    customerBookings.sort((a, b) => b.startDate.compareTo(a.startDate));
     var currentMonthCharge = 0;
     if (customerBookings.isEmpty) {
       currentMonthCharge = c.billingPlan == 'monthly_both' ? 2999
@@ -376,8 +390,8 @@ class CustomerProfilePage extends StatelessWidget {
           ]),
         ]))),
         Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-          child: Text(hi ? 'बुकिंग हिस्ट्री' : 'Booking history', style: Theme.of(context).textTheme.titleLarge)),
-        ...data.bookings.where((b) => b.customerId == c.id).map((booking) => Card(child: Column(children: [
+          child: Text(hi ? 'बुकिंग हिस्ट्री (${customerBookings.length})' : 'Booking history (${customerBookings.length})', style: Theme.of(context).textTheme.titleLarge)),
+        ...customerBookings.take(2).map((booking) => Card(child: Column(children: [
           ListTile(
           leading: Icon(booking.isOpen ? Icons.event_available : Icons.event_busy,
             color: booking.isOpen ? Colors.green : Colors.grey),
@@ -405,6 +419,31 @@ class CustomerProfilePage extends StatelessWidget {
           ]),
           ),
         ]))),
+        const SizedBox(height: 12),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+          child: Text(hi ? 'पेमेंट हिस्ट्री' : 'Payment history', style: Theme.of(context).textTheme.titleLarge)),
+        FutureBuilder<List<FinanceEntry>>(
+          future: _loadCustomerProfilePayments(c.id, customerBookings.map((b) => b.id).toSet()),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Card(child: Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())));
+            }
+            if (snapshot.hasError) {
+              return Card(child: Padding(padding: const EdgeInsets.all(16),
+                child: Text(hi ? 'पेमेंट हिस्ट्री लोड नहीं हो सकी।' : 'Could not load payment history.')));
+            }
+            final entries = snapshot.data ?? const <FinanceEntry>[];
+            if (entries.isEmpty) {
+              return Card(child: Padding(padding: const EdgeInsets.all(16),
+                child: Text(hi ? 'अभी कोई पेमेंट रिकॉर्ड नहीं है।' : 'No payment records yet.')));
+            }
+            return Column(children: entries.take(2).map((entry) => Card(child: ListTile(
+              leading: const Icon(Icons.payments_outlined, color: Color(0xFFF47B20)),
+              title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}'),
+              subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod.toUpperCase()}'),
+            ))).toList());
+          },
+        ),
       ]),
     );
       });
