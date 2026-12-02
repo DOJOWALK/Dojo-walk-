@@ -1601,7 +1601,6 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                 DropdownMenuItem(value: 'monthly_both', child: Text(hi ? 'मंथली – सुबह + शाम ₹2,999' : 'Monthly – Morning + Evening ₹2,999')),
                 DropdownMenuItem(value: 'monthly_once', child: Text(hi ? 'मंथली – एक वॉक ₹1,999' : 'Monthly – One walk ₹1,999')),
                 DropdownMenuItem(value: 'temporary', child: Text(hi ? 'टेम्पररी – ₹75 प्रति वॉक' : 'Temporary – ₹75 per walk')),
-                DropdownMenuItem(value: 'custom', child: Text(hi ? 'कस्टम फीस' : 'Custom fee')),
               ],
               onChanged: (value) => refresh(() {
                 selectedBillingPlan = value ?? 'monthly_both';
@@ -1787,25 +1786,6 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             ),
             if (selectedDuration == customDurationValue)
               _customerField(duration, hi ? 'अवधि मिनट में लिखें' : 'Enter duration in minutes', keyboard: TextInputType.number),
-            if (selectedBillingPlan == 'custom')
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: TextField(
-                  controller: fee,
-                  keyboardType: TextInputType.number,
-                  onChanged: (_) => refresh(() {
-                    if (initialPaymentStatus == 'paid' && !manualPaymentAmount) {
-                      initialPaidAmount.text = fee.text;
-                    }
-                    error = null;
-                  }),
-                  decoration: InputDecoration(
-                    labelText: hi ? 'कस्टम फीस ₹ *' : 'Custom fee ₹ *',
-                    prefixText: '₹ ',
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-              ),
             if (selectedBillingPlan == 'temporary') Text(hi ? 'हर पूरी हुई वॉक पर ₹75 जोड़े जाएंगे।' : '₹75 is charged for each completed walk.'),
             if (selectedBillingPlan == 'monthly_once' || selectedBillingPlan == 'monthly_both') Text(hi ? 'मासिक फीस तय है। रविवार की बुकिंग नीचे अलग से चुनें।' : 'Fixed monthly fee. Set Sunday booking separately below.'),
             _customerField(notes, hi ? 'नोट्स' : 'Notes'),
