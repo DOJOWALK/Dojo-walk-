@@ -1544,6 +1544,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             _field(name, hi ? 'ग्राहक का नाम (वैकल्पिक)' : 'Customer name (optional)'),
             _field(phone, hi ? 'फोन नंबर *' : 'Phone number *', keyboard: TextInputType.phone),
             _field(address, hi ? 'पता *' : 'Address *'),
+            const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: selectedPet,
               isExpanded: true,
@@ -1575,6 +1576,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             ),
             if (selectedPet == newPetValue)
               _field(pet, hi ? 'पेट का नाम *' : 'Pet name *'),
+            const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: selectedBreed,
               isExpanded: true,
@@ -1599,6 +1601,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             ),
             if (selectedBreed == 'Other')
               _field(breed, hi ? 'नस्ल का नाम लिखें' : 'Enter breed'),
+            const SizedBox(height: 8),
             DropdownButtonFormField<int>(
               value: selectedAge,
               isExpanded: true,
@@ -1633,6 +1636,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               _field(age, hi ? 'उम्र साल में लिखें' : 'Enter age in years', keyboard: TextInputType.number),
             const Divider(),
             Align(alignment: Alignment.centerLeft, child: Text(hi ? 'शुरुआती पेमेंट' : 'Initial payment', style: Theme.of(context).textTheme.titleMedium)),
+            const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: initialPaymentStatus,
               decoration: InputDecoration(labelText: hi ? 'पेमेंट स्थिति' : 'Payment status'),
@@ -1643,6 +1647,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               onChanged: (v) => refresh(() => initialPaymentStatus = v ?? 'pay_later'),
             ),
             if (initialPaymentStatus != 'pay_later') ...[
+              const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 value: initialPaymentMethod,
                 decoration: InputDecoration(labelText: hi ? 'पेमेंट का तरीका' : 'Payment method'),
@@ -1654,6 +1659,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               ),
               _field(initialPaidAmount, hi ? 'मिली हुई रकम (₹)' : 'Amount received (₹)', keyboard: TextInputType.number),
             ],
+            const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: selectedBillingPlan,
               isExpanded: true,
@@ -1672,6 +1678,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                 error = null;
               }),
             ),
+            const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: selectedSession,
               isExpanded: true,
@@ -1695,6 +1702,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               _timePickerField(context, time, hi ? 'सुबह की वॉक का समय *' : 'Morning walk time *', allowEmpty: false, onChanged: () => refresh(() => error = null)),
             if (selectedSession != 'morning')
               _timePickerField(context, eveningTime, hi ? 'शाम की वॉक का समय *' : 'Evening walk time *', allowEmpty: false, onChanged: () => refresh(() => error = null)),
+            const SizedBox(height: 8),
             DropdownButtonFormField<int>(
               value: selectedDuration,
               isExpanded: true,
@@ -1759,6 +1767,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               }),
             ),
             if (days.contains(7))
+              const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 value: selectedSundaySession == 'off' ? 'morning' : selectedSundaySession,
                 isExpanded: true,
@@ -1791,11 +1800,19 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                 child: Row(
                   children: [
                     Expanded(child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: appOrange,
+                        side: const BorderSide(color: appOrange),
+                      ),
                       onPressed: () => Navigator.pop(dialogContext, false),
                       child: Text(hi ? 'रद्द करें' : 'Cancel'),
                     )),
                     const SizedBox(width: 12),
                     Expanded(child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: appOrange,
+                        foregroundColor: Colors.white,
+                      ),
                       onPressed: () {
                         final problem = validate();
                         if (problem != null) { refresh(() => error = problem); return; }
