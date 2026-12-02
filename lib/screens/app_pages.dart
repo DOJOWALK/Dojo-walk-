@@ -429,6 +429,38 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
           : (hi ? 'GPS शुरू नहीं हुआ। Location चालू करें और ऐप को Location permission दें।' : 'GPS did not start. Turn on Location and grant the app location permission.');
     });
   }
+  Future<void> _changeReliefCount({required bool pee, required int delta}) async {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    final label = pee ? (hi ? 'पेशाब (Pee)' : 'Pee') : (hi ? 'पॉटी (Poop)' : 'Poop');
+    final current = widget.data.activeWalk;
+    if (current == null) return;
+    final count = pee ? current.peeCount : current.poopCount;
+    if (delta < 0 && count == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(hi ? '$label की गिनती पहले से 0 है।' : '$label count is already 0.'),
+      ));
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(hi ? 'कन्फर्म करें' : 'Confirm'),
+        content: Text(hi
+            ? '$label की गिनती ${delta > 0 ? '1 बढ़ाएँ' : '1 घटाएँ'}?'
+            : '${delta > 0 ? 'Add' : 'Remove'} one $label count?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(hi ? 'रद्द करें' : 'Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(hi ? 'हाँ, कन्फर्म करें' : 'Yes, confirm')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await widget.data.updateActiveWalkReliefCount(pee: pee, delta: delta);
+    if (mounted) setState(() {});
+  }
+
   Future<void> _confirmFinish() async {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final confirmed = await showDialog<bool>(
@@ -556,6 +588,27 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  Text(hi ? 'पेशाब और पॉटी' : 'Pee & Poop',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(child: _reliefCounter(
+                      label: hi ? 'पेशाब (Pee)' : 'Pee',
+                      count: w.peeCount,
+                      icon: Icons.water_drop_outlined,
+                      onMinus: () => _changeReliefCount(pee: true, delta: -1),
+                      onPlus: () => _changeReliefCount(pee: true, delta: 1),
+                    )),
+                    const SizedBox(width: 10),
+                    Expanded(child: _reliefCounter(
+                      label: hi ? 'पॉटी (Poop)' : 'Poop',
+                      count: w.poopCount,
+                      icon: Icons.pets,
+                      onMinus: () => _changeReliefCount(pee: false, delta: -1),
+                      onPlus: () => _changeReliefCount(pee: false, delta: 1),
+                    )),
+                  ]),
+                  const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
@@ -576,6 +629,27 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
     );
   }
 }
+
+Widget _reliefCounter({required String label, required int count, required IconData icon,
+  required VoidCallback onMinus, required VoidCallback onPlus}) => Card(
+  child: Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+    child: Column(children: [
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(icon, color: appOrange, size: 19),
+        const SizedBox(width: 5),
+        Flexible(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700),
+          overflow: TextOverflow.ellipsis)),
+      ]),
+      const SizedBox(height: 8),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+        IconButton(onPressed: onMinus, tooltip: 'Minus', icon: const Icon(Icons.remove_circle_outline)),
+        Text('$count', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        IconButton(onPressed: onPlus, tooltip: 'Plus', icon: const Icon(Icons.add_circle_outline, color: appOrange)),
+      ]),
+    ]),
+  ),
+);
 
 Widget _liveMetric(String label, String value, IconData icon) => Card(
   child: Padding(
