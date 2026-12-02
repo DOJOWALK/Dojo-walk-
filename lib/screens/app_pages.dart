@@ -9,6 +9,7 @@ import '../data/app_data.dart';
 import '../data/finance_data.dart';
 import '../utils/time_format.dart';
 import '../services/walk_gps_tracker.dart';
+import '../services/auth_service.dart';
 import 'reports_page.dart';
 import 'calendar_page.dart';
 import 'scheduled_walk_details_page.dart';
@@ -604,11 +605,14 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
       }
     } catch (error) {
       if (!mounted) return;
+      final online = await AuthService.hasInternetAccess();
+      if (!mounted) return;
       setState(() => _finishing = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(hi
-            ? 'वॉक सेव नहीं हुई। दोबारा कोशिश करें।'
-            : 'The walk could not be saved. Please try again.'),
+        content: Text(!online
+          ? (hi ? 'इंटरनेट कनेक्शन नहीं है। वॉक अभी पूरी नहीं हुई। इंटरनेट चालू करके Finish दोबारा करें।' : 'No internet connection. The walk is still active. Reconnect and try Finish again.')
+          : (hi ? 'इंटरनेट चालू है, लेकिन Cloud Server ने वॉक स्वीकार नहीं की। वॉक अभी जारी है। Retry करें।' : 'Cloud Server did not accept the walk. The walk is still active. Please retry.'),
+        duration: const Duration(seconds: 8),
       ));
       await _startGps();
     }
