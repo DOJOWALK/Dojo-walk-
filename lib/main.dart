@@ -586,7 +586,8 @@ class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBinding
   Future<void> _checkCloud() async {
     if (_checking || _loggingOut || !mounted ||
         _status == AuthSessionStatus.expired ||
-        _status == AuthSessionStatus.unauthenticated) return;
+        _status == AuthSessionStatus.unauthenticated ||
+        _status == AuthSessionStatus.replaced) return;
     _checking = true;
     try {
       final previous = _status;
@@ -598,6 +599,9 @@ class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBinding
         // outage. Reload the complete Cloud snapshot before restoring access.
         await _afterLogin();
         return;
+      }
+      if (next == AuthSessionStatus.replaced) {
+        try { await WalkGpsTracker.instance.stop(); } catch (_) {}
       }
       if (_status != next) setState(() => _status = next);
     } finally {
@@ -639,6 +643,14 @@ class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBinding
   Widget build(BuildContext context) {
     if (_status == AuthSessionStatus.authenticated) {
       return widget.builder(context, _logout);
+    }
+    if (_status == AuthSessionStatus.replaced) {
+      return SessionReplacedGate(
+        onAcknowledged: () async {
+          await AuthService.instance.clearLocalSession();
+          if (mounted) setState(() => _status = AuthSessionStatus.unauthenticated);
+        },
+      );
     }
     if (_status == AuthSessionStatus.unauthenticated || _status == AuthSessionStatus.expired) {
       final expired = _status == AuthSessionStatus.expired;
@@ -811,6 +823,52 @@ class _DeviceLockGateState extends State<DeviceLockGate> with WidgetsBindingObse
   }
 }
 
+class SessionReplacedGate extends StatefulWidget {
+  const SessionReplacedGate({super.key, required this.onAcknowledged});
+  final Future<void> Function() onAcknowledged;
+
+  @override
+  State<SessionReplacedGate> createState() => _SessionReplacedGateState();
+}
+
+class _SessionReplacedGateState extends State<SessionReplacedGate> {
+  bool _shown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showNotice());
+  }
+
+  Future<void> _showNotice() async {
+    if (_shown || !mounted) return;
+    _shown = true;
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(hi ? 'दूसरे फोन पर Login हुआ' : 'Account opened on another device'),
+        content: Text(hi
+          ? 'आपका DOJO WALK अकाउंट दूसरे फोन पर Login हुआ है। सुरक्षा के लिए इस फोन से एक्सेस बंद कर दिया गया है।'
+          : 'Your DOJO WALK account was signed in on another phone. Access on this device has been closed for your security.'),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    if (mounted) await widget.onAcknowledged();
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+    body: Center(child: CircularProgressIndicator()),
+  );
+}
+
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key, required this.controller, required this.data});
   final AppController controller;
@@ -858,6 +916,14 @@ class _AuthGateState extends State<AuthGate> {
         }
         if (snapshot.data == AuthSessionStatus.authenticated) {
           return CloudBootstrap(controller: widget.controller, data: widget.data);
+        }
+        if (snapshot.data == AuthSessionStatus.replaced) {
+          return SessionReplacedGate(
+            onAcknowledged: () async {
+              await AuthService.instance.clearLocalSession();
+              if (mounted) setState(() { _session = Future.value(AuthSessionStatus.unauthenticated); });
+            },
+          );
         }
         if (snapshot.data == AuthSessionStatus.noInternet || snapshot.data == AuthSessionStatus.unavailable) {
           final offline = snapshot.data == AuthSessionStatus.noInternet;
