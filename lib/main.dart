@@ -313,7 +313,7 @@ class _HomeShellState extends State<HomeShell> {
                     controller: widget.controller,
                     data: widget.data,
                     onLogout: widget.onLogout,
-                  )),
+                  ))),
               ),
               const SizedBox(width: 6),
             ],
