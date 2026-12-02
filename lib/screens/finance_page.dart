@@ -50,7 +50,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
         : booking.billingPlan == 'monthly_once' ? 1999
         : booking.billingPlan == 'temporary'
             ? appData.walks.where((walk) => walk.bookingId == booking.id &&
-                walk.finishedAt != null && !walk.startedAt.isBefore(monthStart) &&
+                walk.finishedAt != null && !walk.customerUnavailable && !walk.startedAt.isBefore(monthStart) &&
                 walk.startedAt.isBefore(nextMonth)).length * 75
             : booking.fee;
     final customerBookings = appData.bookings.where((item) => item.customerId == booking.customerId).toList();
@@ -74,7 +74,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
       if (customer.billingPlan == 'monthly_once') return 1999;
       if (customer.billingPlan == 'temporary') {
         return appData.walks.where((w) => w.customerId == customer.id &&
-          w.finishedAt != null && !w.startedAt.isBefore(monthStart) &&
+          w.finishedAt != null && !w.customerUnavailable && !w.startedAt.isBefore(monthStart) &&
           w.startedAt.isBefore(nextMonth)).length * 75;
       }
       return customer.fee;
