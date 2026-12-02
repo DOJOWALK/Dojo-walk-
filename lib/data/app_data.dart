@@ -839,115 +839,127 @@ class AppData extends ChangeNotifier {
   }
 
   Future<void> markCustomerUnavailable(WalkCustomer customer, DateTime scheduledAt, String reason) async {
-    final now = DateTime.now();
-    await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
-    final record = WalkRecord(
-      id: 'unavailable-${now.microsecondsSinceEpoch}', customerId: customer.id,
-      customerName: customer.name, petName: customer.petName,
-      bookingId: customer.bookingId, scheduledAt: scheduledAt,
-      startedAt: scheduledAt, finishedAt: now, customerUnavailable: true,
-      unavailableReason: reason.trim(),
-    );
-    final previous = walks;
-    walks = [record, ...walks];
-    try {
-      await _save();
-    } catch (_) {
-      walks = previous;
-      notifyListeners();
-      await WalkNotificationService.instance.sync(this);
-      rethrow;
-    }
-  }
-
-  Future<void> startWalk(WalkCustomer customer, DateTime scheduledAt) async {
-    if (activeWalk != null) return;
-    final now = DateTime.now();
-    await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
-    final previous = activeWalk;
-    activeWalk = WalkRecord(
-      id: 'walk-${now.microsecondsSinceEpoch}', customerId: customer.id,
-      customerName: customer.name, petName: customer.petName,
-      bookingId: customer.bookingId,
-      scheduledAt: scheduledAt, startedAt: now,
-    );
-    try {
-      await _save();
-    } catch (_) {
-      activeWalk = previous;
-      notifyListeners();
-      await WalkNotificationService.instance.sync(this);
-      rethrow;
-    }
-  }
-
-  Future<void> updateActiveWalkReliefCount({required bool pee, required int delta}) async {
-    final current = activeWalk;
-    if (current == null || (delta != 1 && delta != -1)) return;
-    final next = pee
-        ? (current.peeCount + delta).clamp(0, 999)
-        : (current.poopCount + delta).clamp(0, 999);
-    activeWalk = current.copyWith(peeCount: pee ? next : current.peeCount,
-        poopCount: pee ? current.poopCount : next);
-    try {
-      await _save();
-    } catch (_) {
-      final latest = activeWalk;
-      if (latest != null && latest.id == current.id) {
-        final latestCount = pee ? latest.peeCount : latest.poopCount;
-        final restoredCount = (latestCount - delta).clamp(0, 999).toInt();
-        activeWalk = latest.copyWith(
-          peeCount: pee ? restoredCount : latest.peeCount,
-          poopCount: pee ? latest.poopCount : restoredCount,
-        );
+    await _serializeCloudWrite(() async {
+      final now = DateTime.now();
+      await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
+      final record = WalkRecord(
+        id: 'unavailable-${now.microsecondsSinceEpoch}', customerId: customer.id,
+        customerName: customer.name, petName: customer.petName,
+        bookingId: customer.bookingId, scheduledAt: scheduledAt,
+        startedAt: scheduledAt, finishedAt: now, customerUnavailable: true,
+        unavailableReason: reason.trim(),
+      );
+      final previous = walks;
+      walks = [record, ...walks];
+      try {
+        await _saveUnlocked();
+      } catch (_) {
+        walks = previous;
         notifyListeners();
-      }
-      rethrow;
-    }
-  }
-
-  Future<void> addGpsPoint(double latitude, double longitude, double accuracy) async {
-    final current = activeWalk;
-    if (current == null) return;
-    final points = [...current.route, {'lat': latitude, 'lon': longitude, 'accuracy': accuracy}];
-    var distance = current.distanceMeters;
-    if (current.route.isNotEmpty) {
-      final last = current.route.last;
-      final meters = Geolocator.distanceBetween(last['lat']!, last['lon']!, latitude, longitude);
-      if (meters >= 2 && meters <= 100) distance += meters;
-    }
-    activeWalk = current.copyWith(route: points, distanceMeters: distance);
-    try {
-      await _save();
-    } catch (_) {
-      final latest = activeWalk;
-      final failedPointIndex = current.route.length;
-      if (latest != null && latest.id == current.id &&
-          latest.route.length > failedPointIndex &&
-          latest.route[failedPointIndex]['lat'] == latitude &&
-          latest.route[failedPointIndex]['lon'] == longitude &&
-          latest.route[failedPointIndex]['accuracy'] == accuracy) {
-        final restoredRoute = [...latest.route]..removeAt(failedPointIndex);
-        var restoredDistance = 0.0;
-        for (var index = 1; index < restoredRoute.length; index++) {
-          final previous = restoredRoute[index - 1];
-          final point = restoredRoute[index];
-          final meters = Geolocator.distanceBetween(
-            previous['lat']!, previous['lon']!, point['lat']!, point['lon']!,
-          );
-          if (meters >= 2 && meters <= 100) restoredDistance += meters;
+        try {
+          await WalkNotificationService.instance.sync(this);
+        } catch (error) {
+          debugPrint('Notification refresh after unavailable-save failure failed: $error');
         }
-        activeWalk = latest.copyWith(
-          route: restoredRoute,
-          distanceMeters: restoredDistance,
-        );
-        notifyListeners();
+        rethrow;
       }
-      rethrow;
-    }
+    });
   }
 
-  Future<void> finishWalk({String notes = ''}) async {
+    Future<void> startWalk(WalkCustomer customer, DateTime scheduledAt) async {
+    await _serializeCloudWrite(() async {
+      if (activeWalk != null) return;
+      final now = DateTime.now();
+      await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
+      final previous = activeWalk;
+      activeWalk = WalkRecord(
+        id: 'walk-${now.microsecondsSinceEpoch}', customerId: customer.id,
+        customerName: customer.name, petName: customer.petName,
+        bookingId: customer.bookingId,
+        scheduledAt: scheduledAt, startedAt: now,
+      );
+      try {
+        await _saveUnlocked();
+      } catch (_) {
+        activeWalk = previous;
+        notifyListeners();
+        try {
+          await WalkNotificationService.instance.sync(this);
+        } catch (error) {
+          debugPrint('Notification refresh after start failure failed: $error');
+        }
+        rethrow;
+      }
+    });
+  }
+
+    Future<void> updateActiveWalkReliefCount({required bool pee, required int delta}) async {
+    await _serializeCloudWrite(() async {
+      final current = activeWalk;
+      if (current == null || (delta != 1 && delta != -1)) return;
+      final next = pee
+          ? (current.peeCount + delta).clamp(0, 999)
+          : (current.poopCount + delta).clamp(0, 999);
+      activeWalk = current.copyWith(peeCount: pee ? next : current.peeCount,
+          poopCount: pee ? current.poopCount : next);
+      try {
+        await _saveUnlocked();
+      } catch (_) {
+        activeWalk = current;
+        notifyListeners();
+        rethrow;
+      }
+    });
+  }
+
+    Future<void> addGpsPoint(double latitude, double longitude, double accuracy) async {
+    await _serializeCloudWrite(() async {
+      final current = activeWalk;
+      if (current == null) return;
+      final points = [...current.route, {'lat': latitude, 'lon': longitude, 'accuracy': accuracy}];
+      var distance = current.distanceMeters;
+      if (current.route.isNotEmpty) {
+        final last = current.route.last;
+        final meters = Geolocator.distanceBetween(last['lat']!, last['lon']!, latitude, longitude);
+        if (meters >= 2 && meters <= 100) distance += meters;
+      }
+      activeWalk = current.copyWith(route: points, distanceMeters: distance);
+      try {
+        await _saveUnlocked();
+      } catch (_) {
+        activeWalk = current;
+        notifyListeners();
+        rethrow;
+      }
+    });
+  }
+
+    Future<void> finishWalk({String notes = ''}) async {
+    await _activeNotesWrite;
+    await _serializeCloudWrite(() async {
+      final current = activeWalk;
+      if (current == null) return;
+      final ended = DateTime.now();
+      final done = current.copyWith(
+        finishedAt: ended,
+        durationSeconds: ended.difference(current.startedAt).inSeconds,
+        notes: notes,
+      );
+      final previousWalks = walks;
+      walks = [done, ...walks];
+      activeWalk = null;
+      try {
+        await _saveUnlocked();
+      } catch (_) {
+        walks = previousWalks;
+        activeWalk = current;
+        notifyListeners();
+        rethrow;
+      }
+    });
+  }
+
+  }) async {
     await _activeNotesWrite;
     final current = activeWalk;
     if (current == null) return;
