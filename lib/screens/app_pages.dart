@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import '../data/app_data.dart';
 import '../data/finance_data.dart';
 import '../utils/time_format.dart';
@@ -399,6 +401,10 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
             Text(clock, style: const TextStyle(color: Colors.white, fontSize: 42, fontWeight: FontWeight.w800)),
           ])),
         const SizedBox(height: 16),
+        Text(hi ? 'लाइव GPS मैप' : 'Live GPS map', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        _LiveWalkMap(points: w.route, hi: hi),
+        const SizedBox(height: 16),
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(hi ? 'GPS बैकग्राउंड ट्रैकिंग' : 'Background GPS tracking', style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
@@ -432,6 +438,103 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
               : (hi ? 'वॉक पूरी करें' : 'Finish walk')),
         ),
       ]));
+  }
+}
+
+class _LiveWalkMap extends StatelessWidget {
+  const _LiveWalkMap({required this.points, required this.hi});
+  final List<Map<String, double>> points;
+  final bool hi;
+
+  @override
+  Widget build(BuildContext context) {
+    if (points.isEmpty) {
+      return Container(
+        height: 280,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: Colors.grey.shade200,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.location_searching, size: 42, color: appOrange),
+              const SizedBox(height: 10),
+              Text(hi ? 'GPS लोकेशन का इंतज़ार है…' : 'Waiting for GPS location…'),
+              const SizedBox(height: 4),
+              Text(
+                hi ? 'लोकेशन मिलते ही लाइव मैप दिखेगा।' : 'The live map will appear when GPS is available.',
+                style: const TextStyle(color: Colors.black54),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final locations = points
+        .map((point) => LatLng(point['lat']!, point['lon']!))
+        .toList(growable: false);
+    final center = locations.last;
+    final hasRouteExtent = locations.length >= 2 && locations.any((point) =>
+        (point.latitude - locations.first.latitude).abs() > 0.00001 ||
+        (point.longitude - locations.first.longitude).abs() > 0.00001);
+
+    return SizedBox(
+      height: 300,
+      width: double.infinity,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: FlutterMap(
+          key: ValueKey(points.length),
+          options: hasRouteExtent
+              ? MapOptions(
+                  initialCenter: center,
+                  initialZoom: 16,
+                  initialCameraFit: CameraFit.bounds(
+                    bounds: LatLngBounds.fromPoints(locations),
+                    padding: const EdgeInsets.all(36),
+                  ),
+                )
+              : MapOptions(initialCenter: center, initialZoom: 16),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.dojowalk.walk_manager_pro',
+            ),
+            if (locations.length >= 2)
+              PolylineLayer(polylines: [
+                Polyline(
+                  points: locations,
+                  color: appOrange,
+                  strokeWidth: 5,
+                ),
+              ]),
+            MarkerLayer(markers: [
+              Marker(
+                point: locations.first,
+                width: 42,
+                height: 42,
+                child: const Icon(Icons.trip_origin, color: Colors.green, size: 30),
+              ),
+              if (locations.length > 1)
+                Marker(
+                  point: locations.last,
+                  width: 42,
+                  height: 42,
+                  child: const Icon(Icons.my_location, color: Colors.red, size: 30),
+                ),
+            ]),
+            const RichAttributionWidget(
+              attributions: [TextSourceAttribution('© OpenStreetMap contributors')],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
