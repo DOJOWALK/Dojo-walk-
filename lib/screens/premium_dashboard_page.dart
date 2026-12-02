@@ -3,6 +3,7 @@ import '../data/app_data.dart';
 import '../utils/time_format.dart';
 import 'app_pages.dart';
 import 'calendar_page.dart';
+import 'scheduled_walk_details_page.dart';
 import 'reports_page.dart';
 
 const _orange = Color(0xFFF47B20);
@@ -40,7 +41,7 @@ class PremiumDashboardPage extends StatelessWidget {
             const SizedBox(height: 18),
             SizedBox(width: double.infinity, child: FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: _orange, padding: const EdgeInsets.symmetric(vertical: 13)),
-              onPressed: data.activeWalk != null ? null : today.isEmpty ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data))) : () => _confirmAndStart(context, today.first.customer, today.first.at, start),
+              onPressed: data.activeWalk != null ? null : today.isEmpty ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data, start: start))) : () => _confirmAndStart(context, today.first.customer, today.first.at, start),
               icon: const Icon(Icons.play_arrow_rounded),
               label: Text(data.activeWalk != null ? (hi ? 'पहले मौजूदा वॉक पूरी करें' : 'Finish current walk first') : today.isEmpty ? (hi ? 'शेड्यूल देखें' : 'View schedule') : (hi ? 'वॉक शुरू करें' : 'Start a walk')),
             )),
@@ -79,7 +80,7 @@ class PremiumDashboardPage extends StatelessWidget {
             title: Text(item.customer.petName, style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text('${item.customer.name} • ${formatClock(item.at)}'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _ScheduledWalkDetailsPage(customer: item.customer, at: item.at, start: start, walkAlreadyActive: data.activeWalk != null))),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ScheduledWalkDetailsPage(customer: item.customer, at: item.at, start: start, walkAlreadyActive: data.activeWalk != null))),
           ),
         )),
 
