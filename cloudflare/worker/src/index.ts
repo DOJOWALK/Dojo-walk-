@@ -199,10 +199,12 @@ async function markScheduledWalksMissed(env, now = new Date()) {
       : [{ ...base, startDate: "2000-01-01T00:00:00.000Z", bookingId: base.bookingId ?? "" }];
     for (const config of configs) {
       const start = Date.parse(config.startDate ?? "");
-      if (Number.isFinite(start) && todayEpoch < Date.UTC(new Date(start).getUTCFullYear(), new Date(start).getUTCMonth(), new Date(start).getUTCDate())) continue;
+      if (Number.isFinite(start)) { const startLocal = dojoLocalParts(new Date(start)); if (todayEpoch < Date.UTC(startLocal.year, startLocal.month - 1, startLocal.day)) continue; }
+      const end = Date.parse(config.endDate ?? "");
+      if (Number.isFinite(end)) { const endLocal = dojoLocalParts(new Date(end)); if (todayEpoch > Date.UTC(endLocal.year, endLocal.month - 1, endLocal.day)) continue; }
       if (!Array.isArray(config.days) || !config.days.map(Number).includes(weekday)) continue;
       for (const slot of dojoScheduleTimes(config, weekday)) {
-        const match = /^(\\d{1,2}):(\\d{2})$/.exec(String(slot ?? ""));
+        const match = /^(\d{1,2}):(\d{2})$/.exec(String(slot ?? ""));
         if (!match) continue;
         const hour = Number(match[1]), minute = Number(match[2]);
         if (hour < 0 || hour > 23 || minute < 0 || minute > 59) continue;
@@ -239,7 +241,9 @@ async function markScheduledWalksMissed(env, now = new Date()) {
 }
 
 export default {
-  async scheduled(controller, env, ctx) {\n    ctx.waitUntil(markScheduledWalksMissed(env, new Date(controller.scheduledTime)));\n  },\n  async fetch(request, env) {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(markScheduledWalksMissed(env, new Date(controller.scheduledTime)));
+  },\n  async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method==="GET"&&url.pathname==="/health") return json({app:"DOJO WALK",status:"ok"});
     if (request.method === "GET" && url.pathname === "/setup") {
