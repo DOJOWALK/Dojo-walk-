@@ -171,12 +171,12 @@ class WalkBooking {
     required this.id, required this.customerId, required this.billingPlan,
     required this.startDate, required this.fee, required this.days,
     required this.time, this.eveningTime = '', this.walkSession = 'morning',
-    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.closedAt, this.closeReason = '', this.endDate,
+    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.closedAt, this.closeReason = '', this.endDate, this.nextPaymentDate,
   });
 
   final String id, customerId, billingPlan, time, eveningTime, walkSession, sundaySession;
   final DateTime startDate;
-  final DateTime? closedAt, endDate;
+  final DateTime? closedAt, endDate, nextPaymentDate;
   final String closeReason;
   final int fee, durationMinutes;
   final List<int> days;
@@ -208,6 +208,7 @@ class WalkBooking {
     eveningTime: eveningTime, walkSession: walkSession,
     sundaySession: sundaySession, durationMinutes: durationMinutes, customTimes: customTimes,
     closedAt: at, closeReason: reason.trim(), endDate: endDate,
+    nextPaymentDate: nextPaymentDate,
   );
 
   Map<String, dynamic> toJson() => {
@@ -216,6 +217,7 @@ class WalkBooking {
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
     'walkSession': walkSession, 'sundaySession': sundaySession,
     'customTimes': customTimes, 'durationMinutes': durationMinutes,
+    'nextPaymentDate': nextPaymentDate?.toIso8601String(),
   };
 
   factory WalkBooking.fromJson(Map<String, dynamic> j) => WalkBooking(
@@ -233,6 +235,7 @@ class WalkBooking {
     customTimes: (j['customTimes'] as List? ?? const []).map((e) => e.toString()).toList(),
     durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
     closeReason: j['closeReason'] as String? ?? '',
+    nextPaymentDate: j['nextPaymentDate'] == null ? null : DateTime.tryParse(j['nextPaymentDate'] as String),
   );
 }
 
@@ -732,6 +735,53 @@ class AppData extends ChangeNotifier {
         await WalkNotificationService.instance.sync(this);
       } catch (error) {
         debugPrint('Booking saved; notification refresh failed: $error');
+      }
+    });
+  }
+
+  Future<void> replaceBookingBundle(
+    String oldBookingId,
+    WalkBooking replacement, {
+    Map<String, dynamic>? payment,
+  }) async {
+    if (!AuthService.instance.isConfigured) {
+      throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
+    }
+    await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
+      final oldIndex = bookings.indexWhere((item) => item.id == oldBookingId && item.isOpen);
+      if (oldIndex < 0) throw StateError('Active booking not found.');
+      final closedOld = bookings[oldIndex].close(DateTime.now(), 'Upgraded booking');
+      final next = [...bookings]..[oldIndex] = closedOld;
+      final replacementIndex = next.indexWhere((item) => item.id == replacement.id);
+      if (replacementIndex < 0) {
+        next.add(replacement);
+      } else {
+        next[replacementIndex] = replacement;
+      }
+      try {
+        final response = await AuthService.instance.syncBatch({
+          'bookings': [closedOld.toJson(), replacement.toJson()],
+          if (payment != null) 'payments': [payment],
+          'complete': true,
+        });
+        final accepted = response['accepted'];
+        if (accepted is! Map || accepted['bookings'] != 2 ||
+            (payment != null && accepted['payments'] != 1)) {
+          throw Exception('Cloud ने Upgrade की पूरी पुष्टि नहीं की।');
+        }
+      } catch (_) {
+        _needsCloudReconciliation = true;
+        rethrow;
+      }
+      bookings = next;
+      _cloudBookingFingerprints[closedOld.id] = jsonEncode(closedOld.toJson());
+      _cloudBookingFingerprints[replacement.id] = jsonEncode(replacement.toJson());
+      notifyListeners();
+      try {
+        await WalkNotificationService.instance.sync(this);
+      } catch (error) {
+        debugPrint('Booking upgraded; notification refresh failed: $error');
       }
     });
   }
