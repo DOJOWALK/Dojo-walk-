@@ -54,7 +54,7 @@ class SettingsPage extends StatelessWidget {
               child: ListTile(
                 leading: const Icon(Icons.cloud_done_outlined, color: Color(0xFF475569)),
                 title: Text(t.locale.languageCode == 'hi' ? 'Cloud डेटा स्थिति' : 'Cloud data status'),
-                subtitle: Text(t.locale.languageCode == 'hi' ? 'सर्वर पर मौजूद रिकॉर्ड और आखिरी सफल Sync देखें' : 'View server record counts and last completed sync'),
+                subtitle: Text(t.locale.languageCode == 'hi' ? 'लोकल और Cloud रिकॉर्ड मिलाएँ, Sync की समस्या देखें' : 'Compare local and Cloud records and inspect sync issues'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _showCloudStatus(context, t.locale.languageCode == 'hi'),
               ),
