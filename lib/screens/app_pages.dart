@@ -1245,10 +1245,10 @@ class _AddCustomerSearchPageState extends State<AddCustomerSearchPage> {
     if (query.isEmpty) return [];
     return widget.data.customers.where((customer) {
       final customerName = customer.name.trim().toLowerCase();
-      final dogName = customer.petName.trim().toLowerCase();
+      final petNames = customer.customerPets.map((pet) => pet.name.trim().toLowerCase()).where((name) => name.isNotEmpty);
       final phoneDigits = customer.phone.replaceAll(RegExp(r'[^0-9]'), '');
       final customerNameMatch = customerName.contains(query);
-      final dogNameMatch = dogName.isNotEmpty && dogName.contains(query);
+      final dogNameMatch = petNames.any((name) => name.contains(query));
       final phoneMatch = digits.isNotEmpty && phoneDigits.contains(digits);
       return customerNameMatch || dogNameMatch || phoneMatch;
     }).toList();
@@ -1307,7 +1307,7 @@ class _AddCustomerSearchPageState extends State<AddCustomerSearchPage> {
           ...results.map((customer) => Card(child: ListTile(
             leading: const CircleAvatar(child: Icon(Icons.pets)),
             title: Text(customer.name.isEmpty ? customer.phone : customer.name),
-            subtitle: Text('${customer.phone} • ${customer.petName}'),
+            subtitle: Text('${customer.phone} • ${customer.customerPets.map((pet) => pet.name).join(', ')}'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(context, MaterialPageRoute(
               builder: (_) => RejoiningBookingPage(data: widget.data, customer: customer),
@@ -1375,7 +1375,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   }
 
   final knownPetNames = data.customers
-      .map((customer) => customer.petName.trim())
+      .expand((customer) => customer.customerPets.map((pet) => pet.name.trim()))
       .where((value) => value.isNotEmpty)
       .toSet()
       .toList()
