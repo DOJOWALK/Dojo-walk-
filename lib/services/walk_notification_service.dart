@@ -46,7 +46,7 @@ class WalkNotificationService {
     android: AndroidNotificationDetails(
       'walk_reminders',
       'Walk reminders',
-      channelDescription: 'Upcoming and not-yet-started walk alerts',
+      channelDescription: 'Important late and missed walk alerts',
       importance: Importance.high,
       priority: Priority.high,
       category: AndroidNotificationCategory.reminder,
@@ -94,8 +94,23 @@ class WalkNotificationService {
     try {
     await initialize();
     final prefs = await SharedPreferences.getInstance();
-    // This service owns the app's scheduled reminders; rebuild them from current schedules.
-    await _plugin.cancelAll();
+    // Reconcile only notifications owned by this service. Do not cancelAll():
+    // it would also erase an important alert already visible in the notification tray.
+    final previousIds = (prefs.getStringList('wmp_walk_notification_ids') ?? const <String>[])
+        .map(int.tryParse).whereType<int>().toSet();
+    final desiredIds = <int>{};
+
+    Future<void> showOnce({
+      required int id,
+      required String sentKey,
+      required String title,
+      required String body,
+      required String payload,
+    }) async {
+      if (prefs.getBool(sentKey) ?? false) return;
+      await _plugin.show(id, title, body, _details, payload: payload);
+      await prefs.setBool(sentKey, true);
+    }
 
     for (final item in data.notificationCandidates(daysAhead: 7)) {
       final customer = item.customer;
@@ -104,42 +119,74 @@ class WalkNotificationService {
       final lateAt = at.add(const Duration(minutes: 15));
       final missedAt = at.add(const Duration(hours: 4));
       final pet = customer.petName.isEmpty ? customer.name : customer.petName;
+      final lateId = _id(key, 1);
+      final missedId = _id(key, 2);
+      final now = DateTime.now();
 
-      // Only send actionable alerts: late at +15 minutes and missed after
-      // the same four-hour grace period used by AppData.
-      if (lateAt.isAfter(DateTime.now())) {
+      // Recover a late alert immediately if the app was closed at its threshold.
+      if (lateAt.isAfter(now)) {
         await _scheduleReminder(
-          id: _id(key, 1),
+          id: lateId,
           title: 'Walk is late',
           body: '$pet • ${customer.name} की वॉक 15 मिनट से शुरू नहीं हुई है।',
           scheduledAt: lateAt,
           payload: key,
         );
+        desiredIds.add(lateId);
+      } else if (missedAt.isAfter(now)) {
+        await showOnce(
+          id: lateId,
+          sentKey: 'wmp_late_alert_sent_$key',
+          title: 'Walk is late',
+          body: '$pet • ${customer.name} की वॉक 15 मिनट से शुरू नहीं हुई है।',
+          payload: key,
+        );
+        desiredIds.add(lateId);
       }
-      if (missedAt.isAfter(DateTime.now())) {
+
+      if (missedAt.isAfter(now)) {
         await _scheduleReminder(
-          id: _id(key, 2),
+          id: missedId,
           title: 'Missed Walk',
           body: '$pet • ${customer.name} की वॉक 4 घंटे बाद भी शुरू नहीं हुई।',
           scheduledAt: missedAt,
           payload: key,
         );
-      } else if (at.year == DateTime.now().year &&
-          at.month == DateTime.now().month &&
-          at.day == DateTime.now().day) {
-        final sentKey = 'wmp_missed_alert_sent_$key';
-        if (!(prefs.getBool(sentKey) ?? false)) {
-          await _plugin.show(
-            _id(key, 2),
-            'Missed Walk',
-            '$pet • ${customer.name} की वॉक शुरू नहीं हुई।',
-            _details,
-            payload: key,
-          );
-          await prefs.setBool(sentKey, true);
-        }
+        desiredIds.add(missedId);
+      } else {
+        await showOnce(
+          id: missedId,
+          sentKey: 'wmp_missed_alert_sent_$key',
+          title: 'Missed Walk',
+          body: '$pet • ${customer.name} की वॉक शुरू नहीं हुई।',
+          payload: key,
+        );
+        desiredIds.add(missedId);
       }
     }
+
+    // Keep issued missed alerts alive across unrelated customer edits/Cloud refreshes.
+    for (final walk in data.walks.where((item) => item.status == 'missed')) {
+      final key = '${walk.customerId}_${walk.scheduledAt.year}_${walk.scheduledAt.month}_${walk.scheduledAt.day}_${walk.scheduledAt.hour}_${walk.scheduledAt.minute}';
+      final id = _id(key, 2);
+      desiredIds.add(id);
+      await showOnce(
+        id: id,
+        sentKey: 'wmp_missed_alert_sent_$key',
+        title: 'Missed Walk',
+        body: '${walk.petName.isEmpty ? walk.customerName : walk.petName} • ${walk.customerName} की वॉक मिस्ड हो गई।',
+        payload: key,
+      );
+    }
+
+    // Cancel only obsolete IDs previously managed by this service.
+    for (final id in previousIds.difference(desiredIds)) {
+      await _plugin.cancel(id);
+    }
+    await prefs.setStringList(
+      'wmp_walk_notification_ids',
+      desiredIds.map((id) => id.toString()).toList(),
+    );
     } catch (error) {
       // A denied Android permission must never prevent the main app from opening.
       // The permission setup screen lets the user retry after changing system settings.
