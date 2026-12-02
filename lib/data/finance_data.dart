@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'auth_service.dart';
+import '../services/auth_service.dart';
 
 @immutable
 class FinanceEntry {

@@ -19,13 +19,14 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
   String selectedPaymentMethod = 'cash';
   String selectedPaymentStatus = 'advance';
   bool loading = true;
+  String? loadError;
 
   @override
   void initState() {
     super.initState();
     tabs = TabController(length: 2, vsync: this);
     tabs.addListener(_handleTabChanged);
-    data.load().then((_) { if (mounted) setState(() => loading = false); }).catchError((error) { if (mounted) setState(() { loading = false; }); });
+    data.load().then((_) { if (mounted) setState(() { loading = false; loadError = null; }); }).catchError((error) { if (mounted) setState(() { loading = false; loadError = error.toString().replaceFirst('Exception: ', ''); }); });
   }
 
   @override
@@ -34,6 +35,19 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     tabs.dispose();
     data.dispose();
     super.dispose();
+  }
+
+  Future<void> _retryCloudFinance() async {
+    setState(() { loading = true; loadError = null; });
+    try {
+      await data.load();
+      if (mounted) setState(() => loading = false);
+    } catch (error) {
+      if (mounted) setState(() {
+        loading = false;
+        loadError = error.toString().replaceFirst('Exception: ', '');
+      });
+    }
   }
 
   void _handleTabChanged() {
@@ -313,6 +327,32 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
+    if (loading || loadError != null) {
+      final hi = Localizations.localeOf(context).languageCode == 'hi';
+      return Scaffold(
+        appBar: AppBar(title: Text(hi ? 'फाइनेंस' : 'Finance')),
+        body: Center(child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (loading) const CircularProgressIndicator()
+            else const Icon(Icons.cloud_off, size: 52, color: Color(0xFFF47B20)),
+            const SizedBox(height: 16),
+            Text(loading
+              ? (hi ? 'Cloud से Finance डेटा लोड हो रहा है…' : 'Loading finance data from Cloud…')
+              : (hi ? 'Finance डेटा Cloud से नहीं मिला।' : 'Could not load finance data from Cloud.'),
+              textAlign: TextAlign.center),
+            if (loadError != null) ...[
+              const SizedBox(height: 8),
+              Text(loadError!, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              FilledButton.icon(onPressed: _retryCloudFinance,
+                icon: const Icon(Icons.refresh), label: Text(hi ? 'दोबारा कोशिश करें' : 'Retry')),
+            ],
+          ]),
+        )),
+      );
+    }
+
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     return Scaffold(
       appBar: AppBar(
