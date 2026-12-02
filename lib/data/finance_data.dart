@@ -174,7 +174,7 @@ class FinanceData extends ChangeNotifier {
     try {
       await _save();
     } catch (_) {
-      payments = previous;
+      payments = payments.where((item) => item.id != entry.id).toList();
       notifyListeners();
       rethrow;
     }
@@ -186,7 +186,7 @@ class FinanceData extends ChangeNotifier {
     try {
       await _save();
     } catch (_) {
-      expenses = previous;
+      expenses = expenses.where((item) => item.id != entry.id).toList();
       notifyListeners();
       rethrow;
     }
