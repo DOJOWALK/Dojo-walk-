@@ -6,6 +6,19 @@ import '../services/walk_notification_service.dart';
 import '../services/auth_service.dart';
 
 @immutable
+class CustomerPet {
+  const CustomerPet({required this.id, required this.name, this.breed = '', this.age = 0, this.notes = ''});
+  final String id, name, breed, notes;
+  final int age;
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'breed': breed, 'age': age, 'notes': notes};
+  factory CustomerPet.fromJson(Map<String, dynamic> json) => CustomerPet(
+    id: json['id']?.toString() ?? 'pet-${DateTime.now().microsecondsSinceEpoch}',
+    name: json['name']?.toString() ?? '', breed: json['breed']?.toString() ?? '',
+    age: (json['age'] as num?)?.toInt() ?? 0, notes: json['notes']?.toString() ?? '',
+  );
+}
+
+@immutable
 class WalkCustomer {
   const WalkCustomer({
     required this.id,
@@ -25,11 +38,16 @@ class WalkCustomer {
     this.sundaySession = 'off',
     this.customTimes = const [],
     this.bookingId = '',
+    this.pets = const [],
+    this.addressFlat = '', this.addressSociety = '', this.addressArea = '', this.addressCity = '', this.addressPin = '',
     required this.durationMinutes,
     required this.active,
   });
 
   final String id, name, phone, address, petName, breed, notes, time, eveningTime, walkSession, billingPlan, sundaySession;
+  final String addressFlat, addressSociety, addressArea, addressCity, addressPin;
+  final List<CustomerPet> pets;
+  List<CustomerPet> get customerPets => pets.isNotEmpty ? pets : [CustomerPet(id: 'legacy-pet-$id', name: petName, breed: breed, age: age, notes: notes)];
   final List<String> customTimes;
   final String bookingId;
   List<String> get scheduleTimes => customTimes.isNotEmpty ? customTimes : walkSession == 'both'
@@ -58,11 +76,15 @@ class WalkCustomer {
   WalkCustomer copyWith({
     String? name, String? phone, String? address, String? petName,
     String? breed, String? notes, int? age, int? fee, List<int>? days,
+    List<CustomerPet>? pets, String? addressFlat, String? addressSociety, String? addressArea, String? addressCity, String? addressPin,
     String? time, String? eveningTime, String? walkSession, String? billingPlan, String? sundaySession, List<String>? customTimes, String? bookingId, int? durationMinutes, bool? active,
   }) => WalkCustomer(
     id: id, name: name ?? this.name, phone: phone ?? this.phone,
     address: address ?? this.address, petName: petName ?? this.petName,
     breed: breed ?? this.breed, notes: notes ?? this.notes,
+    pets: pets ?? this.pets, addressFlat: addressFlat ?? this.addressFlat,
+    addressSociety: addressSociety ?? this.addressSociety, addressArea: addressArea ?? this.addressArea,
+    addressCity: addressCity ?? this.addressCity, addressPin: addressPin ?? this.addressPin,
     age: age ?? this.age, fee: fee ?? this.fee, days: days ?? this.days,
     time: time ?? this.time, eveningTime: eveningTime ?? this.eveningTime,
     walkSession: walkSession ?? this.walkSession,
@@ -76,6 +98,8 @@ class WalkCustomer {
 
   Map<String, dynamic> toJson() => {
     'id': id, 'name': name, 'phone': phone, 'address': address,
+    'addressFlat': addressFlat, 'addressSociety': addressSociety, 'addressArea': addressArea, 'addressCity': addressCity, 'addressPin': addressPin,
+    'pets': customerPets.map((pet) => pet.toJson()).toList(),
     'petName': petName, 'breed': breed, 'age': age, 'notes': notes,
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
     'walkSession': walkSession, 'billingPlan': billingPlan,
@@ -86,6 +110,9 @@ class WalkCustomer {
   factory WalkCustomer.fromJson(Map<String, dynamic> j) => WalkCustomer(
     id: j['id'] as String, name: j['name'] as String? ?? '',
     phone: j['phone'] as String? ?? '', address: j['address'] as String? ?? '',
+    addressFlat: j['addressFlat'] as String? ?? '', addressSociety: j['addressSociety'] as String? ?? '',
+    addressArea: j['addressArea'] as String? ?? '', addressCity: j['addressCity'] as String? ?? '', addressPin: j['addressPin'] as String? ?? '',
+    pets: (j['pets'] as List? ?? const []).whereType<Map>().map((e) => CustomerPet.fromJson(Map<String, dynamic>.from(e))).toList(),
     petName: j['petName'] as String? ?? '', breed: j['breed'] as String? ?? '',
     age: (j['age'] as num?)?.toInt() ?? 0, notes: j['notes'] as String? ?? '',
     fee: (j['fee'] as num?)?.toInt() ?? 0,
