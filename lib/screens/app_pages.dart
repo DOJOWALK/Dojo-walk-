@@ -1541,9 +1541,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 104),
                 children: [
-            _field(name, hi ? 'ग्राहक का नाम (वैकल्पिक)' : 'Customer name (optional)'),
-            _field(phone, hi ? 'फोन नंबर *' : 'Phone number *', keyboard: TextInputType.phone),
-            _field(address, hi ? 'पता *' : 'Address *'),
+            _customerField(name, hi ? 'ग्राहक का नाम (वैकल्पिक)' : 'Customer name (optional)'),
+            _customerField(phone, hi ? 'फोन नंबर *' : 'Phone number *', keyboard: TextInputType.phone),
+            _customerField(address, hi ? 'पता *' : 'Address *'),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: selectedPet,
@@ -1575,7 +1575,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               }),
             ),
             if (selectedPet == newPetValue)
-              _field(pet, hi ? 'पेट का नाम *' : 'Pet name *'),
+              _customerField(pet, hi ? 'पेट का नाम *' : 'Pet name *'),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: selectedBreed,
@@ -1600,7 +1600,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               }),
             ),
             if (selectedBreed == 'Other')
-              _field(breed, hi ? 'नस्ल का नाम लिखें' : 'Enter breed'),
+              _customerField(breed, hi ? 'नस्ल का नाम लिखें' : 'Enter breed'),
             const SizedBox(height: 8),
             DropdownButtonFormField<int>(
               value: selectedAge,
@@ -1633,7 +1633,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               }),
             ),
             if (selectedAge == customAgeValue)
-              _field(age, hi ? 'उम्र साल में लिखें' : 'Enter age in years', keyboard: TextInputType.number),
+              _customerField(age, hi ? 'उम्र साल में लिखें' : 'Enter age in years', keyboard: TextInputType.number),
             const Divider(),
             Align(alignment: Alignment.centerLeft, child: Text(hi ? 'शुरुआती पेमेंट' : 'Initial payment', style: Theme.of(context).textTheme.titleMedium)),
             const SizedBox(height: 8),
@@ -1657,7 +1657,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                 ],
                 onChanged: (v) => refresh(() => initialPaymentMethod = v ?? 'cash'),
               ),
-              _field(initialPaidAmount, hi ? 'मिली हुई रकम (₹)' : 'Amount received (₹)', keyboard: TextInputType.number),
+              _customerField(initialPaidAmount, hi ? 'मिली हुई रकम (₹)' : 'Amount received (₹)', keyboard: TextInputType.number),
             ],
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
@@ -1732,11 +1732,11 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               }),
             ),
             if (selectedDuration == customDurationValue)
-              _field(duration, hi ? 'अवधि मिनट में लिखें' : 'Enter duration in minutes', keyboard: TextInputType.number),
-            if (selectedBillingPlan == 'custom') _field(fee, hi ? 'कस्टम फीस ₹' : 'Custom fee ₹', keyboard: TextInputType.number),
+              _customerField(duration, hi ? 'अवधि मिनट में लिखें' : 'Enter duration in minutes', keyboard: TextInputType.number),
+            if (selectedBillingPlan == 'custom') _customerField(fee, hi ? 'कस्टम फीस ₹' : 'Custom fee ₹', keyboard: TextInputType.number),
             if (selectedBillingPlan == 'temporary') Text(hi ? 'हर पूरी हुई वॉक पर ₹75 जोड़े जाएंगे।' : '₹75 is charged for each completed walk.'),
             if (selectedBillingPlan == 'monthly_once' || selectedBillingPlan == 'monthly_both') Text(hi ? 'मासिक फीस तय है। रविवार की बुकिंग नीचे अलग से चुनें।' : 'Fixed monthly fee. Set Sunday booking separately below.'),
-            _field(notes, hi ? 'नोट्स' : 'Notes'),
+            _customerField(notes, hi ? 'नोट्स' : 'Notes'),
             Align(alignment: Alignment.centerLeft, child: Text(hi ? 'वॉक के दिन' : 'Walk days')),
             Wrap(spacing: 2, children: List.generate(6, (i) => FilterChip(
               label: Text((hi
@@ -1982,11 +1982,17 @@ Widget _timePickerField(
 }
 
 Widget _field(TextEditingController c, String label, {TextInputType? keyboard}) => Padding(
+  padding: const EdgeInsets.only(top: 8),
+  child: TextField(controller: c, keyboardType: keyboard,
+    decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true)));
+
+Widget _customerField(TextEditingController c, String label, {TextInputType? keyboard}) => Padding(
   padding: const EdgeInsets.symmetric(vertical: 8),
   child: TextField(controller: c, keyboardType: keyboard,
     decoration: InputDecoration(
       labelText: label,
       border: const OutlineInputBorder(),
-      isDense: false,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
     )));
+
+
