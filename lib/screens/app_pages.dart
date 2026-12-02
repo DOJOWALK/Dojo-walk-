@@ -375,7 +375,7 @@ class _WalksPageState extends State<WalksPage> {
   }
 
   void _openCompleted(WalkRecord walk) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: walk)));
+    Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: walk, data: widget.data)));
   }
 
   @override
