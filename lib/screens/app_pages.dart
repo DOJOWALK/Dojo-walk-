@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -482,7 +483,76 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
     try {
       await WalkGpsTracker.instance.stop();
       await widget.data.finishWalk(notes: notes.text.trim());
-      if (mounted) Navigator.pop(context);
+      final completed = widget.data.walks.firstWhere((walk) => walk.finishedAt != null);
+      if (mounted) {
+        final navigator = Navigator.of(context);
+        Navigator.pop(context);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!navigator.mounted) return;
+          showModalBottomSheet<void>(
+            context: navigator.context,
+            useSafeArea: true,
+            isScrollControlled: true,
+            backgroundColor: Colors.transparent,
+            builder: (sheetContext) {
+              final hindi = Localizations.localeOf(sheetContext).languageCode == 'hi';
+              final minutes = completed.durationSeconds ~/ 60;
+              final seconds = completed.durationSeconds % 60;
+              final distance = completed.distanceMeters >= 1000
+                  ? (completed.distanceMeters / 1000).toStringAsFixed(2) + ' km'
+                  : completed.distanceMeters.toStringAsFixed(0) + ' m';
+              final report = 'DOJO WALK — Walk Report\\n'
+                  + 'Pet: ' + completed.petName + '\\n'
+                  + 'Customer: ' + completed.customerName + '\\n'
+                  + 'Duration: ' + minutes.toString() + 'm ' + seconds.toString() + 's\\n'
+                  + 'Distance: ' + distance + '\\n'
+                  + 'Notes: ' + completed.notes;
+              return Container(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                decoration: BoxDecoration(
+                  color: Theme.of(sheetContext).colorScheme.surface,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                ),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(
+                    color: Theme.of(sheetContext).colorScheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(4),
+                  ))),
+                  Row(children: [
+                    Expanded(child: Text(hindi ? 'वॉक पूरी हो गई!' : 'Walk Completed!',
+                      style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
+                    IconButton(tooltip: 'Close', onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close)),
+                  ]),
+                  Row(children: [
+                    const Icon(Icons.check_circle, color: Colors.green),
+                    const SizedBox(width: 8),
+                    Text(hindi ? 'आपकी वॉक रिपोर्ट तैयार है।' : 'Your walk report is ready.'),
+                  ]),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(color: Theme.of(sheetContext).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(18)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(completed.petName, style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 10),
+                      Text((hindi ? 'अवधि: ' : 'Duration: ') + minutes.toString() + 'm ' + seconds.toString() + 's'),
+                      Text((hindi ? 'दूरी: ' : 'Distance: ') + distance),
+                      if (completed.route.isNotEmpty) Text(hindi ? 'GPS रूट रिकॉर्ड उपलब्ध है' : 'GPS route recorded'),
+                    ]),
+                  ),
+                  const SizedBox(height: 18),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                    onPressed: () => Share.share(report, subject: 'DOJO WALK — Walk Report'),
+                    icon: const Icon(Icons.share),
+                    label: Text(hindi ? 'रिपोर्ट शेयर करें' : 'Share Report'),
+                  ),
+                ]),
+              );
+            },
+          );
+        });
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() => _finishing = false);

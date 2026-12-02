@@ -194,7 +194,7 @@ export default {
         if(existing?.revoked_at)return json({error:"This device was revoked. Register it again from account security."},403);
         const count=await env.DB.prepare("SELECT COUNT(*) AS count FROM auth_devices WHERE user_id=? AND revoked_at IS NULL").bind(user.id).first();
         if(!existing&&(count?.count??0)>=3)return json({error:"Device limit reached (3). Revoke an old device first."},403);
-        const now=new Date().toISOString(),expires=new Date(Date.now()+30*24*60*60*1000).toISOString();
+        const now=new Date().toISOString(),expires=new Date(Date.now()+10*365*24*60*60*1000).toISOString();
         await env.DB.prepare("INSERT INTO auth_devices (user_id,device_id,device_name,created_at,last_seen_at,revoked_at) VALUES (?,?,?,?,?,NULL) ON CONFLICT(user_id,device_id) DO UPDATE SET device_name=excluded.device_name,last_seen_at=excluded.last_seen_at").bind(user.id,deviceId,deviceName,now,now).run();
         const token=randomToken(),sessionId="ses_"+randomToken().slice(0,22);
         await env.DB.prepare("INSERT INTO auth_sessions (id,user_id,device_id,token_hash,created_at,expires_at,revoked_at) VALUES (?,?,?,?,?,?,NULL)").bind(sessionId,user.id,deviceId,await sha256(token),now,expires).run();
