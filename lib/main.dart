@@ -111,6 +111,20 @@ class _HomeShellState extends State<HomeShell> {
       ));
       return;
     }
+    final walkName = customer.petName.isEmpty ? customer.name : customer.petName;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(hi ? 'वॉक शुरू करें?' : 'Start this walk?'),
+        content: Text(hi ? walkName + ' की वॉक अभी शुरू होगी। क्या आप जारी रखना चाहते हैं?' : 'The walk for ' + walkName + ' will start now. Do you want to continue?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(hi ? 'रद्द करें' : 'Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(hi ? 'हाँ, शुरू करें' : 'Confirm start')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       if (!mounted) return;
