@@ -470,7 +470,10 @@ class CustomerProfilePage extends StatelessWidget {
               return Card(child: Padding(padding: const EdgeInsets.all(16),
                 child: Text(hi ? 'अभी कोई पेमेंट रिकॉर्ड नहीं है।' : 'No payment records yet.')));
             }
-            return Column(children: [
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                child: Text(hi ? 'कुल पेमेंट: ${entries.length}' : 'Payments (${entries.length})',
+                  style: Theme.of(context).textTheme.bodySmall)),
               ...entries.take(2).map((entry) => Card(child: ListTile(
                 leading: const Icon(Icons.payments_outlined, color: Color(0xFFF47B20)),
                 title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}'),
