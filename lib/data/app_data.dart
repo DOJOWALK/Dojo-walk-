@@ -171,12 +171,12 @@ class WalkBooking {
     required this.id, required this.customerId, required this.billingPlan,
     required this.startDate, required this.fee, required this.days,
     required this.time, this.eveningTime = '', this.walkSession = 'morning',
-    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.closedAt, this.closeReason = '',
+    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.closedAt, this.closeReason = '', this.endDate,
   });
 
   final String id, customerId, billingPlan, time, eveningTime, walkSession, sundaySession;
   final DateTime startDate;
-  final DateTime? closedAt;
+  final DateTime? closedAt, endDate;
   final String closeReason;
   final int fee, durationMinutes;
   final List<int> days;
@@ -207,12 +207,12 @@ class WalkBooking {
     startDate: startDate, fee: fee, days: days, time: time,
     eveningTime: eveningTime, walkSession: walkSession,
     sundaySession: sundaySession, durationMinutes: durationMinutes, customTimes: customTimes,
-    closedAt: at, closeReason: reason.trim(),
+    closedAt: at, closeReason: reason.trim(), endDate: endDate,
   );
 
   Map<String, dynamic> toJson() => {
     'id': id, 'customerId': customerId, 'billingPlan': billingPlan,
-    'startDate': startDate.toIso8601String(), 'closedAt': closedAt?.toIso8601String(), 'closeReason': closeReason,
+    'startDate': startDate.toIso8601String(), 'endDate': endDate?.toIso8601String(), 'closedAt': closedAt?.toIso8601String(), 'closeReason': closeReason,
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
     'walkSession': walkSession, 'sundaySession': sundaySession,
     'customTimes': customTimes, 'durationMinutes': durationMinutes,
@@ -222,6 +222,7 @@ class WalkBooking {
     id: j['id'] as String, customerId: j['customerId'] as String,
     billingPlan: j['billingPlan'] as String? ?? 'custom',
     startDate: DateTime.tryParse(j['startDate'] as String? ?? '') ?? DateTime.now(),
+    endDate: j['endDate'] == null ? null : DateTime.tryParse(j['endDate'] as String),
     closedAt: j['closedAt'] == null ? null : DateTime.tryParse(j['closedAt'] as String),
     fee: (j['fee'] as num?)?.toInt() ?? 0,
     days: (j['days'] as List? ?? const []).map((e) => (e as num).toInt()).toList(),
@@ -779,12 +780,12 @@ class AppData extends ChangeNotifier {
     });
   }
 
-    List<({WalkCustomer customer, DateTime startDate})> _scheduledCustomers() {
-    final result = <({WalkCustomer customer, DateTime startDate})>[];
+    List<({WalkCustomer customer, DateTime startDate, DateTime? endDate})> _scheduledCustomers() {
+    final result = <({WalkCustomer customer, DateTime startDate, DateTime? endDate})>[];
     for (final base in customers.where((e) => e.active)) {
       final customerBookings = bookings.where((b) => b.customerId == base.id).toList();
       if (customerBookings.isEmpty) {
-        result.add((customer: base, startDate: DateTime(2000)));
+        result.add((customer: base, startDate: DateTime(2000), endDate: null));
         continue;
       }
       for (final booking in customerBookings.where((b) => b.isOpen)) {
@@ -796,7 +797,7 @@ class AppData extends ChangeNotifier {
           billingPlan: booking.billingPlan, sundaySession: booking.sundaySession,
           customTimes: booking.customTimes, bookingId: booking.id,
           durationMinutes: booking.durationMinutes, active: true,
-        ), startDate: booking.startDate));
+        ), startDate: booking.startDate, endDate: booking.endDate));
       }
     }
     return result;
@@ -810,6 +811,7 @@ class AppData extends ChangeNotifier {
       for (var offset = 0; offset < daysAhead; offset++) {
         final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
         if (day.isBefore(DateTime(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
+        if (entry.endDate != null && day.isAfter(DateTime(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) continue;
         if (!customer.days.contains(day.weekday)) continue;
         final slots = customer.scheduleTimesFor(day);
         for (final slot in slots) {
@@ -848,6 +850,7 @@ class AppData extends ChangeNotifier {
       for (var offset = 0; offset < daysAhead; offset++) {
         final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
         if (day.isBefore(DateTime(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
+        if (entry.endDate != null && day.isAfter(DateTime(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) continue;
         if (!c.days.contains(day.weekday)) continue;
         final slots = c.scheduleTimesFor(day);
         for (final slot in slots) {
@@ -929,6 +932,47 @@ class AppData extends ChangeNotifier {
   }
 
 
+  Future<DateTime> rescheduleMissedWalkToNextSunday(WalkRecord missed) async {
+    if (missed.status != 'missed') throw StateError('Only a Missed walk can be rescheduled.');
+    final daysUntilSunday = (DateTime.sunday - missed.scheduledAt.weekday + 7) % 7;
+    final offset = daysUntilSunday == 0 ? 7 : daysUntilSunday;
+    final sunday = DateTime(missed.scheduledAt.year, missed.scheduledAt.month, missed.scheduledAt.day)
+        .add(Duration(days: offset));
+    final time = '${missed.scheduledAt.hour.toString().padLeft(2, '0')}:${missed.scheduledAt.minute.toString().padLeft(2, '0')}';
+    final booking = WalkBooking(
+      id: 'reschedule-${missed.id}',
+      customerId: missed.customerId,
+      billingPlan: 'custom',
+      startDate: sunday,
+      endDate: sunday,
+      fee: 0,
+      days: const [DateTime.sunday],
+      time: time,
+      walkSession: 'morning',
+      sundaySession: 'off',
+      durationMinutes: 30,
+    );
+    await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
+      final existing = bookings.indexWhere((item) => item.id == booking.id);
+      final previous = bookings;
+      bookings = existing < 0 ? [...bookings, booking] : [...bookings]..[existing] = booking;
+      try {
+        await _saveUnlocked();
+      } catch (_) {
+        bookings = previous;
+        notifyListeners();
+        rethrow;
+      }
+      try {
+        await WalkNotificationService.instance.sync(this);
+      } catch (error) {
+        debugPrint('Missed walk rescheduled; notification refresh failed: $error');
+      }
+    });
+    return DateTime(sunday.year, sunday.month, sunday.day, missed.scheduledAt.hour, missed.scheduledAt.minute);
+  }
+
   Future<void> markWalkMissed(WalkCustomer customer, DateTime scheduledAt) async {
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
@@ -960,14 +1004,12 @@ class AppData extends ChangeNotifier {
     });
   }
 
-  /// Morning slots remain actionable until 12:00 PM. Any still untouched
-  /// slot is then recorded as Missed in Cloud. Existing active/completed or
-  /// owner-unavailable records are left unchanged.
+  /// Any untouched scheduled walk becomes Missed after a four-hour grace period.
+  /// The timestamp is the exact scheduled time plus four hours, even if the
+  /// app was closed and this fallback runs later.
   Future<void> markOverdueMorningWalksMissed() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final cutoff = DateTime(now.year, now.month, now.day, 12);
-    if (now.isBefore(cutoff)) return;
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
       final pending = <WalkRecord>[];
@@ -975,9 +1017,12 @@ class AppData extends ChangeNotifier {
         final customer = entry.customer;
         if (!customer.days.contains(today.weekday)) continue;
         if (today.isBefore(DateTime(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
+        if (entry.endDate != null && today.isAfter(DateTime(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) continue;
         for (final slot in customer.scheduleTimesFor(today)) {
           final at = _scheduledTime(today, slot);
-          if (at == null || !at.isBefore(cutoff)) continue;
+          if (at == null) continue;
+          final cutoff = at.add(const Duration(hours: 4));
+          if (now.isBefore(cutoff)) continue;
           final handled = walks.any((walk) => walk.customerId == customer.id &&
             walk.scheduledAt.year == at.year && walk.scheduledAt.month == at.month &&
             walk.scheduledAt.day == at.day && walk.scheduledAt.hour == at.hour &&
@@ -991,7 +1036,7 @@ class AppData extends ChangeNotifier {
             id: 'missed-${customer.id}-${at.microsecondsSinceEpoch}',
             customerId: customer.id, customerName: customer.name,
             petName: customer.petName, bookingId: customer.bookingId,
-            scheduledAt: at, startedAt: at, finishedAt: now,
+            scheduledAt: at, startedAt: at, finishedAt: cutoff,
             status: 'missed',
           ));
         }
