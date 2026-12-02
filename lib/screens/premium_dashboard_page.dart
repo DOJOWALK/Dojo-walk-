@@ -18,8 +18,8 @@ class PremiumDashboardPage extends StatelessWidget {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final today = data.upcoming(daysAhead: 1);
     final active = data.customers.where((c) => c.active).length;
-    final completed = data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable).length;
-    final completedWalks = data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable).toList();
+    final completed = data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').length;
+    final completedWalks = data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').toList();
     final distance = completedWalks.fold<double>(0, (sum, w) => sum + w.distanceMeters);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
