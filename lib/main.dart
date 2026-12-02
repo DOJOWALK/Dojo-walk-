@@ -115,7 +115,7 @@ class _HomeShellState extends State<HomeShell> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(isMorningSlot
             ? (hi ? 'यह सुबह (AM) की वॉक है। इसे दोपहर 12 बजे से पहले शुरू करें।' : 'This is an AM walk. It must be started before 12:00 PM.')
-            : (hi ? 'यह शाम (PM) की वॉक है। इसे दोपहर 12 बजे या उसके बाद शुरू करें।' : 'This is a PM walk. It can only start at 12:00 PM or later.'),
+            : (hi ? 'यह शाम (PM) की वॉक है। इसे दोपहर 12 बजे या उसके बाद शुरू करें।' : 'This is a PM walk. It can only start at 12:00 PM or later.')),
       ));
       return;
     }
