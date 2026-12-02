@@ -6,7 +6,7 @@ import 'calendar_page.dart';
 import 'scheduled_walk_details_page.dart';
 import 'reports_page.dart';
 
-const _orange = Color(0xFF475569);
+const _orange = Color(0xFFF47B20);
 
 class PremiumDashboardPage extends StatelessWidget {
   const PremiumDashboardPage({super.key, required this.data, required this.start});
