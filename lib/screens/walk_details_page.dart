@@ -67,16 +67,17 @@ class WalkDetailsPage extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Material(
-                      color: Colors.white,
-                      shape: const CircleBorder(),
-                      elevation: 3,
-                      child: IconButton(
-                        tooltip: hi ? 'रिपोर्ट शेयर करें' : 'Share report',
-                        icon: const Icon(Icons.share_outlined),
-                        onPressed: () => _shareReport(context, hi),
+                    if (!walk.customerUnavailable)
+                      Material(
+                        color: Colors.white,
+                        shape: const CircleBorder(),
+                        elevation: 3,
+                        child: IconButton(
+                          tooltip: hi ? 'रिपोर्ट शेयर करें' : 'Share report',
+                          icon: const Icon(Icons.share_outlined),
+                          onPressed: () => _shareReport(context, hi),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -123,7 +124,8 @@ class WalkDetailsPage extends StatelessWidget {
                           Text(walk.customerName, style: const TextStyle(color: Colors.grey)),
                         ],
                       )),
-                      const Icon(Icons.check_circle, color: Colors.green),
+                      Icon(walk.customerUnavailable ? Icons.person_off : Icons.check_circle,
+                        color: walk.customerUnavailable ? Colors.deepOrange : Colors.green),
                     ]),
                     const Divider(height: 26),
                     Text(hi ? 'वॉक की जानकारी' : 'Walk information',
@@ -151,14 +153,15 @@ class WalkDetailsPage extends StatelessWidget {
                         ? (hi ? 'कोई नोट नहीं जोड़ा गया।' : 'No notes were added.')
                         : walk.notes),
                     const SizedBox(height: 18),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () => _shareReport(context, hi),
-                        icon: const Icon(Icons.share_outlined),
-                        label: Text(hi ? 'वॉक रिपोर्ट शेयर करें' : 'Share walk report'),
+                    if (!walk.customerUnavailable)
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () => _shareReport(context, hi),
+                          icon: const Icon(Icons.share_outlined),
+                          label: Text(hi ? 'वॉक रिपोर्ट शेयर करें' : 'Share walk report'),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               );
