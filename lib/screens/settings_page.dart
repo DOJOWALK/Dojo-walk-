@@ -5,7 +5,6 @@ import '../data/app_data.dart';
 import '../app/app_localizations.dart';
 import '../services/walk_notification_service.dart';
 import '../services/auth_service.dart';
-import '../services/cloud_sync_service.dart';
 import 'login_page.dart';
 import 'backup_page.dart';
 
@@ -88,26 +87,6 @@ class SettingsPage extends StatelessWidget {
                 MaterialPageRoute(builder: (_) => const LoginPage())),
             ),
           ),
-          if (AuthService.instance.isConfigured)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.cloud_sync_outlined, color: Color(0xFFF47B20)),
-                title: Text(t.locale.languageCode == 'hi' ? 'Cloud पर डेटा Sync करें' : 'Sync data to cloud'),
-                subtitle: Text(t.locale.languageCode == 'hi' ? 'ग्राहक, वॉक, GPS रूट, पेमेंट और खर्च सुरक्षित सर्वर पर भेजें' : 'Send customers, walks, GPS routes, payments and expenses to the secure server'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _syncNow(context, t.locale.languageCode == 'hi'),
-              ),
-            ),
-          if (AuthService.instance.isConfigured)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.cloud_download_outlined, color: Color(0xFFF47B20)),
-                title: Text(t.locale.languageCode == 'hi' ? 'Cloud से डेटा Restore करें' : 'Restore data from cloud'),
-                subtitle: Text(t.locale.languageCode == 'hi' ? 'Cloud के नए रिकॉर्ड फोन में जोड़ें। पुराने फोन के रिकॉर्ड सुरक्षित रहेंगे।' : 'Merge cloud records into this phone. Existing local records are kept.'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _restoreCloudNow(context, t.locale.languageCode == 'hi'),
-              ),
-            ),
           if (AuthService.instance.isConfigured)
             Card(
               child: ListTile(

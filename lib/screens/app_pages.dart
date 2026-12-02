@@ -161,9 +161,22 @@ class _CustomersPageState extends State<CustomersPage> {
                             ),
                           )),
                           trailing: PopupMenuButton<String>(
-                            onSelected: (v) {
+                            onSelected: (v) async {
                               if (v == 'edit') _edit(context, widget.data, c);
-                              if (v == 'toggle') widget.data.setCustomerActive(c.id, !c.active);
+                              if (v == 'toggle') {
+                                try {
+                                  await widget.data.setCustomerActive(c.id, !c.active);
+                                } catch (error) {
+                                  if (context.mounted) {
+                                    final hi = Localizations.localeOf(context).languageCode == 'hi';
+                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                      content: Text(hi
+                                        ? 'Cloud में बदलाव सेव नहीं हुआ। इंटरनेट जाँचकर दोबारा कोशिश करें।'
+                                        : 'Change was not saved to Cloud. Check your connection and retry.'),
+                                    ));
+                                  }
+                                }
+                              }
                             },
                             itemBuilder: (_) => [
                               PopupMenuItem(value: 'edit', child: Text(hi ? 'एडिट' : 'Edit')),
