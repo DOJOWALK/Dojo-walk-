@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';\nimport 'package:cross_file/cross_file.dart';\nimport 'package:pdf/pdf.dart';\nimport 'package:pdf/widgets.dart' as pw;\nimport 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
 import '../data/finance_data.dart';
 import '../utils/time_format.dart';
@@ -104,6 +104,84 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
   finance.dispose();
 }
 
+Future<void> _shareCustomerPeriodPdf(BuildContext context, AppData data, WalkCustomer customer, bool monthly, bool hi) async {
+  final now = DateTime.now();
+  final initialStart = monthly ? DateTime(now.year, now.month) : now.subtract(const Duration(days: 6));
+  final range = await showDateRangePicker(
+    context: context, firstDate: DateTime(2000), lastDate: DateTime(now.year + 2, 12, 31),
+    initialDateRange: DateTimeRange(start: initialStart, end: DateTime(now.year, now.month, now.day)),
+    helpText: hi ? 'रिपोर्ट की तारीख चुनें' : 'Select report dates',
+    saveText: hi ? 'शेयर करें' : 'Share',
+  );
+  if (range == null || !context.mounted) return;
+  final records = data.walks.where((w) => w.customerId == customer.id && w.finishedAt != null &&
+    !w.startedAt.isBefore(DateTime(range.start.year, range.start.month, range.start.day)) &&
+    w.startedAt.isBefore(DateTime(range.end.year, range.end.month, range.end.day + 1)))
+    .toList()..sort((a,b) => a.startedAt.compareTo(b.startedAt));
+  if (records.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'चुनी तारीखों में पूरी वॉक नहीं मिली।' : 'No completed walks found in this period.')));
+    return;
+  }
+  final meters = records.fold<double>(0,(s,w)=>s+w.distanceMeters);
+  final seconds = records.fold<int>(0,(s,w)=>s+w.durationSeconds);
+  final pee = records.fold<int>(0,(s,w)=>s+w.peeCount);
+  final poop = records.fold<int>(0,(s,w)=>s+w.poopCount);
+  String date(DateTime d) => '${d.day.toString().padLeft(2,'0')}/${d.month.toString().padLeft(2,'0')}/${d.year}';
+  final pdf = pw.Document();
+  pdf.addPage(pw.MultiPage(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.all(30), build: (_) => [
+    pw.Container(padding: const pw.EdgeInsets.all(18), decoration: pw.BoxDecoration(
+      color: PdfColor.fromHex('#FFF1E5'), border: pw.Border.all(color: PdfColor.fromHex('#F47B20')),
+      borderRadius: pw.BorderRadius.circular(10)),
+      child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        pw.Text('DOJO WALK', style: pw.TextStyle(fontSize: 24,bold: true,color: PdfColor.fromHex('#F47B20'))),
+        pw.SizedBox(height: 5), pw.Text(monthly ? 'MONTHLY WALK REPORT' : 'WEEKLY WALK REPORT',style: pw.TextStyle(fontSize: 12,bold:true)),
+        pw.SizedBox(height: 10), pw.Text(customer.petName,style: pw.TextStyle(fontSize: 20,bold:true)),
+        pw.Text('Customer: ${customer.name}  |  Phone: ${customer.phone}'),
+        pw.Text('Period: ${date(range.start)} - ${date(range.end)}'),
+      ])),
+    pw.SizedBox(height: 16),
+    pw.Wrap(spacing: 8,runSpacing: 8,children: [
+      _pdfSummary('TOTAL WALKS','${records.length}'),
+      _pdfSummary('DISTANCE','${(meters/1000).toStringAsFixed(2)} km'),
+      _pdfSummary('DURATION','${seconds~/60} min'),
+      _pdfSummary('PEE','$pee'), _pdfSummary('POOP','$poop'),
+    ]),
+    pw.SizedBox(height: 18),
+    pw.Text('WALK DETAILS',style: pw.TextStyle(fontSize: 14,bold:true,color: PdfColor.fromHex('#F47B20'))),
+    pw.SizedBox(height: 8),
+    pw.Table.fromTextArray(
+      headers: ['Date','Time','Duration','Distance','Pee','Poop'],
+      data: records.map((w) {
+        final s=w.startedAt.toLocal(); final f=w.finishedAt?.toLocal();
+        return [date(s),'${formatClock(s)} - ${f==null?'-':formatClock(f)}','${w.durationSeconds~/60} min',
+          w.distanceMeters>=1000?'${(w.distanceMeters/1000).toStringAsFixed(2)} km':'${w.distanceMeters.toStringAsFixed(0)} m','${w.peeCount}','${w.poopCount}'];
+      }).toList(),
+      headerDecoration: pw.BoxDecoration(color: PdfColor.fromHex('#F47B20')),
+      headerStyle: pw.TextStyle(color: PdfColors.white,bold:true,fontSize:9),
+      cellStyle: const pw.TextStyle(fontSize:8), cellPadding: const pw.EdgeInsets.all(6),
+      border: pw.TableBorder.all(color: PdfColor.fromHex('#E5E5E5'),width:.5)),
+    pw.SizedBox(height: 20),
+    pw.Center(child: pw.Text('Thank you for choosing DOJO WALK!',style: pw.TextStyle(fontSize:12,bold:true,color:PdfColor.fromHex('#F47B20')))),
+  ]));
+  try {
+    final bytes=await pdf.save();
+    final safe=customer.petName.replaceAll(RegExp(r'[^A-Za-z0-9_-]'),'_');
+    await Share.shareXFiles([XFile.fromData(bytes,mimeType:'application/pdf',name:'DOJO-WALK-${monthly?'Monthly':'Weekly'}-$safe.pdf')],
+      text:'🐾 DOJO WALK – ${monthly?'Monthly':'Weekly'} Walk Report: ${customer.petName}',
+      subject:'DOJO WALK ${monthly?'Monthly':'Weekly'} Report');
+  } catch (_) {
+    if(context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(hi?'PDF शेयर नहीं हो सकी।':'Could not share PDF.')));
+  }
+}
+
+pw.Widget _pdfSummary(String label,String value) => pw.Container(
+  width: 150, padding: const pw.EdgeInsets.all(10),
+  decoration: pw.BoxDecoration(color:PdfColor.fromHex('#FFF7F0'),border:pw.Border.all(color:PdfColor.fromHex('#F5D5BC'))),
+  child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[
+    pw.Text(label,style:pw.TextStyle(fontSize:8,color:PdfColor.fromHex('#777777'))),
+    pw.SizedBox(height:4),pw.Text(value,style:pw.TextStyle(fontSize:13,bold:true)),
+  ]));
+
 class CustomerProfilePage extends StatelessWidget {
   const CustomerProfilePage({super.key, required this.data, required this.customer, required this.onEdit});
   final AppData data;
@@ -202,6 +280,19 @@ class CustomerProfilePage extends StatelessWidget {
         ]),
         Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
           child: Text(hi ? 'बुकिंग हिस्ट्री' : 'Booking history', style: Theme.of(context).textTheme.titleLarge)),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8), child: Text(hi ? 'रिपोर्ट शेयर करें' : 'Share Reports', style: Theme.of(context).textTheme.titleLarge)),
+        Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(hi ? 'ज़रूरत होने पर ही PDF बनाएं और WhatsApp पर भेजें। अपने आप कोई PDF नहीं बनेगी।' : 'Generate and share PDFs only when needed. Nothing is generated automatically.',
+            style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: OutlinedButton.icon(onPressed: () => _shareCustomerPeriodPdf(context,data,c,false,hi),
+              icon: const Icon(Icons.picture_as_pdf_outlined),label: Text(hi?'वीकली PDF':'Weekly PDF'))),
+            const SizedBox(width: 8),
+            Expanded(child: FilledButton.icon(onPressed: () => _shareCustomerPeriodPdf(context,data,c,true,hi),
+              icon: const Icon(Icons.picture_as_pdf),label: Text(hi?'मंथली PDF':'Monthly PDF'))),
+          ]),
+        ]))),
         ...data.bookings.where((b) => b.customerId == c.id).map((booking) => Card(child: Column(children: [
           ListTile(
           leading: Icon(booking.isOpen ? Icons.event_available : Icons.event_busy,
