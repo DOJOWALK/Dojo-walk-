@@ -80,7 +80,7 @@ class SettingsPage extends StatelessWidget {
           const SizedBox(height: 16),
           Card(
             child: ListTile(
-              leading: const Icon(Icons.lock_outline, color: Color(0xFFF47B20)),
+              leading: const Icon(Icons.lock_outline, color: Color(0xFF475569)),
               title: Text(t.locale.languageCode == 'hi' ? 'Cloud अकाउंट Login' : 'Cloud account login'),
               subtitle: Text(AuthService.instance.isConfigured
                   ? (t.locale.languageCode == 'hi' ? 'सुरक्षित सर्वर Login' : 'Secure server sign-in')
@@ -93,7 +93,7 @@ class SettingsPage extends StatelessWidget {
           if (AuthService.instance.isConfigured)
             Card(
               child: ListTile(
-                leading: const Icon(Icons.cloud_done_outlined, color: Color(0xFFF47B20)),
+                leading: const Icon(Icons.cloud_done_outlined, color: Color(0xFF475569)),
                 title: Text(t.locale.languageCode == 'hi' ? 'Cloud डेटा स्थिति' : 'Cloud data status'),
                 subtitle: Text(t.locale.languageCode == 'hi' ? 'सर्वर पर मौजूद रिकॉर्ड और आखिरी सफल Sync देखें' : 'View server record counts and last completed sync'),
                 trailing: const Icon(Icons.chevron_right),
@@ -103,7 +103,7 @@ class SettingsPage extends StatelessWidget {
           if (AuthService.instance.isConfigured)
             Card(
               child: ListTile(
-                leading: const Icon(Icons.devices_other, color: Color(0xFFF47B20)),
+                leading: const Icon(Icons.devices_other, color: Color(0xFF475569)),
                 title: Text(t.locale.languageCode == 'hi' ? 'डिवाइस सुरक्षा' : 'Device security'),
                 subtitle: Text(t.locale.languageCode == 'hi' ? 'Login किए हुए डिवाइस देखें और पुराने डिवाइस हटाएँ' : 'View signed-in devices and revoke old devices'),
                 trailing: const Icon(Icons.chevron_right),
@@ -378,7 +378,7 @@ class _DeviceLockCardState extends State<DeviceLockCard> {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     return Card(
       child: SwitchListTile(
-        secondary: const Icon(Icons.fingerprint, color: Color(0xFFF47B20)),
+        secondary: const Icon(Icons.fingerprint, color: Color(0xFF475569)),
         title: Text(hi ? 'PIN / Fingerprint / Phone Lock' : 'PIN / Fingerprint / Phone Lock'),
         subtitle: Text(_loading
           ? (hi ? 'जाँच हो रही है…' : 'Checking device security…')
@@ -462,7 +462,7 @@ class _OwnerProfileCardState extends State<OwnerProfileCard> {
   Widget build(BuildContext context) => Card(
     child: ListTile(
       leading: const CircleAvatar(
-        backgroundColor: Color(0xFFF47B20),
+        backgroundColor: Color(0xFF475569),
         child: Icon(Icons.person, color: Colors.white),
       ),
       title: const Text('Owner / Admin Profile'),
