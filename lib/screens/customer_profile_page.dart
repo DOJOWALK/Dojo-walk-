@@ -389,7 +389,7 @@ class CustomerProfilePage extends StatelessWidget {
             color: booking.isOpen ? Colors.green : Colors.grey),
           title: Text(booking.billingPlan == 'monthly_both' ? 'Morning + Evening • ₹2,999/month'
             : booking.billingPlan == 'monthly_once' ? 'One walk daily • ₹1,999/month'
-            : booking.billingPlan == 'temporary' ? 'Temporary • ₹75/walk' : 'Custom booking'),
+            : booking.billingPlan == 'temporary' ? 'Temporary • ₹75/walk' : 'Other existing plan'),
           subtitle: Text('Start: ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'
             + (booking.closedAt == null ? ' • Open' : ' • Closed: ${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}')
             + (booking.customTimes.isNotEmpty ? '\n${booking.customTimes.join(' • ')} • ${booking.durationMinutes} min • ₹${booking.fee}' : '')),
