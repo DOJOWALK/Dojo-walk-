@@ -112,7 +112,7 @@ class EditCustomerAddressPage extends StatefulWidget {
 }
 class _EditCustomerAddressPageState extends State<EditCustomerAddressPage> {
   late final flat = TextEditingController(text: widget.customer.addressFlat);
-  late final society = TextEditingController(text: widget.customer.addressSociety.isEmpty ? widget.customer.address : widget.customer.addressSociety);
+  late final society = TextEditingController(text: widget.customer.addressSociety);
   late final city = TextEditingController(text: widget.customer.addressCity.isEmpty ? 'Greater Noida West' : widget.customer.addressCity);
   late final pin = TextEditingController(text: widget.customer.addressPin);
   String? area;
@@ -126,6 +126,10 @@ class _EditCustomerAddressPageState extends State<EditCustomerAddressPage> {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     return Scaffold(appBar: AppBar(title: Text(hi ? 'पता बदलें' : 'Edit address')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        if (widget.customer.addressSociety.isEmpty && widget.customer.address.isNotEmpty)
+          Card(child: Padding(padding: const EdgeInsets.all(12), child: Text(
+            (hi ? 'पहले से सेव पता: ' : 'Previously saved address: ') + widget.customer.address,
+          ))),
         TextField(controller: flat, decoration: InputDecoration(labelText: hi ? 'फ्लैट / मकान नंबर' : 'Flat / House Number')),
         const SizedBox(height: 12),
         TextField(controller: society, decoration: InputDecoration(labelText: hi ? 'सोसाइटी का नाम' : 'Society Name')),
