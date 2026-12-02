@@ -77,7 +77,7 @@ class ScheduledWalkDetailsPage extends StatelessWidget {
               width: double.infinity,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF475569),
+                  backgroundColor: const Color(0xFFF47B20),
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
                 onPressed: walkAlreadyActive ? null : () {
