@@ -560,7 +560,7 @@ class AppData extends ChangeNotifier {
     });
   }
 
-    Future<void> saveCustomer(WalkCustomer customer) async {
+  Future<void> saveCustomer(WalkCustomer customer) async {
     await _serializeCloudWrite(() async {
       final previous = customers;
       final index = customers.indexWhere((item) => item.id == customer.id);
@@ -582,7 +582,7 @@ class AppData extends ChangeNotifier {
     });
   }
 
-    /// Save a booking and its initial payment together in one Cloud batch.
+  /// Save a booking and its initial payment together in one Cloud batch.
   Future<void> saveBookingBundle(
     WalkBooking booking, {
     Map<String, dynamic>? payment,
@@ -641,7 +641,7 @@ class AppData extends ChangeNotifier {
     });
   }
 
-    Future<void> saveBooking(WalkBooking booking) async {
+  Future<void> saveBooking(WalkBooking booking) async {
     await _serializeCloudWrite(() async {
       final previous = bookings;
       final existingForCustomer = bookings.where((item) => item.customerId == booking.customerId).toList();
@@ -677,7 +677,7 @@ class AppData extends ChangeNotifier {
     });
   }
 
-    Future<void> closeBooking(String bookingId, {String reason = ''}) async {
+  Future<void> closeBooking(String bookingId, {String reason = ''}) async {
     await _serializeCloudWrite(() async {
       final index = bookings.indexWhere((item) => item.id == bookingId);
       if (index < 0 || !bookings[index].isOpen) return;
@@ -698,7 +698,7 @@ class AppData extends ChangeNotifier {
     });
   }
 
-    Future<void> setCustomerActive(String id, bool active) async {
+  Future<void> setCustomerActive(String id, bool active) async {
     await _serializeCloudWrite(() async {
       final index = customers.indexWhere((item) => item.id == id);
       if (index < 0) return;
@@ -866,7 +866,7 @@ class AppData extends ChangeNotifier {
     });
   }
 
-    Future<void> startWalk(WalkCustomer customer, DateTime scheduledAt) async {
+  Future<void> startWalk(WalkCustomer customer, DateTime scheduledAt) async {
     await _serializeCloudWrite(() async {
       if (activeWalk != null) return;
       final now = DateTime.now();
@@ -893,7 +893,7 @@ class AppData extends ChangeNotifier {
     });
   }
 
-    Future<void> updateActiveWalkReliefCount({required bool pee, required int delta}) async {
+  Future<void> updateActiveWalkReliefCount({required bool pee, required int delta}) async {
     await _serializeCloudWrite(() async {
       final current = activeWalk;
       if (current == null || (delta != 1 && delta != -1)) return;
@@ -912,7 +912,7 @@ class AppData extends ChangeNotifier {
     });
   }
 
-    Future<void> addGpsPoint(double latitude, double longitude, double accuracy) async {
+  Future<void> addGpsPoint(double latitude, double longitude, double accuracy) async {
     await _serializeCloudWrite(() async {
       final current = activeWalk;
       if (current == null) return;
