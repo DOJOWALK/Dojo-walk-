@@ -419,6 +419,19 @@ class CustomerProfilePage extends StatelessWidget {
           ]),
           ),
         ]))),
+        if (customerBookings.length > 2)
+          Card(child: ExpansionTile(
+            title: Text(hi ? 'सभी बुकिंग देखें (${customerBookings.length})' : 'View all bookings (${customerBookings.length})'),
+            children: customerBookings.skip(2).map((booking) => ListTile(
+              leading: Icon(booking.isOpen ? Icons.event_available : Icons.event_busy),
+              title: Text(booking.billingPlan == 'monthly_both' ? 'Morning + Evening • ₹2,999/month'
+                : booking.billingPlan == 'monthly_once' ? 'One walk daily • ₹1,999/month'
+                : booking.billingPlan == 'temporary' ? 'Temporary • ₹75/walk' : 'Other existing plan'),
+              subtitle: Text('Start: ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(
+                builder: (_) => BookingDetailsPage(data: data, customer: c, booking: booking))),
+            )).toList(),
+          )),
         const SizedBox(height: 12),
         Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
           child: Text(hi ? 'पेमेंट हिस्ट्री' : 'Payment history', style: Theme.of(context).textTheme.titleLarge)),
@@ -437,11 +450,22 @@ class CustomerProfilePage extends StatelessWidget {
               return Card(child: Padding(padding: const EdgeInsets.all(16),
                 child: Text(hi ? 'अभी कोई पेमेंट रिकॉर्ड नहीं है।' : 'No payment records yet.')));
             }
-            return Column(children: entries.take(2).map((entry) => Card(child: ListTile(
-              leading: const Icon(Icons.payments_outlined, color: Color(0xFFF47B20)),
-              title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}'),
-              subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod.toUpperCase()}'),
-            ))).toList());
+            return Column(children: [
+              ...entries.take(2).map((entry) => Card(child: ListTile(
+                leading: const Icon(Icons.payments_outlined, color: Color(0xFFF47B20)),
+                title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}'),
+                subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod.toUpperCase()}'),
+              ))),
+              if (entries.length > 2)
+                Card(child: ExpansionTile(
+                  title: Text(hi ? 'सभी पेमेंट देखें (${entries.length})' : 'View all payments (${entries.length})'),
+                  children: entries.skip(2).map((entry) => ListTile(
+                    leading: const Icon(Icons.payments_outlined),
+                    title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}'),
+                    subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod.toUpperCase()}'),
+                  )).toList(),
+                )),
+            ]);
           },
         ),
       ]),
