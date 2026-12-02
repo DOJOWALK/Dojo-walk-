@@ -194,7 +194,7 @@ class WalkDetailsPage extends StatelessWidget {
 
 class _WalkRouteMap extends StatelessWidget {
   const _WalkRouteMap({required this.points});
-  final List<Map<String, double>> points;
+  final List<Map<String, dynamic>> points;
 
   @override
   Widget build(BuildContext context) {
