@@ -234,12 +234,15 @@ async function markScheduledWalksMissed(env, now = new Date()) {
           customerUnavailable: false, unavailableReason: "", status: "missed",
           peeCount: 0, poopCount: 0,
         };
-        await env.DB.prepare(
-          "INSERT OR IGNORE INTO cloud_walks (user_id,id,customer_id,started_at,finished_at,payload,updated_at) VALUES (?,?,?,?,?,?,?)"
-        ).bind(customer.userId, id, customer.id, scheduledAt, cutoffAt, JSON.stringify(record), nowIso).run();
-        prior.push({ id, payload: record, finishedAt: cutoffAt });
-        walksByUser.set(key, prior);
-        created++;
+        const inserted = await env.DB.prepare(
+          "INSERT OR IGNORE INTO cloud_walks (user_id,id,customer_id,started_at,finished_at,payload,updated_at) " +
+          "SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM cloud_deletions WHERE user_id=? AND entity_type='walk' AND record_id=?)"
+        ).bind(customer.userId, id, customer.id, scheduledAt, cutoffAt, JSON.stringify(record), nowIso, customer.userId, id).run();
+        if (inserted.meta?.changes) {
+          prior.push({ id, payload: record, finishedAt: cutoffAt });
+          walksByUser.set(key, prior);
+          created++;
+        }
       }
     }
   }
