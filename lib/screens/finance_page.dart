@@ -4,7 +4,8 @@ import '../data/finance_data.dart';
 import '../data/app_data.dart';
 
 class FinancePage extends StatefulWidget {
-  const FinancePage({super.key});
+  const FinancePage({super.key, required this.appData});
+  final AppData appData;
   @override
   State<FinancePage> createState() => _FinancePageState();
 }
@@ -12,7 +13,7 @@ class FinancePage extends StatefulWidget {
 class _FinancePageState extends State<FinancePage> with SingleTickerProviderStateMixin {
   late final TabController tabs;
   final FinanceData data = FinanceData();
-  final AppData appData = AppData();
+  late final AppData appData = widget.appData;
   String selectedCustomerId = '';
   String selectedBookingId = '';
   String selectedPaymentMethod = 'cash';
@@ -24,7 +25,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     super.initState();
     tabs = TabController(length: 2, vsync: this);
     tabs.addListener(_handleTabChanged);
-    Future.wait([data.load(), appData.load()]).then((_) { if (mounted) setState(() => loading = false); });
+    data.load().then((_) { if (mounted) setState(() => loading = false); }).catchError((error) { if (mounted) setState(() { loading = false; }); });
   }
 
   @override
@@ -32,7 +33,6 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     tabs.removeListener(_handleTabChanged);
     tabs.dispose();
     data.dispose();
-    appData.dispose();
     super.dispose();
   }
 

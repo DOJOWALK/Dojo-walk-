@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
 import '../services/walk_notification_service.dart';
+import '../services/auth_service.dart';
 
 @immutable
 class WalkCustomer {
@@ -273,23 +274,12 @@ class AppData extends ChangeNotifier {
   Future<void> _activeNotesWrite = Future<void>.value();
   Future<void> _saveQueue = Future<void>.value();
 
+  /// Cloud-only startup: never read business records from device storage.
   Future<void> load() async {
-    // Finish queued writes before re-reading storage so a tab refresh cannot
-    // replace newer in-memory GPS or customer changes with an older snapshot.
-    await _saveQueue;
-    await _activeNotesWrite;
-    final p = await SharedPreferences.getInstance();
-    customers = _decodeList(p.getString(_customersKey), WalkCustomer.fromJson);
-    walks = _decodeList(p.getString(_walksKey), WalkRecord.fromJson);
-    bookings = _decodeList(p.getString(_bookingsKey), WalkBooking.fromJson);
-    final active = p.getString(_activeKey);
-    if (active != null) {
-      try { activeWalk = WalkRecord.fromJson(jsonDecode(active) as Map<String, dynamic>); }
-      catch (_) { activeWalk = null; }
-    } else {
-      activeWalk = null;
-    }
-    _observedRevision = _storageRevision.value;
+    customers = [];
+    walks = [];
+    bookings = [];
+    activeWalk = null;
     notifyListeners();
   }
 
@@ -300,30 +290,54 @@ class AppData extends ChangeNotifier {
     } catch (_) { return []; }
   }
 
-  Future<void> _save() {
-    // Serialize persistence writes so GPS points and note edits cannot race.
-    _saveQueue = _saveQueue
-        .catchError((Object error) {
-          debugPrint('Previous app-data save failed: $error');
-        })
-        .then((_) async {
-          final p = await SharedPreferences.getInstance();
-          await p.setString(_customersKey,
-              jsonEncode(customers.map((e) => e.toJson()).toList()));
-          await p.setString(_walksKey,
-              jsonEncode(walks.map((e) => e.toJson()).toList()));
-          await p.setString(_bookingsKey,
-              jsonEncode(bookings.map((e) => e.toJson()).toList()));
-          if (activeWalk == null) {
-            await p.remove(_activeKey);
-          } else {
-            await p.setString(_activeKey, jsonEncode(activeWalk!.toJson()));
-          }
-          _observedRevision = _storageRevision.value + 1;
-          _storageRevision.value++;
-          notifyListeners();
-        });
-    return _saveQueue;
+  Future<void> _save() async {
+    if (!AuthService.instance.isConfigured) {
+      throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
+    }
+    final customerRecords = customers.map((e) => e.toJson()).toList();
+    final bookingRecords = bookings.map((e) => e.toJson()).toList();
+    final walkRecords = walks.map((e) => e.toJson()).toList();
+    if (activeWalk != null && !walkRecords.any((e) => e['id'] == activeWalk!.id)) {
+      walkRecords.add(activeWalk!.toJson());
+    }
+    final batches = <Map<String, dynamic>>[];
+    for (var i = 0; i < customerRecords.length; i += 10) {
+      batches.add({'customers': customerRecords.skip(i).take(10).toList()});
+    }
+    for (var i = 0; i < bookingRecords.length; i += 10) {
+      batches.add({'bookings': bookingRecords.skip(i).take(10).toList()});
+    }
+    for (final walk in walkRecords) {
+      final route = (walk['route'] as List? ?? const []);
+      if (route.isEmpty) {
+        final metadata = Map<String, dynamic>.from(walk)..remove('route');
+        batches.add({'walks': [metadata]});
+      } else {
+        for (var offset = 0; offset < route.length; offset += 100) {
+          final metadata = Map<String, dynamic>.from(walk)
+            ..['route'] = route.skip(offset).take(100).toList()
+            ..['routeOffset'] = offset;
+          batches.add({'walks': [metadata]});
+        }
+      }
+    }
+    if (batches.isEmpty) batches.add(<String, dynamic>{});
+    for (var i = 0; i < batches.length; i++) {
+      final batch = batches[i];
+      final response = await AuthService.instance.syncBatch({
+        ...batch,
+        'complete': i == batches.length - 1,
+      });
+      final accepted = response['accepted'];
+      if (accepted is! Map) throw Exception('Cloud ने डेटा सेव होने की पुष्टि नहीं की।');
+      for (final type in const ['customers', 'bookings', 'walks']) {
+        final submitted = (batch[type] as List?)?.length ?? 0;
+        if (submitted > 0 && (accepted[type] is! num || (accepted[type] as num).toInt() != submitted)) {
+          throw Exception('Cloud में $type डेटा पूरा सेव नहीं हुआ।');
+        }
+      }
+    }
+    notifyListeners();
   }
 
   Map<String, dynamic> exportBackup() => {

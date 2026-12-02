@@ -13,6 +13,8 @@ import 'services/auth_service.dart';
 import 'screens/login_page.dart';
 import 'screens/premium_dashboard_page.dart';
 import 'screens/finance_page.dart';
+import 'data/finance_data.dart';
+import 'services/cloud_sync_service.dart';
 
 const brandOrange = Color(0xFFF47B20);
 
@@ -21,9 +23,6 @@ Future<void> main() async {
   final controller = AppController();
   final data = AppData();
   await controller.load();
-  await data.load();
-  if (data.activeWalk != null) { WalkGpsTracker.instance.start(data, requestPermission: false); }
-  await WalkNotificationService.instance.sync(data);
   runApp(WalkManagerProApp(controller: controller, data: data));
 }
 
@@ -230,7 +229,7 @@ class _HomeShellState extends State<HomeShell> {
           CustomersPage(data: widget.data),
           null,
           HistoryPage(data: widget.data),
-          const FinancePage(),
+          FinancePage(appData: widget.data),
         ];
         final active = widget.data.activeWalk;
         return Scaffold(
@@ -333,6 +332,68 @@ class _HomeShellState extends State<HomeShell> {
   }
 }
 
+class CloudBootstrap extends StatefulWidget {
+  const CloudBootstrap({super.key, required this.controller, required this.data});
+  final AppController controller;
+  final AppData data;
+  @override
+  State<CloudBootstrap> createState() => _CloudBootstrapState();
+}
+
+class _CloudBootstrapState extends State<CloudBootstrap> {
+  late Future<Map<String, int>> _load;
+  @override
+  void initState() {
+    super.initState();
+    _load = _loadCloud();
+  }
+  Future<Map<String, int>> _loadCloud() async {
+    final finance = FinanceData();
+    try {
+      final result = await CloudSyncService.instance.loadCloudOnly(widget.data, finance);
+      if (widget.data.activeWalk != null) {
+        await WalkGpsTracker.instance.start(widget.data, requestPermission: false);
+      }
+      await WalkNotificationService.instance.sync(widget.data);
+      return result;
+    } finally {
+      finance.dispose();
+    }
+  }
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, int>>(
+    future: _load,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      if (snapshot.hasError) {
+        final hi = Localizations.localeOf(context).languageCode == 'hi';
+        return Scaffold(
+          appBar: AppBar(title: const Text('DOJO WALK')),
+          body: Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.cloud_off, size: 56, color: Color(0xFFF47B20)),
+              const SizedBox(height: 16),
+              Text(hi ? 'Cloud से डेटा लोड नहीं हो पाया।' : 'Could not load data from Cloud.',
+                textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 10),
+              Text(hi ? 'कोई लोकल डेटा नहीं दिखाया जाएगा। इंटरनेट जाँचकर दोबारा कोशिश करें।' :
+                'Local business data is not used. Check your connection and retry.',
+                textAlign: TextAlign.center),
+              const SizedBox(height: 18),
+              FilledButton.icon(onPressed: () => setState(() { _load = _loadCloud(); }),
+                icon: const Icon(Icons.refresh), label: Text(hi ? 'दोबारा कोशिश करें' : 'Retry')),
+            ]),
+          )),
+        );
+      }
+      return HomeShell(controller: widget.controller, data: widget.data);
+    },
+  );
+}
+
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key, required this.controller, required this.data});
   final AppController controller;
@@ -379,7 +440,7 @@ class _AuthGateState extends State<AuthGate> {
           return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }
         if (snapshot.data == AuthSessionStatus.authenticated) {
-          return HomeShell(controller: widget.controller, data: widget.data);
+          return CloudBootstrap(controller: widget.controller, data: widget.data);
         }
         if (snapshot.data == AuthSessionStatus.unavailable) {
           final hi = Localizations.localeOf(context).languageCode == 'hi';

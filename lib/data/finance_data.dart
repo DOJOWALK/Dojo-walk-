@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'auth_service.dart';
 
 @immutable
 class FinanceEntry {
@@ -56,14 +56,8 @@ class FinanceData extends ChangeNotifier {
   Future<void> _saveQueue = Future<void>.value();
 
   Future<void> load() async {
-    // Wait for local writes before reading, so a refresh cannot replace newer
-    // in-memory finance entries with an older SharedPreferences snapshot.
-    await _saveQueue;
-    final prefs = await SharedPreferences.getInstance();
-    payments = _decode(prefs.getString(_paymentsKey));
-    expenses = _decode(prefs.getString(_expensesKey));
-    _observedRevision = _storageRevision.value;
-    notifyListeners();
+    final cloud = await AuthService.instance.downloadAll();
+    await replaceWithCloudData(cloud);
   }
 
   List<FinanceEntry> _decode(String? raw) {
@@ -166,24 +160,32 @@ class FinanceData extends ChangeNotifier {
     await _save();
   }
 
-  Future<void> _save() {
-    // Serialize payment/expense writes just like AppData writes. This avoids
-    // overlapping SharedPreferences writes when multiple entries are saved.
-    _saveQueue = _saveQueue
-        .catchError((Object error) {
-          debugPrint('Previous finance-data save failed: $error');
-        })
-        .then((_) async {
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString(_paymentsKey,
-              jsonEncode(payments.map((e) => e.toJson()).toList()));
-          await prefs.setString(_expensesKey,
-              jsonEncode(expenses.map((e) => e.toJson()).toList()));
-          _observedRevision = _storageRevision.value + 1;
-          _storageRevision.value++;
-          notifyListeners();
-        });
-    return _saveQueue;
+  Future<void> _save() async {
+    if (!AuthService.instance.isConfigured) {
+      throw Exception('Cloud Server उपलब्ध नहीं है। Finance डेटा सेव नहीं किया गया।');
+    }
+    final paymentRecords = payments.map((e) => e.toJson()).toList();
+    final expenseRecords = expenses.map((e) => e.toJson()).toList();
+    final batches = <Map<String, dynamic>>[];
+    for (var i = 0; i < paymentRecords.length; i += 40) {
+      batches.add({'payments': paymentRecords.skip(i).take(40).toList()});
+    }
+    for (var i = 0; i < expenseRecords.length; i += 40) {
+      batches.add({'expenses': expenseRecords.skip(i).take(40).toList()});
+    }
+    if (batches.isEmpty) batches.add(<String, dynamic>{});
+    for (final batch in batches) {
+      final response = await AuthService.instance.syncBatch(batch);
+      final accepted = response['accepted'];
+      if (accepted is! Map) throw Exception('Cloud ने Finance डेटा सेव होने की पुष्टि नहीं की।');
+      for (final type in const ['payments', 'expenses']) {
+        final submitted = (batch[type] as List?)?.length ?? 0;
+        if (submitted > 0 && (accepted[type] is! num || (accepted[type] as num).toInt() != submitted)) {
+          throw Exception('Cloud में $type डेटा पूरा सेव नहीं हुआ।');
+        }
+      }
+    }
+    notifyListeners();
   }
 
   int get totalPayments => payments.fold(0, (sum, entry) => sum + entry.amount);
