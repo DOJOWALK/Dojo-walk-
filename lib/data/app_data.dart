@@ -266,6 +266,9 @@ class AppData extends ChangeNotifier {
   List<WalkRecord> walks = [];
   List<WalkBooking> bookings = [];
   WalkRecord? activeWalk;
+  // Retain stable IDs after ambiguous network failures so retries upsert the same Cloud records.
+  WalkRecord? _pendingStartWalk;
+  WalkRecord? _pendingFinishWalk;
   Future<void> _activeNotesWrite = Future<void>.value();
   Future<void> _cloudWriteTail = Future<void>.value();
 
@@ -869,19 +872,28 @@ class AppData extends ChangeNotifier {
   Future<void> startWalk(WalkCustomer customer, DateTime scheduledAt) async {
     await _serializeCloudWrite(() async {
       if (activeWalk != null) return;
+      final pending = _pendingStartWalk;
+      if (pending != null &&
+          (pending.customerId != customer.id || pending.scheduledAt != scheduledAt)) {
+        throw StateError('Retry the previously requested walk start before starting another walk.');
+      }
       final now = DateTime.now();
       await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
-      final previous = activeWalk;
-      activeWalk = WalkRecord(
+      final record = pending ?? WalkRecord(
         id: 'walk-${now.microsecondsSinceEpoch}', customerId: customer.id,
         customerName: customer.name, petName: customer.petName,
         bookingId: customer.bookingId,
         scheduledAt: scheduledAt, startedAt: now,
       );
+      _pendingStartWalk = record;
+      activeWalk = record;
       try {
         await _saveUnlocked();
+        _pendingStartWalk = null;
       } catch (_) {
-        activeWalk = previous;
+        // The server may have committed before the response was lost. Keep the
+        // same record ID so a retry safely upserts instead of creating a second walk.
+        activeWalk = null;
         notifyListeners();
         try {
           await WalkNotificationService.instance.sync(this);
@@ -939,18 +951,30 @@ class AppData extends ChangeNotifier {
     await _serializeCloudWrite(() async {
       final current = activeWalk;
       if (current == null) return;
-      final ended = DateTime.now();
-      final done = current.copyWith(
-        finishedAt: ended,
-        durationSeconds: ended.difference(current.startedAt).inSeconds,
-        notes: notes,
-      );
+      final pending = _pendingFinishWalk;
+      final done = pending != null && pending.id == current.id
+          ? pending.copyWith(
+              distanceMeters: current.distanceMeters,
+              notes: notes,
+              route: current.route,
+              peeCount: current.peeCount,
+              poopCount: current.poopCount,
+            )
+          : current.copyWith(
+              finishedAt: DateTime.now(),
+              durationSeconds: DateTime.now().difference(current.startedAt).inSeconds,
+              notes: notes,
+            );
       final previousWalks = walks;
-      walks = [done, ...walks];
+      _pendingFinishWalk = done;
+      walks = [done, ...walks.where((walk) => walk.id != done.id)];
       activeWalk = null;
       try {
         await _saveUnlocked();
+        _pendingFinishWalk = null;
       } catch (_) {
+        // Preserve the completed record and its ID for a safe retry. The Cloud
+        // may already have committed even when the client lost the response.
         walks = previousWalks;
         activeWalk = current;
         notifyListeners();
