@@ -222,7 +222,7 @@ class WalkBooking {
 
   factory WalkBooking.fromJson(Map<String, dynamic> j) => WalkBooking(
     id: j['id'] as String, customerId: j['customerId'] as String,
-    billingPlan: j['billingPlan'] as String? ?? 'custom',
+    billingPlan: j['billingPlan'] as String? ?? 'monthly_both',
     startDate: DateTime.tryParse(j['startDate'] as String? ?? '') ?? DateTime.now(),
     endDate: j['endDate'] == null ? null : DateTime.tryParse(j['endDate'] as String),
     closedAt: j['closedAt'] == null ? null : DateTime.tryParse(j['closedAt'] as String),
