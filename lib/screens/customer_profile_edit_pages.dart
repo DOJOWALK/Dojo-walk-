@@ -81,42 +81,106 @@ class _ChangeCustomerPhonePageState extends State<ChangeCustomerPhonePage> {
 
 class EditCustomerAddressPage extends StatefulWidget {
   const EditCustomerAddressPage({super.key, required this.data, required this.customer});
-  final AppData data; final WalkCustomer customer;
-  @override State<EditCustomerAddressPage> createState() => _EditCustomerAddressPageState();
+  final AppData data;
+  final WalkCustomer customer;
+  @override
+  State<EditCustomerAddressPage> createState() => _EditCustomerAddressPageState();
 }
+
 class _EditCustomerAddressPageState extends State<EditCustomerAddressPage> {
   late final flat = TextEditingController(text: widget.customer.addressFlat);
-  late final society = TextEditingController(text: widget.customer.addressSociety.isEmpty ? widget.customer.address : widget.customer.addressSociety);
-  late final city = TextEditingController(text: widget.customer.addressCity.isEmpty ? 'Greater Noida West' : widget.customer.addressCity);
+  late final society = TextEditingController(
+    text: widget.customer.addressSociety.isEmpty ? widget.customer.address : widget.customer.addressSociety,
+  );
+  late final city = TextEditingController(
+    text: widget.customer.addressCity.isEmpty ? 'Greater Noida West' : widget.customer.addressCity,
+  );
   late final pin = TextEditingController(text: widget.customer.addressPin);
   String? area;
-  @override void initState() { super.initState(); area = widget.customer.addressArea.isEmpty ? null : widget.customer.addressArea; }
-  @override void dispose() { flat.dispose(); society.dispose(); city.dispose(); pin.dispose(); super.dispose(); }
-  String get formatted => [flat.text.trim(), society.text.trim(), area ?? '', city.text.trim(), pin.text.trim()].where((v) => v.isNotEmpty).join(', ');
-  @override Widget build(BuildContext context) {
+
+  @override
+  void initState() {
+    super.initState();
+    area = widget.customer.addressArea.isEmpty ? null : widget.customer.addressArea;
+  }
+
+  @override
+  void dispose() {
+    flat.dispose();
+    society.dispose();
+    city.dispose();
+    pin.dispose();
+    super.dispose();
+  }
+
+  String get formatted => [
+    flat.text.trim(), society.text.trim(), area ?? '', city.text.trim(), pin.text.trim(),
+  ].where((value) => value.isNotEmpty).join(', ');
+
+  @override
+  Widget build(BuildContext context) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
-    return Scaffold(appBar: AppBar(title: Text(hi ? 'पता बदलें' : 'Edit address')),
+    return Scaffold(
+      appBar: AppBar(title: Text(hi ? 'पता बदलें' : 'Edit address')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        TextField(controller: flat, decoration: InputDecoration(labelText: hi ? 'फ्लैट / मकान नंबर' : 'Flat / House Number')),
+        TextField(controller: flat, decoration: InputDecoration(
+          labelText: hi ? 'फ्लैट / मकान नंबर' : 'Flat / House Number',
+        )),
         const SizedBox(height: 12),
-        TextField(controller: society, decoration: InputDecoration(labelText: hi ? 'सोसाइटी का नाम' : 'Society Name')),
+        TextField(controller: society, decoration: InputDecoration(
+          labelText: hi ? 'सोसाइटी का नाम' : 'Society Name',
+        )),
         const SizedBox(height: 12),
-        DropdownButtonFormField<String>(value: area, hint: Text(hi ? 'एरिया चुनें' : 'Select area'), decoration: InputDecoration(labelText: hi ? 'एरिया' : 'Area'),
-          items: const [DropdownMenuItem(value: 'Gaur City 1', child: Text('Gaur City 1')), DropdownMenuItem(value: 'Gaur City 2', child: Text('Gaur City 2'))],
-          onChanged: (v) => setState(() => area = v ?? area)),
+        DropdownButtonFormField<String>(
+          value: area,
+          hint: Text(hi ? 'एरिया चुनें' : 'Select area'),
+          decoration: InputDecoration(labelText: hi ? 'एरिया' : 'Area'),
+          items: const [
+            DropdownMenuItem(value: 'Gaur City 1', child: Text('Gaur City 1')),
+            DropdownMenuItem(value: 'Gaur City 2', child: Text('Gaur City 2')),
+          ],
+          onChanged: (value) => setState(() => area = value),
+        ),
         const SizedBox(height: 12),
-        TextField(controller: city, decoration: InputDecoration(labelText: hi ? 'शहर / लोकेशन' : 'City / Location')),
+        TextField(controller: city, decoration: InputDecoration(
+          labelText: hi ? 'शहर / लोकेशन' : 'City / Location',
+        )),
         const SizedBox(height: 12),
-        TextField(controller: pin, keyboardType: TextInputType.number, maxLength: 6, decoration: InputDecoration(labelText: hi ? 'पिन कोड (मैन्युअल)' : 'PIN Code (manual)', helperText: hi ? 'सत्यापित ऑटो-मैपिंग उपलब्ध नहीं है।' : 'No verified automatic PIN mapping is configured.')),
+        TextField(controller: pin, keyboardType: TextInputType.number, maxLength: 6,
+          decoration: InputDecoration(
+            labelText: hi ? 'पिन कोड (मैन्युअल)' : 'PIN Code (manual)',
+            helperText: hi ? 'सत्यापित ऑटो-मैपिंग उपलब्ध नहीं है।' : 'No verified automatic PIN mapping is configured.',
+          )),
         const SizedBox(height: 18),
-        FilledButton(onPressed: () async {
-          final next = formatted; if (flat.text.trim().isEmpty || society.text.trim().isEmpty || area == null || city.text.trim().isEmpty) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'फ्लैट, सोसाइटी और शहर भरें।' : 'Enter flat, society and city.'))); return;
-          }
-          if (!if (pin.text.trim().isNotEmpty && !RegExp(r'^\d{6}) return;
-          await _saveCustomer(context, widget.data, widget.customer.copyWith(address: next, addressFlat: flat.text.trim(), addressSociety: society.text.trim(), addressArea: area, addressCity: city.text.trim(), addressPin: pin.text.trim()));
-        }, child: Text(hi ? 'आगे बढ़ें' : 'Continue')),
-      ]));
+        FilledButton(
+          onPressed: () async {
+            if (flat.text.trim().isEmpty || society.text.trim().isEmpty || area == null || city.text.trim().isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(hi ? 'फ्लैट, सोसाइटी, एरिया और शहर भरें।' : 'Enter flat, society, area and city.'),
+              ));
+              return;
+            }
+            if (pin.text.trim().isNotEmpty && !RegExp(r'^\d{6}$').hasMatch(pin.text.trim())) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(hi ? 'पिन कोड 6 अंकों का होना चाहिए।' : 'PIN Code must contain 6 digits.'),
+              ));
+              return;
+            }
+            final next = formatted;
+            if (!await _confirmChange(context, hi ? 'पते की पुष्टि करें' : 'Confirm address', widget.customer.address, next, hi)) return;
+            await _saveCustomer(context, widget.data, widget.customer.copyWith(
+              address: next,
+              addressFlat: flat.text.trim(),
+              addressSociety: society.text.trim(),
+              addressArea: area ?? '',
+              addressCity: city.text.trim(),
+              addressPin: pin.text.trim(),
+            ));
+          },
+          child: Text(hi ? 'आगे बढ़ें' : 'Continue'),
+        ),
+      ]),
+    );
   }
 }
 
