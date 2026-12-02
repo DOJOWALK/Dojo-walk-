@@ -93,17 +93,28 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
   );
   final value = int.tryParse(amount.text.trim());
   if (result == true && value != null && value > 0) {
-    await finance.addPayment(FinanceEntry(
-      id: 'finance-${DateTime.now().microsecondsSinceEpoch}',
-      title: customer.name,
-      amount: value,
-      date: DateTime.now(),
-      note: status == 'advance' ? 'Booking advance' : 'Booking paid',
-      customerId: customer.id,
-      bookingId: booking.id,
-      paymentMethod: method,
-      paymentStatus: status,
-    ));
+    try {
+      await finance.addPayment(FinanceEntry(
+        id: 'finance-${DateTime.now().microsecondsSinceEpoch}',
+        title: customer.name,
+        amount: value,
+        date: DateTime.now(),
+        note: status == 'advance' ? 'Booking advance' : 'Booking paid',
+        customerId: customer.id,
+        bookingId: booking.id,
+        paymentMethod: method,
+        paymentStatus: status,
+      ));
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(hi
+              ? 'Cloud में पेमेंट सेव नहीं हुआ। इंटरनेट जाँचकर दोबारा कोशिश करें।'
+              : 'Payment was not saved to Cloud. Check your connection and retry.'),
+          duration: const Duration(seconds: 6),
+        ));
+      }
+    }
   }
   amount.dispose();
   finance.dispose();
