@@ -53,11 +53,12 @@ class ScheduledWalkDetailsPage extends StatelessWidget {
             : record?.customerUnavailable == true || record?.status == 'owner_unavailable'
                 ? Colors.blueGrey : Colors.green;
         final canChange = record == null && !walkAlreadyActive;
+        final canReschedule = record?.status == 'missed';
         return Scaffold(
           appBar: AppBar(
             title: Text(hi ? 'वॉक की जानकारी' : 'Walk details'),
             actions: [
-              if (canChange)
+              if (canChange || canReschedule)
                 PopupMenuButton<String>(
                   tooltip: hi ? 'वॉक स्टेटस बदलें' : 'Change walk status',
                   onSelected: (value) async {
@@ -67,6 +68,30 @@ class ScheduledWalkDetailsPage extends StatelessWidget {
                             hi ? 'मालिक उपलब्ध नहीं था' : 'Owner unavailable');
                       } else if (value == 'missed') {
                         await data.markWalkMissed(customer, at);
+                      } else if (value == 'reschedule') {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            title: Text(hi ? 'रविवार के लिए रीशेड्यूल करें?' : 'Reschedule for Sunday?'),
+                            content: Text(hi
+                                ? 'यह वॉक अगले रविवार को उसी समय के लिए नई Booking बनेगी। पुराना रिकॉर्ड Missed रहेगा।'
+                                : 'A new booking will be created for next Sunday at the same time. The original record will remain Missed.'),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(hi ? 'नहीं' : 'Cancel')),
+                              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(hi ? 'रीशेड्यूल' : 'Reschedule')),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true || !context.mounted) return;
+                        final nextAt = await data.rescheduleMissedWalkToNextSunday(record!);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text(hi
+                                ? 'रविवार के लिए ${formatDateTime(nextAt)} पर रीशेड्यूल हो गया।'
+                                : 'Rescheduled for ${formatDateTime(nextAt)}.'),
+                          ));
+                        }
+                        return;
                       }
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -84,10 +109,14 @@ class ScheduledWalkDetailsPage extends StatelessWidget {
                     }
                   },
                   itemBuilder: (_) => [
-                    PopupMenuItem(value: 'unavailable',
+                    if (canReschedule)
+                      PopupMenuItem(value: 'reschedule',
+                        child: ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.event_repeat_outlined),
+                          title: Text(hi ? 'अगले रविवार रीशेड्यूल करें' : 'Reschedule to Sunday'))),
+                    if (canChange) PopupMenuItem(value: 'unavailable',
                       child: ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.person_off_outlined),
                         title: Text(hi ? 'Owner Unavailable' : 'Owner Unavailable'))),
-                    PopupMenuItem(value: 'missed',
+                    if (canChange) PopupMenuItem(value: 'missed',
                       child: ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.event_busy_outlined),
                         title: Text(hi ? 'Missed वॉक' : 'Mark as Missed'))),
                   ],
