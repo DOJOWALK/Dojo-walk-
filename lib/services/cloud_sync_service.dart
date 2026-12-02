@@ -2,6 +2,7 @@ import '../data/app_data.dart';
 import '../data/finance_data.dart';
 import 'auth_service.dart';
 import 'walk_gps_tracker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class CloudSyncSummary {
   const CloudSyncSummary({
@@ -24,6 +25,36 @@ class CloudSyncService {
   static const int _bookingBatchSize = 10;
   static const int _financeBatchSize = 40;
   static const int _routeChunkSize = 100;
+  static const String _lastAttemptKey = 'dojo_cloud_sync_last_attempt_v1';
+
+  Future<Map<String, dynamic>> statusSnapshot(AppData appData) async {
+    final finance = FinanceData();
+    try {
+      await finance.load();
+      final remote = await AuthService.instance.syncStatus();
+      final prefs = await SharedPreferences.getInstance();
+      Map<String, dynamic> lastAttempt = {};
+      final raw = prefs.getString(_lastAttemptKey);
+      if (raw != null) {
+        try { lastAttempt = Map<String, dynamic>.from(jsonDecode(raw) as Map); } catch (_) {}
+      }
+      final local = <String, int>{
+        'customers': appData.customers.length,
+        'bookings': appData.bookings.length,
+        'walks': appData.walks.length + (appData.activeWalk != null && !appData.walks.any((w) => w.id == appData.activeWalk!.id) ? 1 : 0),
+        'payments': finance.payments.length,
+        'expenses': finance.expenses.length,
+      };
+      final counts = remote['counts'] is Map ? Map<String, dynamic>.from(remote['counts'] as Map) : <String, dynamic>{};
+      final compareKeys = ['customers', 'bookings', 'walks', 'payments', 'expenses'];
+      final differences = <String, Map<String, int>>{};
+      for (final key in compareKeys) {
+        final cloudCount = (counts[key] as num?)?.toInt() ?? 0;
+        if (local[key] != cloudCount) differences[key] = {'local': local[key]!, 'cloud': cloudCount};
+      }
+      return {...remote, 'localCounts': local, 'differences': differences, 'lastAttempt': lastAttempt};
+    } finally { finance.dispose(); }
+  }
 
   /// Fetch a validated Cloud snapshot and replace the app's in-memory business data.
   /// This is the Cloud-Only loading path; it never loads a local business-data snapshot.
@@ -203,6 +234,8 @@ class CloudSyncService {
         }
       }
 
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_lastAttemptKey, jsonEncode({'success': true, 'at': DateTime.now().toUtc().toIso8601String(), 'message': 'All batches accepted', 'batches': batches.length}));
       return CloudSyncSummary(
         customers: customers.length,
         bookings: bookings.length,
@@ -212,6 +245,12 @@ class CloudSyncService {
         expenses: expenses.length,
         batches: batches.length,
       );
+    } catch (error) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_lastAttemptKey, jsonEncode({'success': false, 'at': DateTime.now().toUtc().toIso8601String(), 'message': error.toString()}));
+      } catch (_) {}
+      rethrow;
     } finally {
       finance.dispose();
     }
