@@ -8,6 +8,7 @@ import '../utils/time_format.dart';
 import '../services/walk_gps_tracker.dart';
 import 'reports_page.dart';
 import 'calendar_page.dart';
+import 'scheduled_walk_details_page.dart';
 import 'finance_page.dart';
 import 'customer_profile_page.dart';
 import 'walk_details_page.dart';
@@ -72,6 +73,7 @@ class DashboardPage extends StatelessWidget {
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LiveWalkPage(data: data))))),
       if (items.isEmpty) _empty(hi ? 'आज कोई वॉक बाकी नहीं है' : 'No more walks scheduled today')
       else ...items.map((e) => _WalkTile(item: e, start: () => start(e.customer, e.at),
+        walkAlreadyActive: data.activeWalk != null,
         unavailable: (reason) => data.markCustomerUnavailable(e.customer, e.at, reason))),
     ]);
   }
@@ -289,7 +291,7 @@ class SchedulePage extends StatelessWidget {
     return ListView(padding: const EdgeInsets.all(12), children: [
       Text(hi ? 'अगले 7 दिनों का शेड्यूल' : 'Next 7 days', style: Theme.of(context).textTheme.titleLarge),
       if (items.isEmpty) _empty(hi ? 'शेड्यूल बनाने के लिए ग्राहक जोड़ें' : 'Add customers to create a schedule'),
-      ...items.map((e) => _WalkTile(item: e, start: () => start(e.customer, e.at), unavailable: (reason) => data.markCustomerUnavailable(e.customer, e.at, reason))),
+      ...items.map((e) => _WalkTile(item: e, start: () => start(e.customer, e.at), walkAlreadyActive: data.activeWalk != null, unavailable: (reason) => data.markCustomerUnavailable(e.customer, e.at, reason))),
     ]);
   }
 }
@@ -686,9 +688,10 @@ class _LiveWalkMap extends StatelessWidget {
 }
 
 class _WalkTile extends StatefulWidget {
-  const _WalkTile({required this.item, required this.start, required this.unavailable});
+  const _WalkTile({required this.item, required this.start, required this.unavailable, this.walkAlreadyActive = false});
   final ({WalkCustomer customer, DateTime at}) item;
   final VoidCallback start;
+  final bool walkAlreadyActive;
   final Future<void> Function(String reason) unavailable;
   @override
   State<_WalkTile> createState() => _WalkTileState();
@@ -745,7 +748,9 @@ class _WalkTileState extends State<_WalkTile> {
             child: Text(hi ? 'Customer Unavailable' : 'Customer Unavailable'))],
         ),
       ]),
-      onTap: widget.start));
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ScheduledWalkDetailsPage(
+        customer: c, at: at, start: (_, __) => widget.start(), walkAlreadyActive: widget.walkAlreadyActive,
+      )))));
   }
 }
 
