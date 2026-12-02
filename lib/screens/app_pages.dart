@@ -99,9 +99,10 @@ class DashboardPage extends StatelessWidget {
 }
 
 class CustomersPage extends StatefulWidget {
-  const CustomersPage({super.key, required this.data, this.showAppBar = false});
+  const CustomersPage({super.key, required this.data, this.showAppBar = false, this.initialFilter = 'active'});
   final AppData data;
   final bool showAppBar;
+  final String initialFilter;
 
   @override
   State<CustomersPage> createState() => _CustomersPageState();
@@ -109,6 +110,7 @@ class CustomersPage extends StatefulWidget {
 
 class _CustomersPageState extends State<CustomersPage> {
   final TextEditingController _search = TextEditingController();
+  late String _statusFilter = widget.initialFilter;
 
   @override
   void dispose() {
@@ -121,7 +123,11 @@ class _CustomersPageState extends State<CustomersPage> {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final query = _search.text.trim().toLowerCase();
     final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
-    final customers = widget.data.customers.where((c) {
+    final allCustomers = widget.data.customers.where((c) =>
+      _statusFilter == 'active' ? c.active : !c.active).toList();
+    final activeCount = widget.data.customers.where((c) => c.active).length;
+    final inactiveCount = widget.data.customers.length - activeCount;
+    final customers = allCustomers.where((c) {
       if (query.isEmpty) return true;
       return c.name.toLowerCase().contains(query) ||
           c.customerPets.any((pet) => pet.name.toLowerCase().contains(query)) ||
@@ -133,7 +139,24 @@ class _CustomersPageState extends State<CustomersPage> {
       appBar: widget.showAppBar ? AppBar(title: Text(hi ? 'ग्राहक' : 'Customers')) : null,
       body: Column(children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+          child: Row(children: [
+            Expanded(child: ChoiceChip(
+              label: Text(hi ? 'Active ($activeCount)' : 'Active ($activeCount)'),
+              selected: _statusFilter == 'active',
+              onSelected: (_) => setState(() => _statusFilter = 'active'),
+              avatar: const Icon(Icons.circle, color: Colors.green, size: 11),
+            )),
+            const SizedBox(width: 10),
+            Expanded(child: ChoiceChip(
+              label: Text(hi ? 'Deactive ($inactiveCount)' : 'Deactive ($inactiveCount)'),
+              selected: _statusFilter == 'inactive',
+              onSelected: (_) => setState(() => _statusFilter = 'inactive'),
+            )),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
           child: TextField(
             controller: _search,
             onChanged: (_) => setState(() {}),
@@ -161,12 +184,22 @@ class _CustomersPageState extends State<CustomersPage> {
           child: widget.data.customers.isEmpty
               ? _empty(hi ? 'अभी कोई ग्राहक नहीं है' : 'No customers yet')
               : customers.isEmpty
-                  ? _empty(hi ? 'कोई ग्राहक नहीं मिला' : 'No matching customers found')
+                  ? _empty(query.isNotEmpty
+                      ? (hi ? 'कोई ग्राहक नहीं मिला' : 'No matching customers found')
+                      : (_statusFilter == 'active'
+                          ? (hi ? 'कोई Active ग्राहक नहीं है' : 'No active customers')
+                          : (hi ? 'कोई Deactive ग्राहक नहीं है' : 'No deactive customers')))
                   : ListView(
                       padding: const EdgeInsets.all(12),
                       children: customers.map((c) => Card(
                         child: ListTile(
-                          leading: const CircleAvatar(child: Icon(Icons.pets, color: appOrange)),
+                          leading: Stack(alignment: Alignment.bottomRight, children: [
+                            const CircleAvatar(child: Icon(Icons.pets, color: appOrange)),
+                            if (c.active) const Positioned(
+                              right: 0, bottom: 0,
+                              child: Icon(Icons.circle, color: Colors.green, size: 12),
+                            ),
+                          ]),
                           title: Text(c.name),
                           subtitle: Text('${c.customerPets.map((pet) => pet.name).join(', ')} • ${c.phone}'),
                           onTap: () => Navigator.push(context, MaterialPageRoute(
