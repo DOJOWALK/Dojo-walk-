@@ -341,13 +341,14 @@ class AuthGate extends StatefulWidget {
   State<AuthGate> createState() => _AuthGateState();
 }
 class _AuthGateState extends State<AuthGate> {
-  late Future<bool> _session;
+  late Future<AuthSessionStatus> _session;
   @override
   void initState() {
     super.initState();
-    _session = AuthService.instance.hasValidSession();
+    _session = AuthService.instance.checkSession();
   }
-  void _signedIn() => setState(() { _session = Future.value(true); });
+  void _signedIn() => setState(() { _session = Future.value(AuthSessionStatus.authenticated); });
+  void _retrySession() => setState(() { _session = AuthService.instance.checkSession(); });
   @override
   Widget build(BuildContext context) {
     if (!AuthService.instance.isConfigured) {
@@ -371,14 +372,50 @@ class _AuthGateState extends State<AuthGate> {
         ),
       );
     }
-    return FutureBuilder<bool>(
+    return FutureBuilder<AuthSessionStatus>(
       future: _session,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }
-        if (snapshot.data == true) {
+        if (snapshot.data == AuthSessionStatus.authenticated) {
           return HomeShell(controller: widget.controller, data: widget.data);
+        }
+        if (snapshot.data == AuthSessionStatus.unavailable) {
+          final hi = Localizations.localeOf(context).languageCode == 'hi';
+          return Scaffold(
+            appBar: AppBar(title: const Text('DOJO WALK')),
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.cloud_off_rounded, size: 58, color: Color(0xFFF47B20)),
+                    const SizedBox(height: 18),
+                    Text(
+                      hi ? 'Cloud Server से कनेक्शन नहीं हो पाया' : 'Could not connect to DOJO WALK Cloud',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      hi
+                        ? 'आपका Login सुरक्षित है। इंटरनेट जाँचें और दोबारा कोशिश करें। आपको Logout नहीं किया गया है।'
+                        : 'Your login is still محفوظ. Check your internet connection and try again. You have not been logged out.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton.icon(
+                      onPressed: _retrySession,
+                      icon: const Icon(Icons.refresh),
+                      label: Text(hi ? 'दोबारा कोशिश करें' : 'Try again'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
         }
         return LoginPage(onSuccess: _signedIn);
       },

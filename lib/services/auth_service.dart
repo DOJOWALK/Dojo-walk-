@@ -5,6 +5,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 /// API URL is injected at build time; never hard-code secrets or credentials.
+enum AuthSessionStatus { authenticated, unauthenticated, unavailable }
+
 class AuthService {
   AuthService._();
   static final AuthService instance = AuthService._();
@@ -67,27 +69,30 @@ class AuthService {
     return body;
   }
 
-  Future<bool> hasValidSession() async {
-    if (!isConfigured) return false;
+  Future<AuthSessionStatus> checkSession() async {
+    if (!isConfigured) return AuthSessionStatus.unavailable;
     final token = await _storage.read(key: _tokenKey);
-    if (token == null) return false;
+    if (token == null) return AuthSessionStatus.unauthenticated;
     try {
       final response = await http.get(
         Uri.parse('$_baseUrl/v1/auth/me'),
         headers: _headers(token),
       ).timeout(const Duration(seconds: 15));
-      if (response.statusCode == 200) return true;
+      if (response.statusCode == 200) return AuthSessionStatus.authenticated;
       if (response.statusCode == 401 || response.statusCode == 403) {
         await _storage.delete(key: _tokenKey);
-        return false;
+        return AuthSessionStatus.unauthenticated;
       }
-      // Cloud-only mode must fail closed: no verified server session means no business-data access.
-      return false;
+      // Keep the token. A temporary server/network failure is not a user logout.
+      return AuthSessionStatus.unavailable;
     } catch (_) {
-      // Network failures must never grant offline access to cached business records.
-      return false;
+      // Keep the secure token and show a retry screen; never route to Login for outages.
+      return AuthSessionStatus.unavailable;
     }
   }
+
+  Future<bool> hasValidSession() async =>
+      await checkSession() == AuthSessionStatus.authenticated;
 
   Future<List<Map<String, dynamic>>> devices() async {
     final token = await _requireToken();
