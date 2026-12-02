@@ -934,7 +934,7 @@ class AppData extends ChangeNotifier {
     });
   }
 
-    Future<void> finishWalk({String notes = ''}) async {
+  Future<void> finishWalk({String notes = ''}) async {
     await _activeNotesWrite;
     await _serializeCloudWrite(() async {
       final current = activeWalk;
@@ -957,28 +957,5 @@ class AppData extends ChangeNotifier {
         rethrow;
       }
     });
-  }
-
-  }) async {
-    await _activeNotesWrite;
-    final current = activeWalk;
-    if (current == null) return;
-    final ended = DateTime.now();
-    final done = current.copyWith(
-      finishedAt: ended,
-      durationSeconds: ended.difference(current.startedAt).inSeconds,
-      notes: notes,
-    );
-    final previousWalks = walks;
-    walks = [done, ...walks];
-    activeWalk = null;
-    try {
-      await _save();
-    } catch (_) {
-      walks = previousWalks;
-      activeWalk = current;
-      notifyListeners();
-      rethrow;
-    }
   }
 }
