@@ -495,12 +495,12 @@ class AppData extends ChangeNotifier {
     else { customers = [...customers]..[i] = customer; }
     try {
       await _save();
-      await WalkNotificationService.instance.sync(this);
     } catch (_) {
       customers = previous;
       notifyListeners();
       rethrow;
     }
+    await WalkNotificationService.instance.sync(this);
   }
 
 
@@ -526,12 +526,12 @@ class AppData extends ChangeNotifier {
     bookings = i < 0 ? [...bookings, booking] : [...bookings]..[i] = booking;
     try {
       await _save();
-      await WalkNotificationService.instance.sync(this);
     } catch (_) {
       bookings = previous;
       notifyListeners();
       rethrow;
     }
+    await WalkNotificationService.instance.sync(this);
   }
 
   Future<void> closeBooking(String bookingId, {String reason = ''}) async {
@@ -541,12 +541,12 @@ class AppData extends ChangeNotifier {
     bookings = [...bookings]..[i] = bookings[i].close(DateTime.now(), reason);
     try {
       await _save();
-      await WalkNotificationService.instance.sync(this);
     } catch (_) {
       bookings = previous;
       notifyListeners();
       rethrow;
     }
+    await WalkNotificationService.instance.sync(this);
   }
 
   Future<void> setCustomerActive(String id, bool active) async {
@@ -556,12 +556,12 @@ class AppData extends ChangeNotifier {
       customers = [...customers]..[i] = customers[i].copyWith(active: active);
       try {
         await _save();
-        await WalkNotificationService.instance.sync(this);
       } catch (_) {
         customers = previous;
         notifyListeners();
         rethrow;
       }
+      await WalkNotificationService.instance.sync(this);
     }
   }
 
