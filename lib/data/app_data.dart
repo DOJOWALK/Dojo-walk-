@@ -269,6 +269,7 @@ class AppData extends ChangeNotifier {
   // Retain stable IDs after ambiguous network failures so retries upsert the same Cloud records.
   WalkRecord? _pendingStartWalk;
   WalkRecord? _pendingFinishWalk;
+  bool _needsCloudReconciliation = false;
   Future<void> _activeNotesWrite = Future<void>.value();
   Future<void> _cloudWriteTail = Future<void>.value();
 
@@ -298,6 +299,14 @@ class AppData extends ChangeNotifier {
 
   /// Load business records only from the authenticated Cloud account.
   Future<void> load() async {
+    final cloud = await AuthService.instance.downloadAll();
+    await replaceWithCloudData(cloud);
+  }
+
+  Future<void> _reconcileIfNeeded() async {
+    if (!_needsCloudReconciliation) return;
+    // Resolve a write whose response may have been lost before accepting
+    // another mutation. The Cloud snapshot is the source of truth.
     final cloud = await AuthService.instance.downloadAll();
     await replaceWithCloudData(cloud);
   }
@@ -364,10 +373,16 @@ class AppData extends ChangeNotifier {
     if (batches.isEmpty) return;
     for (var i = 0; i < batches.length; i++) {
       final batch = batches[i];
-      final response = await AuthService.instance.syncBatch({
-        ...batch,
-        'complete': i == batches.length - 1,
-      });
+      Map<String, dynamic> response;
+      try {
+        response = await AuthService.instance.syncBatch({
+          ...batch,
+          'complete': i == batches.length - 1,
+        });
+      } catch (_) {
+        _needsCloudReconciliation = true;
+        rethrow;
+      }
       final accepted = response['accepted'];
       if (accepted is! Map) throw Exception('Cloud ने डेटा सेव होने की पुष्टि नहीं की।');
       for (final type in const ['customers', 'bookings', 'walks']) {
@@ -438,6 +453,7 @@ class AppData extends ChangeNotifier {
     // A complete Cloud snapshot resolves any write whose response was lost.
     _pendingStartWalk = null;
     _pendingFinishWalk = null;
+    _needsCloudReconciliation = false;
     customers = nextCustomers;
     bookings = nextBookings;
     walks = nextWalks;
@@ -531,12 +547,19 @@ class AppData extends ChangeNotifier {
       throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
     }
     await _serializeCloudWrite(() async {
-      final response = await AuthService.instance.syncBatch({
+      await _reconcileIfNeeded();
+      Map<String, dynamic> response;
+      try {
+        response = await AuthService.instance.syncBatch({
         'customers': [customer.toJson()],
         if (booking != null) 'bookings': [booking.toJson()],
         if (payment != null) 'payments': [payment],
-        'complete': true,
-      });
+          'complete': true,
+        });
+      } catch (_) {
+        _needsCloudReconciliation = true;
+        rethrow;
+      }
       final accepted = response['accepted'];
       if (accepted is! Map ||
           accepted['customers'] != 1 ||
@@ -568,6 +591,7 @@ class AppData extends ChangeNotifier {
 
   Future<void> saveCustomer(WalkCustomer customer) async {
     await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
       final previous = customers;
       final index = customers.indexWhere((item) => item.id == customer.id);
       customers = index < 0
@@ -597,6 +621,7 @@ class AppData extends ChangeNotifier {
       throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
     }
     await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
       final records = <WalkBooking>[];
       if (!bookings.any((item) => item.customerId == booking.customerId)) {
         WalkCustomer? legacy;
@@ -620,11 +645,17 @@ class AppData extends ChangeNotifier {
         }
       }
       records.add(booking);
-      final response = await AuthService.instance.syncBatch({
+      Map<String, dynamic> response;
+      try {
+        response = await AuthService.instance.syncBatch({
         'bookings': records.map((item) => item.toJson()).toList(),
         if (payment != null) 'payments': [payment],
-        'complete': true,
-      });
+          'complete': true,
+        });
+      } catch (_) {
+        _needsCloudReconciliation = true;
+        rethrow;
+      }
       final accepted = response['accepted'];
       if (accepted is! Map ||
           accepted['bookings'] != records.length ||
@@ -649,6 +680,7 @@ class AppData extends ChangeNotifier {
 
   Future<void> saveBooking(WalkBooking booking) async {
     await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
       final previous = bookings;
       final existingForCustomer = bookings.where((item) => item.customerId == booking.customerId).toList();
       if (existingForCustomer.isEmpty) {
@@ -685,6 +717,7 @@ class AppData extends ChangeNotifier {
 
   Future<void> closeBooking(String bookingId, {String reason = ''}) async {
     await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
       final index = bookings.indexWhere((item) => item.id == bookingId);
       if (index < 0 || !bookings[index].isOpen) return;
       final previous = bookings;
@@ -706,6 +739,7 @@ class AppData extends ChangeNotifier {
 
   Future<void> setCustomerActive(String id, bool active) async {
     await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
       final index = customers.indexWhere((item) => item.id == id);
       if (index < 0) return;
       final previous = customers;
@@ -846,6 +880,7 @@ class AppData extends ChangeNotifier {
 
   Future<void> markCustomerUnavailable(WalkCustomer customer, DateTime scheduledAt, String reason) async {
     await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
       final now = DateTime.now();
       await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
       final record = WalkRecord(
@@ -874,6 +909,7 @@ class AppData extends ChangeNotifier {
 
   Future<void> startWalk(WalkCustomer customer, DateTime scheduledAt) async {
     await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
       if (activeWalk != null) return;
       final pending = _pendingStartWalk;
       if (pending != null &&
@@ -910,6 +946,7 @@ class AppData extends ChangeNotifier {
 
   Future<void> updateActiveWalkReliefCount({required bool pee, required int delta}) async {
     await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
       final current = activeWalk;
       if (current == null || (delta != 1 && delta != -1)) return;
       final next = pee
@@ -929,6 +966,7 @@ class AppData extends ChangeNotifier {
 
   Future<void> addGpsPoint(double latitude, double longitude, double accuracy) async {
     await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
       final current = activeWalk;
       if (current == null) return;
       final points = [...current.route, {'lat': latitude, 'lon': longitude, 'accuracy': accuracy}];
@@ -952,6 +990,7 @@ class AppData extends ChangeNotifier {
   Future<void> finishWalk({String notes = ''}) async {
     await _activeNotesWrite;
     await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
       final current = activeWalk;
       if (current == null) return;
       final pending = _pendingFinishWalk;
