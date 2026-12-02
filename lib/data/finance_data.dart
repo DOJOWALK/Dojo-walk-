@@ -107,9 +107,9 @@ class FinanceData extends ChangeNotifier {
       (deletedIds[type] ??= <String>{}).add(id);
     }
     payments = merge(payments, cloud['payments'] as List, 'payment')
-        .where((entry) => !deletedIds['payment']!.contains(entry.id)).toList();
+        .where((entry) => deletedIds['payment']?.contains(entry.id) != true).toList();
     expenses = merge(expenses, cloud['expenses'] as List, 'expense')
-        .where((entry) => !deletedIds['expense']!.contains(entry.id)).toList();
+        .where((entry) => deletedIds['expense']?.contains(entry.id) != true).toList();
     await _save();
   }
 
