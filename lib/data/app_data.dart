@@ -934,10 +934,10 @@ class AppData extends ChangeNotifier {
 
   Future<DateTime> rescheduleMissedWalkToNextSunday(WalkRecord missed) async {
     if (missed.status != 'missed') throw StateError('Only a Missed walk can be rescheduled.');
-    final daysUntilSunday = (DateTime.sunday - missed.scheduledAt.weekday + 7) % 7;
+    final today = DateTime.now();
+    final daysUntilSunday = (DateTime.sunday - today.weekday + 7) % 7;
     final offset = daysUntilSunday == 0 ? 7 : daysUntilSunday;
-    final sunday = DateTime(missed.scheduledAt.year, missed.scheduledAt.month, missed.scheduledAt.day)
-        .add(Duration(days: offset));
+    final sunday = DateTime(today.year, today.month, today.day).add(Duration(days: offset));
     final time = '${missed.scheduledAt.hour.toString().padLeft(2, '0')}:${missed.scheduledAt.minute.toString().padLeft(2, '0')}';
     final sourceBookings = bookings.where((item) => item.id == missed.bookingId).toList();
     final sourceCustomers = customers.where((item) => item.id == missed.customerId).toList();
