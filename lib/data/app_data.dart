@@ -524,59 +524,65 @@ class AppData extends ChangeNotifier {
     if (!AuthService.instance.isConfigured) {
       throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
     }
-    final response = await _serializeCloudWrite(() => AuthService.instance.syncBatch({
-      'customers': [customer.toJson()],
-      if (booking != null) 'bookings': [booking.toJson()],
-      if (payment != null) 'payments': [payment],
-      'complete': true,
-    }));
-    final accepted = response['accepted'];
-    if (accepted is! Map ||
-        accepted['customers'] != 1 ||
-        (booking != null && accepted['bookings'] != 1) ||
-        (payment != null && accepted['payments'] != 1)) {
-      throw Exception('Cloud ने Customer, Booking और Payment की पूरी पुष्टि नहीं की।');
-    }
+    await _serializeCloudWrite(() async {
+      final response = await AuthService.instance.syncBatch({
+        'customers': [customer.toJson()],
+        if (booking != null) 'bookings': [booking.toJson()],
+        if (payment != null) 'payments': [payment],
+        'complete': true,
+      });
+      final accepted = response['accepted'];
+      if (accepted is! Map ||
+          accepted['customers'] != 1 ||
+          (booking != null && accepted['bookings'] != 1) ||
+          (payment != null && accepted['payments'] != 1)) {
+        throw Exception('Cloud ने Customer, Booking और Payment की पूरी पुष्टि नहीं की।');
+      }
 
-    final customerIndex = customers.indexWhere((item) => item.id == customer.id);
-    customers = customerIndex < 0
-        ? [...customers, customer]
-        : [...customers]..[customerIndex] = customer;
-    _cloudCustomerFingerprints[customer.id] = jsonEncode(customer.toJson());
-    if (booking != null) {
-      final bookingIndex = bookings.indexWhere((item) => item.id == booking.id);
-      bookings = bookingIndex < 0
-          ? [...bookings, booking]
-          : [...bookings]..[bookingIndex] = booking;
-      _cloudBookingFingerprints[booking.id] = jsonEncode(booking.toJson());
-    }
-    notifyListeners();
-    try {
-      await WalkNotificationService.instance.sync(this);
-    } catch (error) {
-      // Cloud accepted the customer bundle already; a local notification
-      // scheduling issue must not report the Cloud save as failed.
-      debugPrint('Customer bundle saved; notification refresh failed: $error');
-    }
-  }
-
-  Future<void> saveCustomer(WalkCustomer customer) async {
-    final previous = customers;
-    final i = customers.indexWhere((e) => e.id == customer.id);
-    if (i < 0) { customers = [...customers, customer]; }
-    else { customers = [...customers]..[i] = customer; }
-    try {
-      await _save();
-    } catch (_) {
-      customers = previous;
+      final customerIndex = customers.indexWhere((item) => item.id == customer.id);
+      customers = customerIndex < 0
+          ? [...customers, customer]
+          : [...customers]..[customerIndex] = customer;
+      _cloudCustomerFingerprints[customer.id] = jsonEncode(customer.toJson());
+      if (booking != null) {
+        final bookingIndex = bookings.indexWhere((item) => item.id == booking.id);
+        bookings = bookingIndex < 0
+            ? [...bookings, booking]
+            : [...bookings]..[bookingIndex] = booking;
+        _cloudBookingFingerprints[booking.id] = jsonEncode(booking.toJson());
+      }
       notifyListeners();
-      rethrow;
-    }
-    await WalkNotificationService.instance.sync(this);
+      try {
+        await WalkNotificationService.instance.sync(this);
+      } catch (error) {
+        debugPrint('Customer bundle saved; notification refresh failed: $error');
+      }
+    });
   }
 
+    Future<void> saveCustomer(WalkCustomer customer) async {
+    await _serializeCloudWrite(() async {
+      final previous = customers;
+      final index = customers.indexWhere((item) => item.id == customer.id);
+      customers = index < 0
+          ? [...customers, customer]
+          : [...customers]..[index] = customer;
+      try {
+        await _saveUnlocked();
+      } catch (_) {
+        customers = previous;
+        notifyListeners();
+        rethrow;
+      }
+      try {
+        await WalkNotificationService.instance.sync(this);
+      } catch (error) {
+        debugPrint('Customer saved; notification refresh failed: $error');
+      }
+    });
+  }
 
-  /// Save a booking and its initial payment together in one Cloud batch.
+    /// Save a booking and its initial payment together in one Cloud batch.
   Future<void> saveBookingBundle(
     WalkBooking booking, {
     Map<String, dynamic>? payment,
@@ -584,118 +590,136 @@ class AppData extends ChangeNotifier {
     if (!AuthService.instance.isConfigured) {
       throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
     }
-    final records = <WalkBooking>[];
-    if (!bookings.any((item) => item.customerId == booking.customerId)) {
-      WalkCustomer? legacy;
-      for (final candidate in customers) {
-        if (candidate.id == booking.customerId) { legacy = candidate; break; }
+    await _serializeCloudWrite(() async {
+      final records = <WalkBooking>[];
+      if (!bookings.any((item) => item.customerId == booking.customerId)) {
+        WalkCustomer? legacy;
+        for (final candidate in customers) {
+          if (candidate.id == booking.customerId) { legacy = candidate; break; }
+        }
+        if (legacy != null) {
+          records.add(WalkBooking(
+            id: 'legacy-${legacy.id}',
+            customerId: legacy.id,
+            billingPlan: legacy.billingPlan,
+            startDate: DateTime(2000),
+            fee: legacy.fee,
+            days: legacy.days,
+            time: legacy.time,
+            eveningTime: legacy.eveningTime,
+            walkSession: legacy.walkSession,
+            sundaySession: legacy.sundaySession,
+            durationMinutes: legacy.durationMinutes,
+          ));
+        }
       }
-      if (legacy != null) {
-        records.add(WalkBooking(
-          id: 'legacy-${legacy.id}',
-          customerId: legacy.id,
-          billingPlan: legacy.billingPlan,
-          startDate: DateTime(2000),
-          fee: legacy.fee,
-          days: legacy.days,
-          time: legacy.time,
-          eveningTime: legacy.eveningTime,
-          walkSession: legacy.walkSession,
-          sundaySession: legacy.sundaySession,
-          durationMinutes: legacy.durationMinutes,
-        ));
+      records.add(booking);
+      final response = await AuthService.instance.syncBatch({
+        'bookings': records.map((item) => item.toJson()).toList(),
+        if (payment != null) 'payments': [payment],
+        'complete': true,
+      });
+      final accepted = response['accepted'];
+      if (accepted is! Map ||
+          accepted['bookings'] != records.length ||
+          (payment != null && accepted['payments'] != 1)) {
+        throw Exception('Cloud ने Booking और Payment की पूरी पुष्टि नहीं की।');
       }
-    }
-    records.add(booking);
-    final response = await _serializeCloudWrite(() => AuthService.instance.syncBatch({
-      'bookings': records.map((item) => item.toJson()).toList(),
-      if (payment != null) 'payments': [payment],
-      'complete': true,
-    }));
-    final accepted = response['accepted'];
-    if (accepted is! Map ||
-        accepted['bookings'] != records.length ||
-        (payment != null && accepted['payments'] != 1)) {
-      throw Exception('Cloud ने Booking और Payment की पूरी पुष्टि नहीं की।');
-    }
-    for (final item in records) {
-      final index = bookings.indexWhere((existing) => existing.id == item.id);
-      bookings = index < 0
-          ? [...bookings, item]
-          : [...bookings]..[index] = item;
-      _cloudBookingFingerprints[item.id] = jsonEncode(item.toJson());
-    }
-    notifyListeners();
-    try {
-      await WalkNotificationService.instance.sync(this);
-    } catch (error) {
-      debugPrint('Booking bundle saved; notification refresh failed: $error');
-    }
-  }
-
-  Future<void> saveBooking(WalkBooking booking) async {
-    final previous = bookings;
-    final existingForCustomer = bookings.where((e) => e.customerId == booking.customerId).toList();
-    if (existingForCustomer.isEmpty) {
-      WalkCustomer? legacy;
-      for (final candidate in customers) {
-        if (candidate.id == booking.customerId) { legacy = candidate; break; }
+      for (final item in records) {
+        final index = bookings.indexWhere((existing) => existing.id == item.id);
+        bookings = index < 0
+            ? [...bookings, item]
+            : [...bookings]..[index] = item;
+        _cloudBookingFingerprints[item.id] = jsonEncode(item.toJson());
       }
-      if (legacy != null) {
-        bookings = [...bookings, WalkBooking(
-          id: 'legacy-${legacy.id}', customerId: legacy.id,
-          billingPlan: legacy.billingPlan, startDate: DateTime(2000),
-          fee: legacy.fee, days: legacy.days, time: legacy.time,
-          eveningTime: legacy.eveningTime, walkSession: legacy.walkSession,
-          sundaySession: legacy.sundaySession, durationMinutes: legacy.durationMinutes,
-        )];
-      }
-    }
-    final i = bookings.indexWhere((e) => e.id == booking.id);
-    bookings = i < 0 ? [...bookings, booking] : [...bookings]..[i] = booking;
-    try {
-      await _save();
-    } catch (_) {
-      bookings = previous;
       notifyListeners();
-      rethrow;
-    }
-    await WalkNotificationService.instance.sync(this);
-  }
-
-  Future<void> closeBooking(String bookingId, {String reason = ''}) async {
-    final i = bookings.indexWhere((e) => e.id == bookingId);
-    if (i < 0 || !bookings[i].isOpen) return;
-    final previous = bookings;
-    bookings = [...bookings]..[i] = bookings[i].close(DateTime.now(), reason);
-    try {
-      await _save();
-    } catch (_) {
-      bookings = previous;
-      notifyListeners();
-      rethrow;
-    }
-    await WalkNotificationService.instance.sync(this);
-  }
-
-  Future<void> setCustomerActive(String id, bool active) async {
-    final i = customers.indexWhere((e) => e.id == id);
-    if (i >= 0) {
-      final previous = customers;
-      customers = [...customers]..[i] = customers[i].copyWith(active: active);
       try {
-        await _save();
+        await WalkNotificationService.instance.sync(this);
+      } catch (error) {
+        debugPrint('Booking bundle saved; notification refresh failed: $error');
+      }
+    });
+  }
+
+    Future<void> saveBooking(WalkBooking booking) async {
+    await _serializeCloudWrite(() async {
+      final previous = bookings;
+      final existingForCustomer = bookings.where((item) => item.customerId == booking.customerId).toList();
+      if (existingForCustomer.isEmpty) {
+        WalkCustomer? legacy;
+        for (final candidate in customers) {
+          if (candidate.id == booking.customerId) { legacy = candidate; break; }
+        }
+        if (legacy != null) {
+          bookings = [...bookings, WalkBooking(
+            id: 'legacy-${legacy.id}', customerId: legacy.id,
+            billingPlan: legacy.billingPlan, startDate: DateTime(2000),
+            fee: legacy.fee, days: legacy.days, time: legacy.time,
+            eveningTime: legacy.eveningTime, walkSession: legacy.walkSession,
+            sundaySession: legacy.sundaySession, durationMinutes: legacy.durationMinutes,
+          )];
+        }
+      }
+      final index = bookings.indexWhere((item) => item.id == booking.id);
+      bookings = index < 0 ? [...bookings, booking] : [...bookings]..[index] = booking;
+      try {
+        await _saveUnlocked();
+      } catch (_) {
+        bookings = previous;
+        notifyListeners();
+        rethrow;
+      }
+      try {
+        await WalkNotificationService.instance.sync(this);
+      } catch (error) {
+        debugPrint('Booking saved; notification refresh failed: $error');
+      }
+    });
+  }
+
+    Future<void> closeBooking(String bookingId, {String reason = ''}) async {
+    await _serializeCloudWrite(() async {
+      final index = bookings.indexWhere((item) => item.id == bookingId);
+      if (index < 0 || !bookings[index].isOpen) return;
+      final previous = bookings;
+      bookings = [...bookings]..[index] = bookings[index].close(DateTime.now(), reason);
+      try {
+        await _saveUnlocked();
+      } catch (_) {
+        bookings = previous;
+        notifyListeners();
+        rethrow;
+      }
+      try {
+        await WalkNotificationService.instance.sync(this);
+      } catch (error) {
+        debugPrint('Booking closed; notification refresh failed: $error');
+      }
+    });
+  }
+
+    Future<void> setCustomerActive(String id, bool active) async {
+    await _serializeCloudWrite(() async {
+      final index = customers.indexWhere((item) => item.id == id);
+      if (index < 0) return;
+      final previous = customers;
+      customers = [...customers]..[index] = customers[index].copyWith(active: active);
+      try {
+        await _saveUnlocked();
       } catch (_) {
         customers = previous;
         notifyListeners();
         rethrow;
       }
-      await WalkNotificationService.instance.sync(this);
-    }
+      try {
+        await WalkNotificationService.instance.sync(this);
+      } catch (error) {
+        debugPrint('Customer status saved; notification refresh failed: $error');
+      }
+    });
   }
 
-
-  List<({WalkCustomer customer, DateTime startDate})> _scheduledCustomers() {
+    List<({WalkCustomer customer, DateTime startDate})> _scheduledCustomers() {
     final result = <({WalkCustomer customer, DateTime startDate})>[];
     for (final base in customers.where((e) => e.active)) {
       final customerBookings = bookings.where((b) => b.customerId == base.id).toList();
