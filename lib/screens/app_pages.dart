@@ -173,7 +173,6 @@ class _CustomersPageState extends State<CustomersPage> {
                             builder: (_) => CustomerProfilePage(
                               data: widget.data,
                               customer: c,
-                              onEdit: () {},
                             ),
                           )),
                           trailing: PopupMenuButton<String>(
@@ -1338,7 +1337,6 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   final hi = Localizations.localeOf(context).languageCode == 'hi';
   final name = TextEditingController(text: old?.name ?? '');
   final phone = TextEditingController(text: old?.phone ?? initialPhone);
-  final address = TextEditingController(text: old?.address ?? '');
   final addressFlat = TextEditingController(text: old?.addressFlat ?? '');
   final addressSociety = TextEditingController(text: old?.addressSociety ?? '');
   final addressCity = TextEditingController(text: old?.addressCity.isNotEmpty == true ? old!.addressCity : 'Greater Noida West');
@@ -2063,7 +2061,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
     }
   }
 
-  for (final c in [name, phone, address, addressFlat, addressSociety, addressCity, addressPin, pet, breed, age, time,
+  for (final c in [name, phone, addressFlat, addressSociety, addressCity, addressPin, pet, breed, age, time,
     eveningTime, fee, duration, notes, initialPaidAmount, ...extraPetNames]) { c.dispose(); }
 }
 
