@@ -436,12 +436,6 @@ class CustomerProfilePage extends StatelessWidget {
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChangeCustomerPhonePage(data: data, customer: c))),
             icon: const Icon(Icons.edit, size: 18), label: Text(hi ? 'नंबर बदलें' : 'Change number'))),
         ]),
-        _section(context, hi ? 'पता' : 'Address', [
-          _detail(hi ? 'पूरा पता' : 'Full address', c.address),
-          Align(alignment: Alignment.centerRight, child: TextButton.icon(
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EditCustomerAddressPage(data: data, customer: c))),
-            icon: const Icon(Icons.edit, size: 18), label: Text(hi ? 'पता एडिट करें' : 'Edit address'))),
-        ]),
         _section(context, hi ? 'पेट की जानकारी' : 'Pet details', [
           ...c.customerPets.map((pet) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ListTile(contentPadding: EdgeInsets.zero, title: Text(pet.name, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -458,6 +452,12 @@ class CustomerProfilePage extends StatelessWidget {
           Align(alignment: Alignment.centerLeft, child: TextButton.icon(
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AddCustomerPetPage(data: data, customer: c))),
             icon: const Icon(Icons.add), label: Text(hi ? 'पेट जोड़ें' : 'Add pet'))),
+        ]),
+        _section(context, hi ? 'पता' : 'Address', [
+          _detail(hi ? 'पूरा पता' : 'Full address', c.address),
+          Align(alignment: Alignment.centerRight, child: TextButton.icon(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EditCustomerAddressPage(data: data, customer: c))),
+            icon: const Icon(Icons.edit, size: 18), label: Text(hi ? 'पता एडिट करें' : 'Edit address'))),
         ]),
         _section(context, hi ? 'वॉक शेड्यूल' : 'Walk schedule', [
           _detail(hi ? 'दिन' : 'Days', selectedDays),
