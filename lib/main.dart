@@ -499,8 +499,12 @@ class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBinding
     } catch (error) {
       debugPrint('GPS stop during logout: $error');
     }
-    await AuthService.instance.logout();
-    if (mounted) setState(() => _status = AuthSessionStatus.unauthenticated);
+    try {
+      await AuthService.instance.logout();
+    } finally {
+      if (mounted) setState(() => _status = AuthSessionStatus.unauthenticated);
+      _loggingOut = false;
+    }
   }
 
   Future<void> _checkCloud() async {
