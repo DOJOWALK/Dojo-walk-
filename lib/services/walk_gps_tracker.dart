@@ -30,7 +30,16 @@ class WalkGpsTracker {
     // Concurrent callers (especially Stop) must await the same in-flight
     // Cloud write instead of returning early while points are still pending.
     final active = _flushFuture;
-    if (active != null) return active;
+    if (active != null) {
+      // A GPS callback can enqueue a point after the active drain has observed
+      // an empty queue but just before its Future completes. Re-check after
+      // that drain so the newly queued point is not left waiting indefinitely.
+      return active.then<void>((_) async {
+        if (_pendingPositions.isNotEmpty) {
+          await _flushPendingPoints(data);
+        }
+      });
+    }
 
     late final Future<void> run;
     run = _drainPendingPoints(data).whenComplete(() {
