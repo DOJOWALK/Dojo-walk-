@@ -573,6 +573,18 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             ],
           ],
         ))),
+        if (booking.isOpen) ...[
+          OutlinedButton.icon(
+            onPressed: () => _updateBooking(booking, hi),
+            icon: const Icon(Icons.edit_calendar),
+            label: Text(hi ? 'Booking Update करें' : 'Update Booking'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => _upgradeBooking(booking, customer, hi),
+            icon: const Icon(Icons.upgrade),
+            label: Text(hi ? 'Booking Upgrade करें' : 'Upgrade Booking'),
+          ),
+        ],
         const SizedBox(height: 12),
         Card(child: ListTile(
           title: Text(hi ? 'इस Booking में कुल पेमेंट' : 'Total payments for this booking'),
@@ -606,6 +618,154 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       ]),
     );
       });
+  }
+
+  Future<void> _updateBooking(WalkBooking booking, bool hi) async {
+    var morning = booking.time;
+    var evening = booking.eveningTime.isEmpty ? '18:00' : booking.eveningTime;
+    var selectedDays = <int>{...booking.days};
+    DateTime? nextPaymentDate = booking.nextPaymentDate;
+    Future<String?> pickTime(String value) async {
+      final parts = value.split(':');
+      final picked = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay(hour: int.tryParse(parts[0]) ?? 7, minute: int.tryParse(parts[1]) ?? 0),
+      );
+      if (picked == null) return null;
+      return '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    }
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(builder: (context, refresh) => AlertDialog(
+        title: Text(hi ? 'Booking Update करें' : 'Update Booking'),
+        content: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(hi ? 'सुबह / पहला समय' : 'Morning / first walk'),
+              subtitle: Text(morning),
+              trailing: const Icon(Icons.access_time),
+              onTap: () async { final v = await pickTime(morning); if (v != null) refresh(() => morning = v); },
+            ),
+            if (booking.walkSession == 'both' || booking.walkSession == 'evening')
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(hi ? 'शाम का समय' : 'Evening time'),
+                subtitle: Text(evening),
+                trailing: const Icon(Icons.access_time),
+                onTap: () async { final v = await pickTime(evening); if (v != null) refresh(() => evening = v); },
+              ),
+            const Divider(),
+            Text(hi ? 'वॉक के दिन' : 'Walking days'),
+            Wrap(spacing: 4, children: [
+              for (var day = 1; day <= 7; day++)
+                FilterChip(
+                  label: Text(hi ? ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'][day-1] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][day-1]),
+                  selected: selectedDays.contains(day),
+                  onSelected: (value) => refresh(() { value ? selectedDays.add(day) : selectedDays.remove(day); }),
+                ),
+            ]),
+            if (booking.billingPlan != 'temporary') ...[
+              const Divider(),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(hi ? 'अगली पेमेंट तारीख' : 'Next payment date'),
+                subtitle: Text(nextPaymentDate == null
+                  ? (hi ? 'अभी सेट नहीं है' : 'Not set')
+                  : '${nextPaymentDate!.day}/${nextPaymentDate!.month}/${nextPaymentDate!.year}'),
+                trailing: const Icon(Icons.calendar_month),
+                onTap: () async {
+                  final now = DateTime.now();
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: nextPaymentDate ?? now,
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2100),
+                  );
+                  if (picked != null) refresh(() => nextPaymentDate = DateTime(picked.year, picked.month, picked.day));
+                },
+              ),
+              if (nextPaymentDate != null)
+                TextButton(onPressed: () => refresh(() => nextPaymentDate = null),
+                  child: Text(hi ? 'पेमेंट तारीख हटाएँ' : 'Clear payment date')),
+            ],
+          ],
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(hi ? 'रद्द करें' : 'Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(hi ? 'सेव करें' : 'Save')),
+        ],
+      )),
+    );
+    if (saved != true || !mounted) return;
+    if (selectedDays.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one day.')));
+      return;
+    }
+    final updated = WalkBooking(
+      id: booking.id, customerId: booking.customerId, billingPlan: booking.billingPlan,
+      startDate: booking.startDate, fee: booking.fee, days: (selectedDays.toList()..sort()),
+      time: morning, eveningTime: evening, walkSession: booking.walkSession,
+      sundaySession: booking.sundaySession, durationMinutes: booking.durationMinutes,
+      customTimes: booking.customTimes, closedAt: booking.closedAt,
+      closeReason: booking.closeReason, endDate: booking.endDate,
+      nextPaymentDate: booking.billingPlan == 'temporary' ? null : nextPaymentDate,
+    );
+    try {
+      await widget.data.saveBooking(updated);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'Booking अपडेट हो गई।' : 'Booking updated.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'Booking Cloud में सेव नहीं हुई।' : 'Booking could not be saved to Cloud.')));
+    }
+  }
+
+  Future<void> _upgradeBooking(WalkBooking booking, WalkCustomer customer, bool hi) async {
+    var selectedPlan = booking.billingPlan;
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(builder: (context, refresh) => AlertDialog(
+        title: Text(hi ? 'नया प्लान चुनें' : 'Choose new plan'),
+        content: DropdownButtonFormField<String>(
+          value: selectedPlan,
+          items: [
+            DropdownMenuItem(value: 'monthly_both', child: Text(hi ? 'सुबह + शाम – ₹2,999/माह' : 'Morning + Evening – ₹2,999/month')),
+            DropdownMenuItem(value: 'monthly_once', child: Text(hi ? 'एक वॉक रोज़ – ₹1,999/माह' : 'One walk daily – ₹1,999/month')),
+            DropdownMenuItem(value: 'temporary', child: Text(hi ? 'टेम्पररी – ₹75/पूरी वॉक' : 'Temporary – ₹75/completed walk')),
+          ],
+          onChanged: (value) => refresh(() => selectedPlan = value ?? booking.billingPlan),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(hi ? 'रद्द करें' : 'Cancel')),
+          FilledButton(
+            onPressed: selectedPlan == booking.billingPlan ? null : () => Navigator.pop(dialogContext, selectedPlan),
+            child: Text(hi ? 'Upgrade करें' : 'Upgrade'),
+          ),
+        ],
+      )),
+    );
+    if (selected == null || !mounted) return;
+    final session = selected == 'monthly_both'
+      ? 'both'
+      : selected == 'monthly_once'
+        ? (booking.walkSession == 'evening' ? 'evening' : 'morning')
+        : booking.walkSession;
+    final upgraded = WalkBooking(
+      id: 'booking-${DateTime.now().microsecondsSinceEpoch}',
+      customerId: booking.customerId, billingPlan: selected,
+      startDate: DateTime.now(), fee: selected == 'monthly_both' ? 2999 : selected == 'monthly_once' ? 1999 : 75,
+      days: booking.days, time: booking.time, eveningTime: booking.eveningTime,
+      walkSession: session, sundaySession: booking.sundaySession,
+      durationMinutes: booking.durationMinutes, customTimes: booking.customTimes,
+      nextPaymentDate: selected == 'temporary' ? null : booking.nextPaymentDate,
+    );
+    try {
+      await widget.data.replaceBookingBundle(booking.id, upgraded);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'Booking Upgrade हो गई। पुरानी हिस्ट्री सुरक्षित है।' : 'Booking upgraded. Previous history is preserved.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'Upgrade Cloud में सेव नहीं हुआ।' : 'Upgrade could not be saved to Cloud.')));
+    }
   }
 
   Future<void> _closeBooking(WalkBooking booking, bool hi) async {
