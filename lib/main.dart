@@ -513,7 +513,9 @@ class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBinding
     } catch (_) {
       if (mounted) {
         final online = await AuthService.hasInternetAccess();
-        setState(() => _status = online ? AuthSessionStatus.unavailable : AuthSessionStatus.noInternet);
+        if (mounted) {
+          setState(() => _status = online ? AuthSessionStatus.unavailable : AuthSessionStatus.noInternet);
+        }
       }
     } finally {
       finance.dispose();
