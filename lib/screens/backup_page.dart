@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
 import '../data/finance_data.dart';
+import '../services/walk_gps_tracker.dart';
 
 class BackupPage extends StatefulWidget {
   const BackupPage({super.key, required this.data});
@@ -96,14 +97,68 @@ class _BackupPageState extends State<BackupPage> {
       }
       final appBackup = Map<String, dynamic>.from(decoded['appData'] as Map);
       final financeBackup = Map<String, dynamic>.from(decoded['financeData'] as Map);
-      if (appBackup['customers'] is! List ||
-          appBackup['walks'] is! List ||
-          financeBackup['payments'] is! List ||
-          financeBackup['expenses'] is! List) {
-        throw const FormatException('Backup file is incomplete');
+
+      // Decode every record before touching local storage. A malformed item must
+      // never leave the app with only part of a backup applied.
+      void validateRecords(
+        dynamic raw,
+        String label,
+        String Function(Map<String, dynamic>) decodeId,
+        void Function(Map<String, dynamic>) decode,
+      ) {
+        if (raw is! List) throw FormatException('Backup $label list is missing');
+        final ids = <String>{};
+        for (final item in raw) {
+          if (item is! Map) throw FormatException('Invalid $label record');
+          final json = Map<String, dynamic>.from(item);
+          final id = decodeId(json);
+          if (id.trim().isEmpty || !ids.add(id)) {
+            throw FormatException('Backup contains an empty or duplicate $label ID');
+          }
+          decode(json);
+        }
       }
-      await widget.data.restoreBackup(appBackup);
-      await finance.restoreBackup(financeBackup);
+
+      validateRecords(appBackup['customers'], 'customer',
+          (json) => (json['id'] as String?) ?? '',
+          (json) => WalkCustomer.fromJson(json));
+      validateRecords(appBackup['walks'], 'walk',
+          (json) => (json['id'] as String?) ?? '',
+          (json) => WalkRecord.fromJson(json));
+      validateRecords(appBackup['bookings'] ?? const [], 'booking',
+          (json) => (json['id'] as String?) ?? '',
+          (json) => WalkBooking.fromJson(json));
+      final active = appBackup['activeWalk'];
+      if (active != null) {
+        if (active is! Map) throw const FormatException('Invalid active walk');
+        WalkRecord.fromJson(Map<String, dynamic>.from(active));
+      }
+      validateRecords(financeBackup['payments'], 'payment',
+          (json) => (json['id'] as String?) ?? '',
+          (json) => FinanceEntry.fromJson(json));
+      validateRecords(financeBackup['expenses'], 'expense',
+          (json) => (json['id'] as String?) ?? '',
+          (json) => FinanceEntry.fromJson(json));
+
+      final previousApp = widget.data.exportBackup();
+      final previousFinance = finance.exportBackup();
+      await WalkGpsTracker.instance.stop();
+      try {
+        await widget.data.restoreBackup(appBackup);
+        await finance.restoreBackup(financeBackup);
+      } catch (restoreError) {
+        // Roll both stores back if either persistence step fails.
+        try {
+          await widget.data.restoreBackup(previousApp);
+          await finance.restoreBackup(previousFinance);
+        } catch (rollbackError) {
+          throw Exception('Restore failed ($restoreError); rollback also failed ($rollbackError).');
+        }
+        rethrow;
+      }
+      if (widget.data.activeWalk != null) {
+        await WalkGpsTracker.instance.start(widget.data, requestPermission: false);
+      }
       if (mounted) _message(hi ? 'बैकअप सफलतापूर्वक रीस्टोर हुआ।' : 'Backup restored successfully.');
     } catch (e) {
       _message((hi ? 'रीस्टोर नहीं हुआ: ' : 'Restore failed: ') + e.toString());
