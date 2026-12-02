@@ -484,8 +484,16 @@ class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBinding
         _status == AuthSessionStatus.unauthenticated) return;
     _checking = true;
     try {
+      final previous = _status;
       final next = await AuthService.instance.checkSession();
       if (!mounted) return;
+      if (next == AuthSessionStatus.authenticated &&
+          previous != AuthSessionStatus.authenticated) {
+        // Do not reveal business screens using stale in-memory data after an
+        // outage. Reload the complete Cloud snapshot before restoring access.
+        await _afterLogin();
+        return;
+      }
       if (_status != next) setState(() => _status = next);
     } finally {
       _checking = false;
