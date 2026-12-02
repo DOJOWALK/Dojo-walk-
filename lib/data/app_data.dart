@@ -110,23 +110,26 @@ class WalkRecord {
     this.finishedAt, this.durationSeconds = 0, this.distanceMeters = 0,
     this.notes = '', this.route = const [], this.bookingId = '',
     this.customerUnavailable = false, this.unavailableReason = '',
+    this.peeCount = 0, this.poopCount = 0,
   });
 
   final String id, customerId, customerName, petName, notes, bookingId, unavailableReason;
   final bool customerUnavailable;
+  final int peeCount, poopCount;
   final DateTime scheduledAt, startedAt;
   final DateTime? finishedAt;
   final int durationSeconds;
   final double distanceMeters;
   final List<Map<String, double>> route;
 
-  WalkRecord copyWith({DateTime? finishedAt, int? durationSeconds, double? distanceMeters, String? notes, List<Map<String, double>>? route}) =>
+  WalkRecord copyWith({DateTime? finishedAt, int? durationSeconds, double? distanceMeters, String? notes, List<Map<String, double>>? route, int? peeCount, int? poopCount}) =>
     WalkRecord(id: id, customerId: customerId, customerName: customerName,
       petName: petName, scheduledAt: scheduledAt, startedAt: startedAt,
       bookingId: bookingId, finishedAt: finishedAt ?? this.finishedAt,
       durationSeconds: durationSeconds ?? this.durationSeconds,
       distanceMeters: distanceMeters ?? this.distanceMeters, notes: notes ?? this.notes, route: route ?? this.route,
-      customerUnavailable: customerUnavailable, unavailableReason: unavailableReason);
+      customerUnavailable: customerUnavailable, unavailableReason: unavailableReason,
+      peeCount: peeCount ?? this.peeCount, poopCount: poopCount ?? this.poopCount);
 
   Map<String, dynamic> toJson() => {
     'id': id, 'customerId': customerId, 'customerName': customerName,
@@ -135,6 +138,7 @@ class WalkRecord {
     'finishedAt': finishedAt?.toIso8601String(),
     'durationSeconds': durationSeconds, 'distanceMeters': distanceMeters, 'notes': notes, 'route': route, 'bookingId': bookingId,
     'customerUnavailable': customerUnavailable, 'unavailableReason': unavailableReason,
+    'peeCount': peeCount, 'poopCount': poopCount,
   };
 
   factory WalkRecord.fromJson(Map<String, dynamic> j) => WalkRecord(
@@ -149,6 +153,8 @@ class WalkRecord {
     notes: j['notes'] as String? ?? '', bookingId: j['bookingId'] as String? ?? '',
     customerUnavailable: j['customerUnavailable'] as bool? ?? false,
     unavailableReason: j['unavailableReason'] as String? ?? '',
+    peeCount: (j['peeCount'] as num?)?.toInt() ?? 0,
+    poopCount: (j['poopCount'] as num?)?.toInt() ?? 0,
     route: (j['route'] as List? ?? const []).map((e) => Map<String, double>.from((e as Map).map((k, v) => MapEntry(k as String, (v as num).toDouble())))).toList(),
   );
 }
@@ -562,6 +568,17 @@ class AppData extends ChangeNotifier {
       bookingId: customer.bookingId,
       scheduledAt: scheduledAt, startedAt: now,
     );
+    await _save();
+  }
+
+  Future<void> updateActiveWalkReliefCount({required bool pee, required int delta}) async {
+    final current = activeWalk;
+    if (current == null || (delta != 1 && delta != -1)) return;
+    final next = pee
+        ? (current.peeCount + delta).clamp(0, 999)
+        : (current.poopCount + delta).clamp(0, 999);
+    activeWalk = current.copyWith(peeCount: pee ? next : current.peeCount,
+        poopCount: pee ? current.poopCount : next);
     await _save();
   }
 
