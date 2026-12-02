@@ -12,7 +12,7 @@ import '../services/walk_gps_tracker.dart';
 import '../services/auth_service.dart';
 import 'reports_page.dart';
 import 'calendar_page.dart';
-import 'scheduled_walk_details_page.dart';
+
 import 'finance_page.dart';
 import 'customer_profile_page.dart';
 import 'walk_details_page.dart';
@@ -1128,8 +1128,8 @@ class _WalkTileState extends State<_WalkTile> {
             child: Text(hi ? 'Customer Unavailable' : 'Customer Unavailable'))],
         ),
       ]),
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ScheduledWalkDetailsPage(
-        customer: c, at: at, data: widget.data, start: (_, __) => widget.start(), walkAlreadyActive: widget.walkAlreadyActive,
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
+        customer: c, at: at, data: widget.data, start: (_, __) => widget.start(),
       )))));
   }
 }
