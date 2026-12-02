@@ -317,13 +317,9 @@ class _HomeShellState extends State<HomeShell> {
                     Navigator.pop(sheetContext);
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReportsPage(data: widget.data)));
                   }),
-                  _manageTile(sheetContext, Icons.calendar_month_outlined, hi ? 'कैलेंडर' : 'Calendar', () {
+                  _manageTile(sheetContext, Icons.calendar_month_outlined, hi ? 'शेड्यूल' : 'Schedule', () {
                     Navigator.pop(sheetContext);
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => CalendarPage(data: widget.data, start: _start)));
-                  }),
-                  _manageTile(sheetContext, Icons.history, hi ? 'वॉक हिस्ट्री' : 'Walk History', () {
-                    Navigator.pop(sheetContext);
-                    setState(() => index = 3);
                   }),
                 ],
               ),
@@ -360,7 +356,7 @@ class _HomeShellState extends State<HomeShell> {
           PremiumDashboardPage(data: widget.data, start: _start),
           CustomersPage(data: widget.data),
           null,
-          HistoryPage(data: widget.data),
+          HistoryPage(data: widget.data, start: _start),
           FinancePage(appData: widget.data),
         ];
         final active = widget.data.activeWalk;
