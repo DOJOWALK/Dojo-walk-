@@ -891,14 +891,14 @@ class AppData extends ChangeNotifier {
       final now = DateTime.now();
       await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
       final record = WalkRecord(
-        id: 'unavailable-${now.microsecondsSinceEpoch}', customerId: customer.id,
+        id: 'unavailable-${customer.id}-${scheduledAt.microsecondsSinceEpoch}', customerId: customer.id,
         customerName: customer.name, petName: customer.petName,
         bookingId: customer.bookingId, scheduledAt: scheduledAt,
         startedAt: scheduledAt, finishedAt: now, customerUnavailable: true,
         unavailableReason: reason.trim(),
       );
       final previous = walks;
-      walks = [record, ...walks];
+      walks = [record, ...walks.where((walk) => walk.id != record.id)];
       try {
         await _saveUnlocked();
       } catch (_) {
