@@ -645,7 +645,7 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(!online
           ? (hi ? 'इंटरनेट कनेक्शन नहीं है। वॉक अभी पूरी नहीं हुई। इंटरनेट चालू करके Finish दोबारा करें।' : 'No internet connection. The walk is still active. Reconnect and try Finish again.')
-          : (hi ? 'इंटरनेट चालू है, लेकिन Cloud Server ने वॉक स्वीकार नहीं की। वॉक अभी जारी है। Retry करें।' : 'Cloud Server did not accept the walk. The walk is still active. Please retry.'),
+          : (hi ? 'इंटरनेट चालू है, लेकिन Cloud Server ने वॉक स्वीकार नहीं की। वॉक अभी जारी है। Retry करें।' : 'Cloud Server did not accept the walk. The walk is still active. Please retry.')),
         duration: const Duration(seconds: 8),
       ));
       await _startGps();
