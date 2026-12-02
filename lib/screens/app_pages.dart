@@ -1344,7 +1344,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   final pet = TextEditingController(text: old?.petName ?? '');
   final breed = TextEditingController(text: old?.breed ?? '');
   final age = TextEditingController(text: old == null ? '' : old.age.toString());
-  String selectedSession = old?.walkSession ?? ((old?.eveningTime.trim().isNotEmpty ?? false) ? 'both' : 'morning');
+  String selectedSession = old?.walkSession ?? 'both';
   String selectedBillingPlan = old?.billingPlan == 'monthly_once' || old?.billingPlan == 'temporary' ? old!.billingPlan : 'monthly_both';
   String initialPaymentStatus = 'pay_later';
   String initialPaymentMethod = 'cash';
@@ -1361,7 +1361,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             ? old.time
             : (old.eveningTime.trim().isNotEmpty ? old.eveningTime : '18:00'),
   );
-  final fee = TextEditingController(text: old == null ? '' : old.fee.toString());
+  final fee = TextEditingController(text: old == null ? (selectedBillingPlan == 'monthly_both' ? '2999' : selectedBillingPlan == 'monthly_once' ? '1999' : '75') : old.fee.toString());
   final duration = TextEditingController(text: old == null ? '30' : old.durationMinutes.toString());
   final notes = TextEditingController(text: old?.notes ?? '');
   final days = <int>{...(old?.days ?? [1, 2, 3, 4, 5, 6])};
