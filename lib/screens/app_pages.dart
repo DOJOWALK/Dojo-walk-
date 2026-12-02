@@ -1667,7 +1667,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               borderRadius: BorderRadius.circular(14),
               value: selectedBillingPlan,
               isExpanded: true,
-              decoration: InputDecoration(labelText: hi ? 'अपना बिलिंग प्लान चुनें' : 'Choose Billing Plan', border: const OutlineInputBorder(), isDense: true),
+              decoration: InputDecoration(labelText: hi ? 'अपना प्लान चुनें' : 'Choose Plan', border: const OutlineInputBorder(), isDense: true),
               items: [
                 DropdownMenuItem(value: 'monthly_both', child: Text(hi ? 'मंथली – सुबह + शाम ₹2,999' : 'Monthly – Morning + Evening ₹2,999')),
                 DropdownMenuItem(value: 'monthly_once', child: Text(hi ? 'मंथली – एक वॉक ₹1,999' : 'Monthly – One walk ₹1,999')),
