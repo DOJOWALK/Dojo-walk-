@@ -312,10 +312,6 @@ class _HomeShellState extends State<HomeShell> {
                       controller: widget.controller, data: widget.data, onLogout: widget.onLogout,
                     )));
                   }),
-                  _manageTile(sheetContext, Icons.notifications_none, hi ? 'नोटिफिकेशन' : 'Notifications', () {
-                    Navigator.pop(sheetContext);
-                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => NotificationsPage(data: widget.data)));
-                  }),
                   _manageTile(sheetContext, Icons.analytics_outlined, hi ? 'रिपोर्ट' : 'Reports', () {
                     Navigator.pop(sheetContext);
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReportsPage(data: widget.data)));
@@ -370,6 +366,15 @@ class _HomeShellState extends State<HomeShell> {
         return Scaffold(
           appBar: AppBar(
             title: const Text('DOJO WALK', style: TextStyle(fontWeight: FontWeight.w800)),
+            actions: [
+              IconButton(
+                tooltip: t.locale.languageCode == 'hi' ? 'जरूरी अलर्ट' : 'Important alerts',
+                icon: const Icon(Icons.notifications_outlined),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => NotificationsPage(data: widget.data),
+                )),
+              ),
+            ],
           ),
           body: Column(children: [
             Expanded(child: IndexedStack(
