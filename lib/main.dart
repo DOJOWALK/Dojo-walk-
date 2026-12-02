@@ -247,7 +247,7 @@ class _HomeShellState extends State<HomeShell> {
         Navigator.of(context, rootNavigator: true).pop();
         setState(() => _startingWalk = false);
       }
-      unawaited(progressDialog);
+      unawaited(progressDialog.then<void>((_) {}));
     }
     if (!started || !mounted) return;
     Navigator.of(context).push(
