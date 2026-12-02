@@ -629,12 +629,22 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
     );
     reasonController.dispose();
     if (reason == null || reason.isEmpty || !mounted) return;
-    await widget.data.closeBooking(booking.id, reason: reason);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(hi ? 'Booking बंद कर दी गई' : 'Booking has been closed')),
-      );
-      setState(() {});
+    try {
+      await widget.data.closeBooking(booking.id, reason: reason);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(hi ? 'Booking बंद कर दी गई' : 'Booking has been closed')),
+        );
+        setState(() {});
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(hi
+            ? 'Booking Cloud में बंद नहीं हुई। इंटरनेट जाँचकर दोबारा कोशिश करें।'
+            : 'Booking was not closed in Cloud. Check your connection and retry.'),
+        ));
+      }
     }
   }
 
