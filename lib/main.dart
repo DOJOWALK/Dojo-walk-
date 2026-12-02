@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -411,9 +412,129 @@ class _CloudBootstrapState extends State<CloudBootstrap> {
           )),
         );
       }
-      return DeviceLockGate(child: HomeShell(controller: widget.controller, data: widget.data));
+      return CloudAccessGuard(
+        controller: widget.controller,
+        data: widget.data,
+        child: DeviceLockGate(child: HomeShell(controller: widget.controller, data: widget.data)),
+      );
     },
   );
+}
+
+
+/// Periodically validates the Cloud session. Business screens are hidden as soon
+/// as the session cannot be verified; cached in-memory data is never shown offline.
+class CloudAccessGuard extends StatefulWidget {
+  const CloudAccessGuard({super.key, required this.controller, required this.data, required this.child});
+  final AppController controller;
+  final AppData data;
+  final Widget child;
+
+  @override
+  State<CloudAccessGuard> createState() => _CloudAccessGuardState();
+}
+
+class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBindingObserver {
+  AuthSessionStatus _status = AuthSessionStatus.authenticated;
+  Timer? _timer;
+  bool _checking = false;
+  bool _reloading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _timer = Timer.periodic(const Duration(seconds: 20), (_) => _checkCloud());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkCloud();
+  }
+
+  Future<void> _checkCloud() async {
+    if (_checking || !mounted) return;
+    _checking = true;
+    try {
+      final next = await AuthService.instance.checkSession();
+      if (!mounted) return;
+      if (_status != next) setState(() => _status = next);
+    } finally {
+      _checking = false;
+    }
+  }
+
+  Future<void> _afterLogin() async {
+    if (_reloading) return;
+    setState(() => _reloading = true);
+    final finance = FinanceData();
+    try {
+      await CloudSyncService.instance.loadCloudOnly(widget.data, finance);
+      if (widget.data.activeWalk != null) {
+        await WalkGpsTracker.instance.start(widget.data, requestPermission: false);
+      }
+      if (mounted) setState(() => _status = AuthSessionStatus.authenticated);
+    } catch (_) {
+      if (mounted) {
+        final online = await AuthService.hasInternetAccess();
+        setState(() => _status = online ? AuthSessionStatus.unavailable : AuthSessionStatus.noInternet);
+      }
+    } finally {
+      finance.dispose();
+      if (mounted) setState(() => _reloading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_status == AuthSessionStatus.authenticated) return widget.child;
+    if (_status == AuthSessionStatus.unauthenticated) {
+      return LoginPage(onSuccess: _afterLogin);
+    }
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    final offline = _status == AuthSessionStatus.noInternet;
+    return Scaffold(
+      appBar: AppBar(title: const Text('DOJO WALK')),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.cloud_off_rounded, size: 58, color: Color(0xFFF47B20)),
+            const SizedBox(height: 18),
+            Text(
+              offline
+                ? (hi ? 'इंटरनेट कनेक्शन नहीं है' : 'No internet connection')
+                : (hi ? 'DOJO WALK Cloud Server से कनेक्शन नहीं हो पाया' : 'Could not connect to DOJO WALK Cloud Server'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              offline
+                ? (hi ? 'इंटरनेट चालू करके Retry करें। सुरक्षा के लिए बिज़नेस डेटा छिपा दिया गया है।' : 'Turn on internet and retry. Business data is hidden for your security.')
+                : (hi ? 'इंटरनेट चालू है, लेकिन Cloud Server उपलब्ध नहीं है। बिज़नेस डेटा छिपा दिया गया है।' : 'Internet is available, but Cloud Server is unavailable. Business data is hidden.'),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: _reloading ? null : _checkCloud,
+              icon: _reloading
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.refresh),
+              label: Text(_reloading ? (hi ? 'जाँच हो रही है…' : 'Checking…') : (hi ? 'दोबारा कोशिश करें' : 'Retry')),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 class DeviceLockGate extends StatefulWidget {
