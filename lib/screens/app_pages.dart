@@ -1801,8 +1801,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                   children: [
                     Expanded(child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: appOrange,
-                        side: const BorderSide(color: appOrange),
+                        foregroundColor: Theme.of(context).colorScheme.secondary,
+                        side: BorderSide(color: Theme.of(context).colorScheme.secondary),
                       ),
                       onPressed: () => Navigator.pop(dialogContext, false),
                       child: Text(hi ? 'रद्द करें' : 'Cancel'),
@@ -1810,7 +1810,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                     const SizedBox(width: 12),
                     Expanded(child: FilledButton(
                       style: FilledButton.styleFrom(
-                        backgroundColor: appOrange,
+                        backgroundColor: Theme.of(context).colorScheme.secondary,
                         foregroundColor: Colors.white,
                       ),
                       onPressed: () {
