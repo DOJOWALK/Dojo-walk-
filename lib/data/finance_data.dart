@@ -139,13 +139,27 @@ class FinanceData extends ChangeNotifier {
   }
 
   Future<void> addPayment(FinanceEntry entry) async {
+    final previous = payments;
     payments = [entry, ...payments];
-    await _save();
+    try {
+      await _save();
+    } catch (_) {
+      payments = previous;
+      notifyListeners();
+      rethrow;
+    }
   }
 
   Future<void> addExpense(FinanceEntry entry) async {
+    final previous = expenses;
     expenses = [entry, ...expenses];
-    await _save();
+    try {
+      await _save();
+    } catch (_) {
+      expenses = previous;
+      notifyListeners();
+      rethrow;
+    }
   }
 
   void _rememberCloudState() {

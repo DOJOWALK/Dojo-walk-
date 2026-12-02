@@ -489,15 +489,23 @@ class AppData extends ChangeNotifier {
   }
 
   Future<void> saveCustomer(WalkCustomer customer) async {
+    final previous = customers;
     final i = customers.indexWhere((e) => e.id == customer.id);
     if (i < 0) { customers = [...customers, customer]; }
     else { customers = [...customers]..[i] = customer; }
-    await _save();
-    await WalkNotificationService.instance.sync(this);
+    try {
+      await _save();
+      await WalkNotificationService.instance.sync(this);
+    } catch (_) {
+      customers = previous;
+      notifyListeners();
+      rethrow;
+    }
   }
 
 
   Future<void> saveBooking(WalkBooking booking) async {
+    final previous = bookings;
     final existingForCustomer = bookings.where((e) => e.customerId == booking.customerId).toList();
     if (existingForCustomer.isEmpty) {
       WalkCustomer? legacy;
@@ -516,21 +524,45 @@ class AppData extends ChangeNotifier {
     }
     final i = bookings.indexWhere((e) => e.id == booking.id);
     bookings = i < 0 ? [...bookings, booking] : [...bookings]..[i] = booking;
-    await _save();
-    await WalkNotificationService.instance.sync(this);
+    try {
+      await _save();
+      await WalkNotificationService.instance.sync(this);
+    } catch (_) {
+      bookings = previous;
+      notifyListeners();
+      rethrow;
+    }
   }
 
   Future<void> closeBooking(String bookingId, {String reason = ''}) async {
     final i = bookings.indexWhere((e) => e.id == bookingId);
     if (i < 0 || !bookings[i].isOpen) return;
+    final previous = bookings;
     bookings = [...bookings]..[i] = bookings[i].close(DateTime.now(), reason);
-    await _save();
-    await WalkNotificationService.instance.sync(this);
+    try {
+      await _save();
+      await WalkNotificationService.instance.sync(this);
+    } catch (_) {
+      bookings = previous;
+      notifyListeners();
+      rethrow;
+    }
   }
 
   Future<void> setCustomerActive(String id, bool active) async {
     final i = customers.indexWhere((e) => e.id == id);
-    if (i >= 0) { customers = [...customers]..[i] = customers[i].copyWith(active: active); await _save(); await WalkNotificationService.instance.sync(this); }
+    if (i >= 0) {
+      final previous = customers;
+      customers = [...customers]..[i] = customers[i].copyWith(active: active);
+      try {
+        await _save();
+        await WalkNotificationService.instance.sync(this);
+      } catch (_) {
+        customers = previous;
+        notifyListeners();
+        rethrow;
+      }
+    }
   }
 
 
@@ -635,10 +667,7 @@ class AppData extends ChangeNotifier {
         .catchError((Object error) {
           debugPrint('Previous live-walk note save failed: $error');
         })
-        .then((_) => _save())
-        .catchError((Object error) {
-          debugPrint('Live-walk note save failed: $error');
-        });
+        .then((_) => _save());
     return _activeNotesWrite;
   }
 
@@ -652,21 +681,35 @@ class AppData extends ChangeNotifier {
       startedAt: scheduledAt, finishedAt: now, customerUnavailable: true,
       unavailableReason: reason.trim(),
     );
+    final previous = walks;
     walks = [record, ...walks];
-    await _save();
+    try {
+      await _save();
+    } catch (_) {
+      walks = previous;
+      notifyListeners();
+      rethrow;
+    }
   }
 
   Future<void> startWalk(WalkCustomer customer, DateTime scheduledAt) async {
     if (activeWalk != null) return;
     final now = DateTime.now();
     await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
+    final previous = activeWalk;
     activeWalk = WalkRecord(
       id: 'walk-${now.microsecondsSinceEpoch}', customerId: customer.id,
       customerName: customer.name, petName: customer.petName,
       bookingId: customer.bookingId,
       scheduledAt: scheduledAt, startedAt: now,
     );
-    await _save();
+    try {
+      await _save();
+    } catch (_) {
+      activeWalk = previous;
+      notifyListeners();
+      rethrow;
+    }
   }
 
   Future<void> updateActiveWalkReliefCount({required bool pee, required int delta}) async {
@@ -677,7 +720,13 @@ class AppData extends ChangeNotifier {
         : (current.poopCount + delta).clamp(0, 999);
     activeWalk = current.copyWith(peeCount: pee ? next : current.peeCount,
         poopCount: pee ? current.poopCount : next);
-    await _save();
+    try {
+      await _save();
+    } catch (_) {
+      activeWalk = current;
+      notifyListeners();
+      rethrow;
+    }
   }
 
   Future<void> addGpsPoint(double latitude, double longitude, double accuracy) async {
@@ -691,7 +740,13 @@ class AppData extends ChangeNotifier {
       if (meters >= 2 && meters <= 100) distance += meters;
     }
     activeWalk = current.copyWith(route: points, distanceMeters: distance);
-    await _save();
+    try {
+      await _save();
+    } catch (_) {
+      activeWalk = current;
+      notifyListeners();
+      rethrow;
+    }
   }
 
   Future<void> finishWalk({String notes = ''}) async {
@@ -704,8 +759,16 @@ class AppData extends ChangeNotifier {
       durationSeconds: ended.difference(current.startedAt).inSeconds,
       notes: notes,
     );
+    final previousWalks = walks;
     walks = [done, ...walks];
     activeWalk = null;
-    await _save();
+    try {
+      await _save();
+    } catch (_) {
+      walks = previousWalks;
+      activeWalk = current;
+      notifyListeners();
+      rethrow;
+    }
   }
 }
