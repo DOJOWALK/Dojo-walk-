@@ -162,6 +162,7 @@ class AuthService {
     final payments = <dynamic>[];
     final expenses = <dynamic>[];
     final routePoints = <dynamic>[];
+    final deletions = <dynamic>[];
     Map<String, dynamic>? cursor;
     var pages = 0;
     do {
@@ -188,6 +189,7 @@ class AuthService {
         'payments': payments,
         'expenses': expenses,
         'routePoints': routePoints,
+        'deletions': deletions,
       }.entries) {
         if (body[entry.key] is! List) {
           throw Exception('Cloud Restore में ${entry.key} डेटा अधूरा है।');
@@ -242,6 +244,7 @@ class AuthService {
       'walks': walksById.values.toList(),
       'payments': payments,
       'expenses': expenses,
+      'deletions': deletions,
     };
   }
 
