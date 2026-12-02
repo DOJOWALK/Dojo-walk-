@@ -159,12 +159,13 @@ class WalkBooking {
     required this.id, required this.customerId, required this.billingPlan,
     required this.startDate, required this.fee, required this.days,
     required this.time, this.eveningTime = '', this.walkSession = 'morning',
-    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.closedAt,
+    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.closedAt, this.closeReason = '',
   });
 
   final String id, customerId, billingPlan, time, eveningTime, walkSession, sundaySession;
   final DateTime startDate;
   final DateTime? closedAt;
+  final String closeReason;
   final int fee, durationMinutes;
   final List<int> days;
   final List<String> customTimes;
@@ -189,17 +190,17 @@ class WalkBooking {
     return walkSession == 'both' ? [time, eveningTime] : [time];
   }
 
-  WalkBooking close(DateTime at) => WalkBooking(
+  WalkBooking close(DateTime at, String reason) => WalkBooking(
     id: id, customerId: customerId, billingPlan: billingPlan,
     startDate: startDate, fee: fee, days: days, time: time,
     eveningTime: eveningTime, walkSession: walkSession,
     sundaySession: sundaySession, durationMinutes: durationMinutes, customTimes: customTimes,
-    closedAt: at,
+    closedAt: at, closeReason: reason.trim(),
   );
 
   Map<String, dynamic> toJson() => {
     'id': id, 'customerId': customerId, 'billingPlan': billingPlan,
-    'startDate': startDate.toIso8601String(), 'closedAt': closedAt?.toIso8601String(),
+    'startDate': startDate.toIso8601String(), 'closedAt': closedAt?.toIso8601String(), 'closeReason': closeReason,
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
     'walkSession': walkSession, 'sundaySession': sundaySession,
     'customTimes': customTimes, 'durationMinutes': durationMinutes,
@@ -218,6 +219,7 @@ class WalkBooking {
     sundaySession: j['sundaySession'] as String? ?? 'off',
     customTimes: (j['customTimes'] as List? ?? const []).map((e) => e.toString()).toList(),
     durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
+    closeReason: j['closeReason'] as String? ?? '',
   );
 }
 
@@ -414,7 +416,7 @@ class AppData extends ChangeNotifier {
     await WalkNotificationService.instance.sync(this);
   }
 
-  Future<void> closeBooking(String bookingId) async {
+  Future<void> closeBooking(String bookingId, {String reason = ''}) async {
     final i = bookings.indexWhere((e) => e.id == bookingId);
     if (i < 0 || !bookings[i].isOpen) return;
     bookings = [...bookings]..[i] = bookings[i].close(DateTime.now());
