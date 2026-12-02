@@ -15,6 +15,8 @@ void main() {
       finishedAt: finished,
       durationSeconds: 2100,
       distanceMeters: 1250.5,
+      peeCount: 2,
+      poopCount: 1,
       notes: 'Friendly walk',
       route: const [
         {'lat': 28.6, 'lon': 77.3, 'accuracy': 8.0},
@@ -32,6 +34,8 @@ void main() {
       expect(restored.finishedAt, record.finishedAt);
       expect(restored.durationSeconds, record.durationSeconds);
       expect(restored.distanceMeters, record.distanceMeters);
+      expect(restored.peeCount, 2);
+      expect(restored.poopCount, 1);
       expect(restored.notes, record.notes);
       expect(restored.route, record.route);
     });

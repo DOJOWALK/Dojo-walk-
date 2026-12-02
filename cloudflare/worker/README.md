@@ -24,8 +24,8 @@ Authenticated API for the DOJO WALK D1 database. No R2 dependency.
 - `POST /v1/sync`: authenticated batch upsert of customers, bookings, walks, GPS points and finance data.
 - `GET /v1/sync/download`: authenticated paginated download of customers, bookings, walks, GPS route points, payments and expenses. Use the returned `nextCursor` values as query parameters until `nextCursor` is `null`.
 
-## Required D1 migration
-Apply `cloudflare/d1/migrations/0002_auth.sql` to `dojo-walk-main` before using these endpoints. `schema.sql` also includes the full schema for fresh setup.
+## D1 schema and migration status
+The live `dojo-walk-main` database has the base schema and migrations `0002_auth.sql`, `0003_tenant_isolation.sql`, `0004_bookings.sql` and `0005_login_rate_limits.sql` applied. The authentication, cloud-data and login-throttle tables were verified in the live database. For a fresh database, apply the base schema and then all migrations in numeric order. `schema.sql` includes the full schema for fresh setup.
 
 ## Safe first-time setup (manual)
 1. The base schema and authentication migration have been applied to the live `dojo-walk-main` database; the auth tables were verified.
@@ -62,4 +62,4 @@ The authenticated `GET /v1/sync/download` endpoint returns customers, bookings, 
 
 ## Login abuse protection
 
-The login endpoint uses durable D1-backed throttling. Failed login requests are counted in a rolling 15-minute window using hashed source-IP and source-IP-plus-account buckets. More than 8 attempts for one account/source pair or more than 30 attempts from one source IP are temporarily rejected with HTTP 429. Raw IP addresses and email addresses are not stored in the throttle table. Apply migration `0005_login_rate_limits.sql` before deploying this Worker version.
+The login endpoint uses durable D1-backed throttling. Failed login requests are counted in a rolling 15-minute window using hashed source-IP and source-IP-plus-account buckets. More than 8 attempts for one account/source pair or more than 30 attempts from one source IP are temporarily rejected with HTTP 429. Raw IP addresses and email addresses are not stored in the throttle table. Migration `0005_login_rate_limits.sql` is applied to the live database used by the deployed Worker.

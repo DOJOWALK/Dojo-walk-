@@ -10,7 +10,7 @@ class WalkGpsTracker {
   StreamSubscription<Position>? _subscription;
   Future<void> _pendingPointWrites = Future<void>.value();
 
-  /// Values: idle, tracking, location_disabled, permission_denied,
+  /// Values: idle, starting, tracking, location_disabled, permission_denied,
   /// permission_denied_forever, stream_error, save_error, start_error.
   final ValueNotifier<String> status = ValueNotifier<String>('idle');
 
@@ -31,39 +31,39 @@ class WalkGpsTracker {
 
   Future<bool> start(AppData data, {bool requestPermission = true}) async {
     if (_subscription != null) {
-      status.value = 'tracking';
       return true;
     }
-    if (!await Geolocator.isLocationServiceEnabled()) {
-      status.value = 'location_disabled';
-      return false;
-    }
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied && requestPermission) {
-      permission = await Geolocator.requestPermission();
-    }
-    if (permission == LocationPermission.denied) {
-      status.value = 'permission_denied';
-      return false;
-    }
-    if (permission == LocationPermission.deniedForever) {
-      status.value = 'permission_denied_forever';
-      return false;
-    }
-
-    final settings = AndroidSettings(
-      accuracy: LocationAccuracy.bestForNavigation,
-      distanceFilter: 5,
-      intervalDuration: const Duration(seconds: 5),
-      foregroundNotificationConfig: const ForegroundNotificationConfig(
-        notificationTitle: 'DOJO WALK • Live Walk',
-        notificationText: 'GPS route tracking is active. Tap to return to your walk.',
-        notificationChannelName: 'Live walk location',
-        enableWakeLock: true,
-        setOngoing: true,
-      ),
-    );
     try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        status.value = 'location_disabled';
+        return false;
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied && requestPermission) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied) {
+        status.value = 'permission_denied';
+        return false;
+      }
+      if (permission == LocationPermission.deniedForever) {
+        status.value = 'permission_denied_forever';
+        return false;
+      }
+
+      final settings = AndroidSettings(
+        accuracy: LocationAccuracy.bestForNavigation,
+        distanceFilter: 5,
+        intervalDuration: const Duration(seconds: 5),
+        foregroundNotificationConfig: const ForegroundNotificationConfig(
+          notificationTitle: 'DOJO WALK • Live Walk',
+          notificationText: 'GPS route tracking is active. Tap to return to your walk.',
+          notificationChannelName: 'Live walk location',
+          enableWakeLock: true,
+          setOngoing: true,
+        ),
+      );
+      status.value = 'starting';
       _subscription = Geolocator.getPositionStream(locationSettings: settings).listen(
         (position) {
           if (position.accuracy <= 50) {
@@ -80,7 +80,6 @@ class WalkGpsTracker {
         },
         cancelOnError: true,
       );
-      status.value = 'tracking';
       return true;
     } catch (error) {
       debugPrint('Unable to start walk GPS: $error');

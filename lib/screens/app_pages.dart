@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import '../data/app_data.dart';
 import '../data/finance_data.dart';
@@ -582,7 +583,9 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
                                               ? (hi ? 'GPS पॉइंट सेव नहीं हो पाया। अगला पॉइंट आने पर फिर कोशिश होगी।' : 'A GPS point could not be saved. The next point will retry.')
                                               : status == 'start_error'
                                                   ? (hi ? 'GPS शुरू नहीं हो पाया। Location और permission जाँचें।' : 'GPS could not start. Check Location and permissions.')
-                                                  : (hi ? 'GPS शुरू किया जा रहा है…' : 'Starting GPS…');
+                                                  : status == 'starting'
+                                                      ? (hi ? 'GPS सिग्नल का इंतज़ार है…' : 'Waiting for the first GPS fix…')
+                                                      : (hi ? 'GPS शुरू किया जा रहा है…' : 'Starting GPS…');
                       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(hi ? 'GPS ट्रैकिंग स्थिति' : 'GPS tracking status', style: const TextStyle(fontWeight: FontWeight.w700)),
                         const SizedBox(height: 6),
@@ -591,9 +594,22 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
                           Align(
                             alignment: Alignment.centerLeft,
                             child: TextButton.icon(
-                              onPressed: _startGps,
-                              icon: const Icon(Icons.gps_fixed),
-                              label: Text(hi ? 'GPS दोबारा शुरू करें' : 'Retry GPS tracking'),
+                              onPressed: () async {
+                                if (status == 'location_disabled') {
+                                  await Geolocator.openLocationSettings();
+                                } else if (status == 'permission_denied_forever') {
+                                  await Geolocator.openAppSettings();
+                                } else {
+                                  await _startGps();
+                                }
+                              },
+                              icon: Icon(status == 'location_disabled' || status == 'permission_denied_forever'
+                                  ? Icons.settings : Icons.gps_fixed),
+                              label: Text(status == 'location_disabled'
+                                  ? (hi ? 'Location Settings खोलें' : 'Open Location settings')
+                                  : status == 'permission_denied_forever'
+                                      ? (hi ? 'App Settings खोलें' : 'Open App settings')
+                                      : (hi ? 'GPS दोबारा शुरू करें' : 'Retry GPS tracking')),
                             ),
                           ),
                       ]);
