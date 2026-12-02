@@ -566,6 +566,8 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             _detail(hi ? 'दिन' : 'Days', days.isEmpty ? '-' : days),
             _detail(hi ? 'समय' : 'Time', booking.customTimes.isNotEmpty ? booking.customTimes.join(' • ') : booking.walkSession == 'both' ? '${booking.time} • ${booking.eveningTime}' : booking.walkSession == 'evening' ? booking.eveningTime : booking.time),
             _detail(hi ? 'अवधि' : 'Duration', '${booking.durationMinutes} min'),
+            if (booking.billingPlan != 'temporary' && booking.nextPaymentDate != null)
+              _detail(hi ? 'अगली पेमेंट तारीख' : 'Next payment date', '${booking.nextPaymentDate!.day}/${booking.nextPaymentDate!.month}/${booking.nextPaymentDate!.year}'),
             if (booking.closedAt != null) ...[
               _detail(hi ? 'बंद तारीख' : 'Closed date', '${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}'),
               if (booking.closeReason.isNotEmpty)
@@ -722,7 +724,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
   }
 
   Future<void> _upgradeBooking(WalkBooking booking, WalkCustomer customer, bool hi) async {
-    var selectedPlan = booking.billingPlan;
+    var selectedPlan = const ['monthly_both', 'monthly_once', 'temporary'].contains(booking.billingPlan) ? booking.billingPlan : 'monthly_both';
     final selected = await showDialog<String>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(builder: (context, refresh) => AlertDialog(
@@ -757,7 +759,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       startDate: DateTime.now(), fee: selected == 'monthly_both' ? 2999 : selected == 'monthly_once' ? 1999 : 75,
       days: booking.days, time: booking.time, eveningTime: booking.eveningTime,
       walkSession: session, sundaySession: booking.sundaySession,
-      durationMinutes: booking.durationMinutes, customTimes: booking.customTimes,
+      durationMinutes: booking.durationMinutes, customTimes: const [],
       nextPaymentDate: selected == 'temporary' ? null : booking.nextPaymentDate,
     );
     try {
