@@ -1278,7 +1278,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
                     customerId: c.id,
                     bookingId: booking.id,
                     paymentMethod: bookingPaymentMethod,
-                    paymentStatus: 'paid',
+                    paymentStatus: bookingPaymentStatus == 'paid' ? 'paid' : 'advance',
                   )
                 : null;
             await widget.data.saveBookingBundle(
@@ -1873,7 +1873,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               customerId: savedCustomer.id,
               bookingId: initialBookingId,
               paymentMethod: initialPaymentMethod,
-              paymentStatus: charge > 0 && received >= charge ? 'paid' : 'advance',
+              paymentStatus: initialPaymentStatus == 'paid' && (charge <= 0 || received >= charge) ? 'paid' : 'advance',
             )
           : null;
       await data.saveCustomerBundle(
