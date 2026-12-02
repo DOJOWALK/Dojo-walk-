@@ -33,6 +33,7 @@ class FinanceData extends ChangeNotifier {
   static final ValueNotifier<int> _storageRevision = ValueNotifier<int>(0);
   late int _observedRevision;
   Future<void> _cloudWriteTail = Future<void>.value();
+  bool _needsCloudReconciliation = false;
 
   Future<T> _serializeCloudWrite<T>(Future<T> Function() operation) {
     final completer = Completer<T>();
@@ -122,6 +123,7 @@ class FinanceData extends ChangeNotifier {
     }
     payments = decode('payments', 'payment');
     expenses = decode('expenses', 'expense');
+    _needsCloudReconciliation = false;
     _rememberCloudState();
     notifyListeners();
   }
@@ -170,11 +172,13 @@ class FinanceData extends ChangeNotifier {
 
   Future<void> addPayment(FinanceEntry entry) async {
     await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
       payments = [entry, ...payments];
       try {
         await _saveUnlocked();
       } catch (_) {
         payments = payments.where((item) => item.id != entry.id).toList();
+        _needsCloudReconciliation = true;
         notifyListeners();
         rethrow;
       }
@@ -183,18 +187,28 @@ class FinanceData extends ChangeNotifier {
 
     Future<void> addExpense(FinanceEntry entry) async {
     await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
       expenses = [entry, ...expenses];
       try {
         await _saveUnlocked();
       } catch (_) {
         expenses = expenses.where((item) => item.id != entry.id).toList();
+        _needsCloudReconciliation = true;
         notifyListeners();
         rethrow;
       }
     });
   }
 
-    void _rememberCloudState() {
+    Future<void> _reconcileIfNeeded() async {
+    if (!_needsCloudReconciliation) return;
+    // A timed-out write may already exist in Cloud. Refresh before accepting
+    // another user-entered entry so a retry cannot silently duplicate it.
+    final cloud = await AuthService.instance.downloadAll();
+    await replaceWithCloudData(cloud);
+  }
+
+  void _rememberCloudState() {
     _cloudFingerprints
       ..clear()
       ..addEntries(payments.map((item) => MapEntry('payment:${item.id}', jsonEncode(item.toJson()))))
