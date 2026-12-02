@@ -86,7 +86,7 @@ class EditCustomerAddressPage extends StatefulWidget {
 }
 class _EditCustomerAddressPageState extends State<EditCustomerAddressPage> {
   late final flat = TextEditingController(text: widget.customer.addressFlat);
-  late final society = TextEditingController(text: widget.customer.addressSociety);
+  late final society = TextEditingController(text: widget.customer.addressSociety.isEmpty ? widget.customer.address : widget.customer.addressSociety);
   late final city = TextEditingController(text: widget.customer.addressCity.isEmpty ? 'Greater Noida West' : widget.customer.addressCity);
   late final pin = TextEditingController(text: widget.customer.addressPin);
   late String area = widget.customer.addressArea.isEmpty ? 'Gaur City 1' : widget.customer.addressArea;
