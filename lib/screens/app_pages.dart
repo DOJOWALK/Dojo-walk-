@@ -974,7 +974,19 @@ class _WalkTileState extends State<_WalkTile> {
                 FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(hi ? 'कन्फर्म करें' : 'Confirm')),
               ],
             ));
-            if (confirmed == true && context.mounted) await widget.unavailable(reason.trim());
+            if (confirmed == true && context.mounted) {
+              try {
+                await widget.unavailable(reason.trim());
+              } catch (_) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(hi
+                      ? 'यह बदलाव Cloud में सेव नहीं हुआ। इंटरनेट जाँचकर दोबारा कोशिश करें।'
+                      : 'This change was not saved to Cloud. Check your connection and retry.'),
+                  ));
+                }
+              }
+            }
           },
           itemBuilder: (_) => [PopupMenuItem(value: 'unavailable',
             child: Text(hi ? 'Customer Unavailable' : 'Customer Unavailable'))],
