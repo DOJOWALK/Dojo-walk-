@@ -1330,12 +1330,17 @@ class _AddCustomerSearchPageState extends State<AddCustomerSearchPage> {
   }
 
   List<WalkCustomer> get matches {
-    final query = search.text.trim();
+    final query = search.text.trim().toLowerCase();
     final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.isEmpty) return [];
+    if (query.isEmpty) return [];
     return widget.data.customers.where((customer) {
+      final customerName = customer.name.trim().toLowerCase();
+      final dogName = customer.petName.trim().toLowerCase();
       final phoneDigits = customer.phone.replaceAll(RegExp(r'[^0-9]'), '');
-      return phoneDigits.contains(digits);
+      final customerNameMatch = customerName.contains(query);
+      final dogNameMatch = dogName.isNotEmpty && dogName.contains(query);
+      final phoneMatch = digits.isNotEmpty && phoneDigits.contains(digits);
+      return customerNameMatch || dogNameMatch || phoneMatch;
     }).toList();
   }
 
@@ -1343,7 +1348,7 @@ class _AddCustomerSearchPageState extends State<AddCustomerSearchPage> {
     final raw = search.text.trim();
     final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
     _edit(context, widget.data, null,
-      initialPhone: digits.length >= 6 ? raw : '');
+      initialPhone: digits.length == 10 ? digits : '');
   }
 
   @override
@@ -1362,8 +1367,8 @@ class _AddCustomerSearchPageState extends State<AddCustomerSearchPage> {
           cursorColor: secondary,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
-            labelText: hi ? 'मोबाइल नंबर से खोजें' : 'Search by mobile number',
-            hintText: hi ? 'मोबाइल नंबर दर्ज करें' : 'Enter mobile number',
+            labelText: hi ? 'मोबाइल नंबर, ग्राहक का नाम या डॉग का नाम खोजें' : 'Search mobile number, customer name or dog name',
+            hintText: hi ? 'मोबाइल नंबर / ग्राहक का नाम / डॉग का नाम' : 'Mobile number / customer name / dog name',
             labelStyle: TextStyle(color: secondary),
             floatingLabelStyle: TextStyle(color: secondary),
             prefixIcon: Icon(Icons.search, color: secondary),
@@ -1379,7 +1384,7 @@ class _AddCustomerSearchPageState extends State<AddCustomerSearchPage> {
         ),
         const SizedBox(height: 14),
         if (query.isEmpty)
-          Text(hi ? 'पुराना ग्राहक खोजने या नया ग्राहक जोड़ने के लिए मोबाइल नंबर लिखें।' : 'Enter a mobile number to find an existing customer or add a new one.')
+          Text(hi ? 'ग्राहक का मोबाइल नंबर, ग्राहक का नाम या डॉग का नाम लिखें।' : 'Enter a mobile number, customer name or dog name to find an existing customer.')
         else if (results.isEmpty)
           Card(child: Padding(
             padding: const EdgeInsets.all(18),
