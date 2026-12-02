@@ -17,7 +17,7 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
   final appliesThisMonth = booking.startDate.isBefore(nextMonth) &&
       (booking.closedAt == null || booking.closedAt!.isAfter(monthStart));
   final completedWalks = appData.walks.where((walk) =>
-      walk.bookingId == booking.id && walk.finishedAt != null &&
+      walk.bookingId == booking.id && walk.finishedAt != null && !walk.customerUnavailable &&
       !walk.startedAt.isBefore(monthStart) && walk.startedAt.isBefore(nextMonth)).length;
   final charge = !appliesThisMonth ? 0
       : booking.billingPlan == 'monthly_both' ? 2999
