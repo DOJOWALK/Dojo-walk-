@@ -19,6 +19,7 @@ class AuthService {
   );
   static const _apiBase = String.fromEnvironment('DOJO_API_URL');
   static const _tokenKey = 'dojo_auth_session_token';
+  static const _pendingLogoutTokenKey = 'dojo_pending_logout_token';
   static const _deviceKey = 'dojo_auth_device_id';
 
   String get _baseUrl => _apiBase.replaceFirst(RegExp(r'/+$'), '');
@@ -65,6 +66,7 @@ class AuthService {
   };
 
   Future<Map<String, dynamic>> login(String email, String password) async {
+    await _flushPendingLogout();
     if (!isConfigured) throw Exception('सुरक्षित सर्वर अभी कनेक्ट नहीं है।');
     final response = await http.post(
       Uri.parse('$_baseUrl/v1/auth/login'),
@@ -89,7 +91,10 @@ class AuthService {
   Future<AuthSessionStatus> checkSession() async {
     if (!isConfigured) return AuthSessionStatus.unavailable;
     final token = await _storage.read(key: _tokenKey);
-    if (token == null) return AuthSessionStatus.unauthenticated;
+    if (token == null) {
+      await _flushPendingLogout();
+      return AuthSessionStatus.unauthenticated;
+    }
     try {
       final response = await http.get(
         Uri.parse('$_baseUrl/v1/auth/me'),
@@ -274,15 +279,37 @@ class AuthService {
     };
   }
 
+  Future<void> _flushPendingLogout() async {
+    if (!isConfigured) return;
+    final token = await _storage.read(key: _pendingLogoutTokenKey);
+    if (token == null) return;
+    try {
+      final response = await http.post(
+        Uri.parse('$_baseUrl/v1/auth/logout'),
+        headers: _headers(token),
+      ).timeout(const Duration(seconds: 15));
+      // A 401/403 means this session is already unusable; a 200 must confirm
+      // the Worker actually revoked it before the pending token is discarded.
+      var revoked = response.statusCode == 401 || response.statusCode == 403;
+      if (response.statusCode == 200) {
+        try {
+          final body = jsonDecode(response.body);
+          revoked = body is Map && body['ok'] == true;
+        } catch (_) {}
+      }
+      if (revoked) await _storage.delete(key: _pendingLogoutTokenKey);
+    } catch (_) {
+      // Keep the encrypted token and retry revocation on the next launch/login.
+    }
+  }
+
   Future<void> logout() async {
     final token = await _storage.read(key: _tokenKey);
-    if (token != null && isConfigured) {
-      try {
-        await http.post(
-          Uri.parse('$_baseUrl/v1/auth/logout'),
-          headers: _headers(token),
-        ).timeout(const Duration(seconds: 15));
-      } catch (_) {}
+    if (token != null) {
+      // Persist a revocation retry before clearing the active login token. This
+      // keeps explicit local logout immediate even when the device is offline.
+      await _storage.write(key: _pendingLogoutTokenKey, value: token);
+      await _flushPendingLogout();
     }
     await _storage.delete(key: _tokenKey);
   }
