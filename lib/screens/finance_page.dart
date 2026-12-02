@@ -421,7 +421,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
           ),
       floatingActionButton: tabs.index == 1
         ? FloatingActionButton.extended(
-            backgroundColor: const Color(0xFF475569),
+            backgroundColor: const Color(0xFFF47B20),
             foregroundColor: Colors.white,
             onPressed: () => _addEntry(false),
             icon: const Icon(Icons.add),
