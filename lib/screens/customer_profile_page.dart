@@ -118,7 +118,7 @@ Future<void> _shareCustomerPeriodPdf(BuildContext context, AppData data, WalkCus
     saveText: hi ? 'शेयर करें' : 'Share',
   );
   if (range == null || !context.mounted) return;
-  final records = data.walks.where((w) => w.customerId == customer.id && w.finishedAt != null &&
+  final records = data.walks.where((w) => w.customerId == customer.id && w.finishedAt != null && !w.customerUnavailable &&
     !w.startedAt.isBefore(DateTime(range.start.year, range.start.month, range.start.day)) &&
     w.startedAt.isBefore(DateTime(range.end.year, range.end.month, range.end.day + 1)))
     .toList()..sort((a,b) => a.startedAt.compareTo(b.startedAt));
@@ -244,11 +244,12 @@ class CustomerProfilePage extends StatelessWidget {
     final c = data.customers.firstWhere((item) => item.id == customer.id, orElse: () => customer);
     final history = data.walks.where((w) => w.customerId == c.id).toList()
       ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
-    final count = history.length;
-    final distance = history.fold<double>(0, (sum, w) => sum + w.distanceMeters);
-    final minutes = history.fold<int>(0, (sum, w) => sum + w.durationSeconds) ~/ 60;
+    final completedHistory = history.where((w) => w.finishedAt != null && !w.customerUnavailable).toList();
+    final count = completedHistory.length;
+    final distance = completedHistory.fold<double>(0, (sum, w) => sum + w.distanceMeters);
+    final minutes = completedHistory.fold<int>(0, (sum, w) => sum + w.durationSeconds) ~/ 60;
     final now = DateTime.now();
-    final thisMonthWalks = history.where((w) => w.finishedAt != null && w.startedAt.year == now.year && w.startedAt.month == now.month).length;
+    final thisMonthWalks = completedHistory.where((w) => w.startedAt.year == now.year && w.startedAt.month == now.month).length;
     final monthStart = DateTime(now.year, now.month);
     final nextMonth = DateTime(now.year, now.month + 1);
     final customerBookings = data.bookings.where((b) => b.customerId == c.id).toList();
@@ -265,8 +266,8 @@ class CustomerProfilePage extends StatelessWidget {
         if (booking.billingPlan == 'monthly_both') currentMonthCharge += 2999;
         else if (booking.billingPlan == 'monthly_once') currentMonthCharge += 1999;
         else if (booking.billingPlan == 'temporary') {
-          currentMonthCharge += history.where((w) => w.bookingId == booking.id &&
-            w.finishedAt != null && !w.startedAt.isBefore(monthStart) &&
+          currentMonthCharge += completedHistory.where((w) => w.bookingId == booking.id &&
+            !w.startedAt.isBefore(monthStart) &&
             w.startedAt.isBefore(nextMonth)).length * 75;
         } else currentMonthCharge += booking.fee;
       }
