@@ -118,7 +118,7 @@ async function syncData(request, env, userId) {
     if (body.complete === true) {
       await env.DB.prepare("INSERT INTO sync_metadata (key,value,updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(`last_successful_sync:${userId}`,now,now).run();
     }
-    return json({ok:true,complete:body.complete===true,accepted:{customers:customers.length,bookings:bookings.length,walks:walks.length,payments:payments.length,expenses:expenses.length},deletions:deletions.length,syncedAt:now});
+    return json({ok:true,complete:body.complete===true,accepted:{customers:customers.length,bookings:bookings.length,walks:walks.length,payments:payments.length,expenses:expenses.length,deletions:deletions.length},syncedAt:now});
   } catch(error) { return json({error:error instanceof Error?error.message:"Invalid sync request"},400); }
 }
 export default {
