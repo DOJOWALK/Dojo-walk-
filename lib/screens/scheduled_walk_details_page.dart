@@ -97,7 +97,7 @@ class ScheduledWalkDetailsPage extends StatelessWidget {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                           content: Text(value == 'unavailable'
                               ? (hi ? 'Owner Unavailable स्टेटस सेव हो गया।' : 'Owner Unavailable status saved.')
-                              : (hi ? 'Missed स्टेटस सेव हो गया।' : 'Missed status saved.'),
+                              : (hi ? 'Missed स्टेटस सेव हो गया।' : 'Missed status saved.')),
                         ));
                       }
                     } catch (error) {
