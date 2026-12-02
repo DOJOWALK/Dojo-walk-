@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -484,6 +485,13 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
       await WalkGpsTracker.instance.stop();
       await widget.data.finishWalk(notes: notes.text.trim());
       final completed = widget.data.walks.firstWhere((walk) => walk.finishedAt != null);
+      final profilePrefs = await SharedPreferences.getInstance();
+      final walkerName = profilePrefs.getString('dojo_walk_owner_profile_name_v1') ?? 'Bapan Rajbanshi';
+      final startPoint = completed.route.isNotEmpty ? completed.route.first : null;
+      final endPoint = completed.route.isNotEmpty ? completed.route.last : null;
+      String coordinate(Map<String, double>? point) => point == null
+          ? ''
+          : point['lat']!.toStringAsFixed(6) + ', ' + point['lon']!.toStringAsFixed(6);
       if (mounted) {
         final navigator = Navigator.of(context);
         Navigator.pop(context);
@@ -502,10 +510,13 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
                   ? (completed.distanceMeters / 1000).toStringAsFixed(2) + ' km'
                   : completed.distanceMeters.toStringAsFixed(0) + ' m';
               final report = 'DOJO WALK — Walk Report\\n'
+                  + 'Walker: ' + walkerName + '\\n'
                   + 'Pet: ' + completed.petName + '\\n'
                   + 'Customer: ' + completed.customerName + '\\n'
                   + 'Duration: ' + minutes.toString() + 'm ' + seconds.toString() + 's\\n'
                   + 'Distance: ' + distance + '\\n'
+                  + (startPoint == null ? '' : 'Start location: ' + coordinate(startPoint) + '\\n')
+                  + (endPoint == null ? '' : 'End location: ' + coordinate(endPoint) + '\\n')
                   + 'Notes: ' + completed.notes;
               return Container(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -534,9 +545,14 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
                     decoration: BoxDecoration(color: Theme.of(sheetContext).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(18)),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(completed.petName, style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
+                      Text((hindi ? 'वॉकर: ' : 'Walker: ') + walkerName),
+                      Text((hindi ? 'ग्राहक: ' : 'Customer: ') + completed.customerName),
+                      const SizedBox(height: 8),
                       Text((hindi ? 'अवधि: ' : 'Duration: ') + minutes.toString() + 'm ' + seconds.toString() + 's'),
                       Text((hindi ? 'दूरी: ' : 'Distance: ') + distance),
+                      if (startPoint != null) Text((hindi ? 'शुरुआती लोकेशन: ' : 'Start location: ') + coordinate(startPoint)),
+                      if (endPoint != null) Text((hindi ? 'अंतिम लोकेशन: ' : 'End location: ') + coordinate(endPoint)),
                       if (completed.route.isNotEmpty) Text(hindi ? 'GPS रूट रिकॉर्ड उपलब्ध है' : 'GPS route recorded'),
                     ]),
                   ),
