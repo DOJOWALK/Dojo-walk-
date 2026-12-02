@@ -102,7 +102,7 @@ class _CalendarPageState extends State<CalendarPage> {
             subtitle: Text('${item.customer.name} • ${formatClock(item.at)}'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ScheduledWalkDetailsPage(
-              customer: item.customer, at: item.at, start: widget.start, walkAlreadyActive: widget.data.activeWalk != null,
+              customer: item.customer, at: item.at, data: widget.data, start: widget.start, walkAlreadyActive: widget.data.activeWalk != null,
             ))),
           ))),
       ]),
