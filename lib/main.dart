@@ -306,10 +306,11 @@ class _HomeShellState extends State<HomeShell> {
                     Navigator.pop(sheetContext);
                     setState(() => index = 4);
                   }),
-                  _manageTile(sheetContext, Icons.settings_outlined, hi ? 'सेटिंग्स' : 'Settings', () {
+                  _manageTile(sheetContext, Icons.event_note_rounded, hi ? 'बुकिंग्स' : 'Bookings', () {
                     Navigator.pop(sheetContext);
-                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsPage(
-                      controller: widget.controller, data: widget.data, onLogout: widget.onLogout,
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(
+                      appBar: AppBar(title: Text(hi ? 'बुकिंग्स' : 'Bookings')),
+                      body: BookingsPage(data: widget.data),
                     )));
                   }),
                   _manageTile(sheetContext, Icons.analytics_outlined, hi ? 'रिपोर्ट' : 'Reports', () {
@@ -367,6 +368,13 @@ class _HomeShellState extends State<HomeShell> {
           appBar: AppBar(
             title: const Text('DOJO WALK', style: TextStyle(fontWeight: FontWeight.w800)),
             actions: [
+              IconButton(
+                tooltip: t.settings,
+                icon: const Icon(Icons.settings_outlined),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsPage(
+                  controller: widget.controller, data: widget.data, onLogout: widget.onLogout,
+                ))),
+              ),
               IconButton(
                 tooltip: t.locale.languageCode == 'hi' ? 'जरूरी अलर्ट' : 'Important alerts',
                 icon: const Icon(Icons.notifications_outlined),
