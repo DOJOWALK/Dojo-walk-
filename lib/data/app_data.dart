@@ -868,8 +868,16 @@ class AppData extends ChangeNotifier {
     try {
       await _save();
     } catch (_) {
-      activeWalk = current;
-      notifyListeners();
+      final latest = activeWalk;
+      if (latest != null && latest.id == current.id) {
+        final latestCount = pee ? latest.peeCount : latest.poopCount;
+        final restoredCount = (latestCount - delta).clamp(0, 999);
+        activeWalk = latest.copyWith(
+          peeCount: pee ? restoredCount : latest.peeCount,
+          poopCount: pee ? latest.poopCount : restoredCount,
+        );
+        notifyListeners();
+      }
       rethrow;
     }
   }
@@ -888,8 +896,29 @@ class AppData extends ChangeNotifier {
     try {
       await _save();
     } catch (_) {
-      activeWalk = current;
-      notifyListeners();
+      final latest = activeWalk;
+      final failedPointIndex = current.route.length;
+      if (latest != null && latest.id == current.id &&
+          latest.route.length > failedPointIndex &&
+          latest.route[failedPointIndex]['lat'] == latitude &&
+          latest.route[failedPointIndex]['lon'] == longitude &&
+          latest.route[failedPointIndex]['accuracy'] == accuracy) {
+        final restoredRoute = [...latest.route]..removeAt(failedPointIndex);
+        var restoredDistance = 0.0;
+        for (var index = 1; index < restoredRoute.length; index++) {
+          final previous = restoredRoute[index - 1];
+          final point = restoredRoute[index];
+          final meters = Geolocator.distanceBetween(
+            previous['lat']!, previous['lon']!, point['lat']!, point['lon']!,
+          );
+          if (meters >= 2 && meters <= 100) restoredDistance += meters;
+        }
+        activeWalk = latest.copyWith(
+          route: restoredRoute,
+          distanceMeters: restoredDistance,
+        );
+        notifyListeners();
+      }
       rethrow;
     }
   }
