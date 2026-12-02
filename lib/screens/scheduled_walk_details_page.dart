@@ -56,7 +56,7 @@ class ScheduledWalkDetailsPage extends StatelessWidget {
         final canReschedule = record?.status == 'missed';
         return Scaffold(
           appBar: AppBar(
-            title: Text(hi ? 'वॉक की जानकारी' : 'Walk details'),
+            title: Text(hi ? 'शेड्यूल वॉक की जानकारी' : 'Scheduled Walk Details'),
             actions: [
               if (canChange || canReschedule)
                 PopupMenuButton<String>(

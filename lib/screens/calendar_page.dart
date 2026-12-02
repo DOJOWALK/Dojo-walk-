@@ -46,6 +46,7 @@ class _CalendarPageState extends State<CalendarPage> {
         (sessionFilter == 'all' || (sessionFilter == 'morning' ? e.at.hour < 12 : e.at.hour >= 12)) &&
         (query.trim().isEmpty || e.customer.name.toLowerCase().contains(query.toLowerCase()) ||
           e.customer.petName.toLowerCase().contains(query.toLowerCase()))).toList();
+    chosen.sort((a, b) => a.at.compareTo(b.at));
     final labels = hi ? ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
     final title = hi
       ? '${_monthsHi[month.month - 1]} ${month.year}'

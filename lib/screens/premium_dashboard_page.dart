@@ -17,6 +17,7 @@ class PremiumDashboardPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final today = data.upcoming(daysAhead: 1);
+    today.sort((a, b) => a.at.compareTo(b.at));
     final active = data.customers.where((c) => c.active).length;
     final completed = data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').length;
     final completedWalks = data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').toList();
