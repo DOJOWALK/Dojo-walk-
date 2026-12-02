@@ -39,7 +39,7 @@ class _LoginPageState extends State<LoginPage> {
       appBar: AppBar(title: Text(hi ? 'DOJO WALK Login' : 'DOJO WALK Login')),
       body: ListView(padding: const EdgeInsets.all(24), children: [
         const SizedBox(height: 24),
-        const Icon(Icons.shield_outlined, size: 64, color: Color(0xFFF47B20)),
+        const Icon(Icons.shield_outlined, size: 64, color: Color(0xFF475569)),
         const SizedBox(height: 16),
         Text(hi ? 'अपने अकाउंट में लॉगिन करें' : 'Sign in to your account',
           textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
