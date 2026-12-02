@@ -5,6 +5,7 @@ import '../data/app_data.dart';
 import '../app/app_localizations.dart';
 import '../services/walk_notification_service.dart';
 import '../services/auth_service.dart';
+import '../services/cloud_sync_service.dart';
 import 'login_page.dart';
 import 'backup_page.dart';
 
