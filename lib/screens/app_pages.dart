@@ -60,7 +60,7 @@ class DashboardPage extends StatelessWidget {
           const SizedBox(height: 18),
           Text((hi ? 'सक्रिय ग्राहक: ' : 'Active customers: ') + data.customers.where((c) => c.active).length.toString(),
             style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-          Text((hi ? 'पूरी वॉक: ' : 'Completed walks: ') + data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable).length.toString(),
+          Text((hi ? 'पूरी वॉक: ' : 'Completed walks: ') + data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').length.toString(),
             style: const TextStyle(color: Colors.white)),
         ])),
       const SizedBox(height: 12),
@@ -344,11 +344,11 @@ class _HistoryPageState extends State<HistoryPage> {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final all = widget.data.walks.where((w) => w.finishedAt != null || w.customerUnavailable).toList()
       ..sort((a,b) => (b.finishedAt ?? b.scheduledAt).compareTo(a.finishedAt ?? a.scheduledAt));
-    final completed = all.where((w) => !w.customerUnavailable).length;
+    final completed = all.where((w) => !w.customerUnavailable && w.status != 'missed').length;
     final unavailable = all.where((w) => w.customerUnavailable).length;
     final items = all.where((w) {
       final q = query.toLowerCase().trim();
-      final matchFilter = filter == 'all' || (filter == 'completed' && !w.customerUnavailable) || (filter == 'unavailable' && w.customerUnavailable);
+      final matchFilter = filter == 'all' || (filter == 'completed' && !w.customerUnavailable && w.status != 'missed') || (filter == 'unavailable' && w.customerUnavailable);
       return matchFilter && (q.isEmpty || w.customerName.toLowerCase().contains(q) || w.petName.toLowerCase().contains(q) || w.unavailableReason.toLowerCase().contains(q));
     }).toList();
     return Column(children: [
