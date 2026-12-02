@@ -94,8 +94,15 @@ class WalkNotificationService {
     try {
     await initialize();
     final prefs = await SharedPreferences.getInstance();
-    // Reconcile only notifications owned by this service. Do not cancelAll():
-    // it would also erase an important alert already visible in the notification tray.
+    // One-time cleanup of legacy schedules from the previous notification system.
+    // Due important alerts are reconstructed below during this same sync.
+    if (!(prefs.getBool('wmp_walk_notification_v2_initialized') ?? false)) {
+      await _plugin.cancelAll();
+      await prefs.setBool('wmp_walk_notification_v2_initialized', true);
+    }
+
+    // Reconcile only notifications owned by this service. Avoid cancelAll() on
+    // later syncs so an important alert already visible in the tray is preserved.
     final previousIds = (prefs.getStringList('wmp_walk_notification_ids') ?? const <String>[])
         .map(int.tryParse).whereType<int>().toSet();
     final desiredIds = <int>{};
