@@ -170,6 +170,56 @@ class FinanceData extends ChangeNotifier {
     await _save();
   }
 
+  Future<void> deletePayment(String id) async {
+    await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
+      if (!payments.any((entry) => entry.id == id)) return;
+      try {
+        final response = await AuthService.instance.syncBatch({
+          'deletions': [{'entityType': 'payment', 'id': id}],
+          'complete': true,
+        });
+        final accepted = response['accepted'];
+        if (accepted is! Map || accepted['deletions'] != 1) {
+          throw Exception('Cloud ने Payment Delete होने की पुष्टि नहीं की।');
+        }
+      } catch (_) {
+        _needsCloudReconciliation = true;
+        rethrow;
+      }
+      payments = payments.where((entry) => entry.id != id).toList();
+      _rememberCloudState();
+      _observedRevision = _storageRevision.value + 1;
+      _storageRevision.value++;
+      notifyListeners();
+    });
+  }
+
+  Future<void> deleteExpense(String id) async {
+    await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
+      if (!expenses.any((entry) => entry.id == id)) return;
+      try {
+        final response = await AuthService.instance.syncBatch({
+          'deletions': [{'entityType': 'expense', 'id': id}],
+          'complete': true,
+        });
+        final accepted = response['accepted'];
+        if (accepted is! Map || accepted['deletions'] != 1) {
+          throw Exception('Cloud ने Expense Delete होने की पुष्टि नहीं की।');
+        }
+      } catch (_) {
+        _needsCloudReconciliation = true;
+        rethrow;
+      }
+      expenses = expenses.where((entry) => entry.id != id).toList();
+      _rememberCloudState();
+      _observedRevision = _storageRevision.value + 1;
+      _storageRevision.value++;
+      notifyListeners();
+    });
+  }
+
   Future<void> addPayment(FinanceEntry entry) async {
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
