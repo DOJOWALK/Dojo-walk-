@@ -553,10 +553,10 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
       }
       final startPoint = completed.route.isNotEmpty ? completed.route.first : null;
       final endPoint = completed.route.isNotEmpty ? completed.route.last : null;
-      String coordinate(Map<String, double>? point) => point == null
+      String coordinate(Map<String, dynamic>? point) => point == null
           ? ''
           : point['lat']!.toStringAsFixed(6) + ', ' + point['lon']!.toStringAsFixed(6);
-      String locationCode(Map<String, double>? point) => point == null
+      String locationCode(Map<String, dynamic>? point) => point == null
           ? ''
           : _fullPlusCode(point['lat']!, point['lon']!);
       if (mounted) {
@@ -862,7 +862,7 @@ Widget _liveMetric(String label, String value, IconData icon) => Card(
 
 class _LiveWalkMap extends StatelessWidget {
   const _LiveWalkMap({required this.points, required this.hi, this.expanded = false});
-  final List<Map<String, double>> points;
+  final List<Map<String, dynamic>> points;
   final bool hi;
   final bool expanded;
 
