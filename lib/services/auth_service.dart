@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:math';
-import 'dart:io';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -25,12 +24,14 @@ class AuthService {
   String get _baseUrl => _apiBase.replaceFirst(RegExp(r'/+$'), '');
   bool get isConfigured => _baseUrl.startsWith('https://');
 
-  /// Distinguishes a device without internet/DNS access from a Cloud API outage.
+  /// Uses a lightweight public connectivity endpoint to distinguish an
+  /// offline device from a DOJO WALK Cloud API outage.
   static Future<bool> hasInternetAccess() async {
     try {
-      final addresses = await InternetAddress.lookup('example.com')
-          .timeout(const Duration(seconds: 4));
-      return addresses.isNotEmpty && addresses.first.rawAddress.isNotEmpty;
+      final response = await http.get(
+        Uri.parse('https://connectivitycheck.gstatic.com/generate_204'),
+      ).timeout(const Duration(seconds: 5));
+      return response.statusCode == 204;
     } catch (_) {
       return false;
     }
