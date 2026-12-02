@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../services/auth_service.dart';
@@ -31,6 +32,25 @@ class FinanceEntry {
 class FinanceData extends ChangeNotifier {
   static final ValueNotifier<int> _storageRevision = ValueNotifier<int>(0);
   late int _observedRevision;
+  Future<void> _cloudWriteTail = Future<void>.value();
+
+  Future<T> _serializeCloudWrite<T>(Future<T> Function() operation) {
+    final completer = Completer<T>();
+    final previous = _cloudWriteTail;
+    final next = Completer<void>();
+    _cloudWriteTail = next.future;
+    () async {
+      await previous;
+      try {
+        completer.complete(await operation());
+      } catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      } finally {
+        next.complete();
+      }
+    }();
+    return completer.future;
+  }
 
   FinanceData() {
     _observedRevision = _storageRevision.value;
@@ -179,7 +199,9 @@ class FinanceData extends ChangeNotifier {
       ..addEntries(expenses.map((item) => MapEntry('expense:${item.id}', jsonEncode(item.toJson()))));
   }
 
-  Future<void> _save() async {
+  Future<void> _save() => _serializeCloudWrite(_saveUnlocked);
+
+  Future<void> _saveUnlocked() async {
     if (!AuthService.instance.isConfigured) {
       throw Exception('Cloud Server उपलब्ध नहीं है। Finance डेटा सेव नहीं किया गया।');
     }
