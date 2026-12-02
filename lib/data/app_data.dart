@@ -435,6 +435,9 @@ class AppData extends ChangeNotifier {
     final activeCandidates = incomingWalks.where((walk) => walk.finishedAt == null &&
         deletedIds['walk']?.contains(walk.id) != true).toList()
       ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    // A complete Cloud snapshot resolves any write whose response was lost.
+    _pendingStartWalk = null;
+    _pendingFinishWalk = null;
     customers = nextCustomers;
     bookings = nextBookings;
     walks = nextWalks;
@@ -960,11 +963,14 @@ class AppData extends ChangeNotifier {
               peeCount: current.peeCount,
               poopCount: current.poopCount,
             )
-          : current.copyWith(
-              finishedAt: DateTime.now(),
-              durationSeconds: DateTime.now().difference(current.startedAt).inSeconds,
-              notes: notes,
-            );
+          : (() {
+              final ended = DateTime.now();
+              return current.copyWith(
+                finishedAt: ended,
+                durationSeconds: ended.difference(current.startedAt).inSeconds,
+                notes: notes,
+              );
+            })();
       final previousWalks = walks;
       _pendingFinishWalk = done;
       walks = [done, ...walks.where((walk) => walk.id != done.id)];
