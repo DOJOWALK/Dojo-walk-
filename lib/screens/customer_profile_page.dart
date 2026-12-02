@@ -1,4 +1,8 @@
-import 'package:flutter/material.dart';\nimport 'package:cross_file/cross_file.dart';\nimport 'package:pdf/pdf.dart';\nimport 'package:pdf/widgets.dart' as pw;\nimport 'package:share_plus/share_plus.dart';
+import 'package:flutter/material.dart';
+import 'package:cross_file/cross_file.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
 import '../data/finance_data.dart';
 import '../utils/time_format.dart';
@@ -302,7 +306,8 @@ class CustomerProfilePage extends StatelessWidget {
             : booking.billingPlan == 'temporary' ? 'Temporary • ₹75/walk' : 'Custom booking'),
           subtitle: Text('Start: ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'
             + (booking.closedAt == null ? ' • Open' : ' • Closed: ${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}')
-            + (booking.customTimes.isNotEmpty ? '\n${booking.customTimes.join(' • ')} • ${booking.durationMinutes} min • ₹${booking.fee}' : '')),
+            + (booking.customTimes.isNotEmpty ? '
+${booking.customTimes.join(' • ')} • ${booking.durationMinutes} min • ₹${booking.fee}' : '')),
           onTap: () => Navigator.push(context, MaterialPageRoute(
             builder: (_) => BookingDetailsPage(data: data, customer: c, booking: booking))),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -333,11 +338,16 @@ class CustomerProfilePage extends StatelessWidget {
           onTap: () => showDialog(context: context, builder: (ctx) => AlertDialog(
             title: Text(hi ? 'वॉक विवरण' : 'Walk details'),
             content: SingleChildScrollView(child: Text(
-              (hi ? 'शुरू: ' : 'Started: ') + formatDateTime(w.startedAt) + '\n' +
-              (hi ? 'समाप्त: ' : 'Finished: ') + (w.finishedAt == null ? '-' : formatDateTime(w.finishedAt!)) + '\n' +
-              (hi ? 'अवधि: ' : 'Duration: ') + '${w.durationSeconds ~/ 60} min\n' +
-              (hi ? 'दूरी: ' : 'Distance: ') + '${w.distanceMeters.toStringAsFixed(0)} m\n' +
-              (hi ? 'GPS पॉइंट: ' : 'GPS points: ') + '${w.route.length}\n' +
+              (hi ? 'शुरू: ' : 'Started: ') + formatDateTime(w.startedAt) + '
+' +
+              (hi ? 'समाप्त: ' : 'Finished: ') + (w.finishedAt == null ? '-' : formatDateTime(w.finishedAt!)) + '
+' +
+              (hi ? 'अवधि: ' : 'Duration: ') + '${w.durationSeconds ~/ 60} min
+' +
+              (hi ? 'दूरी: ' : 'Distance: ') + '${w.distanceMeters.toStringAsFixed(0)} m
+' +
+              (hi ? 'GPS पॉइंट: ' : 'GPS points: ') + '${w.route.length}
+' +
               (hi ? 'नोट्स: ' : 'Notes: ') + w.notes)),
             actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(hi ? 'बंद करें' : 'Close'))],
           )),
