@@ -5,7 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 /// API URL is injected at build time; never hard-code secrets or credentials.
-enum AuthSessionStatus { authenticated, unauthenticated, noInternet, unavailable }
+enum AuthSessionStatus { authenticated, unauthenticated, expired, noInternet, unavailable }
 
 class NoInternetException implements Exception {
   const NoInternetException();
@@ -98,7 +98,7 @@ class AuthService {
       if (response.statusCode == 200) return AuthSessionStatus.authenticated;
       if (response.statusCode == 401 || response.statusCode == 403) {
         await _storage.delete(key: _tokenKey);
-        return AuthSessionStatus.unauthenticated;
+        return AuthSessionStatus.expired;
       }
       // Receiving an HTTP response proves internet access; the Cloud API failed.
       return AuthSessionStatus.unavailable;
