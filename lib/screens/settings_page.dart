@@ -131,6 +131,7 @@ class SettingsPage extends StatelessWidget {
                   if (confirm == true) {
                     try {
                       await onLogout!();
+                      if (context.mounted) Navigator.of(context).pop();
                     } catch (_) {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
