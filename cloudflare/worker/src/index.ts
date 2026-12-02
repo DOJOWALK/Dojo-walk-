@@ -134,6 +134,12 @@ function dojoLocalParts(date) {
 function dojoLocalEpoch(year, month, day, hour, minute) {
   return Date.UTC(year, month - 1, day, hour, minute) - 330 * 60 * 1000;
 }
+function dojoParseDateTime(value) {
+  if (typeof value !== "string") return NaN;
+  const local = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d+))?)?$/.exec(value);
+  if (local) return dojoLocalEpoch(Number(local[1]), Number(local[2]), Number(local[3]), Number(local[4]), Number(local[5])) + Number(local[6] ?? 0) * 1000;
+  return Date.parse(value);
+}
 function dojoScheduleTimes(config, weekday) {
   const custom = Array.isArray(config.customTimes) ? config.customTimes.map(String) : [];
   const sunday = weekday === 7;
@@ -215,7 +221,7 @@ async function markScheduledWalksMissed(env, now = new Date()) {
         const cutoffAt = new Date(cutoffEpoch).toISOString();
         const prior = walksByUser.get(key) ?? [];
         const handled = prior.some((walk) => {
-          const existingAt = Date.parse(walk.payload.scheduledAt ?? "");
+          const existingAt = dojoParseDateTime(walk.payload.scheduledAt);
           return Number.isFinite(existingAt) && existingAt === scheduledEpoch;
         });
         if (handled) continue;
