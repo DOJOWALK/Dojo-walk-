@@ -986,12 +986,15 @@ class AppData extends ChangeNotifier {
       // GPS tracker retries the same Position; its timestamp makes that retry
       // idempotent after the Cloud snapshot has been reloaded.
       if (current.route.any((point) => point['recordedAt'] == timestamp)) return;
-      final points = [...current.route, {
-        'lat': latitude,
-        'lon': longitude,
-        'accuracy': accuracy,
-        'recordedAt': timestamp,
-      }];
+      final points = <Map<String, dynamic>>[
+        ...current.route,
+        {
+          'lat': latitude,
+          'lon': longitude,
+          'accuracy': accuracy,
+          'recordedAt': timestamp,
+        },
+      ];
       var distance = current.distanceMeters;
       if (current.route.isNotEmpty) {
         final last = current.route.last;
