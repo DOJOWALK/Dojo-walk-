@@ -169,7 +169,6 @@ class FinanceData extends ChangeNotifier {
   }
 
   Future<void> addPayment(FinanceEntry entry) async {
-    final previous = payments;
     payments = [entry, ...payments];
     try {
       await _save();
@@ -181,7 +180,6 @@ class FinanceData extends ChangeNotifier {
   }
 
   Future<void> addExpense(FinanceEntry entry) async {
-    final previous = expenses;
     expenses = [entry, ...expenses];
     try {
       await _save();
