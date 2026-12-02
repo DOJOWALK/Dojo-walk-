@@ -54,8 +54,8 @@ class PremiumDashboardPage extends StatelessWidget {
         ]),
         const SizedBox(height: 20),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text(hi ? 'आज का शेड्यूल' : "Today's schedule", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _ink)),
-          TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data))),
+          Text(hi ? 'आज का शेड्यूल' : "Today's schedule", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
+          TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data, start: start))),
             child: Text(hi ? 'सभी देखें' : 'View all', style: const TextStyle(color: _orange))),
         ]),
         if (data.activeWalk != null)
