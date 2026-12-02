@@ -868,7 +868,8 @@ class AppData extends ChangeNotifier {
       for (final booking in customerBookings.where((b) => b.isOpen)) {
         result.add((customer: WalkCustomer(
           id: base.id, name: base.name, phone: base.phone, address: base.address,
-          petName: base.petName, breed: base.breed, age: base.age, notes: base.notes,
+          addressFlat: base.addressFlat, addressSociety: base.addressSociety, addressArea: base.addressArea, addressCity: base.addressCity, addressPin: base.addressPin,
+          pets: base.pets, petName: base.petName, breed: base.breed, age: base.age, notes: base.notes,
           fee: booking.fee, days: booking.days, time: booking.time,
           eveningTime: booking.eveningTime, walkSession: booking.walkSession,
           billingPlan: booking.billingPlan, sundaySession: booking.sundaySession,
