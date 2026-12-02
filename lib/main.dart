@@ -369,6 +369,11 @@ class _CloudBootstrapState extends State<CloudBootstrap> {
       }
       await WalkNotificationService.instance.sync(widget.data);
       return result;
+    } catch (_) {
+      if (!await AuthService.hasInternetAccess()) {
+        throw const NoInternetException();
+      }
+      rethrow;
     } finally {
       finance.dispose();
     }
@@ -382,6 +387,7 @@ class _CloudBootstrapState extends State<CloudBootstrap> {
       }
       if (snapshot.hasError) {
         final hi = Localizations.localeOf(context).languageCode == 'hi';
+        final offline = snapshot.error is NoInternetException;
         return Scaffold(
           appBar: AppBar(title: const Text('DOJO WALK')),
           body: Center(child: Padding(
@@ -389,11 +395,14 @@ class _CloudBootstrapState extends State<CloudBootstrap> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.cloud_off, size: 56, color: Color(0xFFF47B20)),
               const SizedBox(height: 16),
-              Text(hi ? 'Cloud से डेटा लोड नहीं हो पाया।' : 'Could not load data from Cloud.',
+              Text(offline
+                ? (hi ? 'इंटरनेट कनेक्शन नहीं है।' : 'No internet connection.')
+                : (hi ? 'इंटरनेट चालू है, लेकिन DOJO WALK Cloud Server से जुड़ नहीं पाया।' : 'Internet is available, but DOJO WALK Cloud Server could not be reached.'),
                 textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 10),
-              Text(hi ? 'कोई लोकल डेटा नहीं दिखाया जाएगा। इंटरनेट जाँचकर दोबारा कोशिश करें।' :
-                'Local business data is not used. Check your connection and retry.',
+              Text(offline
+                ? (hi ? 'कृपया इंटरनेट चालू करके दोबारा कोशिश करें। कोई लोकल बिज़नेस डेटा नहीं दिखाया जाएगा।' : 'Turn on internet and retry. Local business data will not be shown.')
+                : (hi ? 'कृपया कुछ देर बाद दोबारा कोशिश करें। कोई लोकल बिज़नेस डेटा नहीं दिखाया जाएगा।' : 'Please try again later. Local business data will not be shown.'),
                 textAlign: TextAlign.center),
               const SizedBox(height: 18),
               FilledButton.icon(onPressed: () => setState(() { _load = _loadCloud(); }),
@@ -577,7 +586,8 @@ class _AuthGateState extends State<AuthGate> {
         if (snapshot.data == AuthSessionStatus.authenticated) {
           return CloudBootstrap(controller: widget.controller, data: widget.data);
         }
-        if (snapshot.data == AuthSessionStatus.unavailable) {
+        if (snapshot.data == AuthSessionStatus.noInternet || snapshot.data == AuthSessionStatus.unavailable) {
+          final offline = snapshot.data == AuthSessionStatus.noInternet;
           final hi = Localizations.localeOf(context).languageCode == 'hi';
           return Scaffold(
             appBar: AppBar(title: const Text('DOJO WALK')),
@@ -590,15 +600,17 @@ class _AuthGateState extends State<AuthGate> {
                     const Icon(Icons.cloud_off_rounded, size: 58, color: Color(0xFFF47B20)),
                     const SizedBox(height: 18),
                     Text(
-                      hi ? 'Cloud Server से कनेक्शन नहीं हो पाया' : 'Could not connect to DOJO WALK Cloud',
+                      offline
+                        ? (hi ? 'इंटरनेट कनेक्शन नहीं है' : 'No internet connection')
+                        : (hi ? 'DOJO WALK Cloud Server से कनेक्शन नहीं हो पाया' : 'Could not connect to DOJO WALK Cloud Server'),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      hi
-                        ? 'आपका Login सुरक्षित है। इंटरनेट जाँचें और दोबारा कोशिश करें। आपको Logout नहीं किया गया है।'
-                        : 'Your login is still active. Check your internet connection and try again. You have not been logged out.',
+                      offline
+                        ? (hi ? 'कृपया इंटरनेट चालू करके दोबारा कोशिश करें। आपका Login सुरक्षित है।' : 'Turn on internet and retry. Your login is still active.')
+                        : (hi ? 'इंटरनेट चालू है, लेकिन Cloud Server उपलब्ध नहीं है। कुछ देर बाद कोशिश करें। आपका Login सुरक्षित है।' : 'Internet is available, but Cloud Server is unavailable. Please retry later. Your login is still active.'),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 20),

@@ -1,11 +1,16 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:io';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 /// API URL is injected at build time; never hard-code secrets or credentials.
-enum AuthSessionStatus { authenticated, unauthenticated, unavailable }
+enum AuthSessionStatus { authenticated, unauthenticated, noInternet, unavailable }
+
+class NoInternetException implements Exception {
+  const NoInternetException();
+}
 
 class AuthService {
   AuthService._();
@@ -19,6 +24,17 @@ class AuthService {
 
   String get _baseUrl => _apiBase.replaceFirst(RegExp(r'/+$'), '');
   bool get isConfigured => _baseUrl.startsWith('https://');
+
+  /// Distinguishes a device without internet/DNS access from a Cloud API outage.
+  static Future<bool> hasInternetAccess() async {
+    try {
+      final addresses = await InternetAddress.lookup('example.com')
+          .timeout(const Duration(seconds: 4));
+      return addresses.isNotEmpty && addresses.first.rawAddress.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<String> _deviceId() async {
     var id = await _storage.read(key: _deviceKey);
@@ -83,11 +99,13 @@ class AuthService {
         await _storage.delete(key: _tokenKey);
         return AuthSessionStatus.unauthenticated;
       }
-      // Keep the token. A temporary server/network failure is not a user logout.
+      // Receiving an HTTP response proves internet access; the Cloud API failed.
       return AuthSessionStatus.unavailable;
     } catch (_) {
-      // Keep the secure token and show a retry screen; never route to Login for outages.
-      return AuthSessionStatus.unavailable;
+      // Preserve the token during outages; only 401/403 above clears it.
+      return await hasInternetAccess()
+          ? AuthSessionStatus.unavailable
+          : AuthSessionStatus.noInternet;
     }
   }
 
