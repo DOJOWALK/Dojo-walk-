@@ -25,8 +25,8 @@ class AppLocalizations {
   String get followPhone => _hi ? 'फोन की भाषा के अनुसार' : 'Follow phone language';
   String get hindi => 'हिंदी';
   String get english => 'English';
-  String get appearance => _hi ? 'दिखावट' : 'Appearance';
-  String get appearanceHelp => _hi ? 'अपनी स्क्रीन के लिए थीम चुनें।' : 'Choose how the app looks.';
+  String get theme => _hi ? 'थीम' : 'Theme';
+  String get themeHelp => _hi ? 'ऐप की थीम चुनें।' : 'Choose the app theme.';
   String get system => _hi ? 'सिस्टम डिफॉल्ट' : 'System default';
   String get light => _hi ? 'लाइट मोड' : 'Light mode';
   String get dark => _hi ? 'डार्क मोड' : 'Dark mode';
