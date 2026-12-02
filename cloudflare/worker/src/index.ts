@@ -122,8 +122,124 @@ async function syncData(request, env, userId) {
     return json({ok:true,complete:body.complete===true,accepted:{customers:customers.length,bookings:bookings.length,walks:walks.length,payments:payments.length,expenses:expenses.length,deletions:deletions.length},syncedAt:now});
   } catch(error) { return json({error:error instanceof Error?error.message:"Invalid sync request"},400); }
 }
+
+const DOJO_TIME_ZONE = "Asia/Kolkata";
+function dojoLocalParts(date) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: DOJO_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  }).formatToParts(date);
+  return Object.fromEntries(parts.filter((part) => part.type !== "literal").map((part) => [part.type, Number(part.value)]));
+}
+function dojoLocalEpoch(year, month, day, hour, minute) {
+  return Date.UTC(year, month - 1, day, hour, minute) - 330 * 60 * 1000;
+}
+function dojoScheduleTimes(config, weekday) {
+  const custom = Array.isArray(config.customTimes) ? config.customTimes.map(String) : [];
+  const sunday = weekday === 7;
+  const session = config.sundaySession ?? "off";
+  if (sunday && session !== "off") {
+    if (custom.length) {
+      const split = Math.ceil(custom.length / 2);
+      const morning = custom.slice(0, split), evening = custom.slice(split);
+      if (session === "both") return custom;
+      if (session === "evening") return evening.length ? evening : [custom[custom.length - 1]];
+      return morning;
+    }
+    if (session === "both") return config.walkSession === "both" ? [config.time, config.eveningTime] : [config.time];
+    if (session === "evening") return config.walkSession === "both" ? [config.eveningTime] : [config.time];
+    return [config.time];
+  }
+  if (custom.length) return custom;
+  if (config.walkSession === "both") return [config.time, config.eveningTime].filter(Boolean);
+  return [config.time];
+}
+async function markScheduledWalksMissed(env, now = new Date()) {
+  const local = dojoLocalParts(now);
+  const todayEpoch = Date.UTC(local.year, local.month - 1, local.day);
+  const weekday = new Date(todayEpoch).getUTCDay() || 7;
+  const customersResult = await env.DB.prepare(
+    "SELECT c.user_id,c.id,c.payload FROM cloud_customers c " +
+    "WHERE NOT EXISTS (SELECT 1 FROM cloud_deletions d WHERE d.user_id=c.user_id AND d.entity_type='customer' AND d.record_id=c.id)"
+  ).all();
+  const bookingsResult = await env.DB.prepare(
+    "SELECT b.user_id,b.customer_id,b.payload FROM cloud_bookings b " +
+    "WHERE NOT EXISTS (SELECT 1 FROM cloud_deletions d WHERE d.user_id=b.user_id AND d.entity_type='booking' AND d.record_id=b.id)"
+  ).all();
+  const walksResult = await env.DB.prepare("SELECT user_id,id,payload,finished_at FROM cloud_walks").all();
+  const customersByUser = new Map(), bookingsByCustomer = new Map(), walksByUser = new Map();
+  for (const row of customersResult.results ?? []) {
+    let payload; try { payload = JSON.parse(row.payload); } catch { continue; }
+    if (payload.active !== true) continue;
+    const key = row.user_id + "|" + row.id;
+    customersByUser.set(key, { userId: row.user_id, id: row.id, payload });
+  }
+  for (const row of bookingsResult.results ?? []) {
+    let payload; try { payload = JSON.parse(row.payload); } catch { continue; }
+    const key = row.user_id + "|" + row.customer_id;
+    if (!bookingsByCustomer.has(key)) bookingsByCustomer.set(key, []);
+    bookingsByCustomer.get(key).push(payload);
+  }
+  for (const row of walksResult.results ?? []) {
+    let payload; try { payload = JSON.parse(row.payload); } catch { continue; }
+    const key = row.user_id + "|" + (payload.customerId ?? "");
+    if (!walksByUser.has(key)) walksByUser.set(key, []);
+    walksByUser.get(key).push({ id: row.id, payload, finishedAt: row.finished_at });
+  }
+  let created = 0;
+  const nowIso = now.toISOString();
+  for (const customer of customersByUser.values()) {
+    const base = customer.payload;
+    const key = customer.userId + "|" + customer.id;
+    const customerBookings = bookingsByCustomer.get(key) ?? [];
+    const configs = customerBookings.length
+      ? customerBookings.filter((booking) => !booking.closedAt).map((booking) => ({
+          ...base, ...booking, bookingId: booking.id ?? booking.bookingId ?? "",
+        }))
+      : [{ ...base, startDate: "2000-01-01T00:00:00.000Z", bookingId: base.bookingId ?? "" }];
+    for (const config of configs) {
+      const start = Date.parse(config.startDate ?? "");
+      if (Number.isFinite(start) && todayEpoch < Date.UTC(new Date(start).getUTCFullYear(), new Date(start).getUTCMonth(), new Date(start).getUTCDate())) continue;
+      if (!Array.isArray(config.days) || !config.days.map(Number).includes(weekday)) continue;
+      for (const slot of dojoScheduleTimes(config, weekday)) {
+        const match = /^(\\d{1,2}):(\\d{2})$/.exec(String(slot ?? ""));
+        if (!match) continue;
+        const hour = Number(match[1]), minute = Number(match[2]);
+        if (hour < 0 || hour > 23 || minute < 0 || minute > 59) continue;
+        const scheduledEpoch = dojoLocalEpoch(local.year, local.month, local.day, hour, minute);
+        const cutoffEpoch = scheduledEpoch + 4 * 60 * 60 * 1000;
+        if (now.getTime() < cutoffEpoch) continue;
+        const scheduledAt = new Date(scheduledEpoch).toISOString();
+        const cutoffAt = new Date(cutoffEpoch).toISOString();
+        const prior = walksByUser.get(key) ?? [];
+        const handled = prior.some((walk) => {
+          const existingAt = Date.parse(walk.payload.scheduledAt ?? "");
+          return Number.isFinite(existingAt) && existingAt === scheduledEpoch;
+        });
+        if (handled) continue;
+        const id = "missed-" + customer.id + "-" + String(scheduledEpoch * 1000);
+        const record = {
+          id, customerId: customer.id, customerName: base.name ?? "",
+          petName: base.petName ?? "", bookingId: config.bookingId ?? "",
+          scheduledAt, startedAt: scheduledAt, finishedAt: cutoffAt,
+          durationSeconds: 0, distanceMeters: 0, notes: "", route: [],
+          customerUnavailable: false, unavailableReason: "", status: "missed",
+          peeCount: 0, poopCount: 0,
+        };
+        await env.DB.prepare(
+          "INSERT OR IGNORE INTO cloud_walks (user_id,id,customer_id,started_at,finished_at,payload,updated_at) VALUES (?,?,?,?,?,?,?)"
+        ).bind(customer.userId, id, customer.id, scheduledAt, cutoffAt, JSON.stringify(record), nowIso).run();
+        prior.push({ id, payload: record, finishedAt: cutoffAt });
+        walksByUser.set(key, prior);
+        created++;
+      }
+    }
+  }
+  return { created, checkedAt: nowIso, timezone: DOJO_TIME_ZONE, gracePeriodHours: 4 };
+}
+
 export default {
-  async fetch(request, env) {
+  async scheduled(controller, env, ctx) {\n    ctx.waitUntil(markScheduledWalksMissed(env, new Date(controller.scheduledTime)));\n  },\n  async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method==="GET"&&url.pathname==="/health") return json({app:"DOJO WALK",status:"ok"});
     if (request.method === "GET" && url.pathname === "/setup") {
