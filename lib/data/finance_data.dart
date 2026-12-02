@@ -53,6 +53,12 @@ class FinanceData extends ChangeNotifier {
   List<FinanceEntry> expenses = [];
   final Map<String, String> _cloudFingerprints = {};
 
+  /// Tell open FinanceData instances to reload after a related multi-record
+  /// Cloud batch was accepted outside this class.
+  static void notifyExternalCloudWrite() {
+    _storageRevision.value++;
+  }
+
   Future<void> load() async {
     final cloud = await AuthService.instance.downloadAll();
     await replaceWithCloudData(cloud);
