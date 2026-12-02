@@ -274,58 +274,6 @@ class CustomerProfilePage extends StatelessWidget {
     ])),
   );
 
-  Future<void> _closeBooking(WalkBooking booking, bool hi) async {
-    final reasonController = TextEditingController();
-    final reason = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(hi ? 'Booking बंद करें?' : 'Close this booking?'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(hi
-                ? 'यह booking बंद होने के बाद इसकी आगे की वॉक शेड्यूल नहीं बनेगी। कारण लिखें।'
-                : 'Future walks for this booking will stop being scheduled. Please enter a reason.'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonController,
-              autofocus: true,
-              maxLines: 3,
-              decoration: InputDecoration(
-                hintText: hi ? 'जैसे ग्राहक ने मना किया / सेवा बंद' : 'e.g. Customer declined / service stopped',
-                border: const OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(hi ? 'वापस' : 'Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () {
-              final value = reasonController.text.trim();
-              if (value.isEmpty) return;
-              Navigator.pop(dialogContext, value);
-            },
-            child: Text(hi ? 'पुष्टि करें और बंद करें' : 'Confirm & close'),
-          ),
-        ],
-      ),
-    );
-    reasonController.dispose();
-    if (reason == null || reason.isEmpty || !mounted) return;
-    await widget.data.closeBooking(booking.id, reason: reason);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(hi ? 'Booking बंद कर दी गई' : 'Booking has been closed')),
-      );
-      setState(() {});
-    }
-  }
 
   Widget _detail(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 5),
@@ -470,6 +418,59 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       ]),
     );
       });
+  }
+
+  Future<void> _closeBooking(WalkBooking booking, bool hi) async {
+    final reasonController = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(hi ? 'Booking बंद करें?' : 'Close this booking?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(hi
+                ? 'यह booking बंद होने के बाद इसकी आगे की वॉक शेड्यूल नहीं बनेगी। कारण लिखें।'
+                : 'Future walks for this booking will stop being scheduled. Please enter a reason.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: reasonController,
+              autofocus: true,
+              maxLines: 3,
+              decoration: InputDecoration(
+                hintText: hi ? 'जैसे ग्राहक ने मना किया / सेवा बंद' : 'e.g. Customer declined / service stopped',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(hi ? 'वापस' : 'Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () {
+              final value = reasonController.text.trim();
+              if (value.isEmpty) return;
+              Navigator.pop(dialogContext, value);
+            },
+            child: Text(hi ? 'पुष्टि करें और बंद करें' : 'Confirm & close'),
+          ),
+        ],
+      ),
+    );
+    reasonController.dispose();
+    if (reason == null || reason.isEmpty || !mounted) return;
+    await widget.data.closeBooking(booking.id, reason: reason);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(hi ? 'Booking बंद कर दी गई' : 'Booking has been closed')),
+      );
+      setState(() {});
+    }
   }
 
   Widget _detail(String label, String value) => Padding(
