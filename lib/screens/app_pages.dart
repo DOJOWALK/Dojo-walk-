@@ -1667,7 +1667,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               borderRadius: BorderRadius.circular(14),
               value: selectedBillingPlan,
               isExpanded: true,
-              decoration: InputDecoration(labelText: hi ? 'प्लान अपडेट करें' : 'Update Plan', border: const OutlineInputBorder(), isDense: true),
+              decoration: InputDecoration(labelText: hi ? 'अपना बिलिंग प्लान चुनें' : 'Choose Billing Plan', border: const OutlineInputBorder(), isDense: true),
               items: [
                 DropdownMenuItem(value: 'monthly_both', child: Text(hi ? 'मंथली – सुबह + शाम ₹2,999' : 'Monthly – Morning + Evening ₹2,999')),
                 DropdownMenuItem(value: 'monthly_once', child: Text(hi ? 'मंथली – एक वॉक ₹1,999' : 'Monthly – One walk ₹1,999')),
@@ -2056,9 +2056,14 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
             actions: [
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: appOrange, foregroundColor: Colors.white),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(dialogContext).colorScheme.secondary,
+                  foregroundColor: Theme.of(dialogContext).colorScheme.onSecondary,
+                  minimumSize: const Size(104, 46),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
                 onPressed: () => Navigator.pop(dialogContext),
-                child: Text(hi ? 'ठीक है' : 'Done'),
+                child: Text(hi ? 'ठीक है' : 'OK'),
               ),
             ],
           ),
@@ -2078,9 +2083,14 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
             actions: [
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: appOrange, foregroundColor: Colors.white),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(dialogContext).colorScheme.secondary,
+                  foregroundColor: Theme.of(dialogContext).colorScheme.onSecondary,
+                  minimumSize: const Size(104, 46),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
                 onPressed: () => Navigator.pop(dialogContext),
-                child: Text(hi ? 'समझ गया' : 'Got it'),
+                child: Text(hi ? 'ठीक है' : 'OK'),
               ),
             ],
           ),
