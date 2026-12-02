@@ -1943,7 +1943,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
     final savedCustomer = WalkCustomer(
       id: savedCustomerId,
       name: name.text.trim(), phone: phone.text.trim(),
-      address: [addressFlat.text.trim(), addressSociety.text.trim(), addressArea, addressCity.text.trim(), addressPin.text.trim()].where((v) => v.isNotEmpty).join(', '),
+      address: [addressFlat.text.trim(), addressSociety.text.trim(), addressArea ?? '', addressCity.text.trim(), addressPin.text.trim()].where((v) => v.isNotEmpty).join(', '),
       addressFlat: addressFlat.text.trim(), addressSociety: addressSociety.text.trim(), addressArea: addressArea ?? '', addressCity: addressCity.text.trim(), addressPin: addressPin.text.trim(),
       pets: [
         CustomerPet(id: old?.customerPets.first.id ?? 'pet-${DateTime.now().microsecondsSinceEpoch}', name: selectedPet == newPetValue ? pet.text.trim() : selectedPet, breed: selectedBreed == 'Other' ? breed.text.trim() : selectedBreed, age: int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim()) ?? 0, notes: notes.text.trim()),
