@@ -285,6 +285,63 @@ Future<List<FinanceEntry>> _loadCustomerProfilePayments(String customerId, Set<S
   }
 }
 
+class _CustomerPaymentHistory extends StatefulWidget {
+  const _CustomerPaymentHistory({required this.customerId, required this.bookingIds, required this.hi});
+  final String customerId;
+  final Set<String> bookingIds;
+  final bool hi;
+  @override State<_CustomerPaymentHistory> createState() => _CustomerPaymentHistoryState();
+}
+class _CustomerPaymentHistoryState extends State<_CustomerPaymentHistory> {
+  late Future<List<FinanceEntry>> _future;
+  @override void initState() { super.initState(); _reload(); }
+  void _reload() { _future = _loadCustomerProfilePayments(widget.customerId, widget.bookingIds); }
+  @override void didUpdateWidget(covariant _CustomerPaymentHistory oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.customerId != widget.customerId ||
+        oldWidget.bookingIds.length != widget.bookingIds.length ||
+        !oldWidget.bookingIds.containsAll(widget.bookingIds)) {
+      _reload();
+    }
+  }
+  @override Widget build(BuildContext context) => FutureBuilder<List<FinanceEntry>>(
+    future: _future,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Card(child: Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())));
+      }
+      if (snapshot.hasError) {
+        return Card(child: Padding(padding: const EdgeInsets.all(16),
+          child: Text(widget.hi ? 'पेमेंट हिस्ट्री लोड नहीं हो सकी।' : 'Could not load payment history.')));
+      }
+      final entries = snapshot.data ?? const <FinanceEntry>[];
+      if (entries.isEmpty) {
+        return Card(child: Padding(padding: const EdgeInsets.all(16),
+          child: Text(widget.hi ? 'अभी कोई पेमेंट रिकॉर्ड नहीं है।' : 'No payment records yet.')));
+      }
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+          child: Text(widget.hi ? 'कुल पेमेंट: ${entries.length}' : 'Payments (${entries.length})',
+            style: Theme.of(context).textTheme.bodySmall)),
+        ...entries.take(2).map((entry) => Card(child: ListTile(
+          leading: const Icon(Icons.payments_outlined, color: Color(0xFFF47B20)),
+          title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}'),
+          subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod.toUpperCase()}'),
+        ))),
+        if (entries.length > 2)
+          Card(child: ExpansionTile(
+            title: Text(widget.hi ? 'सभी पेमेंट देखें (${entries.length})' : 'View all payments (${entries.length})'),
+            children: [SizedBox(height: 320, child: ListView(children: entries.skip(2).map((entry) => ListTile(
+              leading: const Icon(Icons.payments_outlined),
+              title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}'),
+              subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod.toUpperCase()}'),
+            )).toList()))],
+          )),
+      ]);
+    },
+  );
+}
+
 class CustomerProfilePage extends StatelessWidget {
   const CustomerProfilePage({super.key, required this.data, required this.customer, required this.onEdit});
   final AppData data;
@@ -455,42 +512,7 @@ class CustomerProfilePage extends StatelessWidget {
         const SizedBox(height: 12),
         Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
           child: Text(hi ? 'पेमेंट हिस्ट्री' : 'Payment history', style: Theme.of(context).textTheme.titleLarge)),
-        FutureBuilder<List<FinanceEntry>>(
-          future: _loadCustomerProfilePayments(c.id, customerBookings.map((b) => b.id).toSet()),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Card(child: Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())));
-            }
-            if (snapshot.hasError) {
-              return Card(child: Padding(padding: const EdgeInsets.all(16),
-                child: Text(hi ? 'पेमेंट हिस्ट्री लोड नहीं हो सकी।' : 'Could not load payment history.')));
-            }
-            final entries = snapshot.data ?? const <FinanceEntry>[];
-            if (entries.isEmpty) {
-              return Card(child: Padding(padding: const EdgeInsets.all(16),
-                child: Text(hi ? 'अभी कोई पेमेंट रिकॉर्ड नहीं है।' : 'No payment records yet.')));
-            }
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                child: Text(hi ? 'कुल पेमेंट: ${entries.length}' : 'Payments (${entries.length})',
-                  style: Theme.of(context).textTheme.bodySmall)),
-              ...entries.take(2).map((entry) => Card(child: ListTile(
-                leading: const Icon(Icons.payments_outlined, color: Color(0xFFF47B20)),
-                title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}'),
-                subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod.toUpperCase()}'),
-              ))),
-              if (entries.length > 2)
-                Card(child: ExpansionTile(
-                  title: Text(hi ? 'सभी पेमेंट देखें (${entries.length})' : 'View all payments (${entries.length})'),
-                  children: [SizedBox(height: 320, child: ListView(children: entries.skip(2).map((entry) => ListTile(
-                    leading: const Icon(Icons.payments_outlined),
-                    title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}'),
-                    subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod.toUpperCase()}'),
-                  )).toList()))],
-                )),
-            ]);
-          },
-        ),
+        _CustomerPaymentHistory(customerId: c.id, bookingIds: customerBookings.map((b) => b.id).toSet(), hi: hi),
       ]),
     );
       });
