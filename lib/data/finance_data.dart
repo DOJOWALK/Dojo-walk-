@@ -185,7 +185,11 @@ class FinanceData extends ChangeNotifier {
       batches.add({'expenses': expenseRecords.skip(i).take(40).toList()});
     }
     if (batches.isEmpty) return;
-    for (final batch in batches) {
+    for (var i = 0; i < batches.length; i++) {
+      final batch = <String, dynamic>{
+        ...batches[i],
+        'complete': i == batches.length - 1,
+      };
       final response = await AuthService.instance.syncBatch(batch);
       final accepted = response['accepted'];
       if (accepted is! Map) throw Exception('Cloud ने Finance डेटा सेव होने की पुष्टि नहीं की।');
