@@ -1539,7 +1539,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             ),
             body: SafeArea(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 104),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
                 children: [
             _customerField(name, hi ? 'ग्राहक का नाम (वैकल्पिक)' : 'Customer name (optional)'),
             _customerField(phone, hi ? 'फोन नंबर *' : 'Phone number *', keyboard: TextInputType.phone),
@@ -1792,37 +1792,36 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               Align(alignment: Alignment.centerLeft,
                 child: Text(error!, style: const TextStyle(color: Colors.red))),
             ],
-                ],
-              ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.secondary,
+                    side: BorderSide(color: Theme.of(context).colorScheme.secondary),
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(hi ? 'रद्द करें' : 'Cancel'),
+                )),
+                const SizedBox(width: 12),
+                Expanded(child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.secondary,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: () {
+                    final problem = validate();
+                    if (problem != null) { refresh(() => error = problem); return; }
+                    Navigator.pop(dialogContext, true);
+                  },
+                  child: Text(hi ? 'सेव करें' : 'Save'),
+                )),
+              ],
             ),
-            bottomNavigationBar: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-                child: Row(
-                  children: [
-                    Expanded(child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.secondary,
-                        side: BorderSide(color: Theme.of(context).colorScheme.secondary),
-                      ),
-                      onPressed: () => Navigator.pop(dialogContext, false),
-                      child: Text(hi ? 'रद्द करें' : 'Cancel'),
-                    )),
-                    const SizedBox(width: 12),
-                    Expanded(child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Theme.of(context).colorScheme.secondary,
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: () {
-                        final problem = validate();
-                        if (problem != null) { refresh(() => error = problem); return; }
-                        Navigator.pop(dialogContext, true);
-                      },
-                      child: Text(hi ? 'सेव करें' : 'Save'),
-                    )),
-                  ],
-                ),
+            const SizedBox(height: 8),
+                ],
               ),
             ),
           ),
