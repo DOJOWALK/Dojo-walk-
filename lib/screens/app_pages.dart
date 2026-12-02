@@ -1912,8 +1912,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                         '${hi ? 'वॉक समय' : 'Walk session'}: ${selectedSession} • ${selectedSession == 'evening' ? eveningTime.text : time.text}${selectedSession == 'both' ? ' / ' + eveningTime.text : ''}',
                         '${hi ? 'दिन' : 'Days'}: ${(days.toList()..sort()).join(', ')}',
                         '${hi ? 'फीस' : 'Fee'}: ₹${fee.text.trim()} • ${hi ? 'पेमेंट' : 'Payment'}: ${initialPaymentStatus}',
-                      ].join('
-')),
+                      ].join('\n')),
                       actions: [
                         TextButton(onPressed: () => Navigator.pop(confirmContext, false), child: Text(hi ? 'वापस जाएँ' : 'Go back')),
                         FilledButton(onPressed: () => Navigator.pop(confirmContext, true), child: Text(hi ? 'पुष्टि करें और सेव करें' : 'Confirm & Save')),
