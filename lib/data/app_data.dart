@@ -939,8 +939,10 @@ class AppData extends ChangeNotifier {
     final sunday = DateTime(missed.scheduledAt.year, missed.scheduledAt.month, missed.scheduledAt.day)
         .add(Duration(days: offset));
     final time = '${missed.scheduledAt.hour.toString().padLeft(2, '0')}:${missed.scheduledAt.minute.toString().padLeft(2, '0')}';
-    final sourceBooking = bookings.where((item) => item.id == missed.bookingId).firstOrNull;
-    final sourceCustomer = customers.where((item) => item.id == missed.customerId).firstOrNull;
+    final sourceBookings = bookings.where((item) => item.id == missed.bookingId).toList();
+    final sourceCustomers = customers.where((item) => item.id == missed.customerId).toList();
+    final sourceBooking = sourceBookings.isEmpty ? null : sourceBookings.first;
+    final sourceCustomer = sourceCustomers.isEmpty ? null : sourceCustomers.first;
     final booking = WalkBooking(
       id: 'reschedule-${missed.id}',
       customerId: missed.customerId,
@@ -956,8 +958,19 @@ class AppData extends ChangeNotifier {
     );
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
-      final existing = bookings.indexWhere((item) => item.id == booking.id);
       final previous = bookings;
+      final existingForCustomer = bookings.where((item) => item.customerId == missed.customerId).toList();
+      if (existingForCustomer.isEmpty && sourceCustomer != null) {
+        bookings = [...bookings, WalkBooking(
+          id: 'legacy-${sourceCustomer.id}', customerId: sourceCustomer.id,
+          billingPlan: sourceCustomer.billingPlan, startDate: DateTime(2000),
+          fee: sourceCustomer.fee, days: sourceCustomer.days, time: sourceCustomer.time,
+          eveningTime: sourceCustomer.eveningTime, walkSession: sourceCustomer.walkSession,
+          sundaySession: sourceCustomer.sundaySession, durationMinutes: sourceCustomer.durationMinutes,
+          customTimes: sourceCustomer.customTimes,
+        )];
+      }
+      final existing = bookings.indexWhere((item) => item.id == booking.id);
       bookings = existing < 0 ? [...bookings, booking] : [...bookings]..[existing] = booking;
       try {
         await _saveUnlocked();
