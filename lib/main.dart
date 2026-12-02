@@ -518,8 +518,15 @@ class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBinding
   @override
   Widget build(BuildContext context) {
     if (_status == AuthSessionStatus.authenticated) return widget.child;
-    if (_status == AuthSessionStatus.unauthenticated) {
-      return LoginPage(onSuccess: _afterLogin);
+    if (_status == AuthSessionStatus.unauthenticated || _status == AuthSessionStatus.expired) {
+      final expired = _status == AuthSessionStatus.expired;
+      final hi = Localizations.localeOf(context).languageCode == 'hi';
+      return LoginPage(
+        onSuccess: _afterLogin,
+        notice: expired
+          ? (hi ? 'आपका Login Session समाप्त हो गया। कृपया दोबारा Login करें।' : 'Your login session has expired. Please sign in again.')
+          : null,
+      );
     }
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final offline = _status == AuthSessionStatus.noInternet;
@@ -767,6 +774,13 @@ class _AuthGateState extends State<AuthGate> {
                 ),
               ),
             ),
+          );
+        }
+        if (snapshot.data == AuthSessionStatus.expired) {
+          final hi = Localizations.localeOf(context).languageCode == 'hi';
+          return LoginPage(
+            onSuccess: _signedIn,
+            notice: hi ? 'आपका Login Session समाप्त हो गया। कृपया दोबारा Login करें।' : 'Your login session has expired. Please sign in again.',
           );
         }
         return LoginPage(onSuccess: _signedIn);
