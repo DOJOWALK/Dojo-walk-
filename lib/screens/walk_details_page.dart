@@ -114,7 +114,7 @@ class WalkDetailsPage extends StatelessWidget {
                     Row(children: [
                       const CircleAvatar(
                         backgroundColor: Color(0x1FF47B20),
-                        child: Icon(Icons.pets, color: Color(0xFFF47B20)),
+                        child: Icon(Icons.pets, color: Color(0xFF475569)),
                       ),
                       const SizedBox(width: 12),
                       Expanded(child: Column(
@@ -226,7 +226,7 @@ class _WalkRouteMap extends StatelessWidget {
           userAgentPackageName: 'com.dojowalk.walk_manager_pro',
         ),
         PolylineLayer(polylines: [
-          Polyline(points: locations, color: const Color(0xFFF47B20), strokeWidth: 5),
+          Polyline(points: locations, color: const Color(0xFF475569), strokeWidth: 5),
         ]),
         MarkerLayer(markers: [
           Marker(
