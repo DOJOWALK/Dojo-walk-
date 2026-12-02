@@ -272,19 +272,6 @@ pw.Widget _pdfSummary(String label,String value) => pw.Container(
     pw.SizedBox(height:4),pw.Text(value,style:pw.TextStyle(fontSize:13,fontWeight: pw.FontWeight.bold)),
   ]));
 
-Future<List<FinanceEntry>> _loadCustomerProfilePayments(String customerId, Set<String> bookingIds) async {
-  final finance = FinanceData();
-  try {
-    await finance.load();
-    final entries = finance.payments.where((entry) =>
-      entry.customerId == customerId || (entry.bookingId != null && bookingIds.contains(entry.bookingId)))
-      .toList()..sort((a, b) => b.date.compareTo(a.date));
-    return entries;
-  } finally {
-    finance.dispose();
-  }
-}
-
 class _CustomerPaymentHistory extends StatefulWidget {
   const _CustomerPaymentHistory({required this.customerId, required this.bookingIds, required this.hi});
   final String customerId;
@@ -292,29 +279,61 @@ class _CustomerPaymentHistory extends StatefulWidget {
   final bool hi;
   @override State<_CustomerPaymentHistory> createState() => _CustomerPaymentHistoryState();
 }
+
 class _CustomerPaymentHistoryState extends State<_CustomerPaymentHistory> {
-  late Future<List<FinanceEntry>> _future;
-  @override void initState() { super.initState(); _reload(); }
-  void _reload() { _future = _loadCustomerProfilePayments(widget.customerId, widget.bookingIds); }
-  @override void didUpdateWidget(covariant _CustomerPaymentHistory oldWidget) {
+  late final FinanceData _finance = FinanceData();
+  bool _loading = true;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      await _finance.load();
+      if (mounted) setState(() { _loading = false; _error = null; });
+    } catch (error) {
+      if (mounted) setState(() { _loading = false; _error = error; });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _CustomerPaymentHistory oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.customerId != widget.customerId ||
         oldWidget.bookingIds.length != widget.bookingIds.length ||
         !oldWidget.bookingIds.containsAll(widget.bookingIds)) {
-      _reload();
+      _loading = true;
+      _error = null;
+      _load();
     }
   }
-  @override Widget build(BuildContext context) => FutureBuilder<List<FinanceEntry>>(
-    future: _future,
-    builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) {
-        return const Card(child: Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())));
+
+  @override
+  void dispose() {
+    _finance.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _finance,
+    builder: (context, _) {
+      if (_loading) {
+        return const Card(child: Padding(padding: EdgeInsets.all(16),
+          child: Center(child: CircularProgressIndicator())));
       }
-      if (snapshot.hasError) {
+      if (_error != null) {
         return Card(child: Padding(padding: const EdgeInsets.all(16),
           child: Text(widget.hi ? 'पेमेंट हिस्ट्री लोड नहीं हो सकी।' : 'Could not load payment history.')));
       }
-      final entries = snapshot.data ?? const <FinanceEntry>[];
+      final entries = _finance.payments.where((entry) =>
+        entry.customerId == widget.customerId ||
+        (entry.bookingId != null && widget.bookingIds.contains(entry.bookingId))).toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
       if (entries.isEmpty) {
         return Card(child: Padding(padding: const EdgeInsets.all(16),
           child: Text(widget.hi ? 'अभी कोई पेमेंट रिकॉर्ड नहीं है।' : 'No payment records yet.')));
