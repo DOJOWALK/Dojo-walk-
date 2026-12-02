@@ -15,7 +15,6 @@ import 'scheduled_walk_details_page.dart';
 import 'finance_page.dart';
 import 'customer_profile_page.dart';
 import 'walk_details_page.dart';
-import 'backup_page.dart';
 import 'notifications_page.dart';
 const appOrange = Color(0xFFF47B20);
 
@@ -52,17 +51,12 @@ class DashboardPage extends StatelessWidget {
         title: Text(hi ? 'पेमेंट और खर्च' : 'Payments & Expenses'),
         subtitle: Text(hi ? 'मिली हुई फीस और खर्च दर्ज करें' : 'Record received fees and expenses'),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FinancePage())))),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FinancePage(appData: data))))),
       Card(child: ListTile(leading: const Icon(Icons.calendar_month, color: appOrange),
         title: Text(hi ? 'महीने का कैलेंडर' : 'Monthly calendar'),
         subtitle: Text(hi ? 'तारीख के अनुसार आगामी वॉक देखें' : 'View upcoming walks by date'),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data))))),
-      Card(child: ListTile(leading: const Icon(Icons.backup_outlined, color: appOrange),
-        title: Text(hi ? 'बैकअप और रीस्टोर' : 'Backup & Restore'),
-        subtitle: Text(hi ? 'ग्राहक, वॉक और वित्तीय डेटा सुरक्षित रखें' : 'Export or restore app data'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BackupPage(data: data))))),
       Card(child: ListTile(leading: const Icon(Icons.notifications_none, color: appOrange),
         title: Text(hi ? 'नोटिफिकेशन' : 'Notifications'),
         subtitle: Text(hi ? 'आने वाली वॉक और हाल के अपडेट' : 'Upcoming walk reminders and recent updates'),
@@ -466,8 +460,17 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    await widget.data.updateActiveWalkReliefCount(pee: pee, delta: delta);
-    if (mounted) setState(() {});
+    try {
+      await widget.data.updateActiveWalkReliefCount(pee: pee, delta: delta);
+      if (mounted) setState(() {});
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(hi
+          ? 'बदलाव Cloud में सेव नहीं हुआ। इंटरनेट जाँचकर दोबारा कोशिश करें।'
+          : 'Change was not saved to Cloud. Check your connection and retry.'),
+      ));
+    }
   }
 
   Future<void> _confirmFinish() async {

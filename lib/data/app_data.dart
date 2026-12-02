@@ -667,7 +667,15 @@ class AppData extends ChangeNotifier {
         .catchError((Object error) {
           debugPrint('Previous live-walk note save failed: $error');
         })
-        .then((_) => _save());
+        .then((_) async {
+          try {
+            await _save();
+          } catch (_) {
+            activeWalk = current;
+            notifyListeners();
+            rethrow;
+          }
+        });
     return _activeNotesWrite;
   }
 
@@ -688,6 +696,7 @@ class AppData extends ChangeNotifier {
     } catch (_) {
       walks = previous;
       notifyListeners();
+      await WalkNotificationService.instance.sync(this);
       rethrow;
     }
   }
@@ -708,6 +717,7 @@ class AppData extends ChangeNotifier {
     } catch (_) {
       activeWalk = previous;
       notifyListeners();
+      await WalkNotificationService.instance.sync(this);
       rethrow;
     }
   }

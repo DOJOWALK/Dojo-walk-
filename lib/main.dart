@@ -211,7 +211,17 @@ class _HomeShellState extends State<HomeShell> {
       return;
     }
 
-    await widget.data.startWalk(customer, at);
+    try {
+      await widget.data.startWalk(customer, at);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(hi
+          ? 'Cloud से कनेक्शन नहीं हुआ। वॉक शुरू नहीं हुई। इंटरनेट जाँचकर दोबारा कोशिश करें।'
+          : 'Could not save the walk start to Cloud. Check your connection and retry.'),
+      ));
+      return;
+    }
     if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => LiveWalkPage(data: widget.data)),
