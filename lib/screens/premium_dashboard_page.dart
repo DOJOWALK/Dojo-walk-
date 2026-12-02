@@ -44,13 +44,13 @@ class PremiumDashboardPage extends StatelessWidget {
         Row(children: [
           Expanded(child: _metric(context, hi ? 'सक्रिय ग्राहक' : 'Active customers', '$active', Icons.people_alt_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomersPage(data: data, showAppBar: true))))),
           const SizedBox(width: 10),
-          Expanded(child: _metric(hi ? 'पूरी वॉक' : 'Completed walks', '$completed', Icons.pets_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'पूरी वॉक' : 'Completed walks')), body: HistoryPage(data: data)))))),
+          Expanded(child: _metric(context, hi ? 'पूरी वॉक' : 'Completed walks', '$completed', Icons.pets_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'पूरी वॉक' : 'Completed walks')), body: HistoryPage(data: data)))))),
         ]),
         const SizedBox(height: 10),
         Row(children: [
-          Expanded(child: _metric(hi ? 'कुल दूरी' : 'Total distance', '${(distance / 1000).toStringAsFixed(1)} km', Icons.route_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReportsPage(data: data))))),
+          Expanded(child: _metric(context, hi ? 'कुल दूरी' : 'Total distance', '${(distance / 1000).toStringAsFixed(1)} km', Icons.route_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReportsPage(data: data))))),
           const SizedBox(width: 10),
-          Expanded(child: _metric(hi ? 'बुकिंग्स' : 'Bookings', '${data.bookings.length}', Icons.event_note_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'बुकिंग्स' : 'Bookings')), body: BookingsPage(data: data)))))),
+          Expanded(child: _metric(context, hi ? 'बुकिंग्स' : 'Bookings', '${data.bookings.length}', Icons.event_note_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'बुकिंग्स' : 'Bookings')), body: BookingsPage(data: data)))))),
         ]),
         const SizedBox(height: 20),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
