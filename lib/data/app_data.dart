@@ -94,7 +94,7 @@ class WalkCustomer {
     eveningTime: j['eveningTime'] as String? ?? '',
     walkSession: j['walkSession'] as String? ??
         ((j['eveningTime'] as String? ?? '').trim().isNotEmpty ? 'both' : 'morning'),
-    billingPlan: j['billingPlan'] as String? ?? 'custom',
+    billingPlan: j['billingPlan'] as String? ?? 'monthly_both',
     sundaySession: j['sundaySession'] as String? ?? 'off',
     customTimes: (j['customTimes'] as List? ?? const []).map((e) => e.toString()).toList(),
     bookingId: j['bookingId'] as String? ?? '',
