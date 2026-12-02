@@ -243,7 +243,8 @@ async function markScheduledWalksMissed(env, now = new Date()) {
 export default {
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(markScheduledWalksMissed(env, new Date(controller.scheduledTime)));
-  },\n  async fetch(request, env) {
+  },
+  async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method==="GET"&&url.pathname==="/health") return json({app:"DOJO WALK",status:"ok"});
     if (request.method === "GET" && url.pathname === "/setup") {
