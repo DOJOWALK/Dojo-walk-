@@ -1419,6 +1419,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   String selectedBillingPlan = old?.billingPlan ?? 'custom';
   String initialPaymentStatus = 'pay_later';
   String initialPaymentMethod = 'cash';
+  bool manualPaymentAmount = false;
   final initialPaidAmount = TextEditingController();
   String selectedSundaySession = old?.sundaySession ?? (old?.billingPlan == 'temporary' ? 'both' : 'off');
   final time = TextEditingController(text: old?.time ?? '07:00');
@@ -1514,7 +1515,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       final expectedCharge = selectedBillingPlan == 'monthly_both' ? 2999
           : selectedBillingPlan == 'monthly_once' ? 1999
           : selectedBillingPlan == 'custom' ? feeValue : 0;
-      if (initialPaymentStatus == 'paid' && expectedCharge > 0 && receivedAmount != expectedCharge) {
+      if (initialPaymentStatus == 'paid' && expectedCharge > 0 && !manualPaymentAmount && receivedAmount != expectedCharge) {
         return hi ? 'Paid चुनने पर पूरी फीस की रकम दर्ज करें।' : 'For Paid, enter the full plan fee.';
       }
       if (initialPaymentStatus == 'advance' && expectedCharge > 0 && receivedAmount >= expectedCharge) {
@@ -1563,6 +1564,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             DropdownButtonFormField<String>(
               value: selectedPet,
               isExpanded: true,
+              menuMaxHeight: 320,
+              dropdownColor: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(14),
               decoration: InputDecoration(
                 labelText: hi ? 'पेट का नाम * (चुनें या नया जोड़ें)' : 'Pet name * (select or add new)',
                 helperText: hi ? 'ड्रॉपडाउन से सेव नाम चुनें या नया नाम जोड़ें।' : 'Choose a saved name or add a new one from the dropdown.',
@@ -1595,6 +1599,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             DropdownButtonFormField<String>(
               value: selectedBreed,
               isExpanded: true,
+              menuMaxHeight: 320,
+              dropdownColor: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(14),
               decoration: InputDecoration(
                 labelText: hi ? 'नस्ल चुनें' : 'Choose breed',
                 border: const OutlineInputBorder(),
@@ -1654,7 +1661,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             DropdownButtonFormField<String>(
               value: selectedBillingPlan,
               isExpanded: true,
-              decoration: InputDecoration(labelText: hi ? 'फीस प्लान' : 'Billing plan', border: const OutlineInputBorder(), isDense: true),
+              decoration: InputDecoration(labelText: hi ? 'प्लान अपडेट करें' : 'Update Plan', border: const OutlineInputBorder(), isDense: true),
+              menuMaxHeight: 320,
+              dropdownColor: Theme.of(context).colorScheme.surface,
               items: [
                 DropdownMenuItem(value: 'monthly_both', child: Text(hi ? 'मंथली – सुबह + शाम ₹2,999' : 'Monthly – Morning + Evening ₹2,999')),
                 DropdownMenuItem(value: 'monthly_once', child: Text(hi ? 'मंथली – एक वॉक ₹1,999' : 'Monthly – One walk ₹1,999')),
@@ -1666,43 +1675,124 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                 if (selectedBillingPlan == 'monthly_both') { selectedSession = 'both'; fee.text = '2999'; selectedDuration = 30; duration.text = '30'; }
                 if (selectedBillingPlan == 'monthly_once') { selectedSession = 'morning'; fee.text = '1999'; selectedDuration = 30; duration.text = '30'; }
                 if (selectedBillingPlan == 'temporary') { fee.text = '75'; days.add(7); if (selectedSundaySession == 'off') selectedSundaySession = selectedSession; }
+                if (initialPaymentStatus == 'paid') {
+                  initialPaidAmount.text = selectedBillingPlan == 'monthly_both' ? '2999' : selectedBillingPlan == 'monthly_once' ? '1999' : selectedBillingPlan == 'temporary' ? '75' : fee.text;
+                } else if (initialPaymentStatus == 'advance') { initialPaidAmount.clear(); }
                 error = null;
               }),
             ),
             const SizedBox(height: 16),
-            Align(alignment: Alignment.centerLeft, child: Text(hi ? 'पेमेंट स्थिति' : 'Payment status', style: Theme.of(context).textTheme.titleMedium)),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              value: initialPaymentStatus,
-              isExpanded: true,
-              decoration: InputDecoration(labelText: hi ? 'भुगतान चुनें' : 'Select payment status', border: const OutlineInputBorder()),
-              items: [
-                DropdownMenuItem(value: 'paid', child: Text(hi ? 'Paid – पूरी फीस मिली' : 'Paid – Full payment')),
-                DropdownMenuItem(value: 'advance', child: Text(hi ? 'Advance – कुछ रकम मिली' : 'Advance – Partial payment')),
-                DropdownMenuItem(value: 'pay_later', child: Text(hi ? 'Pay Later – बाद में देंगे' : 'Pay Later')),
-              ],
-              onChanged: (v) => refresh(() {
-                initialPaymentStatus = v ?? 'pay_later';
-                initialPaidAmount.clear();
-                error = null;
-              }),
-            ),
-            if (initialPaymentStatus != 'pay_later') ...[
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                value: initialPaymentMethod,
-                decoration: InputDecoration(labelText: hi ? 'पेमेंट का तरीका' : 'Payment method', border: const OutlineInputBorder()),
-                items: [
-                  DropdownMenuItem(value: 'cash', child: Text(hi ? 'कैश' : 'Cash')),
-                  DropdownMenuItem(value: 'upi', child: Text(hi ? 'ऑनलाइन UPI' : 'Online UPI')),
-                ],
-                onChanged: (v) => refresh(() => initialPaymentMethod = v ?? 'cash'),
+            Card(
+              elevation: 0,
+              color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
               ),
-              _customerField(initialPaidAmount, initialPaymentStatus == 'advance'
-                  ? (hi ? 'Advance रकम (₹) *' : 'Advance amount (₹) *')
-                  : (hi ? 'पूरी मिली रकम (₹) *' : 'Full amount received (₹) *'),
-                  keyboard: const TextInputType.numberWithOptions(decimal: false)),
-            ],
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    const Icon(Icons.payments_outlined, color: appOrange),
+                    const SizedBox(width: 8),
+                    Text(hi ? 'पेमेंट विवरण' : 'Payment Details',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                  ]),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: initialPaymentStatus,
+                    isExpanded: true,
+                    menuMaxHeight: 260,
+                    dropdownColor: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    decoration: InputDecoration(
+                      labelText: hi ? 'पेमेंट स्टेटस' : 'Payment Status',
+                      prefixIcon: const Icon(Icons.verified_outlined),
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: [
+                      DropdownMenuItem(value: 'paid', child: Text(hi ? 'Paid – पूरी फीस' : 'Paid – Full plan amount')),
+                      DropdownMenuItem(value: 'advance', child: Text(hi ? 'Advance – कुछ रकम' : 'Advance – Partial amount')),
+                      DropdownMenuItem(value: 'pay_later', child: Text(hi ? 'Pay Later – बाद में देंगे' : 'Pay Later')),
+                    ],
+                    onChanged: (v) => refresh(() {
+                      initialPaymentStatus = v ?? 'pay_later';
+                      manualPaymentAmount = false;
+                      if (initialPaymentStatus == 'paid') {
+                        initialPaidAmount.text = selectedBillingPlan == 'monthly_both' ? '2999'
+                          : selectedBillingPlan == 'monthly_once' ? '1999'
+                          : selectedBillingPlan == 'temporary' ? '75' : fee.text;
+                      } else {
+                        initialPaidAmount.clear();
+                      }
+                      error = null;
+                    }),
+                  ),
+                  if (initialPaymentStatus != 'pay_later') ...[
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: initialPaymentMethod,
+                      isExpanded: true,
+                      menuMaxHeight: 220,
+                      dropdownColor: Theme.of(context).colorScheme.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      decoration: InputDecoration(
+                        labelText: hi ? 'पेमेंट मेथड' : 'Payment Method',
+                        prefixIcon: const Icon(Icons.account_balance_wallet_outlined),
+                        border: const OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      items: [
+                        DropdownMenuItem(value: 'cash', child: Text(hi ? 'कैश' : 'Cash')),
+                        DropdownMenuItem(value: 'upi', child: Text(hi ? 'ऑनलाइन UPI' : 'Online UPI')),
+                      ],
+                      onChanged: (v) => refresh(() => initialPaymentMethod = v ?? 'cash'),
+                    ),
+                    const SizedBox(height: 8),
+                    if (initialPaymentStatus == 'paid') ...[
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        value: manualPaymentAmount,
+                        title: Text(hi ? 'रकम मैन्युअली बदलें' : 'Enter amount manually'),
+                        onChanged: (v) => refresh(() {
+                          manualPaymentAmount = v ?? false;
+                          if (!manualPaymentAmount) {
+                            initialPaidAmount.text = selectedBillingPlan == 'monthly_both' ? '2999'
+                              : selectedBillingPlan == 'monthly_once' ? '1999'
+                              : selectedBillingPlan == 'temporary' ? '75' : fee.text;
+                          }
+                        }),
+                      ),
+                    ],
+                    TextField(
+                      controller: initialPaidAmount,
+                      readOnly: initialPaymentStatus == 'paid' && !manualPaymentAmount,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: false),
+                      decoration: InputDecoration(
+                        labelText: initialPaymentStatus == 'advance'
+                          ? (hi ? 'एडवांस रकम (₹) *' : 'Advance Amount (₹) *')
+                          : (hi ? 'पेमेंट अमाउंट (₹)' : 'Payment Amount (₹)'),
+                        prefixText: '₹ ',
+                        helperText: initialPaymentStatus == 'advance'
+                          ? (hi ? 'एडवांस रकम यहाँ दर्ज करें।' : 'Enter the advance received.')
+                          : (hi ? 'प्लान की पूरी रकम अपने आप भरी है।' : 'Plan amount is filled automatically.'),
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ] else
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(children: [
+                        const Icon(Icons.schedule, size: 18, color: Colors.blueGrey),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(hi ? 'पेमेंट बाद में लिया जाएगा।' : 'Payment will be collected later.')),
+                      ]),
+                    ),
+                ]),
+              ),
+            ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: selectedSession,
@@ -1924,17 +2014,46 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
         payment: initialPayment?.toJson(),
       );
       if (initialPayment != null) FinanceData.notifyExternalCloudWrite();
-      if (initialPaymentStatus == 'paid' && charge > 0 && received != charge) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'ग्राहक सेव हुआ, लेकिन पूरी फीस की रकम नहीं मिली। पेमेंट Finance में जोड़ें।' : 'Customer saved, but the full fee amount was not entered. Add payment in Finance.')));
+      if (context.mounted) {
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            icon: const Icon(Icons.check_circle_rounded, color: Colors.green, size: 52),
+            title: Text(hi ? 'सफलतापूर्वक सेव हुआ!' : 'Saved Successfully!'),
+            content: Text(hi ? 'ग्राहक, बुकिंग और पेमेंट की जानकारी सेव हो गई है।' : 'Customer, booking and payment details have been saved successfully.'),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+            actions: [
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: appOrange, foregroundColor: Colors.white),
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(hi ? 'ठीक है' : 'Done'),
+              ),
+            ],
+          ),
+        );
       }
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(hi
-            ? 'Cloud में पूरा डेटा सेव नहीं हुआ। इंटरनेट जाँचें और दोबारा कोशिश करें।'
-            : 'The data was not fully saved to Cloud. Check your connection and retry.'),
-          duration: const Duration(seconds: 6),
-        ));
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            icon: const Icon(Icons.error_rounded, color: Colors.red, size: 52),
+            title: Text(hi ? 'सेव नहीं हो पाया' : 'Save Failed'),
+            content: Text(hi
+              ? 'Cloud में डेटा सेव नहीं हुआ। इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।'
+              : 'Your data could not be saved to Cloud. Check your internet connection and try again.'),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+            actions: [
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: appOrange, foregroundColor: Colors.white),
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(hi ? 'समझ गया' : 'Got it'),
+              ),
+            ],
+          ),
+        );
         try { await data.load(); } catch (_) {}
       }
     }
