@@ -144,7 +144,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     return Card(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
       child: ExpansionTile(
-        leading: const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFFF47B20)),
+        leading: const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF475569)),
         title: Text(hi ? 'इस महीने की ग्राहक फीस और बाकी' : 'Customer charges & dues this month'),
         subtitle: Text('${hi ? 'फीस' : 'Charges'} ₹$totalCharge  •  ${hi ? 'मिला' : 'Received'} ₹$totalReceived  •  ${hi ? 'बाकी' : 'Due'} ₹$totalDue' +
           (totalCredit > 0 ? '  •  ${hi ? 'अग्रिम' : 'Credit'} ₹$totalCredit' : '')),
@@ -349,7 +349,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (loading) const CircularProgressIndicator()
-            else const Icon(Icons.cloud_off, size: 52, color: Color(0xFFF47B20)),
+            else const Icon(Icons.cloud_off, size: 52, color: Color(0xFF475569)),
             const SizedBox(height: 16),
             Text(loading
               ? (hi ? 'Cloud से Finance डेटा लोड हो रहा है…' : 'Loading finance data from Cloud…')
@@ -392,7 +392,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
               Card(
                 margin: const EdgeInsets.fromLTRB(12, 4, 12, 12),
                 child: ListTile(
-                  leading: const Icon(Icons.account_balance, color: Color(0xFFF47B20)),
+                  leading: const Icon(Icons.account_balance, color: Color(0xFF475569)),
                   title: Text(hi ? 'बाकी रकम घटाने से पहले का अंतर' : 'Net balance before outstanding dues'),
                   trailing: Text('₹${data.totalPayments - data.totalExpenses}', style: const TextStyle(fontWeight: FontWeight.w800)),
                 ),
@@ -404,7 +404,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
                     margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                     child: ListTile(
                       dense: true,
-                      leading: const Icon(Icons.info_outline, color: Color(0xFFF47B20)),
+                      leading: const Icon(Icons.info_outline, color: Color(0xFF475569)),
                       title: Text(hi
                         ? 'पेमेंट ग्राहक प्रोफाइल से दर्ज करें'
                         : 'Record payments from Customer Profile'),
@@ -421,7 +421,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
           ),
       floatingActionButton: tabs.index == 1
         ? FloatingActionButton.extended(
-            backgroundColor: const Color(0xFFF47B20),
+            backgroundColor: const Color(0xFF475569),
             foregroundColor: Colors.white,
             onPressed: () => _addEntry(false),
             icon: const Icon(Icons.add),
@@ -435,7 +435,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     child: Padding(
       padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: const Color(0xFFF47B20)),
+        Icon(icon, color: const Color(0xFF475569)),
         const SizedBox(height: 8),
         Text(title, style: const TextStyle(fontSize: 12)),
         const SizedBox(height: 3),
@@ -491,7 +491,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
         return Card(child: ListTile(
           leading: CircleAvatar(
             backgroundColor: const Color(0x1FF47B20),
-            child: Icon(payment ? Icons.payments_outlined : Icons.receipt_long_outlined, color: const Color(0xFFF47B20)),
+            child: Icon(payment ? Icons.payments_outlined : Icons.receipt_long_outlined, color: const Color(0xFF475569)),
           ),
           title: Text(entry.title),
           subtitle: Text('${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}${payment ? ' • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}' : ''}${payment ? ' • ' + (entry.paymentMethod == 'upi' ? 'UPI' : 'Cash') : ''}${entry.note.isEmpty ? '' : ' • ${entry.note}'}'),
@@ -504,7 +504,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
             ),
             if (payment) IconButton(
               tooltip: hi ? 'रसीद शेयर करें' : 'Share receipt',
-              icon: const Icon(Icons.share_outlined, color: Color(0xFFF47B20)),
+              icon: const Icon(Icons.share_outlined, color: Color(0xFF475569)),
               onPressed: () => Share.share(
                 hi
                   ? 'DOJO WALK – पेमेंट रसीद\nग्राहक: ${entry.title}\nपेमेंट स्थिति: ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}\nपेमेंट तरीका: ${entry.paymentMethod == 'upi' ? 'ऑनलाइन UPI' : 'कैश'}\nराशि: ₹${entry.amount}\nतारीख: ${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}\nनोट: ${entry.note.isEmpty ? '-' : entry.note}\n\nधन्यवाद!\nDOJO WALK'
