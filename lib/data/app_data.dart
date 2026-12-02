@@ -121,9 +121,9 @@ class WalkRecord {
   final DateTime? finishedAt;
   final int durationSeconds;
   final double distanceMeters;
-  final List<Map<String, double>> route;
+  final List<Map<String, dynamic>> route;
 
-  WalkRecord copyWith({DateTime? finishedAt, int? durationSeconds, double? distanceMeters, String? notes, List<Map<String, double>>? route, int? peeCount, int? poopCount}) =>
+  WalkRecord copyWith({DateTime? finishedAt, int? durationSeconds, double? distanceMeters, String? notes, List<Map<String, dynamic>>? route, int? peeCount, int? poopCount}) =>
     WalkRecord(id: id, customerId: customerId, customerName: customerName,
       petName: petName, scheduledAt: scheduledAt, startedAt: startedAt,
       bookingId: bookingId, finishedAt: finishedAt ?? this.finishedAt,
@@ -156,7 +156,7 @@ class WalkRecord {
     unavailableReason: j['unavailableReason'] as String? ?? '',
     peeCount: (j['peeCount'] as num?)?.toInt() ?? 0,
     poopCount: (j['poopCount'] as num?)?.toInt() ?? 0,
-    route: (j['route'] as List? ?? const []).map((e) => Map<String, double>.from((e as Map).map((k, v) => MapEntry(k as String, (v as num).toDouble())))).toList(),
+    route: (j['route'] as List? ?? const []).map((e) => Map<String, dynamic>.from((e as Map).map((k, v) => MapEntry(k as String, v is num ? v.toDouble() : v)))).toList(),
   );
 }
 
