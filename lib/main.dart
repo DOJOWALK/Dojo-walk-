@@ -107,16 +107,7 @@ class _HomeShellState extends State<HomeShell> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       return;
     }
-    if (now.isBefore(at)) {
-      if (!mounted) return;
-      final scheduledTime = TimeOfDay.fromDateTime(at).format(context);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(hi
-            ? 'वॉक अपने निर्धारित समय ' + scheduledTime + ' से पहले शुरू नहीं हो सकती।'
-            : 'This walk can only start at its scheduled time (' + scheduledTime + ') or later.'),
-      ));
-      return;
-    }
+    // Start time is flexible within the correct calendar date and AM/PM half-day.
     final isMorningSlot = at.hour < 12;
     final isMorningNow = now.hour < 12;
     if (isMorningSlot != isMorningNow) {
