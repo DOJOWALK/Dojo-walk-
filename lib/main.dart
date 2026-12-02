@@ -97,6 +97,37 @@ class _HomeShellState extends State<HomeShell> {
 
   Future<void> _start(WalkCustomer customer, DateTime at) async {
     final hi = AppLocalizations.of(context).locale.languageCode == 'hi';
+    final now = DateTime.now();
+    final sameDate = now.year == at.year && now.month == at.month && now.day == at.day;
+    if (!sameDate) {
+      final message = now.isBefore(DateTime(at.year, at.month, at.day))
+          ? (hi ? 'यह वॉक निर्धारित तारीख से पहले शुरू नहीं हो सकती।' : 'This walk cannot start before its scheduled date.')
+          : (hi ? 'इस वॉक की निर्धारित तारीख निकल चुकी है।' : 'The scheduled date for this walk has passed.');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    if (now.isBefore(at)) {
+      if (!mounted) return;
+      final scheduledTime = TimeOfDay.fromDateTime(at).format(context);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(hi
+            ? 'वॉक अपने निर्धारित समय ' + scheduledTime + ' से पहले शुरू नहीं हो सकती।'
+            : 'This walk can only start at its scheduled time (' + scheduledTime + ') or later.'),
+      ));
+      return;
+    }
+    final isMorningSlot = at.hour < 12;
+    final isMorningNow = now.hour < 12;
+    if (isMorningSlot != isMorningNow) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(isMorningSlot
+            ? (hi ? 'यह सुबह (AM) की वॉक है। इसे दोपहर 12 बजे से पहले शुरू करें।' : 'This is an AM walk. It must be started before 12:00 PM.')
+            : (hi ? 'यह शाम (PM) की वॉक है। इसे दोपहर 12 बजे या उसके बाद शुरू करें।' : 'This is a PM walk. It can only start at 12:00 PM or later.'),
+      ));
+      return;
+    }
     if (widget.data.activeWalk != null) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
