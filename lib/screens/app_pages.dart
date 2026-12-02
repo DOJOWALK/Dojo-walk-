@@ -124,7 +124,7 @@ class _CustomersPageState extends State<CustomersPage> {
     final customers = widget.data.customers.where((c) {
       if (query.isEmpty) return true;
       return c.name.toLowerCase().contains(query) ||
-          c.petName.toLowerCase().contains(query) ||
+          c.customerPets.any((pet) => pet.name.toLowerCase().contains(query)) ||
           (digits.isNotEmpty && c.phone.replaceAll(RegExp(r'[^0-9]'), '').contains(digits));
     }).toList();
 
@@ -168,7 +168,7 @@ class _CustomersPageState extends State<CustomersPage> {
                         child: ListTile(
                           leading: const CircleAvatar(child: Icon(Icons.pets, color: appOrange)),
                           title: Text(c.name),
-                          subtitle: Text(c.petName + ' • ' + c.phone),
+                          subtitle: Text('${c.customerPets.map((pet) => pet.name).join(', ')} • ${c.phone}'),
                           onTap: () => Navigator.push(context, MaterialPageRoute(
                             builder: (_) => CustomerProfilePage(
                               data: widget.data,
@@ -244,7 +244,7 @@ class _BookingsPageState extends State<BookingsPage> {
       if (query.isEmpty) return true;
       if (customer == null) return false;
       return customer.name.toLowerCase().contains(query) ||
-          customer.petName.toLowerCase().contains(query) ||
+          customer.customerPets.any((pet) => pet.name.toLowerCase().contains(query)) ||
           (digits.isNotEmpty &&
               customer.phone.replaceAll(RegExp(r'[^0-9]'), '').contains(digits));
     }).toList()
