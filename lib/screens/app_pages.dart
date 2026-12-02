@@ -308,7 +308,7 @@ class HistoryPage extends StatelessWidget {
           color: unavailable ? Colors.orange : Colors.green),
         title: Text((w.petName.isEmpty ? w.customerName : w.petName) + ' • ' + w.customerName),
         subtitle: Text(unavailable
-          ? ((hi ? 'Customer Not Available' : 'Customer Not Available') + ' • ' + formatDateTime(w.scheduledAt) + '\\n' + w.unavailableReason)
+          ? ((hi ? 'Customer Unavailable' : 'Customer Unavailable') + ' • ' + formatDateTime(w.scheduledAt) + '\\n' + w.unavailableReason)
           : ((hi ? 'Completed' : 'Completed') + ' • ' + formatDateTime(w.startedAt) + ' • ' + (w.durationSeconds ~/ 60).toString() + ' min')),
         isThreeLine: unavailable,
         onTap: unavailable ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: w))),
@@ -657,7 +657,7 @@ class _WalkTileState extends State<_WalkTile> {
             if (reason != null && reason.trim().isNotEmpty) await widget.unavailable(reason.trim());
           },
           itemBuilder: (_) => [PopupMenuItem(value: 'unavailable',
-            child: Text(hi ? 'Customer Not Available' : 'Customer Not Available'))],
+            child: Text(hi ? 'Customer Unavailable' : 'Customer Unavailable'))],
         ),
       ]),
       onTap: widget.start));
@@ -669,7 +669,7 @@ Future<String?> _askUnavailableReason(BuildContext context, bool hi) async {
   final reason = await showDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: Text(hi ? 'कस्टमर उपलब्ध नहीं' : 'Customer Not Available'),
+      title: Text(hi ? 'कस्टमर उपलब्ध नहीं' : 'Customer Unavailable'),
       content: TextField(
         controller: controller, autofocus: true, maxLines: 3,
         decoration: InputDecoration(
