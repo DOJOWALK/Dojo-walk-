@@ -476,6 +476,7 @@ class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBinding
   Timer? _timer;
   bool _checking = false;
   bool _reloading = false;
+  bool _loggingOut = false;
 
   @override
   void initState() {
@@ -490,6 +491,8 @@ class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBinding
   }
 
   Future<void> _logout() async {
+    if (_loggingOut) return;
+    _loggingOut = true;
     // Stop collecting GPS before revoking this device's Cloud session.
     try {
       await WalkGpsTracker.instance.stop();
@@ -501,7 +504,7 @@ class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBinding
   }
 
   Future<void> _checkCloud() async {
-    if (_checking || !mounted ||
+    if (_checking || _loggingOut || !mounted ||
         _status == AuthSessionStatus.expired ||
         _status == AuthSessionStatus.unauthenticated) return;
     _checking = true;
