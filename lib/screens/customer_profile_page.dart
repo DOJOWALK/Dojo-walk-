@@ -329,14 +329,20 @@ class _CustomerPaymentHistoryState extends State<_CustomerPaymentHistory> {
           subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod.toUpperCase()}'),
         ))),
         if (entries.length > 2)
-          Card(child: ExpansionTile(
-            title: Text(widget.hi ? 'सभी पेमेंट देखें (${entries.length})' : 'View all payments (${entries.length})'),
-            children: [SizedBox(height: 320, child: ListView(children: entries.skip(2).map((entry) => ListTile(
-              leading: const Icon(Icons.payments_outlined),
-              title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}'),
-              subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod.toUpperCase()}'),
-            )).toList()))],
-          )),
+          Builder(builder: (context) {
+            var expanded = false;
+            return StatefulBuilder(builder: (context, refresh) => Card(child: ExpansionTile(
+              onExpansionChanged: (value) => refresh(() => expanded = value),
+              title: Text(expanded
+                ? (widget.hi ? 'कम पेमेंट दिखाएँ' : 'Show less')
+                : (widget.hi ? 'सभी पेमेंट देखें (${entries.length})' : 'View all payments (${entries.length})')),
+              children: [SizedBox(height: 320, child: ListView(children: entries.skip(2).map((entry) => ListTile(
+                leading: const Icon(Icons.payments_outlined),
+                title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}'),
+                subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod.toUpperCase()}'),
+              )).toList()))],
+            )));
+          }),
       ]);
     },
   );
