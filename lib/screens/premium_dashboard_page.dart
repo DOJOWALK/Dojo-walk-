@@ -72,7 +72,7 @@ class PremiumDashboardPage extends StatelessWidget {
             title: Text(item.customer.petName, style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text('${item.customer.name} • ${formatClock(item.at)}'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ScheduledWalkDetailsPage(customer: item.customer, at: item.at, start: start, walkAlreadyActive: data.activeWalk != null))),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ScheduledWalkDetailsPage(customer: item.customer, at: item.at, data: data, start: start, walkAlreadyActive: data.activeWalk != null))),
           ),
         )),
 
