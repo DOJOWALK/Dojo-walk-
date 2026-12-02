@@ -429,8 +429,24 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
   }
 
   Future<void> _startGps() async {
-    await WalkGpsTracker.instance.start(widget.data);
-    if (mounted) setState(() {});
+    final started = await WalkGpsTracker.instance.start(widget.data);
+    if (!mounted) return;
+    setState(() {});
+    if (!started) {
+      final hi = Localizations.localeOf(context).languageCode == 'hi';
+      final status = WalkGpsTracker.instance.status.value;
+      final message = switch (status) {
+        'location_disabled' => hi ? 'GPS बंद है। लोकेशन चालू करके Retry करें।' : 'GPS is turned off. Enable Location and retry.',
+        'permission_denied' || 'permission_denied_forever' => hi ? 'GPS अनुमति नहीं मिली। Settings में Location अनुमति दें।' : 'Location permission is missing. Allow it in Settings.',
+        'save_error' => hi ? 'GPS रूट Cloud में सेव नहीं हुआ। नेटवर्क जाँचकर Retry करें।' : 'GPS route was not saved to Cloud. Check your connection and retry.',
+        _ => hi ? 'GPS शुरू नहीं हो पाया। दोबारा कोशिश करें।' : 'GPS could not start. Please retry.',
+      };
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(message),
+        action: SnackBarAction(label: hi ? 'Retry' : 'Retry', onPressed: _startGps),
+        duration: const Duration(seconds: 8),
+      ));
+    }
   }
   Future<void> _changeReliefCount({required bool pee, required int delta}) async {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
