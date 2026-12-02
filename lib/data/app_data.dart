@@ -853,27 +853,28 @@ class AppData extends ChangeNotifier {
   }
 
   Future<void> updateActiveWalkNotes(String value) {
-    final current = activeWalk;
-    if (current == null) return Future<void>.value();
-    final previousNotes = current.notes;
-    activeWalk = current.copyWith(notes: value);
     _activeNotesWrite = _activeNotesWrite
         .catchError((Object error) {
           debugPrint('Previous live-walk note save failed: $error');
         })
         .then((_) async {
-          try {
-            await _save();
-          } catch (_) {
-            // Do not roll back a newer note edit or overwrite GPS/count changes
-            // that may have arrived while this Cloud write was in flight.
-            final latest = activeWalk;
-            if (latest != null && latest.id == current.id && latest.notes == value) {
-              activeWalk = latest.copyWith(notes: previousNotes);
-              notifyListeners();
+          await _serializeCloudWrite(() async {
+            await _reconcileIfNeeded();
+            final current = activeWalk;
+            if (current == null) return;
+            final previousNotes = current.notes;
+            activeWalk = current.copyWith(notes: value);
+            try {
+              await _saveUnlocked();
+            } catch (_) {
+              final latest = activeWalk;
+              if (latest != null && latest.id == current.id && latest.notes == value) {
+                activeWalk = latest.copyWith(notes: previousNotes);
+                notifyListeners();
+              }
+              rethrow;
             }
-            rethrow;
-          }
+          });
         });
     return _activeNotesWrite;
   }
