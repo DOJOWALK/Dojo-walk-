@@ -534,11 +534,14 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
     );
     if (confirmed != true || !mounted || _finishing) return;
 
+    final activeWalkId = widget.data.activeWalk?.id;
+    if (activeWalkId == null) return;
     setState(() => _finishing = true);
     try {
       await WalkGpsTracker.instance.stop();
       await widget.data.finishWalk(notes: notes.text.trim());
-      final completed = widget.data.walks.firstWhere((walk) => walk.finishedAt != null);
+      // Select the walk just completed, not an older finished walk in history.
+      final completed = widget.data.walks.firstWhere((walk) => walk.id == activeWalkId);
       // Cloud has already confirmed completion. A local profile-preference
       // read must never turn a completed walk into a misleading save failure.
       var walkerName = 'Bapan Rajbanshi';
