@@ -362,12 +362,11 @@ class _WalksPageState extends State<WalksPage> {
   }
 
   void _openScheduled(({WalkCustomer customer, DateTime at}) item) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => ScheduledWalkDetailsPage(
+    Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
       customer: item.customer,
       at: item.at,
       data: widget.data,
       start: widget.start,
-      walkAlreadyActive: widget.data.activeWalk != null,
     )));
   }
 
