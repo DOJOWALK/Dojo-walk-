@@ -1499,21 +1499,6 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                 children: [
             _customerField(name, hi ? 'ग्राहक का नाम (वैकल्पिक)' : 'Customer name (optional)'),
             _customerField(phone, hi ? 'फोन नंबर *' : 'Phone number *', keyboard: TextInputType.phone),
-            _customerField(addressFlat, hi ? 'फ्लैट / मकान नंबर *' : 'Flat / House Number *'),
-            _customerField(addressSociety, hi ? 'सोसाइटी का नाम *' : 'Society Name *'),
-            DropdownButtonFormField<String>(
-              value: addressArea,
-              decoration: InputDecoration(labelText: hi ? 'एरिया *' : 'Area *', border: const OutlineInputBorder()),
-              items: const [
-                DropdownMenuItem(value: 'Gaur City 1', child: Text('Gaur City 1')),
-                DropdownMenuItem(value: 'Gaur City 2', child: Text('Gaur City 2')),
-              ],
-              onChanged: (v) => refresh(() => addressArea = v ?? addressArea),
-            ),
-            _customerField(addressCity, hi ? 'शहर / लोकेशन *' : 'City / Location *'),
-            _customerField(addressPin, hi ? 'पिन कोड (मैन्युअल)' : 'PIN Code (manual)', keyboard: TextInputType.number),
-            const SizedBox(height: 8),
-            const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               menuMaxHeight: 320,
               dropdownColor: Theme.of(context).colorScheme.surface,
@@ -1621,6 +1606,22 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             ),
             if (selectedAge == customAgeValue)
               _customerField(age, hi ? 'उम्र साल में लिखें' : 'Enter age in years', keyboard: TextInputType.number),
+            const SizedBox(height: 8),
+            _customerField(addressFlat, hi ? 'फ्लैट / मकान नंबर *' : 'Flat / House Number *'),
+            _customerField(addressSociety, hi ? 'सोसाइटी का नाम *' : 'Society Name *'),
+            DropdownButtonFormField<String>(
+              value: addressArea,
+              decoration: InputDecoration(labelText: hi ? 'एरिया *' : 'Area *', border: const OutlineInputBorder()),
+              items: const [
+                DropdownMenuItem(value: 'Gaur City 1', child: Text('Gaur City 1')),
+                DropdownMenuItem(value: 'Gaur City 2', child: Text('Gaur City 2')),
+              ],
+              onChanged: (v) => refresh(() => addressArea = v ?? addressArea),
+            ),
+            _customerField(addressCity, hi ? 'शहर / लोकेशन *' : 'City / Location *'),
+            _customerField(addressPin, hi ? 'पिन कोड (मैन्युअल)' : 'PIN Code (manual)', keyboard: TextInputType.number),
+            const SizedBox(height: 8),
+            const SizedBox(height: 8),
             const Divider(),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
