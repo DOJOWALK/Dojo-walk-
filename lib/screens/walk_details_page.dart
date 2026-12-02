@@ -61,7 +61,7 @@ class WalkDetailsPage extends StatelessWidget {
                           boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8)],
                         ),
                         child: Text(
-                          hi ? 'वॉक का पूरा रूट' : 'Full walk route',
+                          hi ? 'वॉक हिस्ट्री डिटेल्स' : 'Walk History Details',
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
