@@ -452,7 +452,8 @@ class AppData extends ChangeNotifier {
         }).toList();
     final completedWalks = incomingWalks.where((walk) => walk.finishedAt != null).toList();
     final unfinishedWalks = incomingWalks.where((walk) => walk.finishedAt == null).toList();
-    final nextWalks = mergeById(walks, completedWalks.map((walk) => walk.toJson()).toList(), WalkRecord.fromJson, 'walk')\n        .where((item) => !deletedIds['walk']!.contains(item.id)).toList();
+    final nextWalks = mergeById(walks, completedWalks.map((walk) => walk.toJson()).toList(), WalkRecord.fromJson, 'walk')
+        .where((item) => !deletedIds['walk']!.contains(item.id)).toList();
     var nextActiveWalk = activeWalk != null && deletedIds['walk']!.contains(activeWalk!.id) ? null : activeWalk;
     if (nextActiveWalk == null && unfinishedWalks.isNotEmpty) {
       unfinishedWalks.sort((a, b) => b.startedAt.compareTo(a.startedAt));

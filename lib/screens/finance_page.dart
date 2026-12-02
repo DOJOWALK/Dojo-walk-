@@ -466,8 +466,8 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
               icon: const Icon(Icons.share_outlined, color: Color(0xFFF47B20)),
               onPressed: () => Share.share(
                 hi
-                  ? 'DOJO WALK – पेमेंट रसीद\\nग्राहक: ${entry.title}\\nपेमेंट स्थिति: ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}\\nपेमेंट तरीका: ${entry.paymentMethod == 'upi' ? 'ऑनलाइन UPI' : 'कैश'}\\nराशि: ₹${entry.amount}\\nतारीख: ${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}\\nनोट: ${entry.note.isEmpty ? '-' : entry.note}\\n\\nधन्यवाद!\\nDOJO WALK'
-                  : 'DOJO WALK – PAYMENT RECEIPT\\nCustomer: ${entry.title}\\nPayment status: ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}\\nPayment mode: ${entry.paymentMethod == 'upi' ? 'Online UPI' : 'Cash'}\\nAmount: ₹${entry.amount}\\nDate: ${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}\\nNote: ${entry.note.isEmpty ? '-' : entry.note}\\n\\nThank you!\\nDOJO WALK',
+                  ? 'DOJO WALK – पेमेंट रसीद\nग्राहक: ${entry.title}\nपेमेंट स्थिति: ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}\nपेमेंट तरीका: ${entry.paymentMethod == 'upi' ? 'ऑनलाइन UPI' : 'कैश'}\nराशि: ₹${entry.amount}\nतारीख: ${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}\nनोट: ${entry.note.isEmpty ? '-' : entry.note}\n\nधन्यवाद!\nDOJO WALK'
+                  : 'DOJO WALK – PAYMENT RECEIPT\nCustomer: ${entry.title}\nPayment status: ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}\nPayment mode: ${entry.paymentMethod == 'upi' ? 'Online UPI' : 'Cash'}\nAmount: ₹${entry.amount}\nDate: ${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}\nNote: ${entry.note.isEmpty ? '-' : entry.note}\n\nThank you!\nDOJO WALK',
                 subject: hi ? 'DOJO WALK पेमेंट रसीद' : 'DOJO WALK payment receipt',
               ),
             ),

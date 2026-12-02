@@ -525,14 +525,14 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
               final distance = completed.distanceMeters >= 1000
                   ? (completed.distanceMeters / 1000).toStringAsFixed(2) + ' km'
                   : completed.distanceMeters.toStringAsFixed(0) + ' m';
-              final report = 'DOJO WALK — Walk Report\\n'
-                  + 'Walker: ' + walkerName + '\\n'
-                  + 'Pet: ' + completed.petName + '\\n'
-                  + 'Customer: ' + completed.customerName + '\\n'
-                  + 'Duration: ' + minutes.toString() + 'm ' + seconds.toString() + 's\\n'
-                  + 'Distance: ' + distance + '\\n'
-                  + (startPoint == null ? '' : 'Start location: ' + coordinate(startPoint) + '\\n')
-                  + (endPoint == null ? '' : 'End location: ' + coordinate(endPoint) + '\\n')
+              final report = 'DOJO WALK — Walk Report\n'
+                  + 'Walker: ' + walkerName + '\n'
+                  + 'Pet: ' + completed.petName + '\n'
+                  + 'Customer: ' + completed.customerName + '\n'
+                  + 'Duration: ' + minutes.toString() + 'm ' + seconds.toString() + 's\n'
+                  + 'Distance: ' + distance + '\n'
+                  + (startPoint == null ? '' : 'Start location: ' + coordinate(startPoint) + '\n')
+                  + (endPoint == null ? '' : 'End location: ' + coordinate(endPoint) + '\n')
                   + 'Notes: ' + completed.notes;
               return Container(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
