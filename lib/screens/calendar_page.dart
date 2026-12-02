@@ -72,16 +72,16 @@ class _CalendarPageState extends State<CalendarPage> {
               onTap: () => setState(() => selected = date),
               child: Container(
                 decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFF475569) : Theme.of(context).colorScheme.surface,
+                  color: isSelected ? const Color(0xFFF47B20) : Theme.of(context).colorScheme.surface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: isSelected ? const Color(0xFF475569) : Theme.of(context).dividerColor),
+                  border: Border.all(color: isSelected ? const Color(0xFFF47B20) : Theme.of(context).dividerColor),
                 ),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text('$number', style: TextStyle(fontWeight: FontWeight.w700, color: isSelected ? Colors.white : null)),
                   if (count > 0) Container(
                     margin: const EdgeInsets.only(top: 3),
                     width: 6, height: 6,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: isSelected ? Colors.white : const Color(0xFF475569)),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: isSelected ? Colors.white : const Color(0xFFF47B20)),
                   ),
                 ]),
               ),
