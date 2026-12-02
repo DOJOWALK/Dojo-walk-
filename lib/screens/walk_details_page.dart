@@ -6,11 +6,41 @@ import '../data/app_data.dart';
 import '../utils/time_format.dart';
 
 class WalkDetailsPage extends StatelessWidget {
-  const WalkDetailsPage({super.key, required this.walk});
-  final WalkRecord walk;
+  const WalkDetailsPage({super.key, required WalkRecord walk})
+      : walk = walk, customer = null, at = null, data = null, start = null;
+
+  const WalkDetailsPage.scheduled({
+    super.key,
+    required this.customer,
+    required this.at,
+    required this.data,
+    required this.start,
+  }) : walk = null;
+
+  final WalkRecord? walk;
+  final WalkCustomer? customer;
+  final DateTime? at;
+  final AppData? data;
+  final void Function(WalkCustomer, DateTime)? start;
+
+  WalkRecord? _scheduledRecord() {
+    final c = customer!;
+    final when = at!;
+    for (final item in data!.walks) {
+      if (item.customerId == c.id &&
+          item.scheduledAt.year == when.year &&
+          item.scheduledAt.month == when.month &&
+          item.scheduledAt.day == when.day &&
+          item.scheduledAt.hour == when.hour &&
+          item.scheduledAt.minute == when.minute) return item;
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (customer != null) return _buildScheduled(context);
+    final walk = this.walk!;
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final started = walk.startedAt.toLocal();
     final finished = walk.finishedAt?.toLocal();
@@ -169,6 +199,171 @@ class WalkDetailsPage extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildScheduled(BuildContext context) {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    final c = customer!;
+    final when = at!;
+    final store = data!;
+    return AnimatedBuilder(
+      animation: store,
+      builder: (context, _) {
+        final record = _scheduledRecord();
+        final active = store.activeWalk;
+        final alreadyActive = active != null;
+        final late = record == null && !DateTime.now().isBefore(when.add(const Duration(minutes: 5)));
+        final missed = record?.status == 'missed';
+        final unavailable = record?.customerUnavailable == true || record?.status == 'owner_unavailable';
+        final status = missed ? (hi ? 'मिस्ड' : 'Missed')
+          : unavailable ? (hi ? 'ओनर उपलब्ध नहीं' : 'Owner Unavailable')
+          : record != null ? (hi ? 'पूरी हुई' : 'Completed')
+          : alreadyActive ? (hi ? 'वॉक जारी है' : 'In Progress')
+          : late ? (hi ? 'लेट' : 'Late') : (hi ? 'शेड्यूल्ड' : 'Scheduled');
+        final statusColor = missed || late ? Colors.deepOrange
+          : unavailable ? Colors.blueGrey : record != null ? Colors.green : const Color(0xFFF47B20);
+        final canChange = record == null && !alreadyActive;
+        final canReschedule = missed;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(hi ? 'वॉक की जानकारी' : 'Walk Details'),
+            actions: [
+              if (canChange || canReschedule)
+                PopupMenuButton<String>(
+                  tooltip: hi ? 'वॉक स्टेटस बदलें' : 'Change walk status',
+                  onSelected: (value) async {
+                    try {
+                      if (value == 'unavailable') {
+                        await store.markCustomerUnavailable(c, when,
+                          hi ? 'मालिक उपलब्ध नहीं था' : 'Owner unavailable');
+                      } else if (value == 'missed') {
+                        await store.markWalkMissed(c, when);
+                      } else if (value == 'reschedule') {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            title: Text(hi ? 'रविवार के लिए रीशेड्यूल करें?' : 'Reschedule for Sunday?'),
+                            content: Text(hi
+                              ? 'यह वॉक अगले रविवार को उसी समय के लिए नई Booking बनेगी। पुराना रिकॉर्ड Missed रहेगा।'
+                              : 'A new booking will be created for next Sunday at the same time. The original record will remain Missed.'),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(hi ? 'नहीं' : 'Cancel')),
+                              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(hi ? 'रीशेड्यूल' : 'Reschedule')),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true || !context.mounted) return;
+                        final nextAt = await store.rescheduleMissedWalkToNextSunday(record!);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text(hi ? 'रविवार के लिए ${formatDateTime(nextAt)} पर रीशेड्यूल हो गया।'
+                              : 'Rescheduled for ${formatDateTime(nextAt)}.'),
+                          ));
+                        }
+                        return;
+                      }
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(value == 'unavailable'
+                            ? (hi ? 'Owner Unavailable स्टेटस सेव हो गया।' : 'Owner Unavailable status saved.')
+                            : (hi ? 'Missed स्टेटस सेव हो गया।' : 'Missed status saved.')),
+                        ));
+                      }
+                    } catch (error) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(hi ? 'स्टेटस सेव नहीं हुआ: $error' : 'Could not save status: $error'),
+                        ));
+                      }
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    if (canReschedule)
+                      PopupMenuItem(value: 'reschedule',
+                        child: ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.event_repeat_outlined),
+                          title: Text(hi ? 'अगले रविवार रीशेड्यूल करें' : 'Reschedule to Sunday'))),
+                    if (canChange) PopupMenuItem(value: 'unavailable',
+                      child: ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.person_off_outlined),
+                        title: Text(hi ? 'Owner Unavailable' : 'Owner Unavailable'))),
+                    if (canChange) PopupMenuItem(value: 'missed',
+                      child: ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.event_busy_outlined),
+                        title: Text(hi ? 'Missed वॉक' : 'Mark as Missed'))),
+                  ],
+                ),
+            ],
+          ),
+          body: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      const CircleAvatar(radius: 28, backgroundColor: Color(0x1FF47B20),
+                        child: Icon(Icons.pets, color: Color(0xFF475569), size: 30)),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(c.petName.isEmpty ? c.name : c.petName,
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                        Text(c.name),
+                      ])),
+                      Chip(label: Text(status),
+                        backgroundColor: statusColor.withOpacity(.12),
+                        labelStyle: TextStyle(color: statusColor, fontWeight: FontWeight.w700)),
+                    ]),
+                    const Divider(height: 28),
+                    _line(hi ? 'तारीख और समय' : 'Date & time', formatDateTime(when)),
+                    _line(hi ? 'फोन' : 'Phone', c.phone),
+                    _line(hi ? 'पता' : 'Address', c.address),
+                    _line(hi ? 'अवधि' : 'Duration', '${c.durationMinutes} min'),
+                    _line(hi ? 'फीस' : 'Fee', '₹${c.fee}'),
+                    if (c.notes.trim().isNotEmpty)
+                      _line(hi ? 'निर्देश' : 'Instructions', c.notes),
+                    if (record?.unavailableReason.isNotEmpty == true)
+                      _line(hi ? 'कारण' : 'Reason', record!.unavailableReason),
+                  ]),
+                ),
+              ),
+              if (alreadyActive && record == null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    hi ? 'पहले चल रही वॉक पूरी करें। उसके बाद नई वॉक शुरू कर पाएँगे।'
+                      : 'Finish the active walk before starting a new one.',
+                    style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              if (record == null) ...[
+                const SizedBox(height: 18),
+                SizedBox(width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFFF47B20),
+                      padding: const EdgeInsets.symmetric(vertical: 16)),
+                    onPressed: alreadyActive ? null : () {
+                      Navigator.pop(context);
+                      start!(c, when);
+                    },
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: Text(hi ? 'वॉक शुरू करें' : 'Start Walk'),
+                  ),
+                ),
+              ],
+              if (record != null && !record.customerUnavailable && record.status != 'missed')
+                Padding(
+                  padding: const EdgeInsets.only(top: 18),
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.pushReplacement(context,
+                      MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: record))),
+                    icon: const Icon(Icons.map_outlined),
+                    label: Text(hi ? 'सेव की गई वॉक रिपोर्ट देखें' : 'View saved walk report'),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
