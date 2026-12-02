@@ -91,7 +91,7 @@ class DashboardPage extends StatelessWidget {
           title: Text(data.activeWalk!.petName), subtitle: Text(hi ? 'वॉक जारी है' : 'Walk in progress'),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LiveWalkPage(data: data))))),
       if (items.isEmpty) _empty(hi ? 'आज कोई वॉक बाकी नहीं है' : 'No more walks scheduled today')
-      else ...items.map((e) => _WalkTile(item: e, start: () => start(e.customer, e.at),
+      else ...items.map((e) => _WalkTile(item: e, data: data, start: () => start(e.customer, e.at),
         walkAlreadyActive: data.activeWalk != null,
         unavailable: (reason) => data.markCustomerUnavailable(e.customer, e.at, reason))),
     ]);
@@ -409,6 +409,7 @@ class _HistoryPageState extends State<HistoryPage> {
       sections.add(_walkSectionTitle(hi ? 'शुरू होने वाली वॉक्स' : 'Ready to Start', ready.length));
       sections.addAll(ready.map((item) => _WalkTile(
         item: item,
+        data: data,
         start: () => widget.start(item.customer, item.at),
         walkAlreadyActive: data.activeWalk != null,
         unavailable: (reason) => data.markCustomerUnavailable(item.customer, item.at, reason),
@@ -1086,8 +1087,9 @@ class _LiveWalkMap extends StatelessWidget {
 }
 
 class _WalkTile extends StatefulWidget {
-  const _WalkTile({required this.item, required this.start, required this.unavailable, this.walkAlreadyActive = false});
+  const _WalkTile({required this.item, required this.data, required this.start, required this.unavailable, this.walkAlreadyActive = false});
   final ({WalkCustomer customer, DateTime at}) item;
+  final AppData data;
   final VoidCallback start;
   final bool walkAlreadyActive;
   final Future<void> Function(String reason) unavailable;
