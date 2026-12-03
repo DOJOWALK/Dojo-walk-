@@ -5,7 +5,6 @@ import '../app/app_controller.dart';
 import '../data/app_data.dart';
 import '../app/app_localizations.dart';
 import '../services/auth_service.dart';
-import '../services/cloud_sync_service.dart';
 import '../services/device_lock_service.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -68,16 +67,6 @@ class SettingsPage extends StatelessWidget {
           if (AuthService.instance.isConfigured)
             Card(
               child: ListTile(
-                leading: const Icon(Icons.cloud_done_outlined, color: Color(0xFF475569)),
-                title: Text(t.locale.languageCode == 'hi' ? 'Cloud डेटा स्थिति' : 'Cloud data status'),
-                subtitle: Text(t.locale.languageCode == 'hi' ? 'लोकल और Cloud रिकॉर्ड मिलाएँ, Sync की समस्या देखें' : 'Compare local and Cloud records and inspect sync issues'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _showCloudStatus(context, t.locale.languageCode == 'hi'),
-              ),
-            ),
-          if (AuthService.instance.isConfigured)
-            Card(
-              child: ListTile(
                 leading: const Icon(Icons.devices_other, color: Color(0xFF475569)),
                 title: Text(t.locale.languageCode == 'hi' ? 'डिवाइस सुरक्षा' : 'Device security'),
                 subtitle: Text(t.locale.languageCode == 'hi' ? 'Login किए हुए डिवाइस देखें और पुराने डिवाइस हटाएँ' : 'View signed-in devices and revoke old devices'),
@@ -93,95 +82,6 @@ class SettingsPage extends StatelessWidget {
   }
 
 
-
-  Future<void> _showCloudStatus(BuildContext context, bool hindi) async {
-    final future = CloudSyncService.instance.statusSnapshot(data);
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(hindi ? 'Cloud डेटा स्थिति' : 'Cloud data status'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: FutureBuilder<Map<String, dynamic>>(
-            future: future,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
-                return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
-              }
-              if (snapshot.hasError) {
-                return Text('${hindi ? 'स्थिति नहीं मिली' : 'Could not load status'}: ${snapshot.error}');
-              }
-              final body = snapshot.data ?? {};
-              final counts = body['counts'] is Map ? Map<String, dynamic>.from(body['counts'] as Map) : <String, dynamic>{};
-              final labels = hindi
-                ? <String, String>{'customers':'ग्राहक','bookings':'बुकिंग्स','walks':'वॉक','routePoints':'GPS पॉइंट','payments':'पेमेंट','expenses':'खर्च','deletions':'हटाए गए रिकॉर्ड'}
-                : <String, String>{'customers':'Customers','bookings':'Bookings','walks':'Walks','routePoints':'GPS points','payments':'Payments','expenses':'Expenses','deletions':'Deleted records'};
-              final last = body['lastCompleteSync']?.toString();
-              final local = body['localCounts'] is Map ? Map<String, dynamic>.from(body['localCounts'] as Map) : <String, dynamic>{};
-              final differences = body['differences'] is Map ? Map<String, dynamic>.from(body['differences'] as Map) : <String, dynamic>{};
-              final attempt = body['lastAttempt'] is Map ? Map<String, dynamic>.from(body['lastAttempt'] as Map) : <String, dynamic>{};
-              return ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 430),
-                child: SingleChildScrollView(child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(hindi ? 'लोकल बनाम Cloud रिकॉर्ड' : 'Local vs Cloud records', style: Theme.of(context).textTheme.titleSmall),
-                    const SizedBox(height: 6),
-                    ...labels.entries.map((entry) {
-                      final cloudValue = (counts[entry.key] as num?)?.toInt() ?? 0;
-                      final localValue = (local[entry.key] as num?)?.toInt();
-                      final mismatch = differences.containsKey(entry.key);
-                      return ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(entry.value),
-                        subtitle: localValue == null ? null : Text('${hindi ? 'लोकल' : 'Local'}: $localValue'),
-                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Text('${hindi ? 'Cloud' : 'Cloud'}: $cloudValue', style: const TextStyle(fontWeight: FontWeight.w700)),
-                          if (mismatch) ...[
-                            const SizedBox(width: 6),
-                            const Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 18),
-                          ],
-                        ]),
-                      );
-                    }),
-                    const Divider(),
-                    if (differences.isEmpty)
-                      Text(hindi ? 'रिकॉर्ड संख्या मेल खाती है।' : 'Record counts match.', style: const TextStyle(color: Colors.green, fontWeight: FontWeight.w600))
-                    else ...[
-                      Text(hindi ? 'रिकॉर्ड संख्या में अंतर' : 'Record count differences', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.w700)),
-                      ...differences.entries.map((entry) {
-                        final value = Map<String, dynamic>.from(entry.value as Map);
-                        return Text('${labels[entry.key] ?? entry.key}: ${hindi ? 'लोकल' : 'Local'} ${value['local']} / Cloud ${value['cloud']}');
-                      }),
-                    ],
-                    const Divider(),
-                    Text(last == null || last.isEmpty
-                      ? (hindi ? 'Cloud पर अभी तक कोई पूरा Sync दर्ज नहीं है।' : 'No completed cloud sync recorded yet.')
-                      : '${hindi ? 'आखिरी पूरा Cloud Sync' : 'Last completed cloud sync'}: $last',
-                      style: Theme.of(context).textTheme.bodySmall),
-                    const SizedBox(height: 8),
-                    Text(attempt.isEmpty
-                      ? (hindi ? 'इस ऐप संस्करण में Sync प्रयास का विवरण अभी उपलब्ध नहीं है।' : 'No local sync attempt has been recorded yet.')
-                      : '${hindi ? 'आखिरी Sync प्रयास' : 'Last sync attempt'}: ${attempt['at'] ?? '-'} • ${attempt['success'] == true ? (hindi ? 'सफल' : 'Success') : (hindi ? 'असफल' : 'Failed')}',
-                      style: Theme.of(context).textTheme.bodySmall),
-                    if (attempt['success'] == false && attempt['message'] != null) ...[
-                      const SizedBox(height: 4),
-                      Text(attempt['message'].toString(), style: const TextStyle(color: Colors.red), maxLines: 3, overflow: TextOverflow.ellipsis),
-                    ],
-                  ],
-                )),
-              );
-            },
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(hindi ? 'बंद करें' : 'Close')),
-        ],
-      ),
-    );
-  }
 
   Future<void> _showDevices(BuildContext context, bool hindi) async {
     Future<List<Map<String, dynamic>>> future = AuthService.instance.devices();
