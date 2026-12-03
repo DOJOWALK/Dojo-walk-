@@ -1179,7 +1179,7 @@ class _WalkTileState extends State<_WalkTile> {
     final c = widget.item.customer; final at = widget.item.at;
     final date = DateUtils.isSameDay(at, DateTime.now()) ? (hi ? 'आज' : 'Today') : at.day.toString() + '/' + at.month.toString();
     final clock = formatClock(at);
-    final late = !DateTime.now().isBefore(at.add(const Duration(minutes: 5)));
+    final late = isWalkLate(at, DateTime.now());
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
