@@ -31,7 +31,7 @@ class PremiumDashboardPage extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: const BookingWalkDesign.secondary,
+            color: BookingWalkDesign.secondary,
             borderRadius: BorderRadius.circular(24),
             boxShadow: [BoxShadow(color: _orange.withOpacity(.20), blurRadius: 18, offset: const Offset(0, 8))],
           ),
@@ -47,13 +47,13 @@ class PremiumDashboardPage extends StatelessWidget {
         Row(children: [
           Expanded(child: _metric(context, hi ? 'आज की वॉक' : "Today's walks", '${today.length}', Icons.calendar_today_rounded, iconColor: _orange, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TodaySchedulePage(data: data, start: start))))),
           const SizedBox(width: 10),
-          Expanded(child: _metric(context, hi ? 'आज पूरी हुई' : 'Completed today', '$completedToday', Icons.check_circle_rounded, iconColor: const BookingWalkDesign.success, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DogWalkHistoryPage(data: data, start: start, initialFilter: 'completed'))))),
+          Expanded(child: _metric(context, hi ? 'आज पूरी हुई' : 'Completed today', '$completedToday', Icons.check_circle_rounded, iconColor: BookingWalkDesign.success, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DogWalkHistoryPage(data: data, start: start, initialFilter: 'completed'))))),
         ]),
         const SizedBox(height: 10),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: _metric(context, hi ? 'सक्रिय ग्राहक' : 'Active customers', '$active', Icons.people_alt_rounded, iconColor: const BookingWalkDesign.secondary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomersPage(data: data, showAppBar: true, initialFilter: 'active'))))),
+          Expanded(child: _metric(context, hi ? 'सक्रिय ग्राहक' : 'Active customers', '$active', Icons.people_alt_rounded, iconColor: BookingWalkDesign.secondary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomersPage(data: data, showAppBar: true, initialFilter: 'active'))))),
           const SizedBox(width: 10),
-          Expanded(child: _metric(context, hi ? 'आज छूटी वॉक' : 'Missed today', '$missedToday', Icons.event_busy_rounded, iconColor: const BookingWalkDesign.danger, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DogWalkHistoryPage(data: data, start: start, initialFilter: 'missed'))))),
+          Expanded(child: _metric(context, hi ? 'आज छूटी वॉक' : 'Missed today', '$missedToday', Icons.event_busy_rounded, iconColor: BookingWalkDesign.danger, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DogWalkHistoryPage(data: data, start: start, initialFilter: 'missed'))))),
         ]),
         const SizedBox(height: 20),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
