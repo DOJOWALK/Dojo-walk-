@@ -7,7 +7,7 @@ Authenticated API for the DOJO WALK D1 database. No R2 dependency.
 - Setup accepts an email and password (minimum 12 characters). Passwords are salted and derived with PBKDF2-SHA-256 (100,000 iterations); plaintext passwords are never stored.
 - Login uses email, password, a persistent app-generated device ID and a device name.
 - Login issues a random 256-bit session token. Only its SHA-256 hash is stored in D1.
-- Sessions expire after 10 years unless explicitly revoked.
+- Sessions currently expire after 10 years unless explicitly revoked. This is a long-lived session; shorten the lifetime before expanding beyond the single-owner deployment.
 - Only one device can remain active per account. A successful login on a new device atomically revokes every previous device and session; the signing-in device becomes the only active device.
 - A device can be revoked; all its sessions then stop working. A replaced device receives `SESSION_REPLACED` from `/v1/auth/me`.
 - The sync endpoint accepts only an active device session. No static API token is embedded in the APK.
@@ -26,7 +26,7 @@ Authenticated API for the DOJO WALK D1 database. No R2 dependency.
 - `GET /v1/sync/download`: authenticated paginated download of customers, bookings, walks, GPS route points, payments, expenses and deletion tombstones. Use the returned `nextCursor` values as query parameters until `nextCursor` is `null`.
 
 ## D1 schema and migration status
-The live `dojo-walk-main` database has the base schema and migrations `0002_auth.sql`, `0003_tenant_isolation.sql`, `0004_bookings.sql` and `0005_login_rate_limits.sql` applied. The authentication, cloud-data and login-throttle tables were verified in the live database. For a fresh database, apply the base schema and then all migrations in numeric order. `schema.sql` includes the full schema for fresh setup.
+The live `dojo-walk-main` database has the base schema and migrations `0002_auth.sql`, `0003_tenant_isolation.sql`, `0004_bookings.sql` and `0005_login_rate_limits.sql` applied. The `cloud_deletions` table from migration `0006_cloud_deletions.sql` was also verified in the live database. For a fresh database, apply the base schema and then all migrations in numeric order. `schema.sql` includes the full schema for fresh setup.
 
 ## Safe first-time setup (manual)
 1. The base schema and authentication migration have been applied to the live `dojo-walk-main` database; the auth tables were verified.
@@ -51,7 +51,7 @@ Do not use a placeholder URL in a production build. If the define is omitted, th
 
 
 ## Manual sync client
-The Android Settings screen exposes manual sync, cloud status and merge-restore actions after a successful login. The client uploads customers and bookings, then completed/active walks and route slices, then payments and expenses. It marks the sync complete only on the final successful request. Restore adds cloud-only records by ID; existing local records win conflicts. The client never deletes local records. Background sync is not implemented. Cloud merge restore validates downloaded records before applying them and attempts to roll both local data stores back if a persistence step fails.
+The Android Settings screen exposes manual sync, cloud status and merge-restore actions after a successful login. The client uploads customers and bookings, then completed/active walks and route slices, then payments and expenses. It marks the sync complete only on the final successful request. Restore adds cloud-only records by ID; existing local records win conflicts. The client applies account-scoped deletion tombstones when loading Cloud snapshots. Payment and expense delete actions write tombstones; customer, booking and walk delete actions are not currently exposed. Background reconciliation is not implemented. Cloud merge restore validates downloaded records before applying them and attempts to roll both local data stores back if a persistence step fails.
 
 
 ## Account data isolation
@@ -68,4 +68,4 @@ The login endpoint uses durable D1-backed throttling. Failed login requests are 
 
 ## Deletion propagation (migration 0006)
 
-The Worker source supports account-scoped deletion tombstones for customers, bookings, walks, payments and expenses. Apply migration `0006_cloud_deletions.sql` to the live D1 database before deploying this Worker revision. Tombstones are included in paginated downloads. The Android client has not yet been migrated to consume tombstones or to use cloud-only in-memory business data; keep existing local data and backup/restore safety features until client migration and device recovery tests are complete.
+The Worker source supports account-scoped deletion tombstones for customers, bookings, walks, payments and expenses. Apply migration `0006_cloud_deletions.sql` to the live D1 database before deploying this Worker revision. Tombstones are included in paginated downloads. The Android client consumes tombstones during Cloud loads and merge restores. Finance deletion actions send tombstones for payments and expenses. Customer, booking and walk deletion actions are not currently exposed. Device recovery and cross-device behavior still require physical-device tests.
