@@ -30,13 +30,13 @@ class PremiumDashboardPage extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: _orange,
+            color: const Color(0xFF475569),
             borderRadius: BorderRadius.circular(24),
             boxShadow: [BoxShadow(color: _orange.withOpacity(.20), blurRadius: 18, offset: const Offset(0, 8))],
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(hi ? 'नमस्ते! आपका दिन शानदार हो' : 'Hello! Ready for a great day?',
-              style: const TextStyle(color: Color(0xFF475569), fontSize: 20, fontWeight: FontWeight.w800)),
+              style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             Text(hi ? 'अपने ग्राहकों और वॉक को आसानी से मैनेज करें।' : 'Manage your customers and walks with ease.',
               style: const TextStyle(color: Colors.white, fontSize: 13)),
