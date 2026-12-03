@@ -4,9 +4,10 @@ import '../utils/time_format.dart';
 import 'walk_details_page.dart';
 
 class DogWalkHistoryPage extends StatefulWidget {
-  const DogWalkHistoryPage({super.key, required this.data, required this.start});
+  const DogWalkHistoryPage({super.key, required this.data, required this.start, this.initialFilter = 'all'});
   final AppData data;
   final void Function(WalkCustomer, DateTime) start;
+  final String initialFilter;
   @override
   State<DogWalkHistoryPage> createState() => _DogWalkHistoryPageState();
 }
@@ -20,6 +21,7 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
     final today = DateUtils.dateOnly(DateTime.now());
     weekStart = today.subtract(Duration(days: today.weekday - 1));
     selectedDay = today;
+    filter = widget.initialFilter;
   }
 
   @override
