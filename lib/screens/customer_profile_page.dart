@@ -526,7 +526,7 @@ class CustomerProfilePage extends StatelessWidget {
           ListTile(
           leading: Icon(booking.isOpen ? Icons.event_available : Icons.event_busy,
             color: booking.isOpen ? Colors.green : Colors.grey),
-          title: Text('${booking.petName.isNotEmpty ? '${booking.petName} • ' : ''}' + (booking.billingPlan == 'monthly_both' ? 'Morning + Evening • ₹2,999/month'
+          title: Text('${booking.petName.isNotEmpty ? '${booking.petName} • ' : ''}' + (booking.billingPlan == 'makeup' ? (hi ? 'Make-up Walk • एक बार' : 'Make-up Walk • One-time') : booking.billingPlan == 'monthly_both' ? 'Morning + Evening • ₹2,999/month'
             : booking.billingPlan == 'monthly_once' ? 'One walk daily • ₹1,999/month'
             : booking.billingPlan == 'temporary' ? 'Temporary • ₹75/walk' : 'Other existing plan')),
           subtitle: Text('Start: ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'
@@ -643,6 +643,14 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
     final received = payments.fold<int>(0, (sum, entry) => sum + entry.amount);
     final bookingWalks = widget.data.walks.where((walk) =>
       walk.bookingId == booking.id && walk.customerId == customer.id).toList()
+      ..sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
+    final makeUpBookings = widget.data.bookings.where((item) =>
+      item.customerId == customer.id && item.parentBookingId == booking.id).toList()
+      ..sort((a, b) => b.startDate.compareTo(a.startDate));
+    final makeUpIds = makeUpBookings.map((item) => item.id).toSet();
+    final relatedWalks = widget.data.walks.where((walk) =>
+      walk.customerId == customer.id &&
+      (walk.bookingId == booking.id || makeUpIds.contains(walk.bookingId))).toList()
       ..sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
     final days = booking.days.map((day) => hi
       ? ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'][day - 1]
