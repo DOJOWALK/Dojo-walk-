@@ -16,7 +16,7 @@ A bilingual Hindi/English Flutter Android app for managing dog-walking customers
 - In-app notification center and local walk reminders.
 - Secure cloud-account login, device-bound sessions, encrypted token storage, logout and remote device revocation.
 - Cloudflare Worker API and D1 storage with account-scoped records, bookings, walks, route points and finance entries.
-- Manual authenticated Cloud Sync and non-destructive merge restore. Local records win same-ID conflicts.
+- Immediate authenticated Cloud writes for normal record changes, plus manual full sync and non-destructive merge restore. Local records win same-ID conflicts during merge restore.
 
 ## Android compatibility and build
 
@@ -35,8 +35,8 @@ The workflow runs Flutter tests, Dart analysis and the release APK build before 
 
 ## Cloud data and sync limitations
 
-- Cloud sync is currently user-triggered from Settings; automatic/background sync is not implemented.
-- Merge restore adds cloud-only records. Same-ID conflicts keep the local record; field-level conflict resolution and deletion sync are not implemented.
+- Normal customer, booking, walk and finance changes are written to Cloud immediately. Periodic background reconciliation is not implemented; full sync and merge restore remain user-triggered from Settings.
+- Merge restore adds cloud-only records. Same-ID conflicts keep the local record; field-level conflict resolution is not implemented. Payment and expense deletion tombstones are supported; customer, booking and walk deletion flows are not currently exposed.
 - Restore requires a stable cloud dataset while the paginated download is in progress.
 - The Cloudflare Worker and D1 database are deployed. The live database currently has an owner account and auth/device records; business records remain empty until data is synced from a phone.
 
