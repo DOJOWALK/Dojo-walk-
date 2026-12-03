@@ -779,25 +779,57 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                 if (makeUpBookings.isEmpty)
                   Text(hi ? 'अभी कोई Make-up Walk नहीं है' : 'No make-up walks yet',
                     style: const TextStyle(color: Color(0xFF64748B))),
-                ...makeUpBookings.map((item) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: BookingWalkDesign.softPrimary,
-                      borderRadius: BorderRadius.circular(13),
+                ...makeUpBookings.map((item) {
+                  final timeParts = item.time.split(':');
+                  final targetHour = timeParts.isNotEmpty ? int.tryParse(timeParts[0]) ?? 0 : 0;
+                  final targetMinute = timeParts.length > 1 ? int.tryParse(timeParts[1]) ?? 0 : 0;
+                  final targetAt = DateTime(item.startDate.year, item.startDate.month,
+                    item.startDate.day, targetHour, targetMinute);
+                  final originalWalks = widget.data.walks.where((walk) =>
+                    walk.customerId == customer.id &&
+                    walk.bookingId == booking.id &&
+                    walk.status == 'rescheduled' &&
+                    walk.rescheduledFor != null &&
+                    walk.rescheduledFor!.year == targetAt.year &&
+                    walk.rescheduledFor!.month == targetAt.month &&
+                    walk.rescheduledFor!.day == targetAt.day &&
+                    walk.rescheduledFor!.hour == targetAt.hour &&
+                    walk.rescheduledFor!.minute == targetAt.minute).toList();
+                  final originalWalk = originalWalks.isNotEmpty ? originalWalks.first : null;
+                  String dateTime(DateTime value) =>
+                    '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year} • ${TimeOfDay.fromDateTime(value).format(context)}';
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: BookingWalkDesign.softPrimary,
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(hi ? 'जिस वॉक की भरपाई हो रही है' : 'Original walk being covered',
+                          style: const TextStyle(fontWeight: FontWeight.w800, color: BookingWalkDesign.secondary)),
+                        const SizedBox(height: 5),
+                        if (originalWalk != null) ...[
+                          _detail(hi ? 'पुरानी तारीख और समय' : 'Original date & time', dateTime(originalWalk.scheduledAt)),
+                          _detail('Original Walk ID', originalWalk.id),
+                        ] else
+                          _detail(hi ? 'पुरानी वॉक' : 'Original walk', hi
+                            ? 'पुरानी वॉक का रिकॉर्ड उपलब्ध नहीं है'
+                            : 'Original walk record is unavailable'),
+                        const Divider(height: 18),
+                        Text(hi ? 'Make-up वॉक का नया समय' : 'Make-up walk schedule',
+                          style: const TextStyle(fontWeight: FontWeight.w800, color: BookingWalkDesign.secondary)),
+                        const SizedBox(height: 5),
+                        _detail(hi ? 'नई तारीख और समय' : 'New date & time', dateTime(targetAt)),
+                        Text(hi ? 'एक बार की कवर वॉक • ₹0 अतिरिक्त मासिक शुल्क' : 'One-time cover walk • No additional monthly fee',
+                          style: const TextStyle(fontSize: 12, color: BookingWalkDesign.secondary)),
+                        _detail('Make-up Booking ID', item.id),
+                        _detail('Main Booking ID', item.parentBookingId),
+                      ]),
                     ),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${item.startDate.day.toString().padLeft(2, '0')}/${item.startDate.month.toString().padLeft(2, '0')}/${item.startDate.year} • ${_displayTime(item.time)}',
-                        style: const TextStyle(fontWeight: FontWeight.w800, color: BookingWalkDesign.secondary)),
-                      const SizedBox(height: 4),
-                      Text(hi ? 'एक बार की कवर वॉक • ₹0 अतिरिक्त मासिक शुल्क' : 'One-time cover walk • No additional monthly fee',
-                        style: const TextStyle(fontSize: 12, color: BookingWalkDesign.secondary)),
-                      _detail('Make-up Walk ID', item.id),
-                      _detail('Main Booking ID', item.parentBookingId),
-                    ]),
-                  ),
-                )),
+                  );
+                }),
               ],
             ),
             const SizedBox(height: 14),
