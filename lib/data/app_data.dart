@@ -1119,6 +1119,20 @@ class AppData extends ChangeNotifier {
     );
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
+      // A Sunday can contain at most two one-time make-up walks across all
+      // customers. Count existing make-up bookings for that calendar date;
+      // exclude this booking ID so a safe retry remains idempotent.
+      if (day.weekday == DateTime.sunday) {
+        final sundayMakeups = bookings.where((item) =>
+          item.id.startsWith('makeup-') &&
+          item.id != booking.id &&
+          item.startDate.year == day.year &&
+          item.startDate.month == day.month &&
+          item.startDate.day == day.day).length;
+        if (sundayMakeups >= 2) {
+          throw StateError('इस रविवार के लिए 2 Rescheduled Walks पहले से शेड्यूल हैं। किसी दूसरे दिन या रविवार को चुनें।');
+        }
+      }
       final previous = bookings;
       if (!bookings.any((item) => item.customerId == customer.id) && sourceCustomer != null) {
         bookings = [...bookings, WalkBooking(
