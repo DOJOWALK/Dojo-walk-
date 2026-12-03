@@ -105,6 +105,38 @@ class WalkManagerProApp extends StatelessWidget {
   }
 }
 
+
+class DojoLoadingScreen extends StatelessWidget {
+  const DojoLoadingScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+    backgroundColor: Color(0xFFF5F6F8),
+    body: DojoLoadingContent(),
+  );
+}
+
+class DojoLoadingContent extends StatelessWidget {
+  const DojoLoadingContent({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text('DOJO WALK', style: TextStyle(
+          color: brandOrange, fontSize: 23, fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+        )),
+        const SizedBox(height: 18),
+        const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(
+          strokeWidth: 3, color: brandOrange,
+        )),
+      ],
+    ),
+  );
+}
+
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.controller, required this.data, required this.onLogout});
   final AppController controller;
@@ -522,7 +554,7 @@ class _CloudBootstrapState extends State<CloudBootstrap> {
     future: _load,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        return const DojoLoadingScreen();
       }
       if (snapshot.hasError) {
         final hi = Localizations.localeOf(context).languageCode == 'hi';
@@ -823,7 +855,7 @@ class _DeviceLockGateState extends State<DeviceLockGate> with WidgetsBindingObse
 
   @override
   Widget build(BuildContext context) {
-    if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (!_ready) return const DojoLoadingScreen();
     if (!_enabled || !_locked) return widget.child;
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     return Scaffold(
@@ -899,7 +931,7 @@ class _SessionReplacedGateState extends State<SessionReplacedGate> {
 
   @override
   Widget build(BuildContext context) => const Scaffold(
-    body: Center(child: CircularProgressIndicator()),
+    body: const DojoLoadingContent(),
   );
 }
 
@@ -946,7 +978,7 @@ class _AuthGateState extends State<AuthGate> {
       future: _session,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return const DojoLoadingScreen();
         }
         if (snapshot.data == AuthSessionStatus.authenticated) {
           return CloudBootstrap(controller: widget.controller, data: widget.data);
