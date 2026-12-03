@@ -124,7 +124,7 @@ class WalkNotificationService {
       final at = item.at;
       final key = _key(customer, at);
       final lateAt = at.add(walkLateThreshold);
-      final missedAt = at.add(const Duration(hours: 4));
+      final missedAt = at.add(walkStartGracePeriod);
       final pet = customer.petName.isEmpty ? customer.name : customer.petName;
       final lateId = _id(key, 1);
       final missedId = _id(key, 2);
