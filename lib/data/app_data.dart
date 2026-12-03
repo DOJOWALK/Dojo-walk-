@@ -19,8 +19,14 @@ bool isWalkLate(DateTime scheduledAt, DateTime now) =>
 bool isWalkStartWindowExpired(DateTime scheduledAt, DateTime now) =>
     !now.isBefore(scheduledAt.add(walkStartGracePeriod));
 
+DateTime walkStartAvailableAt(DateTime scheduledAt) =>
+    scheduledAt.hour >= 12
+        ? DateTime(scheduledAt.year, scheduledAt.month, scheduledAt.day, 12)
+        : scheduledAt;
+
 bool canStartWalkAt(DateTime scheduledAt, DateTime now) =>
-    !now.isBefore(scheduledAt) && !isWalkStartWindowExpired(scheduledAt, now);
+    !now.isBefore(walkStartAvailableAt(scheduledAt)) &&
+    !isWalkStartWindowExpired(scheduledAt, now);
 
 @immutable
 class CustomerPet {
@@ -1477,8 +1483,8 @@ class AppData extends ChangeNotifier {
           ? 'This walk is Missed and its four-hour start window has ended.'
           : 'A record already exists for this scheduled walk.');
       }
-      if (now.isBefore(scheduledAt)) {
-        throw StateError('This walk cannot be started before its scheduled time.');
+      if (now.isBefore(walkStartAvailableAt(scheduledAt))) {
+        throw StateError('This walk can be started from ' + walkStartAvailableAt(scheduledAt).toLocal().toString() + ' only.');
       }
       final cutoff = scheduledAt.add(walkStartGracePeriod);
       if (!now.isBefore(cutoff)) {
