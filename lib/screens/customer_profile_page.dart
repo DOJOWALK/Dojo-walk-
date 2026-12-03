@@ -641,6 +641,9 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
     final payments = _finance.payments.where((entry) => entry.bookingId == booking.id).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
     final received = payments.fold<int>(0, (sum, entry) => sum + entry.amount);
+    final bookingWalks = widget.data.walks.where((walk) =>
+      walk.bookingId == booking.id && walk.customerId == customer.id).toList()
+      ..sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
     final days = booking.days.map((day) => hi
       ? ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'][day - 1]
       : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][day - 1]).join(', ');
@@ -750,6 +753,66 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
               Expanded(child: _bookingMetric(
                 hi ? 'पेमेंट मिला' : 'Received', '₹$received', Icons.account_balance_wallet_outlined, BookingWalkDesign.success)),
             ]),
+            const SizedBox(height: 14),
+            _bookingSection(
+              hi ? 'पहचान और IDs' : 'Identifiers',
+              Icons.badge_outlined,
+              [
+                _detail('Booking ID', booking.id),
+                _detail('Customer ID', customer.id),
+                _detail('Pet ID', booking.petId.isNotEmpty ? booking.petId : (customer.pets.isNotEmpty ? customer.pets.first.id : '-')),
+                _detail(hi ? 'कुल Walks' : 'Total walks', '${bookingWalks.length}'),
+              ],
+            ),
+            const SizedBox(height: 14),
+            _bookingSection(
+              hi ? 'कस्टमर की जानकारी' : 'Customer information',
+              Icons.person_outline_rounded,
+              [
+                _detail(hi ? 'कस्टमर' : 'Customer', customer.name),
+                _detail(hi ? 'फोन' : 'Phone', customer.phone),
+                _detail(hi ? 'पता' : 'Address', customer.address),
+                _detail(hi ? 'डॉग का नाम' : 'Dog name', booking.petName.isNotEmpty ? booking.petName : customer.petName),
+                _detail(hi ? 'नस्ल' : 'Breed', customer.breed),
+                _detail(hi ? 'उम्र' : 'Age', customer.age > 0 ? '${customer.age} ${hi ? 'वर्ष' : 'years'}' : '-'),
+                _detail(hi ? 'नोट्स' : 'Notes', customer.notes),
+              ],
+            ),
+            const SizedBox(height: 14),
+            _bookingSection(
+              hi ? 'वॉक रिकॉर्ड और Walk IDs' : 'Walk records & Walk IDs',
+              Icons.directions_walk_rounded,
+              [
+                if (bookingWalks.isEmpty)
+                  Text(hi ? 'अभी इस बुकिंग की कोई वॉक एंट्री नहीं है' : 'No walk entries for this booking yet',
+                    style: const TextStyle(color: Color(0xFF64748B))),
+                ...bookingWalks.map((walk) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: const Color(0xFFE8EDF2)),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Expanded(child: Text(
+                          '${walk.scheduledAt.day.toString().padLeft(2, '0')}/${walk.scheduledAt.month.toString().padLeft(2, '0')}/${walk.scheduledAt.year} • ${TimeOfDay.fromDateTime(walk.scheduledAt).format(context)}',
+                          style: const TextStyle(fontWeight: FontWeight.w700, color: BookingWalkDesign.secondary))),
+                        Text(walk.status.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: BookingWalkDesign.primary)),
+                      ]),
+                      const SizedBox(height: 4),
+                      _detail('Walk ID', walk.id),
+                      _detail('Booking ID', walk.bookingId),
+                      _detail('Customer ID', walk.customerId),
+                      if (walk.finishedAt != null)
+                        _detail(hi ? 'पूरी हुई' : 'Finished', '${walk.finishedAt!.day}/${walk.finishedAt!.month}/${walk.finishedAt!.year} • ${TimeOfDay.fromDateTime(walk.finishedAt!).format(context)}'),
+                    ]),
+                  ),
+                )),
+              ],
+            ),
             const SizedBox(height: 14),
             _bookingSection(
               hi ? 'शेड्यूल और जानकारी' : 'Schedule & details',
