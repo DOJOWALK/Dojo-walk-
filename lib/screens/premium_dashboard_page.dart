@@ -30,7 +30,7 @@ class PremiumDashboardPage extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [_orange, Color(0xFF64748B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            color: _orange,
             borderRadius: BorderRadius.circular(24),
             boxShadow: [BoxShadow(color: _orange.withOpacity(.20), blurRadius: 18, offset: const Offset(0, 8))],
           ),
