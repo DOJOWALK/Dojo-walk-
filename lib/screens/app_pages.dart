@@ -1353,6 +1353,8 @@ class _WalkTileState extends State<_WalkTile> {
         style: const TextStyle(fontWeight: FontWeight.w800)),
       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(c.name + ' • ' + date + ' • ' + clock),
+        Text('Booking ID: ${c.bookingId.isEmpty ? '-' : c.bookingId} • Customer ID: ${c.id} • Pet ID: ${c.pets.isNotEmpty ? c.pets.first.id : '-'}',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.blueGrey)),
         const SizedBox(height: 7),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
