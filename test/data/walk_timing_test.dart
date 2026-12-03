@@ -21,10 +21,17 @@ void main() {
       expect(isWalkStartWindowExpired(scheduled, DateTime(2026, 12, 3, 13, 29, 59)), isFalse);
     });
 
-    test('walk expires at exactly four hours, including across midnight', () {
+    test('walk expires at exactly four hours', () {
       expect(canStartWalkAt(scheduled, DateTime(2026, 12, 3, 13, 30)), isFalse);
       expect(isWalkStartWindowExpired(scheduled, DateTime(2026, 12, 3, 13, 30)), isTrue);
-      expect(canStartWalkAt(scheduled, DateTime(2026, 12, 4, 0, 30)), isFalse);
+    });
+
+    test('a late-evening walk remains startable after midnight until its cutoff', () {
+      final eveningWalk = DateTime(2026, 12, 3, 22);
+      expect(canStartWalkAt(eveningWalk, DateTime(2026, 12, 4, 1, 59)), isTrue);
+      expect(isWalkStartWindowExpired(eveningWalk, DateTime(2026, 12, 4, 1, 59)), isFalse);
+      expect(canStartWalkAt(eveningWalk, DateTime(2026, 12, 4, 2)), isFalse);
+      expect(isWalkStartWindowExpired(eveningWalk, DateTime(2026, 12, 4, 2)), isTrue);
     });
   });
 }
