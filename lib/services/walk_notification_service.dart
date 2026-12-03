@@ -40,7 +40,7 @@ class WalkNotificationService {
   }
 
   String _key(WalkCustomer customer, DateTime at) =>
-      '${customer.id}_${at.year}_${at.month}_${at.day}_${at.hour}_${at.minute}';
+      '${customer.id}_${customer.bookingId}_${at.year}_${at.month}_${at.day}_${at.hour}_${at.minute}';
 
   NotificationDetails get _details => const NotificationDetails(
     android: AndroidNotificationDetails(
@@ -173,7 +173,7 @@ class WalkNotificationService {
 
     // Keep issued missed alerts alive across unrelated customer edits/Cloud refreshes.
     for (final walk in data.walks.where((item) => item.status == 'missed')) {
-      final key = '${walk.customerId}_${walk.scheduledAt.year}_${walk.scheduledAt.month}_${walk.scheduledAt.day}_${walk.scheduledAt.hour}_${walk.scheduledAt.minute}';
+      final key = '${walk.customerId}_${walk.bookingId}_${walk.scheduledAt.year}_${walk.scheduledAt.month}_${walk.scheduledAt.day}_${walk.scheduledAt.hour}_${walk.scheduledAt.minute}';
       final id = _id(key, 2);
       desiredIds.add(id);
       await showOnce(
