@@ -128,6 +128,48 @@ class WalkDetailsPage extends StatelessWidget {
                           onPressed: () => _shareReport(context, hi),
                         ),
                       ),
+                    if (missed && customerInfo != null)
+                      Material(
+                        color: Colors.white,
+                        shape: const CircleBorder(),
+                        elevation: 3,
+                        child: PopupMenuButton<String>(
+                          tooltip: hi ? 'अन्य विकल्प' : 'More options',
+                          onSelected: (value) async {
+                            if (value != 'reschedule') return;
+                            try {
+                              final nextAt = await _pickRescheduleDateTime(context, walk.scheduledAt, hi);
+                              if (nextAt == null || !context.mounted) return;
+                              await data!.rescheduleWalk(
+                                customer: customerInfo, sourceAt: walk.scheduledAt, targetAt: nextAt,
+                              );
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                  content: Text(hi
+                                    ? 'मेकअप वॉक ${formatDateTime(nextAt)} पर शेड्यूल हो गई। पुराना Missed रिकॉर्ड सुरक्षित है।'
+                                    : 'Make-up walk scheduled for ${formatDateTime(nextAt)}. Original Missed record is preserved.'),
+                                ));
+                              }
+                            } catch (error) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                  content: Text(hi ? 'रीशेड्यूल नहीं हुआ: $error' : 'Could not reschedule: $error'),
+                                ));
+                              }
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            PopupMenuItem(value: 'reschedule',
+                              child: ListTile(contentPadding: EdgeInsets.zero,
+                                leading: const Icon(Icons.event_repeat_outlined),
+                                title: Text(hi ? 'रीशेड्यूल करें' : 'Reschedule…'))),
+                          ],
+                          child: const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: Icon(Icons.more_vert, color: Colors.black87),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -238,6 +280,33 @@ class WalkDetailsPage extends StatelessWidget {
     );
   }
 
+  Future<DateTime?> _pickRescheduleDateTime(
+    BuildContext context, DateTime initial, bool hi,
+  ) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final initialDate = initial.isBefore(today) ? today : DateTime(initial.year, initial.month, initial.day);
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: today,
+      lastDate: DateTime(now.year + 5),
+      helpText: hi ? 'नई वॉक की तारीख चुनें' : 'Choose make-up walk date',
+      cancelText: hi ? 'रद्द करें' : 'Cancel',
+      confirmText: hi ? 'आगे' : 'Next',
+    );
+    if (date == null || !context.mounted) return null;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+      helpText: hi ? 'नई वॉक का समय चुनें' : 'Choose make-up walk time',
+      cancelText: hi ? 'रद्द करें' : 'Cancel',
+      confirmText: hi ? 'सेव करें' : 'Save',
+    );
+    if (time == null) return null;
+    return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+  }
+
   Widget _buildScheduled(BuildContext context) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final c = customer!;
@@ -271,7 +340,7 @@ class WalkDetailsPage extends StatelessWidget {
         final statusColor = missed || late ? Colors.deepOrange
           : unavailable ? Colors.blueGrey : record != null ? Colors.green : const Color(0xFFF47B20);
         final canChange = record == null && !alreadyActive;
-        final canReschedule = missed;
+        final canReschedule = missed || (record == null && !alreadyActive);
         return Scaffold(
           appBar: AppBar(
             title: Text(hi ? 'वॉक की जानकारी' : 'Walk Details'),
@@ -287,25 +356,14 @@ class WalkDetailsPage extends StatelessWidget {
                       } else if (value == 'missed') {
                         await store.markWalkMissed(c, when);
                       } else if (value == 'reschedule') {
-                        final confirmed = await showDialog<bool>(
-                          context: context,
-                          builder: (dialogContext) => AlertDialog(
-                            title: Text(hi ? 'रविवार के लिए रीशेड्यूल करें?' : 'Reschedule for Sunday?'),
-                            content: Text(hi
-                              ? 'यह वॉक अगले रविवार को उसी समय के लिए नई Booking बनेगी। पुराना रिकॉर्ड Missed रहेगा।'
-                              : 'A new booking will be created for next Sunday at the same time. The original record will remain Missed.'),
-                            actions: [
-                              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(hi ? 'नहीं' : 'Cancel')),
-                              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(hi ? 'रीशेड्यूल' : 'Reschedule')),
-                            ],
-                          ),
-                        );
-                        if (confirmed != true || !context.mounted) return;
-                        final nextAt = await store.rescheduleMissedWalkToNextSunday(record!);
+                        final nextAt = await _pickRescheduleDateTime(context, when, hi);
+                        if (nextAt == null || !context.mounted) return;
+                        await store.rescheduleWalk(customer: c, sourceAt: when, targetAt: nextAt);
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content: Text(hi ? 'रविवार के लिए ${formatDateTime(nextAt)} पर रीशेड्यूल हो गया।'
-                              : 'Rescheduled for ${formatDateTime(nextAt)}.'),
+                            content: Text(hi
+                              ? 'मेकअप वॉक ${formatDateTime(nextAt)} पर शेड्यूल हो गई। पुराना रिकॉर्ड सुरक्षित है।'
+                              : 'Make-up walk scheduled for ${formatDateTime(nextAt)}. Original record is preserved.'),
                           ));
                         }
                         return;
@@ -329,7 +387,7 @@ class WalkDetailsPage extends StatelessWidget {
                     if (canReschedule)
                       PopupMenuItem(value: 'reschedule',
                         child: ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.event_repeat_outlined),
-                          title: Text(hi ? 'अगले रविवार रीशेड्यूल करें' : 'Reschedule to Sunday'))),
+                          title: Text(hi ? 'तारीख और समय बदलें' : 'Reschedule…'))),
                     if (canChange) PopupMenuItem(value: 'unavailable',
                       child: ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.person_off_outlined),
                         title: Text(hi ? 'Owner Unavailable' : 'Owner Unavailable'))),
