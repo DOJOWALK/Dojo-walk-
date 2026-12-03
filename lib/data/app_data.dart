@@ -1093,18 +1093,22 @@ class AppData extends ChangeNotifier {
   }) async {
     final day = DateTime(targetAt.year, targetAt.month, targetAt.day);
     final time = '${targetAt.hour.toString().padLeft(2, '0')}:${targetAt.minute.toString().padLeft(2, '0')}';
-    final bookingId = 'makeup-${customer.id}-${sourceAt.microsecondsSinceEpoch}-${targetAt.microsecondsSinceEpoch}';
+    final sourcePrefix = 'makeup-${customer.id}-${sourceAt.microsecondsSinceEpoch}-';
+    final bookingId = '$sourcePrefix${targetAt.microsecondsSinceEpoch}';
 
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
 
-      // Always derive the make-up booking from the latest Cloud-backed records.
+      final sameSourceMakeup = bookings.where((item) =>
+        item.id.startsWith(sourcePrefix) && item.id != bookingId).toList();
+      if (sameSourceMakeup.isNotEmpty) {
+        final existing = sameSourceMakeup.first;
+        throw StateError('इस पुरानी वॉक को पहले ही ${existing.startDate.day.toString().padLeft(2, '0')}/${existing.startDate.month.toString().padLeft(2, '0')}/${existing.startDate.year} पर Reschedule किया जा चुका है। दूसरी Booking की वॉक चुनें।');
+      }
+
       WalkCustomer? sourceCustomer;
       for (final item in customers) {
-        if (item.id == customer.id) {
-          sourceCustomer = item;
-          break;
-        }
+        if (item.id == customer.id) { sourceCustomer = item; break; }
       }
       WalkBooking? sourceBooking;
       for (final item in bookings) {
@@ -1114,6 +1118,42 @@ class AppData extends ChangeNotifier {
           break;
         }
         if (sourceBooking == null && item.isOpen) sourceBooking = item;
+      }
+
+      final duration = sourceBooking?.durationMinutes ?? sourceCustomer?.durationMinutes ?? customer.durationMinutes;
+      final targetEnd = targetAt.add(Duration(minutes: duration));
+      final conflicts = <({String name, DateTime at, int duration})>[];
+      for (final entry in _scheduledCustomers()) {
+        if (day.isBefore(DateTime(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
+        if (entry.endDate != null && day.isAfter(DateTime(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) continue;
+        if (!entry.customer.days.contains(day.weekday)) continue;
+        for (final slot in entry.customer.scheduleTimesFor(day)) {
+          final scheduledAt = _scheduledTime(day, slot);
+          if (scheduledAt == null) continue;
+          final isSourceWalk = entry.customer.id == customer.id &&
+            scheduledAt.year == sourceAt.year && scheduledAt.month == sourceAt.month &&
+            scheduledAt.day == sourceAt.day && scheduledAt.hour == sourceAt.hour &&
+            scheduledAt.minute == sourceAt.minute;
+          if (isSourceWalk) continue;
+          final otherEnd = scheduledAt.add(Duration(minutes: entry.customer.durationMinutes));
+          if (targetAt.isBefore(otherEnd) && scheduledAt.isBefore(targetEnd)) {
+            conflicts.add((name: entry.customer.name, at: scheduledAt, duration: entry.customer.durationMinutes));
+          }
+        }
+      }
+      final active = activeWalk;
+      if (active != null) {
+        final activeEnd = active.startedAt.add(Duration(minutes: active.durationMinutes));
+        if (targetAt.isBefore(activeEnd) && active.startedAt.isBefore(targetEnd)) {
+          conflicts.add((name: active.customerName, at: active.startedAt, duration: active.durationMinutes));
+        }
+      }
+      if (conflicts.isNotEmpty) {
+        conflicts.sort((a, b) => a.at.compareTo(b.at));
+        final conflict = conflicts.first;
+        final hh = conflict.at.hour.toString().padLeft(2, '0');
+        final mm = conflict.at.minute.toString().padLeft(2, '0');
+        throw StateError('इस समय ${conflict.name} की वॉक पहले से शेड्यूल है (${hh}:${mm}, ${conflict.duration} मिनट)। कृपया दूसरा समय चुनें।');
       }
 
       final booking = WalkBooking(
@@ -1127,11 +1167,11 @@ class AppData extends ChangeNotifier {
         time: time,
         walkSession: 'morning',
         sundaySession: 'off',
-        durationMinutes: sourceBooking?.durationMinutes ?? sourceCustomer?.durationMinutes ?? customer.durationMinutes,
+        durationMinutes: duration,
         customTimes: [time],
       );
 
-      // A Sunday can contain at most two one-time make-up walks across all customers.
+      // Maximum two make-up bookings per Sunday, across all customers/bookings.
       final alreadyExists = bookings.any((item) => item.id == bookingId);
       if (day.weekday == DateTime.sunday && !alreadyExists) {
         final sundayMakeups = bookings.where((item) =>
@@ -1140,7 +1180,7 @@ class AppData extends ChangeNotifier {
           item.startDate.month == day.month &&
           item.startDate.day == day.day).length;
         if (sundayMakeups >= 2) {
-          throw StateError('इस रविवार के लिए 2 Rescheduled Walks पहले से शेड्यूल हैं। किसी दूसरे दिन या रविवार को चुनें।');
+          throw StateError('इस रविवार को 2 Rescheduled Walks पहले से शेड्यूल हैं। किसी दूसरे दिन को चुनें।');
         }
       }
 
@@ -1162,7 +1202,6 @@ class AppData extends ChangeNotifier {
           customTimes: sourceCustomer.customTimes,
         ));
       }
-      // Replace by ID without indexWhere/index assignment; safe on both first save and retry.
       bookings = [...nextBookings.where((item) => item.id != bookingId), booking];
       try {
         await _saveUnlocked();
