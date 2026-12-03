@@ -584,7 +584,7 @@ class AppData extends ChangeNotifier {
     await WalkNotificationService.instance.sync(this);
   }
 
-  Future<void> restoreBackup(Map<String, dynamic> backup) async {
+  Future<void> restoreBackup(Map<String, dynamic> backup, {bool syncCloud = true}) async {
     final nextCustomers = (backup['customers'] as List)
         .map((e) => WalkCustomer.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
@@ -598,6 +598,20 @@ class AppData extends ChangeNotifier {
     final nextActive = active == null
         ? null
         : WalkRecord.fromJson(Map<String, dynamic>.from(active as Map));
+
+    if (!syncCloud) {
+      customers = nextCustomers;
+      walks = nextWalks;
+      bookings = nextBookings;
+      activeWalk = nextActive;
+      _pendingStartWalk = null;
+      _pendingFinishWalk = null;
+      _needsCloudReconciliation = false;
+      _rememberCloudState();
+      notifyListeners();
+      await WalkNotificationService.instance.sync(this);
+      return;
+    }
 
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
