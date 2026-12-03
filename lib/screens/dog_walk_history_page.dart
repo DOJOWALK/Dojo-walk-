@@ -25,7 +25,9 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+    body: AnimatedBuilder(
     animation: widget.data,
     builder: (context, _) {
       final hi = Localizations.localeOf(context).languageCode == 'hi';
@@ -155,5 +157,6 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
           }),
         ]);
     },
+  ),
   );
 }
