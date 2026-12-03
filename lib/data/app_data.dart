@@ -1084,41 +1084,55 @@ class AppData extends ChangeNotifier {
   }
 
 
-  Future<DateTime> rescheduleMissedWalkToNextSunday(WalkRecord missed) async {
-    if (missed.status != 'missed') throw StateError('Only a Missed walk can be rescheduled.');
-    final today = DateTime.now();
-    final daysUntilSunday = (DateTime.sunday - today.weekday + 7) % 7;
-    final offset = daysUntilSunday == 0 ? 7 : daysUntilSunday;
-    final sunday = DateTime(today.year, today.month, today.day).add(Duration(days: offset));
-    final time = '${missed.scheduledAt.hour.toString().padLeft(2, '0')}:${missed.scheduledAt.minute.toString().padLeft(2, '0')}';
-    final sourceBookings = bookings.where((item) => item.id == missed.bookingId).toList();
-    final sourceCustomers = customers.where((item) => item.id == missed.customerId).toList();
-    final sourceBooking = sourceBookings.isEmpty ? null : sourceBookings.first;
-    final sourceCustomer = sourceCustomers.isEmpty ? null : sourceCustomers.first;
+  /// Create a one-time make-up booking for a selected date and time.
+  /// The original scheduled walk / Missed record is intentionally preserved.
+  Future<DateTime> rescheduleWalk({
+    required WalkCustomer customer,
+    required DateTime sourceAt,
+    required DateTime targetAt,
+  }) async {
+    final day = DateTime(targetAt.year, targetAt.month, targetAt.day);
+    final time = '${targetAt.hour.toString().padLeft(2, '0')}:${targetAt.minute.toString().padLeft(2, '0')}';
+    final matchingBookings = bookings.where((item) =>
+      item.customerId == customer.id &&
+      (customer.bookingId.isEmpty || item.id == customer.bookingId)).toList();
+    final openBookings = bookings.where((item) =>
+      item.customerId == customer.id && item.isOpen).toList();
+    final sourceBooking = matchingBookings.isNotEmpty
+      ? matchingBookings.first
+      : openBookings.isNotEmpty ? openBookings.first : null;
+    final matchingCustomers = customers.where((item) => item.id == customer.id).toList();
+    final sourceCustomer = matchingCustomers.isEmpty ? null : matchingCustomers.first;
     final booking = WalkBooking(
-      id: 'reschedule-${missed.id}',
-      customerId: missed.customerId,
-      billingPlan: sourceBooking?.billingPlan ?? sourceCustomer?.billingPlan ?? 'monthly_both',
-      startDate: sunday,
-      endDate: sunday,
-      fee: sourceBooking?.fee ?? sourceCustomer?.fee ?? 0,
-      days: const [DateTime.sunday],
+      id: 'makeup-${customer.id}-${sourceAt.microsecondsSinceEpoch}-${targetAt.microsecondsSinceEpoch}',
+      customerId: customer.id,
+      billingPlan: sourceBooking?.billingPlan ?? sourceCustomer?.billingPlan ?? customer.billingPlan,
+      startDate: day,
+      endDate: day,
+      fee: sourceBooking?.fee ?? sourceCustomer?.fee ?? customer.fee,
+      days: [day.weekday],
       time: time,
       walkSession: 'morning',
       sundaySession: 'off',
-      durationMinutes: sourceBooking?.durationMinutes ?? sourceCustomer?.durationMinutes ?? 30,
+      durationMinutes: sourceBooking?.durationMinutes ?? sourceCustomer?.durationMinutes ?? customer.durationMinutes,
+      customTimes: [time],
     );
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
       final previous = bookings;
-      final existingForCustomer = bookings.where((item) => item.customerId == missed.customerId).toList();
-      if (existingForCustomer.isEmpty && sourceCustomer != null) {
+      if (!bookings.any((item) => item.customerId == customer.id) && sourceCustomer != null) {
         bookings = [...bookings, WalkBooking(
-          id: 'legacy-${sourceCustomer.id}', customerId: sourceCustomer.id,
-          billingPlan: sourceCustomer.billingPlan, startDate: DateTime(2000),
-          fee: sourceCustomer.fee, days: sourceCustomer.days, time: sourceCustomer.time,
-          eveningTime: sourceCustomer.eveningTime, walkSession: sourceCustomer.walkSession,
-          sundaySession: sourceCustomer.sundaySession, durationMinutes: sourceCustomer.durationMinutes,
+          id: 'legacy-${sourceCustomer.id}',
+          customerId: sourceCustomer.id,
+          billingPlan: sourceCustomer.billingPlan,
+          startDate: DateTime(2000),
+          fee: sourceCustomer.fee,
+          days: sourceCustomer.days,
+          time: sourceCustomer.time,
+          eveningTime: sourceCustomer.eveningTime,
+          walkSession: sourceCustomer.walkSession,
+          sundaySession: sourceCustomer.sundaySession,
+          durationMinutes: sourceCustomer.durationMinutes,
           customTimes: sourceCustomer.customTimes,
         )];
       }
@@ -1134,10 +1148,10 @@ class AppData extends ChangeNotifier {
       try {
         await WalkNotificationService.instance.sync(this);
       } catch (error) {
-        debugPrint('Missed walk rescheduled; notification refresh failed: $error');
+        debugPrint('Make-up walk scheduled; notification refresh failed: $error');
       }
     });
-    return DateTime(sunday.year, sunday.month, sunday.day, missed.scheduledAt.hour, missed.scheduledAt.minute);
+    return DateTime(day.year, day.month, day.day, targetAt.hour, targetAt.minute);
   }
 
   Future<void> markWalkMissed(WalkCustomer customer, DateTime scheduledAt) async {
