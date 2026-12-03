@@ -28,8 +28,9 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
     builder: (context, _) {
       final hi = Localizations.localeOf(context).languageCode == 'hi';
       final weekEnd = weekStart.add(const Duration(days: 7));
+      final now = DateTime.now();
       final upcoming = widget.data.upcoming(daysAhead: 370).where((e) =>
-        !e.at.isBefore(weekStart) && e.at.isBefore(weekEnd)).toList();
+        e.at.isAfter(now) && !e.at.isBefore(weekStart) && e.at.isBefore(weekEnd)).toList();
       final records = widget.data.walks.where((w) => w.finishedAt != null &&
         !w.scheduledAt.isBefore(weekStart) && w.scheduledAt.isBefore(weekEnd)).toList();
       final dayUpcoming = upcoming.where((e) => DateUtils.isSameDay(e.at, selectedDay)).toList()
