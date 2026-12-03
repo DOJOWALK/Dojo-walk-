@@ -411,7 +411,7 @@ class AppData extends ChangeNotifier {
       if (!metadataChanged && !routeChanged) continue;
       final offset = route.length < previousLength ? 0 : previousLength;
       final routeDelta = route.skip(offset).toList();
-      if (routeDelta.isNotEmpty) {
+      if (routeDelta.isNotEmpty || route.length < previousLength) {
         record['route'] = routeDelta;
         record['routeOffset'] = offset;
       }
@@ -589,12 +589,46 @@ class AppData extends ChangeNotifier {
     final nextActive = active == null
         ? null
         : WalkRecord.fromJson(Map<String, dynamic>.from(active as Map));
-    customers = nextCustomers;
-    walks = nextWalks;
-    bookings = nextBookings;
-    activeWalk = nextActive;
-    await _save();
-    await WalkNotificationService.instance.sync(this);
+
+    await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
+      final keepCustomers = nextCustomers.map((item) => item.id).toSet();
+      final keepBookings = nextBookings.map((item) => item.id).toSet();
+      final keepWalks = {
+        ...nextWalks.map((item) => item.id),
+        if (nextActive != null) nextActive.id,
+      };
+      final deletions = <Map<String, dynamic>>[
+        for (final item in customers)
+          if (!keepCustomers.contains(item.id))
+            {'entityType': 'customer', 'id': item.id},
+        for (final item in bookings)
+          if (!keepBookings.contains(item.id))
+            {'entityType': 'booking', 'id': item.id},
+        for (final item in [...walks, if (activeWalk != null) activeWalk!])
+          if (!keepWalks.contains(item.id))
+            {'entityType': 'walk', 'id': item.id},
+      ];
+      try {
+        await AuthService.instance.deleteCloudRecords(deletions);
+        customers = nextCustomers;
+        walks = nextWalks;
+        bookings = nextBookings;
+        activeWalk = nextActive;
+        _pendingStartWalk = null;
+        _pendingFinishWalk = null;
+        _cloudCustomerFingerprints.clear();
+        _cloudBookingFingerprints.clear();
+        _cloudWalkFingerprints.clear();
+        _cloudRouteLengths.clear();
+        await _saveUnlocked();
+        await WalkNotificationService.instance.sync(this);
+        notifyListeners();
+      } catch (_) {
+        _needsCloudReconciliation = true;
+        rethrow;
+      }
+    });
   }
 
   /// Save a new/updated customer, optional initial booking and optional
