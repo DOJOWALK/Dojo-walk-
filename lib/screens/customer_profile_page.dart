@@ -8,6 +8,7 @@ import '../data/app_data.dart';
 import '../data/finance_data.dart';
 import 'customer_profile_edit_pages.dart';
 import '../utils/time_format.dart';
+import '../utils/booking_walk_design.dart';
 
 Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, WalkCustomer customer, AppData appData, bool hi) async {
   final finance = FinanceData();
@@ -168,7 +169,7 @@ Future<void> _shareCustomerPeriodPdf(BuildContext context, AppData data, WalkCus
           mainAxisSize: MainAxisSize.min,
           children: [
             Text('DOJO WALK • ${monthly ? 'MONTHLY' : 'WEEKLY'} REPORT',
-              style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFF47B20))),
+              style: const TextStyle(fontWeight: FontWeight.bold, color: BookingWalkDesign.primary)),
             const SizedBox(height: 8),
             Text('${customer.petName} • ${customer.name}'),
             Text('${date(range.start)} - ${date(range.end)}'),
@@ -343,7 +344,7 @@ class _CustomerPaymentHistoryState extends State<_CustomerPaymentHistory> {
           child: Text(widget.hi ? 'कुल पेमेंट: ${entries.length}' : 'Payments (${entries.length})',
             style: Theme.of(context).textTheme.bodySmall)),
         ...entries.take(2).map((entry) => Card(child: ListTile(
-          leading: const Icon(Icons.payments_outlined, color: Color(0xFFF47B20)),
+          leading: const Icon(Icons.payments_outlined, color: BookingWalkDesign.primary),
           title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}'),
           subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod.toUpperCase()}'),
         ))),
@@ -463,7 +464,7 @@ class CustomerProfilePage extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Card(child: Padding(padding: const EdgeInsets.all(18), child: Row(children: [
           const CircleAvatar(radius: 30, backgroundColor: Color(0x1FF47B20),
-            child: Icon(Icons.person, color: Color(0xFF475569), size: 30)),
+            child: Icon(Icons.person, color: BookingWalkDesign.secondary, size: 30)),
           const SizedBox(width: 14),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(c.name, style: Theme.of(context).textTheme.titleLarge),
@@ -693,14 +694,14 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
         ],
       ),
       body: Container(
-        color: const Color(0xFFF5F6F8),
+        color: const BookingWalkDesign.page,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
           children: [
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFFF47B20),
+                color: const BookingWalkDesign.primary,
                 borderRadius: BorderRadius.circular(22),
                 boxShadow: const [BoxShadow(color: Color(0x22475569), blurRadius: 16, offset: Offset(0, 7))],
               ),
@@ -708,7 +709,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                 Row(children: [
                   Container(
                     width: 54, height: 54,
-                    decoration: BoxDecoration(color: const Color(0xFFF47B20), borderRadius: BorderRadius.circular(17)),
+                    decoration: BoxDecoration(color: const BookingWalkDesign.primary, borderRadius: BorderRadius.circular(17)),
                     child: const Icon(Icons.pets_rounded, color: Colors.white, size: 28),
                   ),
                   const SizedBox(width: 13),
@@ -744,10 +745,10 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             const SizedBox(height: 14),
             Row(children: [
               Expanded(child: _bookingMetric(
-                hi ? 'फीस' : 'Booking fee', '₹${booking.fee}', Icons.currency_rupee_rounded, const Color(0xFFF47B20))),
+                hi ? 'फीस' : 'Booking fee', '₹${booking.fee}', Icons.currency_rupee_rounded, const BookingWalkDesign.primary)),
               const SizedBox(width: 10),
               Expanded(child: _bookingMetric(
-                hi ? 'पेमेंट मिला' : 'Received', '₹$received', Icons.account_balance_wallet_outlined, const Color(0xFF16A34A))),
+                hi ? 'पेमेंट मिला' : 'Received', '₹$received', Icons.account_balance_wallet_outlined, const BookingWalkDesign.success)),
             ]),
             const SizedBox(height: 14),
             _bookingSection(
@@ -773,7 +774,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                 Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                   Text(hi ? 'कुल ${payments.length} पेमेंट एंट्री' : '${payments.length} payment entries',
                     style: const TextStyle(color: Color(0xFF64748B), fontSize: 12, fontWeight: FontWeight.w600)),
-                  Text('₹$received', style: const TextStyle(color: Color(0xFF475569), fontSize: 20, fontWeight: FontWeight.w800)),
+                  Text('₹$received', style: const TextStyle(color: BookingWalkDesign.secondary, fontSize: 20, fontWeight: FontWeight.w800)),
                 ]),
                 const SizedBox(height: 10),
                 if (_loading)
@@ -796,20 +797,20 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                     child: Row(children: [
                       Container(
                         width: 38, height: 38,
-                        decoration: BoxDecoration(color: const Color(0xFFFFF0E2), borderRadius: BorderRadius.circular(12)),
-                        child: const Icon(Icons.payments_outlined, color: Color(0xFFF47B20), size: 20),
+                        decoration: BoxDecoration(color: const BookingWalkDesign.softPrimary, borderRadius: BorderRadius.circular(12)),
+                        child: const Icon(Icons.payments_outlined, color: BookingWalkDesign.primary, size: 20),
                       ),
                       const SizedBox(width: 10),
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(entry.paymentStatus == 'paid' ? 'Paid' : 'Advance',
-                          style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+                          style: const TextStyle(fontWeight: FontWeight.w700, color: BookingWalkDesign.secondary)),
                         const SizedBox(height: 3),
                         Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod == 'upi' ? 'UPI' : 'Cash'}${entry.note.isEmpty ? '' : ' • ${entry.note}'}',
                           maxLines: 2, overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                       ])),
                       const SizedBox(width: 8),
-                      Text('₹${entry.amount}', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF475569))),
+                      Text('₹${entry.amount}', style: const TextStyle(fontWeight: FontWeight.w800, color: BookingWalkDesign.secondary)),
                     ]),
                   )),
               ],
@@ -818,7 +819,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
               const SizedBox(height: 14),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF475569), foregroundColor: Colors.white,
+                  backgroundColor: const BookingWalkDesign.secondary, foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
@@ -850,7 +851,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label, style: const TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.w600)),
         const SizedBox(height: 2),
-        Text(value, style: const TextStyle(color: Color(0xFF475569), fontSize: 17, fontWeight: FontWeight.w800)),
+        Text(value, style: const TextStyle(color: BookingWalkDesign.secondary, fontSize: 17, fontWeight: FontWeight.w800)),
       ])),
     ]),
   );
@@ -864,11 +865,11 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       Row(children: [
         Container(
           width: 34, height: 34,
-          decoration: BoxDecoration(color: const Color(0xFFFFF0E2), borderRadius: BorderRadius.circular(11)),
-          child: Icon(icon, color: const Color(0xFFF47B20), size: 18),
+          decoration: BoxDecoration(color: const BookingWalkDesign.softPrimary, borderRadius: BorderRadius.circular(11)),
+          child: Icon(icon, color: const BookingWalkDesign.primary, size: 18),
         ),
         const SizedBox(width: 10),
-        Expanded(child: Text(title, style: const TextStyle(color: Color(0xFF475569), fontSize: 15, fontWeight: FontWeight.w800))),
+        Expanded(child: Text(title, style: const TextStyle(color: BookingWalkDesign.secondary, fontSize: 15, fontWeight: FontWeight.w800))),
       ]),
       const Divider(height: 24, color: Color(0xFFE8EDF2)),
       ...children,
