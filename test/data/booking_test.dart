@@ -13,6 +13,8 @@ void main() {
         days: const [1, 2, 3],
         time: '07:00',
         durationMinutes: 30,
+        petId: 'pet-1',
+        petName: 'Bruno',
       );
 
       final closed = booking.close(
@@ -26,6 +28,8 @@ void main() {
       expect(restored.closedAt, DateTime(2026, 12, 2, 10));
       expect(restored.days, [1, 2, 3]);
       expect(restored.fee, 500);
+      expect(restored.petId, 'pet-1');
+      expect(restored.petName, 'Bruno');
     });
 
     test('open booking remains open after JSON round-trip', () {
