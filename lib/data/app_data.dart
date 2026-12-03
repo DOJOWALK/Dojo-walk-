@@ -1141,13 +1141,6 @@ class AppData extends ChangeNotifier {
           }
         }
       }
-      final active = activeWalk;
-      if (active != null) {
-        final activeEnd = active.startedAt.add(Duration(minutes: active.durationMinutes));
-        if (targetAt.isBefore(activeEnd) && active.startedAt.isBefore(targetEnd)) {
-          conflicts.add((name: active.customerName, at: active.startedAt, duration: active.durationMinutes));
-        }
-      }
       if (conflicts.isNotEmpty) {
         conflicts.sort((a, b) => a.at.compareTo(b.at));
         final conflict = conflicts.first;
