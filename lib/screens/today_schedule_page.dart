@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
-import '../utils/time_format.dart';\nimport '../utils/booking_walk_design.dart';
+import '../utils/time_format.dart';
 import 'walk_details_page.dart';
 import '../utils/booking_walk_design.dart';
 
@@ -36,11 +36,15 @@ class TodaySchedulePage extends StatelessWidget {
                 title: Text(e.customer.petName.isEmpty ? e.customer.name : e.customer.petName,
                   style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('${e.customer.name}\n${e.at.day.toString().padLeft(2, '0')}/${e.at.month.toString().padLeft(2, '0')}/${e.at.year} • ${formatClock(e.at)} • ${e.customer.durationMinutes} min'),
-                trailing: isWalkLate(e.at, now) && !isWalkStartWindowExpired(e.at, now)
-                  ? Chip(label: Text(hi ? 'लेट' : 'Late'),
-                      backgroundColor: Colors.deepOrange.withOpacity(.12),
-                      labelStyle: const TextStyle(color: Colors.deepOrange, fontWeight: FontWeight.w700))
-                  : const Icon(Icons.chevron_right),
+                trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(isWalkLate(e.at, now) ? (hi ? 'लेट' : 'Late') : (hi ? 'शेड्यूल्ड' : 'Scheduled')),
+                    backgroundColor: isWalkLate(e.at, now) ? Colors.deepOrange.withOpacity(.12) : BookingWalkDesign.softPrimary,
+                    labelStyle: TextStyle(color: isWalkLate(e.at, now) ? Colors.deepOrange : BookingWalkDesign.primary, fontWeight: FontWeight.w700),
+                  ),
+                  const Icon(Icons.chevron_right, size: 18),
+                ]),
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
                   customer: e.customer, at: e.at, data: data, start: start)))))),
             ]),
