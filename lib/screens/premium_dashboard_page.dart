@@ -52,7 +52,7 @@ class PremiumDashboardPage extends StatelessWidget {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: _metric(context, hi ? 'सक्रिय ग्राहक' : 'Active customers', '$active', Icons.people_alt_rounded, iconColor: const Color(0xFF475569), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomersPage(data: data, showAppBar: true, initialFilter: 'active'))))),
           const SizedBox(width: 10),
-          Expanded(child: _metric(context, hi ? 'आज छूटी वॉक' : 'Missed today', '$missedToday', Icons.event_busy_rounded, iconColor: const Color(0xFFDC2626), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'आज छूटी वॉक' : 'Missed today')), body: WalksPage(data: data, start: start, initialTab: 'missed')))))),
+          Expanded(child: _metric(context, hi ? 'आज छूटी वॉक' : 'Missed today', '$missedToday', Icons.event_busy_rounded, iconColor: const Color(0xFFDC2626), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DogWalkHistoryPage(data: data, start: start, initialFilter: 'missed'))))),
         ]),
         const SizedBox(height: 20),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
