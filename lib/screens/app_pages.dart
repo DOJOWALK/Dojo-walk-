@@ -1296,11 +1296,10 @@ class _LiveWalkMap extends StatelessWidget {
 }
 
 class _WalkTile extends StatefulWidget {
-  const _WalkTile({required this.item, required this.data, required this.start, required this.unavailable, this.walkAlreadyActive = false});
+  const _WalkTile({required this.item, required this.data, required this.start, required this.unavailable});
   final ({WalkCustomer customer, DateTime at}) item;
   final AppData data;
   final VoidCallback start;
-  final bool walkAlreadyActive;
   final Future<void> Function(String reason) unavailable;
   @override
   State<_WalkTile> createState() => _WalkTileState();
@@ -1413,8 +1412,6 @@ Future<String?> _askUnavailableReason(BuildContext context, bool hi) async {
   return reason;
 }
 
-Widget _empty(String message) => Card(child: Padding(padding: const EdgeInsets.all(28),
-  child: Center(child: Column(children: [const Icon(Icons.event_note, size: 38), const SizedBox(height: 10), Text(message)]))));
 
 
 class RejoiningBookingPage extends StatefulWidget {
