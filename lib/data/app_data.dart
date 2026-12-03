@@ -1137,7 +1137,9 @@ class AppData extends ChangeNotifier {
         for (final slot in entry.customer.scheduleTimesFor(day)) {
           final scheduledAt = _scheduledTime(day, slot);
           if (scheduledAt == null) continue;
-          final isSourceWalk = entry.customer.id == customer.id &&
+          final isSourceBooking = entry.customer.bookingId == sourceBookingId ||
+            (sourceBookingId == 'legacy-${customer.id}' && entry.customer.bookingId.isEmpty);
+          final isSourceWalk = isSourceBooking && entry.customer.id == customer.id &&
             scheduledAt.year == sourceAt.year && scheduledAt.month == sourceAt.month &&
             scheduledAt.day == sourceAt.day && scheduledAt.hour == sourceAt.hour &&
             scheduledAt.minute == sourceAt.minute;
@@ -1148,6 +1150,41 @@ class AppData extends ChangeNotifier {
           }
         }
       }
+
+      // Also protect time occupied by real walk records. This matters when a
+      // booking has since been closed/edited and is no longer in the schedule.
+      for (final walk in walks) {
+        if (walk.status != 'completed' || walk.finishedAt == null) continue;
+        final actualStart = walk.startedAt;
+        final actualEnd = walk.finishedAt!;
+        if (targetAt.isBefore(actualEnd) && actualStart.isBefore(targetEnd)) {
+          final actualMinutes = actualEnd.difference(actualStart).inMinutes;
+          conflicts.add((
+            name: walk.customerName,
+            at: actualStart,
+            duration: actualMinutes > 0 ? actualMinutes : duration,
+          ));
+        }
+      }
+
+      // An in-progress walk also occupies its scheduled duration.
+      final runningWalk = activeWalk;
+      if (runningWalk != null) {
+        final runningBooking = bookings.where((item) =>
+          item.id == runningWalk.bookingId && item.customerId == runningWalk.customerId).firstOrNull;
+        final runningCustomer = customers.where((item) => item.id == runningWalk.customerId).firstOrNull;
+        final runningDuration = runningBooking?.durationMinutes ??
+            runningCustomer?.durationMinutes ?? duration;
+        final runningEnd = runningWalk.scheduledAt.add(Duration(minutes: runningDuration));
+        if (targetAt.isBefore(runningEnd) && runningWalk.scheduledAt.isBefore(targetEnd)) {
+          conflicts.add((
+            name: runningWalk.customerName,
+            at: runningWalk.scheduledAt,
+            duration: runningDuration,
+          ));
+        }
+      }
+
       if (conflicts.isNotEmpty) {
         conflicts.sort((a, b) => a.at.compareTo(b.at));
         final conflict = conflicts.first;
