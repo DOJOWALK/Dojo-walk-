@@ -1164,7 +1164,8 @@ class AppData extends ChangeNotifier {
         walk.scheduledAt.day == scheduledAt.day &&
         walk.scheduledAt.hour == scheduledAt.hour &&
         walk.scheduledAt.minute == scheduledAt.minute).toList();
-      if (existing.isNotEmpty) {
+      if (existing.isNotEmpty &&
+          (pending == null || existing.first.id != pending.id)) {
         throw StateError(existing.first.status == 'missed'
           ? 'This walk is Missed and its four-hour start window has ended.'
           : 'A record already exists for this scheduled walk.');
