@@ -393,7 +393,7 @@ class CustomerProfilePage extends StatelessWidget {
     // Only the current open booking contributes to this month's recurring fee.
     // Closed booking history must never be added to the active monthly charge.
     final activeBookings = customerBookings.where((booking) => booking.isOpen &&
-      booking.startDate.isBefore(nextMonth)).toList()
+      booking.billingPlan != 'makeup' && booking.startDate.isBefore(nextMonth)).toList()
       ..sort((a, b) => b.startDate.compareTo(a.startDate));
     var currentMonthCharge = 0;
     if (activeBookings.isEmpty && customerBookings.isEmpty) {
@@ -547,7 +547,7 @@ class CustomerProfilePage extends StatelessWidget {
                 : (hi ? 'सभी बुकिंग देखें (${customerBookings.length})' : 'View all bookings (${customerBookings.length})')),
               children: [SizedBox(height: 320, child: ListView(primary: false, children: customerBookings.skip(2).map((booking) => ListTile(
                 leading: Icon(booking.isOpen ? Icons.event_available : Icons.event_busy),
-                title: Text('${booking.petName.isNotEmpty ? '${booking.petName} • ' : ''}' + (booking.billingPlan == 'monthly_both' ? 'Morning + Evening • ₹2,999/month'
+                title: Text('${booking.petName.isNotEmpty ? '${booking.petName} • ' : ''}' + (booking.billingPlan == 'makeup' ? (hi ? 'Make-up Walk • एक बार' : 'Make-up Walk • One-time') : booking.billingPlan == 'monthly_both' ? 'Morning + Evening • ₹2,999/month'
                   : booking.billingPlan == 'monthly_once' ? 'One walk daily • ₹1,999/month'
                   : booking.billingPlan == 'temporary' ? 'Temporary • ₹75/walk' : 'Other existing plan')),
                 subtitle: Text('Start: ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'),
@@ -641,9 +641,6 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
     final payments = _finance.payments.where((entry) => entry.bookingId == booking.id).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
     final received = payments.fold<int>(0, (sum, entry) => sum + entry.amount);
-    final bookingWalks = widget.data.walks.where((walk) =>
-      walk.bookingId == booking.id && walk.customerId == customer.id).toList()
-      ..sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
     final makeUpBookings = widget.data.bookings.where((item) =>
       item.customerId == customer.id && item.parentBookingId == booking.id).toList()
       ..sort((a, b) => b.startDate.compareTo(a.startDate));
