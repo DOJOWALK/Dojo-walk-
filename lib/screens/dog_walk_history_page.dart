@@ -138,6 +138,11 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
             final rescheduled = w.status == 'rescheduled';
             final color = missed ? Colors.red : unavailable || rescheduled ? Colors.deepOrange : Colors.green;
             final status = missed ? 'Missed Walk' : rescheduled ? 'Rescheduled Walk' : unavailable ? 'Customer Unavailable' : 'Completed Walk';
+            final rescheduledFor = w.rescheduledFor;
+            final weekdayNames = hi ? ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+            final rescheduleInfo = rescheduled && rescheduledFor != null
+                ? '\\n${hi ? 'नई वॉक' : 'Rescheduled to'}: ${weekdayNames[rescheduledFor.weekday - 1]}, ${rescheduledFor.day.toString().padLeft(2, '0')}/${rescheduledFor.month.toString().padLeft(2, '0')}/${rescheduledFor.year} • ${formatClock(rescheduledFor)}'
+                : '';
             final duration = w.durationSeconds > 0 ? '${w.durationSeconds ~/ 60} min' : '—';
             return Card(child: ListTile(dense: true,
               leading: CircleAvatar(radius: 18, backgroundColor: color.withOpacity(.12),
