@@ -158,13 +158,24 @@ class FinanceData extends ChangeNotifier {
     await _save();
   }
 
-  Future<void> restoreBackup(Map<String, dynamic> backup) async {
+  Future<void> restoreBackup(Map<String, dynamic> backup, {bool syncCloud = true}) async {
     final nextPayments = (backup['payments'] as List)
         .map((e) => FinanceEntry.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
     final nextExpenses = (backup['expenses'] as List)
         .map((e) => FinanceEntry.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
+
+    if (!syncCloud) {
+      payments = nextPayments;
+      expenses = nextExpenses;
+      _needsCloudReconciliation = false;
+      _rememberCloudState();
+      _observedRevision = _storageRevision.value + 1;
+      _storageRevision.value++;
+      notifyListeners();
+      return;
+    }
 
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
