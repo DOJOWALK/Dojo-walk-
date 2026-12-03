@@ -561,9 +561,11 @@ class _BookingsPageState extends State<BookingsPage> {
   Widget _bookingCard(BuildContext context, dynamic entry, bool hi) {
     final booking = entry.booking;
     final customer = entry.customer;
-    final petName = customer == null || customer.petName.trim().isEmpty
-        ? (customer?.name ?? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer unavailable'))
-        : customer.petName;
+    final petName = booking.petName.trim().isNotEmpty
+        ? booking.petName
+        : customer == null || customer.petName.trim().isEmpty
+            ? (customer?.name ?? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer unavailable'))
+            : customer.petName;
     final isOpen = booking.isOpen;
     final statusColor = isOpen ? _primary : const Color(0xFF64748B);
     final subtitle = customer == null ? booking.customerId : customer.name;
