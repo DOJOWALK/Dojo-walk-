@@ -216,7 +216,7 @@ class _CustomersPageState extends State<CustomersPage> {
                             ),
                             if (c.active) Container(
                               width: 12, height: 12,
-                              decoration: BoxDecoration(color: const BookingWalkDesign.success, shape: BoxShape.circle,
+                              decoration: BoxDecoration(color: BookingWalkDesign.success, shape: BoxShape.circle,
                                 border: Border.all(color: Colors.white, width: 2)),
                             ),
                           ]),
@@ -235,7 +235,7 @@ class _CustomersPageState extends State<CustomersPage> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: c.active ? const Color(0xFFEAF7EF) : const BookingWalkDesign.border,
+                                  color: c.active ? const Color(0xFFEAF7EF) : BookingWalkDesign.border,
                                   borderRadius: BorderRadius.circular(20)),
                                 child: Text(c.active ? 'Active' : 'Inactive',
                                   style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700,
@@ -316,7 +316,7 @@ class _CustomersPageState extends State<CustomersPage> {
       labelStyle: TextStyle(color: selected ? Colors.white : _secondary, fontSize: 12, fontWeight: FontWeight.w700),
       selectedColor: _primary,
       backgroundColor: Colors.white,
-      side: BorderSide(color: selected ? _primary : const BookingWalkDesign.border),
+      side: BorderSide(color: selected ? _primary : BookingWalkDesign.border),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 8),
     );
@@ -390,7 +390,7 @@ class _BookingsPageState extends State<BookingsPage> {
     }).toList();
 
     return ColoredBox(
-      color: const BookingWalkDesign.page,
+      color: BookingWalkDesign.page,
       child: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.only(bottom: 24),
@@ -552,7 +552,7 @@ class _BookingsPageState extends State<BookingsPage> {
         ),
         selectedColor: _primary,
         backgroundColor: Colors.white,
-        side: BorderSide(color: selected ? _primary : const BookingWalkDesign.border),
+        side: BorderSide(color: selected ? _primary : BookingWalkDesign.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
       ),
