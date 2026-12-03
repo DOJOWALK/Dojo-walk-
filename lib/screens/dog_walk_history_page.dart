@@ -29,8 +29,11 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
       final hi = Localizations.localeOf(context).languageCode == 'hi';
       final weekEnd = weekStart.add(const Duration(days: 7));
       final now = DateTime.now();
+      // Keep a scheduled walk visible throughout its four-hour start window,
+      // including the Late grace period after its scheduled time.
       final upcoming = widget.data.upcoming(daysAhead: 370).where((e) =>
-        e.at.isAfter(now) && !e.at.isBefore(weekStart) && e.at.isBefore(weekEnd)).toList();
+        e.at.add(const Duration(hours: 4)).isAfter(now) &&
+        !e.at.isBefore(weekStart) && e.at.isBefore(weekEnd)).toList();
       final records = widget.data.walks.where((w) => w.finishedAt != null &&
         !w.scheduledAt.isBefore(weekStart) && w.scheduledAt.isBefore(weekEnd)).toList();
       final dayUpcoming = upcoming.where((e) => DateUtils.isSameDay(e.at, selectedDay)).toList()
@@ -50,12 +53,26 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
         ('unavailable', hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer Unavailable'),
       ];
       final shownUpcoming = filter == 'all' || filter == 'upcoming' ? dayUpcoming : [];
+      bool isMissed(WalkRecord walk) => walk.status == 'missed';
+      bool isUnavailable(WalkRecord walk) =>
+        walk.customerUnavailable || walk.status == 'owner_unavailable';
+      bool isCompleted(WalkRecord walk) =>
+        walk.finishedAt != null && walk.status == 'completed' &&
+        !isMissed(walk) && !isUnavailable(walk);
+
       final shownRecords = dayRecords.where((w) {
-        if (filter == 'upcoming') return false;
-        if (filter == 'completed') return !w.customerUnavailable && w.status != 'missed';
-        if (filter == 'missed') return w.status == 'missed';
-        if (filter == 'unavailable') return w.customerUnavailable || w.status == 'owner_unavailable';
-        return true;
+        switch (filter) {
+          case 'upcoming':
+            return false;
+          case 'completed':
+            return isCompleted(w);
+          case 'missed':
+            return isMissed(w);
+          case 'unavailable':
+            return isUnavailable(w);
+          default:
+            return true;
+        }
       }).toList();
       return ListView(padding: const EdgeInsets.fromLTRB(12, 6, 12, 16), children: [
           Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 8), child: Text(
@@ -114,8 +131,8 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
               customer: e.customer, at: e.at, data: widget.data, start: widget.start)))))),
           ...shownRecords.map((w) {
-            final missed = w.status == 'missed';
-            final unavailable = w.customerUnavailable || w.status == 'owner_unavailable';
+            final missed = isMissed(w);
+            final unavailable = isUnavailable(w);
             final color = missed ? Colors.red : unavailable ? Colors.deepOrange : Colors.green;
             final status = missed ? 'Missed Walk' : unavailable ? 'Customer Unavailable' : 'Completed Walk';
             final duration = w.durationSeconds > 0 ? '${w.durationSeconds ~/ 60} min' : '—';
