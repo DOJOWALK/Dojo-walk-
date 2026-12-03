@@ -123,7 +123,7 @@ class WalkNotificationService {
       final customer = item.customer;
       final at = item.at;
       final key = _key(customer, at);
-      final lateAt = at.add(const Duration(minutes: 15));
+      final lateAt = at.add(walkLateThreshold);
       final missedAt = at.add(const Duration(hours: 4));
       final pet = customer.petName.isEmpty ? customer.name : customer.petName;
       final lateId = _id(key, 1);
@@ -135,7 +135,7 @@ class WalkNotificationService {
         await _scheduleReminder(
           id: lateId,
           title: 'Walk is late',
-          body: '$pet • ${customer.name} की वॉक 15 मिनट से शुरू नहीं हुई है।',
+          body: '$pet • ${customer.name} की वॉक 5 मिनट से शुरू नहीं हुई है।',
           scheduledAt: lateAt,
           payload: key,
         );
@@ -145,7 +145,7 @@ class WalkNotificationService {
           id: lateId,
           sentKey: 'wmp_late_alert_sent_$key',
           title: 'Walk is late',
-          body: '$pet • ${customer.name} की वॉक 15 मिनट से शुरू नहीं हुई है।',
+          body: '$pet • ${customer.name} की वॉक 5 मिनट से शुरू नहीं हुई है।',
           payload: key,
         );
         desiredIds.add(lateId);
