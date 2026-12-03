@@ -151,7 +151,7 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
             leading: const CircleAvatar(radius: 18, backgroundColor: Color(0x1FF47B20),
               child: Icon(Icons.pets, size: 18, color: BookingWalkDesign.primary)),
             title: Text(e.customer.petName.isEmpty ? e.customer.name : e.customer.petName),
-            subtitle: Text('${e.customer.name} • ${formatClock(e.at)} • ${e.customer.durationMinutes} min'),
+            subtitle: Text('${e.customer.name}\n${e.at.day.toString().padLeft(2, '0')}/${e.at.month.toString().padLeft(2, '0')}/${e.at.year} • ${formatClock(e.at)} • ${e.customer.durationMinutes} min\n${isWalkLate(e.at, now) ? (hi ? 'लेट' : 'Late') : (hi ? 'शेड्यूल्ड' : 'Scheduled')}'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
               customer: e.customer, at: e.at, data: widget.data, start: widget.start)))))),
@@ -172,7 +172,11 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
                 child: Icon(missed ? Icons.event_busy : rescheduled ? Icons.event_repeat_outlined : unavailable ? Icons.person_off_outlined : Icons.check_circle_outline,
                   size: 18, color: color)),
               title: Text(w.petName.isEmpty ? w.customerName : w.petName),
-              subtitle: Text('${w.customerName} • ${formatClock(w.scheduledAt)} • ${duration}\n${formatClock(w.startedAt)}–${formatClock(w.finishedAt ?? w.startedAt)} • ${status}$rescheduleInfo'),
+              subtitle: Text(
+                missed || unavailable || rescheduled
+                  ? '${w.scheduledAt.day.toString().padLeft(2, '0')}/${w.scheduledAt.month.toString().padLeft(2, '0')}/${w.scheduledAt.year} • ${formatClock(w.scheduledAt)} • ${status}$rescheduleInfo'
+                  : '${w.scheduledAt.day.toString().padLeft(2, '0')}/${w.scheduledAt.month.toString().padLeft(2, '0')}/${w.scheduledAt.year} • ${formatClock(w.scheduledAt)} • ${duration}\n${hi ? 'शुरू' : 'Started'}: ${formatClock(w.startedAt)} – ${formatClock(w.finishedAt ?? w.startedAt)} • ${status}'
+              ),
               isThreeLine: true, trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: w, data: widget.data)))));
           }),
