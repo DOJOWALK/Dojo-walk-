@@ -36,7 +36,7 @@ The workflow runs Flutter tests, Dart analysis and the release APK build before 
 ## Cloud data and sync limitations
 
 - Normal customer, booking, walk and finance changes are written to Cloud immediately. Periodic background reconciliation is not implemented; full sync and merge restore remain user-triggered from Settings.
-- Merge restore adds cloud-only records. Same-ID conflicts keep the local record; field-level conflict resolution is not implemented. Payment and expense deletion tombstones are supported; customer, booking and walk deletion flows are not currently exposed.
+- Merge restore adds cloud-only records. Same-ID conflicts keep the local record; field-level conflict resolution is not implemented. Individual delete actions are available for payments and expenses; full JSON backup replacement sends deletion tombstones for any customer, booking, walk or finance record omitted from the selected backup.
 - Restore requires a stable cloud dataset while the paginated download is in progress.
 - Business data is Cloud-only and is not cached for offline use. If the app cold-starts without a working Cloud connection, customer and walk screens remain unavailable until reconnection.
 - The Cloudflare Worker and D1 database are deployed. The live database currently has an owner account and auth/device records; business records remain empty until data is synced from a phone.
