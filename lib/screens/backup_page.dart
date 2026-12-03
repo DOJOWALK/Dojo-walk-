@@ -64,8 +64,8 @@ class _BackupPageState extends State<BackupPage> {
       builder: (context) => AlertDialog(
         title: Text(hi ? 'बैकअप रीस्टोर करें?' : 'Restore backup?'),
         content: Text(hi
-            ? 'रीस्टोर करने पर इस फोन का मौजूदा ग्राहक, वॉक, पेमेंट और खर्च डेटा बैकअप से बदल जाएगा। पहले मौजूदा डेटा का बैकअप लें।'
-            : 'Restoring replaces the current customers, walks, payments and expenses on this phone. Export a backup of current data first.'),
+            ? 'रीस्टोर करने पर मौजूदा ग्राहक, वॉक, पेमेंट और खर्च डेटा बैकअप से बदल जाएगा। Cloud में बैकअप में शामिल न होने वाले रिकॉर्ड भी हट जाएँगे। पहले मौजूदा डेटा का बैकअप लें।'
+            : 'Restoring replaces the current customers, walks, payments and expenses. Cloud records not included in the selected backup will also be deleted. Export a backup of current data first.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false),
               child: Text(hi ? 'रद्द करें' : 'Cancel')),
