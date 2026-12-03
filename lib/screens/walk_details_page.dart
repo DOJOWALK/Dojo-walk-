@@ -66,7 +66,7 @@ class WalkDetailsPage extends StatelessWidget {
     final c = customer!;
     final when = at!;
     for (final item in data!.walks) {
-      if (item.customerId == c.id && item.bookingId == c.bookingId &&
+      if (item.customerId == c.id && (item.bookingId == c.bookingId || (item.bookingId.isEmpty && c.bookingId.startsWith('legacy-'))) &&
           item.scheduledAt.year == when.year &&
           item.scheduledAt.month == when.month &&
           item.scheduledAt.day == when.day &&
@@ -334,7 +334,7 @@ class WalkDetailsPage extends StatelessWidget {
         final active = store.activeWalk;
         final alreadyActive = active != null;
         final activeForThisWalk = active != null &&
-            active.customerId == c.id && active.bookingId == c.bookingId &&
+            active.customerId == c.id && (active.bookingId == c.bookingId || (active.bookingId.isEmpty && c.bookingId.startsWith('legacy-'))) &&
             active.scheduledAt.year == when.year &&
             active.scheduledAt.month == when.month &&
             active.scheduledAt.day == when.day &&
