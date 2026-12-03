@@ -59,7 +59,9 @@ class WalkDetailsPage extends StatelessWidget {
     final bookingInfo = _bookingForWalk(walk);
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final missed = walk.status == 'missed';
+    final rescheduled = walk.status == 'rescheduled';
     final status = missed ? 'Missed'
+      : rescheduled ? (hi ? 'रीशेड्यूल की गई' : 'Rescheduled')
       : walk.customerUnavailable ? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer Unavailable')
       : (hi ? 'पूरी हुई' : 'Completed');
     final started = walk.startedAt.toLocal();
@@ -68,9 +70,9 @@ class WalkDetailsPage extends StatelessWidget {
     final time = '${formatClock(started)} – ${finished == null ? '-' : formatClock(finished)}';
     return Scaffold(
       appBar: AppBar(
-        title: Text(hi ? (missed ? 'Missed Walk' : 'Completed Walk') : (missed ? 'Missed Walk' : 'Completed Walk')),
+        title: Text(missed ? 'Missed Walk' : rescheduled ? (hi ? 'रीशेड्यूल वॉक' : 'Rescheduled Walk') : 'Completed Walk'),
         actions: [
-          if (!missed && !walk.customerUnavailable)
+          if (!missed && !rescheduled && !walk.customerUnavailable)
             IconButton(
               tooltip: hi ? 'रिपोर्ट शेयर करें' : 'Share report',
               icon: const Icon(Icons.share_outlined),
@@ -125,7 +127,7 @@ class WalkDetailsPage extends StatelessWidget {
             ),
         ],
       ),
-      body: missed
+      body: (missed || rescheduled)
           ? ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -150,9 +152,9 @@ class WalkDetailsPage extends StatelessWidget {
                             ],
                           )),
                           const Chip(
-                            label: Text('Missed'),
-                            backgroundColor: Color(0x1FF44336),
-                            labelStyle: TextStyle(color: Colors.red, fontWeight: FontWeight.w700),
+                            label: Text(rescheduled ? (hi ? 'रीशेड्यूल' : 'Rescheduled') : 'Missed'),
+                            backgroundColor: rescheduled ? const Color(0x1FF47B20) : const Color(0x1FF44336),
+                            labelStyle: TextStyle(color: rescheduled ? const Color(0xFFF47B20) : Colors.red, fontWeight: FontWeight.w700),
                           ),
                         ]),
                         const Divider(height: 28),
@@ -160,7 +162,7 @@ class WalkDetailsPage extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleMedium),
                         const SizedBox(height: 8),
                         _line(hi ? 'तारीख' : 'Date', formatDateTime(walk.scheduledAt)),
-                        _line(hi ? 'स्थिति' : 'Status', hi ? 'मिस्ड' : 'Missed'),
+                        _line(hi ? 'स्थिति' : 'Status', rescheduled ? (hi ? 'रीशेड्यूल की गई' : 'Rescheduled') : (hi ? 'मिस्ड' : 'Missed')), 
                         if (customerInfo != null) ...[
                           _line(hi ? 'फोन' : 'Phone', customerInfo.phone),
                           _line(hi ? 'पता' : 'Address', customerInfo.address),
@@ -461,7 +463,7 @@ class WalkDetailsPage extends StatelessWidget {
                     label: Text(canStart
                       ? (hi ? 'वॉक शुरू करें' : 'Start Walk')
                       : now.isBefore(when)
-                        ? (hi ? 'निर्धारित समय पर उपलब्ध होगा' : 'Available at scheduled time')
+                        ? (hi ? 'रीशेड्यूल समय पर उपलब्ध होगा' : (c.bookingId.startsWith('makeup-') ? 'Available at rescheduled time' : 'Available at scheduled time'))
                         : (hi ? 'शुरू करने की समय-सीमा खत्म' : 'Start window ended')),
                   ),
                 ),
