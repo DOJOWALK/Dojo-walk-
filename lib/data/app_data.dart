@@ -404,6 +404,7 @@ class AppData extends ChangeNotifier {
       final record = item.toJson();
       final route = List<dynamic>.from(record['route'] as List? ?? const []);
       record.remove('route');
+      final forceRouteReplacement = !_cloudWalkFingerprints.containsKey(item.id);
       final metadataChanged = _cloudWalkFingerprints[item.id] != jsonEncode(record);
       final previousLength = _cloudRouteLengths[item.id] ?? 0;
       final routeChanged = route.length != previousLength;
@@ -418,7 +419,7 @@ class AppData extends ChangeNotifier {
             'routeOffset': offset + chunkOffset,
           });
         }
-      } else if (route.length < previousLength) {
+      } else if (route.length < previousLength || forceRouteReplacement) {
         // An empty route still needs an explicit offset-zero replacement.
         record['route'] = <dynamic>[];
         record['routeOffset'] = 0;
