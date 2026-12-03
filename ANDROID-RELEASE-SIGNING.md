@@ -1,6 +1,6 @@
 # DOJO WALK permanent Android release signing
 
-The release workflow now requires a permanent signing key. This prevents a later APK from being signed with a different temporary CI key and rejected as an update by Android.
+**Permanent signing is not yet enabled in the current GitHub Actions workflow.** The current CI APK uses the generated debug signing key, so a later APK may not install as an update over an earlier build. The steps below describe the key and secrets needed before the workflow is updated to use permanent signing.
 
 ## Create the key once
 
@@ -24,4 +24,4 @@ In the repository, open **Settings → Secrets and variables → Actions → New
 
 Never commit or upload the JKS file or expose these values in issues, chat, source code, or workflow logs.
 
-After all four secrets are configured, manually run **Build DOJO WALK APK** from the Actions tab. The workflow will fail early with a clear message if any secret is missing. The APK is signed with the same permanent key on every subsequent release.
+Adding these secrets alone does not change the current workflow. The workflow must first be updated to decode the keystore, configure release signing properties and sign the APK with these secrets. Until that change is made and verified, treat CI APKs as test builds.
