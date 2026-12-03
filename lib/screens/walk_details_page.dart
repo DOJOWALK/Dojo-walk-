@@ -315,7 +315,7 @@ class WalkDetailsPage extends StatelessWidget {
       initialDate: initialDate,
       firstDate: today,
       lastDate: DateTime(now.year + 5),
-      helpText: hi ? 'नई वॉक की तारीख चुनें' : 'Choose make-up walk date',
+      helpText: hi ? 'Make-up Walk की तारीख चुनें' : 'Choose Make-up Walk date',
       cancelText: hi ? 'रद्द करें' : 'Cancel',
       confirmText: hi ? 'आगे' : 'Next',
     );
@@ -323,7 +323,7 @@ class WalkDetailsPage extends StatelessWidget {
     final time = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(initial),
-      helpText: hi ? 'नई वॉक का समय चुनें' : 'Choose make-up walk time',
+      helpText: hi ? 'Make-up Walk का समय चुनें' : 'Choose Make-up Walk time',
       cancelText: hi ? 'रद्द करें' : 'Cancel',
       confirmText: hi ? 'सेव करें' : 'Save',
     );
@@ -364,7 +364,7 @@ class WalkDetailsPage extends StatelessWidget {
         final statusColor = missed || late ? Colors.deepOrange
           : unavailable ? Colors.blueGrey : record != null ? Colors.green : BookingWalkDesign.primary;
         final canChange = record == null && !alreadyActive;
-        final canReschedule = missed || (record == null && !alreadyActive);
+        final canReschedule = missed || late || unavailable;
         return Scaffold(
           appBar: AppBar(
             title: Text(hi ? 'वॉक की जानकारी' : 'Walk Details'),
