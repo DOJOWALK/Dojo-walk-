@@ -4,6 +4,7 @@ import '../utils/time_format.dart';
 import 'app_pages.dart';
 import 'calendar_page.dart';
 import 'walk_details_page.dart';
+import 'today_schedule_page.dart';
 import 'reports_page.dart';
 
 const _orange = Color(0xFFF47B20);
@@ -43,7 +44,7 @@ class PremiumDashboardPage extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(child: _metric(context, hi ? 'आज की वॉक' : "Today's walks", '${today.length}', Icons.calendar_today_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data, start: start))))),
+          Expanded(child: _metric(context, hi ? 'आज की वॉक' : "Today's walks", '${today.length}', Icons.calendar_today_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TodaySchedulePage(data: data, start: start))))),
           const SizedBox(width: 10),
           Expanded(child: _metric(context, hi ? 'आज पूरी हुई' : 'Completed today', '$completedToday', Icons.check_circle_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'आज पूरी हुई वॉक' : 'Completed today')), body: WalksPage(data: data, start: start, initialTab: 'completed')))))),
         ]),
@@ -60,7 +61,7 @@ class PremiumDashboardPage extends StatelessWidget {
         const SizedBox(height: 20),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text(hi ? 'आज का शेड्यूल' : "Today's schedule", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
-          TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data, start: start))),
+          TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TodaySchedulePage(data: data, start: start))),
             child: Text(hi ? 'सभी देखें' : 'View all', style: const TextStyle(color: _orange))),
         ]),
         if (data.activeWalk != null)
