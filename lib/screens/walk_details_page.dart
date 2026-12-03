@@ -400,7 +400,7 @@ class WalkDetailsPage extends StatelessWidget {
                       if (confirmed != true || !context.mounted) return;
                       Navigator.pop(context);
                       start!(c, when);
-                    },
+                    } : null,
                     icon: const Icon(Icons.play_arrow_rounded),
                     label: Text(canStart
                       ? (hi ? 'वॉक शुरू करें' : 'Start Walk')
