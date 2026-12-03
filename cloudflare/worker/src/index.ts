@@ -225,15 +225,19 @@ async function markScheduledWalksMissed(env, now = new Date(), scheduleDate = no
         const scheduledAt = new Date(scheduledEpoch).toISOString();
         const cutoffAt = new Date(cutoffEpoch).toISOString();
         const prior = walksByUser.get(key) ?? [];
+        const bookingId = config.bookingId ?? "";
         const handled = prior.some((walk) => {
           const existingAt = dojoParseDateTime(walk.payload.scheduledAt);
-          return Number.isFinite(existingAt) && existingAt === scheduledEpoch;
+          const existingBookingId = walk.payload.bookingId ?? "";
+          const sameBooking = existingBookingId === bookingId ||
+            (!existingBookingId && bookingId.startsWith("legacy-"));
+          return sameBooking && Number.isFinite(existingAt) && existingAt === scheduledEpoch;
         });
         if (handled) continue;
-        const id = "missed-" + customer.id + "-" + String(scheduledEpoch * 1000);
+        const id = "missed-" + customer.id + "-" + bookingId + "-" + String(scheduledEpoch * 1000);
         const record = {
           id, customerId: customer.id, customerName: base.name ?? "",
-          petName: base.petName ?? "", bookingId: config.bookingId ?? "",
+          petName: config.petName ?? base.petName ?? "", bookingId,
           scheduledAt, startedAt: scheduledAt, finishedAt: cutoffAt,
           durationSeconds: 0, distanceMeters: 0, notes: "", route: [],
           customerUnavailable: false, unavailableReason: "", status: "missed",
