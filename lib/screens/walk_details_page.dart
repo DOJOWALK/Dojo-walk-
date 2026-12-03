@@ -175,37 +175,6 @@ class WalkDetailsPage extends StatelessWidget {
                     ]),
                   ),
                 ),
-                const SizedBox(height: 12),
-                if (customerInfo != null)
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () async {
-                        final nextAt = await _pickRescheduleDateTime(context, walk.scheduledAt, hi);
-                        if (nextAt == null || !context.mounted) return;
-                        try {
-                          await data!.rescheduleWalk(
-                            customer: customerInfo, sourceAt: walk.scheduledAt, targetAt: nextAt,
-                          );
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                              content: Text(hi
-                                ? 'मेकअप वॉक ${formatDateTime(nextAt)} पर शेड्यूल हो गई।'
-                                : 'Make-up walk scheduled for ${formatDateTime(nextAt)}.'),
-                            ));
-                          }
-                        } catch (error) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                              content: Text(hi ? 'रीशेड्यूल नहीं हुआ: $error' : 'Could not reschedule: $error'),
-                            ));
-                          }
-                        }
-                      },
-                      icon: const Icon(Icons.event_repeat_outlined),
-                      label: Text(hi ? 'नई तारीख और समय चुनें' : 'Choose new date & time'),
-                    ),
-                  ),
               ],
             )
           : Column(
