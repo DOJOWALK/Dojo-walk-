@@ -57,17 +57,17 @@ The API returns `ok: true`, accepted record counts (including `bookings`), and `
 
 ## Important limitations before production
 - The Worker source and D1 migration are maintained in this repository; deploying the Worker and applying pending migrations are separate manual steps.
-- The Android app uses user/device login with a 30-day bearer session. Keep the session token in secure device storage; never embed a shared permanent API token in the APK.
-- The API supports upload/upsert and full-account download. It does not resolve concurrent edits or synchronize deletions.
+- The current Worker issues a 10-year bearer session unless it is revoked. This is long-lived and should be shortened before expanding beyond the single-owner deployment. Keep the session token in secure device storage; never embed a shared permanent API token in the APK.
+- The API supports upload/upsert, full-account download and account-scoped deletion tombstones. It does not resolve concurrent edits or field-level conflicts.
 - Download uses independent offset cursors for each record group: 100 customers, bookings, walks or finance records and 5,000 GPS points per page. Continue until `nextCursor` is `null`. Offset pagination assumes the account is not being modified during restore.
 - Never clear local app data just because a request was sent. Retain it until server acknowledgement and a tested restore path exist.
 - No secrets belong in GitHub source files or chat messages.
 
 ## Download and merge restore
 
-Authenticated `GET /v1/sync/download` returns the account's customers, bookings, walks with reconstructed GPS routes, payments and expenses. The Android app merges records by ID: existing local records win ID conflicts and cloud-only records are added. This is a non-destructive merge, not field-level conflict resolution or deletion synchronization. The endpoint is paginated; the Android client fetches every page before merging. Avoid editing/syncing the same account during restore because pagination uses offsets.
+Authenticated `GET /v1/sync/download` returns the account's customers, bookings, walks with reconstructed GPS routes, payments and expenses. The Android app merges records by ID: existing local records win ID conflicts and cloud-only records are added. This is a non-destructive merge, not field-level conflict resolution. The endpoint is paginated; the Android client fetches every page before merging. Avoid editing/syncing the same account during restore because pagination uses offsets.
 
 
 ## Deletion tombstones (migration 0006)
 
-Apply `cloudflare/d1/migrations/0006_cloud_deletions.sql` before deploying this Worker revision. A sync batch may include up to 500 deletion records in `deletions`, each with an `entityType` of `customer`, `booking`, `walk`, `payment`, or `expense` and its record `id`. The Worker deletes only within the authenticated account and records a tenant-scoped tombstone. Walk deletion cascades to its GPS points. Re-uploading a record clears its matching tombstone. Downloads include a paginated `deletions` array and a `deletions` cursor; clients must apply tombstones after loading records and must not resurrect a tombstoned record from stale local data. This API support alone does not enable client-side cloud-only storage; the Flutter client must be updated and tested before relying on it.
+The `cloud_deletions` table is present in the live D1 database. For a fresh database, apply `cloudflare/d1/migrations/0006_cloud_deletions.sql` before deploying this Worker revision. A sync batch may include up to 500 deletion records in `deletions`, each with an `entityType` of `customer`, `booking`, `walk`, `payment`, or `expense` and its record `id`. The Worker deletes only within the authenticated account and records a tenant-scoped tombstone. Walk deletion cascades to its GPS points. Re-uploading a record clears its matching tombstone. Downloads include a paginated `deletions` array and a `deletions` cursor; The Flutter client applies tombstones when loading Cloud snapshots and merge restores. Payment and expense delete actions send tombstones; customer, booking and walk delete actions are not currently exposed. Test cross-device restore before relying on deletion propagation.
