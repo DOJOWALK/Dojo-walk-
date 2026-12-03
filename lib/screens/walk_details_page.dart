@@ -249,8 +249,11 @@ class WalkDetailsPage extends StatelessWidget {
         final record = _scheduledRecord();
         final active = store.activeWalk;
         final alreadyActive = active != null;
-        final late = record == null && !DateTime.now().isBefore(when.add(const Duration(minutes: 5)));
-        final missed = record?.status == 'missed';
+        final now = DateTime.now();
+        final windowExpired = isWalkStartWindowExpired(when, now);
+        final late = record == null && isWalkLate(when, now) && !windowExpired;
+        final missed = record?.status == 'missed' || (record == null && windowExpired);
+        final canStart = record == null && !alreadyActive && canStartWalkAt(when, now);
         final unavailable = record?.customerUnavailable == true || record?.status == 'owner_unavailable';
         final status = missed ? (hi ? 'मिस्ड' : 'Missed')
           : unavailable ? (hi ? 'ओनर उपलब्ध नहीं' : 'Owner Unavailable')
@@ -374,7 +377,7 @@ class WalkDetailsPage extends StatelessWidget {
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(backgroundColor: const Color(0xFFF47B20),
                       padding: const EdgeInsets.symmetric(vertical: 16)),
-                    onPressed: alreadyActive ? null : () async {
+                    onPressed: canStart ? () async {
                       final confirmed = await showDialog<bool>(
                         context: context,
                         builder: (dialogContext) => AlertDialog(
@@ -399,7 +402,11 @@ class WalkDetailsPage extends StatelessWidget {
                       start!(c, when);
                     },
                     icon: const Icon(Icons.play_arrow_rounded),
-                    label: Text(hi ? 'वॉक शुरू करें' : 'Start Walk'),
+                    label: Text(canStart
+                      ? (hi ? 'वॉक शुरू करें' : 'Start Walk')
+                      : now.isBefore(when)
+                        ? (hi ? 'निर्धारित समय पर उपलब्ध होगा' : 'Available at scheduled time')
+                        : (hi ? 'शुरू करने की समय-सीमा खत्म' : 'Start window ended')),
                   ),
                 ),
               ],
