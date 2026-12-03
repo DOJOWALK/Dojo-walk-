@@ -7,7 +7,7 @@ Authenticated API for the DOJO WALK D1 database. No R2 dependency.
 - Setup accepts an email and password (minimum 12 characters). Passwords are salted and derived with PBKDF2-SHA-256 (100,000 iterations); plaintext passwords are never stored.
 - Login uses email, password, a persistent app-generated device ID and a device name.
 - Login issues a random 256-bit session token. Only its SHA-256 hash is stored in D1.
-- Sessions currently expire after 10 years unless explicitly revoked. This is a long-lived session; shorten the lifetime before expanding beyond the single-owner deployment.
+- Sessions expire after 30 days. The Worker also enforces the 30-day maximum from session creation, including sessions issued by older revisions.
 - Only one device can remain active per account. A successful login on a new device atomically revokes every previous device and session; the signing-in device becomes the only active device.
 - A device can be revoked; all its sessions then stop working. A replaced device receives `SESSION_REPLACED` from `/v1/auth/me`.
 - The sync endpoint accepts only an active device session. No static API token is embedded in the APK.
