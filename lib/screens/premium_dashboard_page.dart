@@ -18,9 +18,10 @@ class PremiumDashboardPage extends StatelessWidget {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final today = data.upcoming(daysAhead: 1);
     today.sort((a, b) => a.at.compareTo(b.at));
+    final todayDate = DateUtils.dateOnly(DateTime.now());
     final active = data.customers.where((c) => c.active).length;
-    final completed = data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').length;
     final completedWalks = data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').toList();
+    final completedToday = completedWalks.where((w) => DateUtils.isSameDay(w.finishedAt, todayDate)).length;
     final distance = completedWalks.fold<double>(0, (sum, w) => sum + w.distanceMeters);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -42,14 +43,18 @@ class PremiumDashboardPage extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(child: _metric(context, hi ? 'सक्रिय ग्राहक' : 'Active customers', '$active', Icons.people_alt_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomersPage(data: data, showAppBar: true, initialFilter: 'active'))))),
+          Expanded(child: _metric(context, hi ? 'आज की वॉक' : "Today's walks", '${today.length}', Icons.calendar_today_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data, start: start))))),
           const SizedBox(width: 10),
-          Expanded(child: _metric(context, hi ? 'पूरी वॉक' : 'Completed walks', '$completed', Icons.pets_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'पूरी वॉक' : 'Completed walks')), body: WalksPage(data: data, start: start, initialTab: 'completed')))))),
+          Expanded(child: _metric(context, hi ? 'आज पूरी हुई' : 'Completed today', '$completedToday', Icons.check_circle_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'आज पूरी हुई वॉक' : 'Completed today')), body: WalksPage(data: data, start: start, initialTab: 'completed')))))),
         ]),
         const SizedBox(height: 10),
         Row(children: [
-          Expanded(child: _metric(context, hi ? 'कुल दूरी' : 'Total distance', '${(distance / 1000).toStringAsFixed(1)} km', Icons.route_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReportsPage(data: data))))),
+          Expanded(child: _metric(context, hi ? 'सक्रिय ग्राहक' : 'Active customers', '$active', Icons.people_alt_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomersPage(data: data, showAppBar: true, initialFilter: 'active'))))),
           const SizedBox(width: 10),
+          Expanded(child: _metric(context, hi ? 'कुल दूरी' : 'Total distance', '${(distance / 1000).toStringAsFixed(1)} km', Icons.route_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReportsPage(data: data))))),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
           Expanded(child: _metric(context, hi ? 'बुकिंग्स' : 'Bookings', '${data.bookings.length}', Icons.event_note_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'बुकिंग्स' : 'Bookings')), body: BookingsPage(data: data)))))),
         ]),
         const SizedBox(height: 20),
