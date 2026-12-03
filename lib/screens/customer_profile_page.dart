@@ -694,14 +694,14 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
         ],
       ),
       body: Container(
-        color: const BookingWalkDesign.page,
+        color: BookingWalkDesign.page,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
           children: [
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const BookingWalkDesign.primary,
+                color: BookingWalkDesign.primary,
                 borderRadius: BorderRadius.circular(22),
                 boxShadow: const [BoxShadow(color: Color(0x22475569), blurRadius: 16, offset: Offset(0, 7))],
               ),
@@ -709,7 +709,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                 Row(children: [
                   Container(
                     width: 54, height: 54,
-                    decoration: BoxDecoration(color: const BookingWalkDesign.primary, borderRadius: BorderRadius.circular(17)),
+                    decoration: BoxDecoration(color: BookingWalkDesign.primary, borderRadius: BorderRadius.circular(17)),
                     child: const Icon(Icons.pets_rounded, color: Colors.white, size: 28),
                   ),
                   const SizedBox(width: 13),
@@ -745,10 +745,10 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             const SizedBox(height: 14),
             Row(children: [
               Expanded(child: _bookingMetric(
-                hi ? 'फीस' : 'Booking fee', '₹${booking.fee}', Icons.currency_rupee_rounded, const BookingWalkDesign.primary)),
+                hi ? 'फीस' : 'Booking fee', '₹${booking.fee}', Icons.currency_rupee_rounded, BookingWalkDesign.primary)),
               const SizedBox(width: 10),
               Expanded(child: _bookingMetric(
-                hi ? 'पेमेंट मिला' : 'Received', '₹$received', Icons.account_balance_wallet_outlined, const BookingWalkDesign.success)),
+                hi ? 'पेमेंट मिला' : 'Received', '₹$received', Icons.account_balance_wallet_outlined, BookingWalkDesign.success)),
             ]),
             const SizedBox(height: 14),
             _bookingSection(
@@ -797,7 +797,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                     child: Row(children: [
                       Container(
                         width: 38, height: 38,
-                        decoration: BoxDecoration(color: const BookingWalkDesign.softPrimary, borderRadius: BorderRadius.circular(12)),
+                        decoration: BoxDecoration(color: BookingWalkDesign.softPrimary, borderRadius: BorderRadius.circular(12)),
                         child: const Icon(Icons.payments_outlined, color: BookingWalkDesign.primary, size: 20),
                       ),
                       const SizedBox(width: 10),
@@ -819,7 +819,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
               const SizedBox(height: 14),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const BookingWalkDesign.secondary, foregroundColor: Colors.white,
+                  backgroundColor: BookingWalkDesign.secondary, foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
@@ -865,8 +865,8 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       Row(children: [
         Container(
           width: 34, height: 34,
-          decoration: BoxDecoration(color: const BookingWalkDesign.softPrimary, borderRadius: BorderRadius.circular(11)),
-          child: Icon(icon, color: const BookingWalkDesign.primary, size: 18),
+          decoration: BoxDecoration(color: BookingWalkDesign.softPrimary, borderRadius: BorderRadius.circular(11)),
+          child: Icon(icon, color: BookingWalkDesign.primary, size: 18),
         ),
         const SizedBox(width: 10),
         Expanded(child: Text(title, style: const TextStyle(color: BookingWalkDesign.secondary, fontSize: 15, fontWeight: FontWeight.w800))),
