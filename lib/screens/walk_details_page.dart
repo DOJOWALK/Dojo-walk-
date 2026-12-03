@@ -249,10 +249,18 @@ class WalkDetailsPage extends StatelessWidget {
         final record = _scheduledRecord();
         final active = store.activeWalk;
         final alreadyActive = active != null;
+        final activeForThisWalk = active != null &&
+            active.customerId == c.id &&
+            active.scheduledAt.year == when.year &&
+            active.scheduledAt.month == when.month &&
+            active.scheduledAt.day == when.day &&
+            active.scheduledAt.hour == when.hour &&
+            active.scheduledAt.minute == when.minute;
         final now = DateTime.now();
         final windowExpired = isWalkStartWindowExpired(when, now);
         final late = record == null && isWalkLate(when, now) && !windowExpired;
-        final missed = record?.status == 'missed' || (record == null && windowExpired);
+        final missed = record?.status == 'missed' ||
+            (record == null && windowExpired && !activeForThisWalk);
         final canStart = record == null && !alreadyActive && canStartWalkAt(when, now);
         final unavailable = record?.customerUnavailable == true || record?.status == 'owner_unavailable';
         final status = missed ? (hi ? 'मिस्ड' : 'Missed')
