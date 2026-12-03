@@ -368,9 +368,10 @@ class _CustomerPaymentHistoryState extends State<_CustomerPaymentHistory> {
 }
 
 class CustomerProfilePage extends StatelessWidget {
-  const CustomerProfilePage({super.key, required this.data, required this.customer});
+  const CustomerProfilePage({super.key, required this.data, required this.customer, required this.onAddBooking});
   final AppData data;
   final WalkCustomer customer;
+  final VoidCallback onAddBooking;
 
   @override
   Widget build(BuildContext context) {
@@ -488,14 +489,22 @@ class CustomerProfilePage extends StatelessWidget {
           ]),
         ]))),
         Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-          child: Text(hi ? 'बुकिंग हिस्ट्री (${customerBookings.length})' : 'Booking history (${customerBookings.length})', style: Theme.of(context).textTheme.titleLarge)),
+          child: Row(children: [
+            Expanded(child: Text(hi ? 'बुकिंग हिस्ट्री (${customerBookings.length})' : 'Booking history (${customerBookings.length})', style: Theme.of(context).textTheme.titleLarge)),
+            FilledButton.icon(
+              onPressed: onAddBooking,
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFF47B20), foregroundColor: Colors.white),
+              icon: const Icon(Icons.add),
+              label: Text(hi ? 'Booking जोड़ें' : 'Add Booking'),
+            ),
+          ])),
         ...customerBookings.take(2).map((booking) => Card(child: Column(children: [
           ListTile(
           leading: Icon(booking.isOpen ? Icons.event_available : Icons.event_busy,
             color: booking.isOpen ? Colors.green : Colors.grey),
-          title: Text(booking.billingPlan == 'monthly_both' ? 'Morning + Evening • ₹2,999/month'
+          title: Text('${booking.petName.isNotEmpty ? '${booking.petName} • ' : ''}' + (booking.billingPlan == 'monthly_both' ? 'Morning + Evening • ₹2,999/month'
             : booking.billingPlan == 'monthly_once' ? 'One walk daily • ₹1,999/month'
-            : booking.billingPlan == 'temporary' ? 'Temporary • ₹75/walk' : 'Other existing plan'),
+            : booking.billingPlan == 'temporary' ? 'Temporary • ₹75/walk' : 'Other existing plan')),
           subtitle: Text('Start: ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'
             + (booking.closedAt == null ? ' • Open' : ' • Closed: ${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}')
             + (booking.customTimes.isNotEmpty ? '\n${booking.customTimes.join(' • ')} • ${booking.durationMinutes} min • ₹${booking.fee}' : '')),
@@ -514,9 +523,9 @@ class CustomerProfilePage extends StatelessWidget {
                 : (hi ? 'सभी बुकिंग देखें (${customerBookings.length})' : 'View all bookings (${customerBookings.length})')),
               children: [SizedBox(height: 320, child: ListView(primary: false, children: customerBookings.skip(2).map((booking) => ListTile(
                 leading: Icon(booking.isOpen ? Icons.event_available : Icons.event_busy),
-                title: Text(booking.billingPlan == 'monthly_both' ? 'Morning + Evening • ₹2,999/month'
+                title: Text('${booking.petName.isNotEmpty ? '${booking.petName} • ' : ''}' + (booking.billingPlan == 'monthly_both' ? 'Morning + Evening • ₹2,999/month'
                   : booking.billingPlan == 'monthly_once' ? 'One walk daily • ₹1,999/month'
-                  : booking.billingPlan == 'temporary' ? 'Temporary • ₹75/walk' : 'Other existing plan'),
+                  : booking.billingPlan == 'temporary' ? 'Temporary • ₹75/walk' : 'Other existing plan')),
                 subtitle: Text('Start: ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'),
                 onTap: () => Navigator.push(context, MaterialPageRoute(
                   builder: (_) => BookingDetailsPage(data: data, customer: c, booking: booking))),
