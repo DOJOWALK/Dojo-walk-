@@ -151,7 +151,7 @@ class WalkDetailsPage extends StatelessWidget {
                               Text(walk.customerName, style: const TextStyle(color: Colors.grey)),
                             ],
                           )),
-                          const Chip(
+                          Chip(
                             label: Text(rescheduled ? (hi ? 'रीशेड्यूल' : 'Rescheduled') : 'Missed'),
                             backgroundColor: rescheduled ? const Color(0x1FF47B20) : const Color(0x1FF44336),
                             labelStyle: TextStyle(color: rescheduled ? const Color(0xFFF47B20) : Colors.red, fontWeight: FontWeight.w700),
@@ -186,8 +186,8 @@ class WalkDetailsPage extends StatelessWidget {
                       const Icon(Icons.info_outline),
                       const SizedBox(width: 10),
                       Expanded(child: Text(hi
-                        ? 'इस वॉक का GPS रूट रिकॉर्ड नहीं हुआ, इसलिए यहाँ मैप उपलब्ध नहीं है। ऊपर ⋮ से नई तारीख और समय चुनकर इसे रीशेड्यूल कर सकते हैं।'
-                        : 'No GPS route was recorded for this missed walk, so there is no map to show. Use ⋮ above to choose a new date and time.')),
+                        ? (rescheduled ? 'यह पुरानी वॉक रीशेड्यूल हो चुकी है। नई वॉक Upcoming में चुनी गई तारीख और समय पर मिलेगी।' : 'इस वॉक का GPS रूट रिकॉर्ड नहीं हुआ, इसलिए यहाँ मैप उपलब्ध नहीं है। ऊपर ⋮ से नई तारीख और समय चुनकर इसे रीशेड्यूल कर सकते हैं।')
+                        : (rescheduled ? 'This original walk has been rescheduled. The make-up walk is listed in Upcoming at the selected date and time.' : 'No GPS route was recorded for this missed walk, so there is no map to show. Use ⋮ above to choose a new date and time.'))),
                     ]),
                   ),
                 ),
