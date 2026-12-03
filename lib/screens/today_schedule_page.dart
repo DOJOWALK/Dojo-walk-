@@ -1,0 +1,42 @@
+import 'package:flutter/material.dart';
+import '../data/app_data.dart';
+import '../utils/time_format.dart';
+import 'walk_details_page.dart';
+
+class TodaySchedulePage extends StatelessWidget {
+  const TodaySchedulePage({super.key, required this.data, required this.start});
+  final AppData data;
+  final void Function(WalkCustomer, DateTime) start;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: data,
+    builder: (context, _) {
+      final hi = Localizations.localeOf(context).languageCode == 'hi';
+      final today = data.upcoming(daysAhead: 1)..sort((a,b) => a.at.compareTo(b.at));
+      final now = DateTime.now();
+      return Scaffold(
+        appBar: AppBar(title: Text(hi ? 'आज का शेड्यूल' : "Today's Schedule")),
+        body: today.isEmpty
+          ? Center(child: Text(hi ? 'आज कोई आगामी वॉक नहीं है।' : 'No upcoming walks scheduled for today.'))
+          : ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 16), children: [
+              Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 8), child: Row(children: [
+                Expanded(child: Text(hi ? 'आगामी वॉक' : 'Upcoming Walks',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+                Text('${now.day}/${now.month}/${now.year}', style: Theme.of(context).textTheme.labelMedium),
+              ])),
+              ...today.map((e) => Card(child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                leading: const CircleAvatar(radius: 20, backgroundColor: Color(0x1FF47B20),
+                  child: Icon(Icons.pets, color: Color(0xFFF47B20))),
+                title: Text(e.customer.petName.isEmpty ? e.customer.name : e.customer.petName,
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('${e.customer.name} • ${formatClock(e.at)} • ${e.customer.durationMinutes} min'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
+                  customer: e.customer, at: e.at, data: data, start: start)))))),
+            ]),
+      );
+    },
+  );
+}
