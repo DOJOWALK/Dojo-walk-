@@ -290,11 +290,18 @@ class BookingsPage extends StatefulWidget {
 class _BookingsPageState extends State<BookingsPage> {
   final TextEditingController _search = TextEditingController();
 
+  static const Color _primary = Color(0xFFF28C28);
+  static const Color _secondary = Color(0xFF344054);
+  static const Color _softOrange = Color(0xFFFFF3E7);
+
   @override
   void dispose() {
     _search.dispose();
     super.dispose();
   }
+
+  String _date(DateTime value) =>
+      '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
 
   @override
   Widget build(BuildContext context) {
@@ -315,65 +322,325 @@ class _BookingsPageState extends State<BookingsPage> {
     }).toList()
       ..sort((a, b) => b.booking.startDate.compareTo(a.booking.startDate));
 
-    return Column(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-        child: TextField(
-          controller: _search,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            prefixIcon: const Icon(Icons.search),
-            hintText: hi
-                ? 'डॉग नाम, ग्राहक नाम या मोबाइल नंबर खोजें'
-                : 'Search dog name, customer name or mobile number',
-            suffixIcon: _search.text.isEmpty ? null : IconButton(
-              icon: const Icon(Icons.clear),
-              tooltip: hi ? 'खोज हटाएँ' : 'Clear search',
-              onPressed: () { _search.clear(); setState(() {}); },
+    final openCount = widget.data.bookings.where((b) => b.isOpen).length;
+    final closedCount = widget.data.bookings.length - openCount;
+
+    return ColoredBox(
+      color: const Color(0xFFFFFAF5),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            hi ? 'बुकिंग मैनेज करें' : 'Manage Bookings',
+                            style: const TextStyle(
+                              color: _secondary,
+                              fontSize: 23,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -.4,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            hi ? 'सभी ग्राहकों की बुकिंग एक जगह' : 'All customer bookings in one place',
+                            style: TextStyle(color: _secondary.withOpacity(.68), fontSize: 12.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: _softOrange,
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: const Icon(Icons.calendar_month_rounded, color: _primary, size: 25),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(child: _bookingSummary(
+                      icon: Icons.event_available_rounded,
+                      label: hi ? 'चालू' : 'Active',
+                      count: openCount,
+                      color: _primary,
+                    )),
+                    const SizedBox(width: 10),
+                    Expanded(child: _bookingSummary(
+                      icon: Icons.event_busy_rounded,
+                      label: hi ? 'बंद' : 'Closed',
+                      count: closedCount,
+                      color: _secondary,
+                    )),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _search,
+                  onChanged: (_) => setState(() {}),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: hi
+                        ? 'डॉग, ग्राहक या मोबाइल नंबर खोजें'
+                        : 'Search dog, customer or mobile number',
+                    hintStyle: TextStyle(color: _secondary.withOpacity(.48), fontSize: 13),
+                    prefixIcon: const Icon(Icons.search_rounded, color: _primary),
+                    suffixIcon: _search.text.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.close_rounded),
+                            tooltip: hi ? 'खोज हटाएँ' : 'Clear search',
+                            onPressed: () {
+                              _search.clear();
+                              setState(() {});
+                            },
+                          ),
+                    filled: true,
+                    fillColor: Colors.white,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 15),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: const BorderSide(color: Color(0xFFFFDFC2)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: const BorderSide(color: Color(0xFFFFDFC2)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: const BorderSide(color: _primary, width: 1.5),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            border: const OutlineInputBorder(),
-            filled: true,
+          ),
+          Expanded(
+            child: entries.isEmpty
+                ? _bookingEmpty(
+                    query.isEmpty
+                        ? (hi ? 'अभी कोई Booking नहीं है' : 'No bookings yet')
+                        : (hi ? 'कोई Booking नहीं मिली' : 'No matching bookings found'),
+                    hi ? 'नई Booking जोड़ने पर वह यहाँ दिखाई देगी।' : 'New bookings will appear here.',
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                    itemCount: entries.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final entry = entries[index];
+                      final booking = entry.booking;
+                      final customer = entry.customer;
+                      final petName = customer == null || customer.petName.trim().isEmpty
+                          ? (customer?.name ?? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer unavailable'))
+                          : customer.petName;
+                      final isOpen = booking.isOpen;
+                      final statusColor = isOpen ? _primary : const Color(0xFF667085);
+                      final subtitle = customer == null
+                          ? booking.customerId
+                          : customer.name;
+                      final schedule = '${booking.time}'
+                          '${booking.walkSession == 'both' && booking.eveningTime.isNotEmpty ? ' • ${booking.eveningTime}' : ''}';
+                      return Material(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(19),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(19),
+                          onTap: customer == null
+                              ? null
+                              : () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => BookingDetailsPage(
+                                        data: widget.data,
+                                        customer: customer,
+                                        booking: booking,
+                                      ),
+                                    ),
+                                  ),
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(19),
+                              border: Border.all(color: const Color(0xFFF1E8DE)),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x0A344054),
+                                  blurRadius: 12,
+                                  offset: Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 50,
+                                  height: 50,
+                                  decoration: BoxDecoration(
+                                    color: isOpen ? _softOrange : const Color(0xFFF2F4F7),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Icon(
+                                    Icons.pets_rounded,
+                                    color: isOpen ? _primary : _secondary.withOpacity(.65),
+                                    size: 25,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        petName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: _secondary,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        subtitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: _secondary.withOpacity(.72),
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 7),
+                                      Wrap(
+                                        spacing: 10,
+                                        runSpacing: 5,
+                                        children: [
+                                          _bookingMeta(Icons.calendar_today_rounded, _date(booking.startDate)),
+                                          _bookingMeta(Icons.schedule_rounded, schedule),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                      decoration: BoxDecoration(
+                                        color: isOpen ? _softOrange : const Color(0xFFF2F4F7),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Text(
+                                        isOpen ? (hi ? 'चालू' : 'ACTIVE') : (hi ? 'बंद' : 'CLOSED'),
+                                        style: TextStyle(
+                                          color: statusColor,
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: .4,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 9),
+                                    Icon(Icons.chevron_right_rounded, color: _secondary.withOpacity(.55)),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bookingSummary({
+    required IconData icon,
+    required String label,
+    required int count,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0xFFF1E8DE)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: color.withOpacity(.11),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, color: color, size: 18),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('$count', style: const TextStyle(color: _secondary, fontSize: 18, fontWeight: FontWeight.w800)),
+                Text(label, style: TextStyle(color: _secondary.withOpacity(.65), fontSize: 11, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bookingMeta(IconData icon, String value) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: _primary.withOpacity(.9)),
+          const SizedBox(width: 4),
+          Text(value, style: TextStyle(color: _secondary.withOpacity(.65), fontSize: 10.5, fontWeight: FontWeight.w600)),
+        ],
+      );
+
+  Widget _bookingEmpty(String title, String subtitle) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 68,
+                height: 68,
+                decoration: BoxDecoration(color: _softOrange, borderRadius: BorderRadius.circular(22)),
+                child: const Icon(Icons.event_note_rounded, color: _primary, size: 32),
+              ),
+              const SizedBox(height: 14),
+              Text(title, textAlign: TextAlign.center, style: const TextStyle(color: _secondary, fontSize: 16, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 5),
+              Text(subtitle, textAlign: TextAlign.center, style: TextStyle(color: _secondary.withOpacity(.62), fontSize: 12)),
+            ],
           ),
         ),
-      ),
-      Expanded(
-        child: entries.isEmpty
-            ? _empty(query.isEmpty
-                ? (hi ? 'अभी कोई Booking नहीं है' : 'No bookings yet')
-                : (hi ? 'कोई Booking नहीं मिली' : 'No matching bookings found'))
-            : ListView(
-                padding: const EdgeInsets.all(12),
-                children: entries.map((entry) {
-                  final booking = entry.booking;
-                  final customer = entry.customer;
-                  final title = customer == null
-                      ? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer unavailable')
-                      : (customer.petName.isEmpty ? customer.name : customer.petName);
-                  final subtitle = customer == null ? booking.customerId :
-                      '${customer.name} • ${customer.phone}\n'
-                      '${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year} • '
-                      '${booking.isOpen ? (hi ? 'चालू' : 'Open') : (hi ? 'बंद' : 'Closed')}';
-                  return Card(child: ListTile(
-                    leading: Icon(
-                      booking.isOpen ? Icons.event_available : Icons.event_busy,
-                      color: booking.isOpen ? Colors.green : Colors.grey,
-                    ),
-                    title: Text(title),
-                    subtitle: Text(subtitle),
-                    isThreeLine: true,
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: customer == null ? null : () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => BookingDetailsPage(
-                        data: widget.data, customer: customer, booking: booking,
-                      )),
-                    ),
-                  ));
-                }).toList(),
-              ),
-      ),
-    ]);
-  }
+      );
 }
 
 class WalksPage extends StatefulWidget {
