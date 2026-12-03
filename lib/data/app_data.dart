@@ -1093,39 +1093,49 @@ class AppData extends ChangeNotifier {
   }) async {
     final day = DateTime(targetAt.year, targetAt.month, targetAt.day);
     final time = '${targetAt.hour.toString().padLeft(2, '0')}:${targetAt.minute.toString().padLeft(2, '0')}';
-    final matchingBookings = bookings.where((item) =>
-      item.customerId == customer.id &&
-      (customer.bookingId.isEmpty || item.id == customer.bookingId)).toList();
-    final openBookings = bookings.where((item) =>
-      item.customerId == customer.id && item.isOpen).toList();
-    final sourceBooking = matchingBookings.isNotEmpty
-      ? matchingBookings.first
-      : openBookings.isNotEmpty ? openBookings.first : null;
-    final matchingCustomers = customers.where((item) => item.id == customer.id).toList();
-    final sourceCustomer = matchingCustomers.isEmpty ? null : matchingCustomers.first;
-    final booking = WalkBooking(
-      id: 'makeup-${customer.id}-${sourceAt.microsecondsSinceEpoch}-${targetAt.microsecondsSinceEpoch}',
-      customerId: customer.id,
-      billingPlan: sourceBooking?.billingPlan ?? sourceCustomer?.billingPlan ?? customer.billingPlan,
-      startDate: day,
-      endDate: day,
-      fee: sourceBooking?.fee ?? sourceCustomer?.fee ?? customer.fee,
-      days: [day.weekday],
-      time: time,
-      walkSession: 'morning',
-      sundaySession: 'off',
-      durationMinutes: sourceBooking?.durationMinutes ?? sourceCustomer?.durationMinutes ?? customer.durationMinutes,
-      customTimes: [time],
-    );
+    final bookingId = 'makeup-${customer.id}-${sourceAt.microsecondsSinceEpoch}-${targetAt.microsecondsSinceEpoch}';
+
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
-      // A Sunday can contain at most two one-time make-up walks across all
-      // customers. Count existing make-up bookings for that calendar date;
-      // exclude this booking ID so a safe retry remains idempotent.
-      if (day.weekday == DateTime.sunday) {
+
+      // Always derive the make-up booking from the latest Cloud-backed records.
+      WalkCustomer? sourceCustomer;
+      for (final item in customers) {
+        if (item.id == customer.id) {
+          sourceCustomer = item;
+          break;
+        }
+      }
+      WalkBooking? sourceBooking;
+      for (final item in bookings) {
+        if (item.customerId != customer.id) continue;
+        if (customer.bookingId.isNotEmpty && item.id == customer.bookingId) {
+          sourceBooking = item;
+          break;
+        }
+        if (sourceBooking == null && item.isOpen) sourceBooking = item;
+      }
+
+      final booking = WalkBooking(
+        id: bookingId,
+        customerId: customer.id,
+        billingPlan: sourceBooking?.billingPlan ?? sourceCustomer?.billingPlan ?? customer.billingPlan,
+        startDate: day,
+        endDate: day,
+        fee: sourceBooking?.fee ?? sourceCustomer?.fee ?? customer.fee,
+        days: [day.weekday],
+        time: time,
+        walkSession: 'morning',
+        sundaySession: 'off',
+        durationMinutes: sourceBooking?.durationMinutes ?? sourceCustomer?.durationMinutes ?? customer.durationMinutes,
+        customTimes: [time],
+      );
+
+      // A Sunday can contain at most two one-time make-up walks across all customers.
+      final alreadyExists = bookings.any((item) => item.id == bookingId);
+      if (day.weekday == DateTime.sunday && !alreadyExists) {
         final sundayMakeups = bookings.where((item) =>
           item.id.startsWith('makeup-') &&
-          item.id != booking.id &&
           item.startDate.year == day.year &&
           item.startDate.month == day.month &&
           item.startDate.day == day.day).length;
@@ -1133,9 +1143,11 @@ class AppData extends ChangeNotifier {
           throw StateError('इस रविवार के लिए 2 Rescheduled Walks पहले से शेड्यूल हैं। किसी दूसरे दिन या रविवार को चुनें।');
         }
       }
+
       final previous = bookings;
-      if (!bookings.any((item) => item.customerId == customer.id) && sourceCustomer != null) {
-        bookings = [...bookings, WalkBooking(
+      final nextBookings = [...bookings];
+      if (!nextBookings.any((item) => item.customerId == customer.id) && sourceCustomer != null) {
+        nextBookings.add(WalkBooking(
           id: 'legacy-${sourceCustomer.id}',
           customerId: sourceCustomer.id,
           billingPlan: sourceCustomer.billingPlan,
@@ -1148,10 +1160,10 @@ class AppData extends ChangeNotifier {
           sundaySession: sourceCustomer.sundaySession,
           durationMinutes: sourceCustomer.durationMinutes,
           customTimes: sourceCustomer.customTimes,
-        )];
+        ));
       }
-      final existing = bookings.indexWhere((item) => item.id == booking.id);
-      bookings = existing < 0 ? [...bookings, booking] : [...bookings]..[existing] = booking;
+      // Replace by ID without indexWhere/index assignment; safe on both first save and retry.
+      bookings = [...nextBookings.where((item) => item.id != bookingId), booking];
       try {
         await _saveUnlocked();
       } catch (_) {
