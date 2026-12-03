@@ -129,7 +129,7 @@ Widget _homeStatCard(String label, String value, IconData icon, Color color) =>
   );
 
 class CustomersPage extends StatefulWidget {
-  const CustomersPage({super.key, required this.data, this.showAppBar = false, this.initialFilter = 'active'});
+  const CustomersPage({super.key, required this.data, this.showAppBar = false, this.initialFilter = 'all'});
   final AppData data;
   final bool showAppBar;
   final String initialFilter;
@@ -160,8 +160,11 @@ class _CustomersPageState extends State<CustomersPage> {
     final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
     final activeCount = widget.data.customers.where((c) => c.active).length;
     final inactiveCount = widget.data.customers.length - activeCount;
-    final allCustomers = widget.data.customers.where((c) =>
-      _statusFilter == 'active' ? c.active : !c.active).toList()
+    final allCustomers = widget.data.customers.where((c) {
+      if (_statusFilter == 'active') return c.active;
+      if (_statusFilter == 'inactive') return !c.active;
+      return true;
+    }).toList()
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     final customers = allCustomers.where((c) {
       if (query.isEmpty) return true;
@@ -240,15 +243,19 @@ class _CustomersPageState extends State<CustomersPage> {
               ),
               const SizedBox(height: 13),
               Row(children: [
-                Expanded(child: _customerFilter('active', hi ? 'Active' : 'Active', activeCount)),
-                const SizedBox(width: 10),
-                Expanded(child: _customerFilter('inactive', hi ? 'Deactive' : 'Inactive', inactiveCount)),
+                Expanded(child: _customerFilter('all', hi ? 'सभी' : 'All', widget.data.customers.length)),
+                const SizedBox(width: 7),
+                Expanded(child: _customerFilter('active', 'Active', activeCount)),
+                const SizedBox(width: 7),
+                Expanded(child: _customerFilter('inactive', 'Inactive', inactiveCount)),
               ]),
               const SizedBox(height: 14),
               Row(children: [
                 Text(_statusFilter == 'active'
                     ? (hi ? 'Active ग्राहक' : 'Active customers')
-                    : (hi ? 'Deactive ग्राहक' : 'Inactive customers'),
+                    : _statusFilter == 'inactive'
+                        ? (hi ? 'Inactive ग्राहक' : 'Inactive customers')
+                        : (hi ? 'सभी ग्राहक' : 'All customers'),
                   style: const TextStyle(color: _secondary, fontWeight: FontWeight.w800, fontSize: 15)),
                 const Spacer(),
                 Text('${customers.length} ${hi ? 'कुल' : 'total'}',
@@ -264,7 +271,9 @@ class _CustomersPageState extends State<CustomersPage> {
                     ? (hi ? 'कोई ग्राहक नहीं मिला' : 'No matching customers found')
                     : (_statusFilter == 'active'
                         ? (hi ? 'कोई Active ग्राहक नहीं है' : 'No active customers')
-                        : (hi ? 'कोई Deactive ग्राहक नहीं है' : 'No inactive customers')),
+                        : _statusFilter == 'inactive'
+                            ? (hi ? 'कोई Inactive ग्राहक नहीं है' : 'No inactive customers')
+                            : (hi ? 'कोई ग्राहक नहीं है' : 'No customers found')),
                   hi ? 'दूसरा फ़िल्टर चुनें या खोज बदलें।' : 'Try another filter or change your search.',
                 )
               else
