@@ -35,7 +35,11 @@ class TodaySchedulePage extends StatelessWidget {
                 title: Text(e.customer.petName.isEmpty ? e.customer.name : e.customer.petName,
                   style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('${e.customer.name} • ${formatClock(e.at)} • ${e.customer.durationMinutes} min'),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: !now.isBefore(e.at)
+                  ? Chip(label: Text(hi ? 'लेट' : 'Late'),
+                      backgroundColor: Colors.deepOrange.withOpacity(.12),
+                      labelStyle: const TextStyle(color: Colors.deepOrange, fontWeight: FontWeight.w700))
+                  : const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
                   customer: e.customer, at: e.at, data: data, start: start)))))),
             ]),
