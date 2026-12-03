@@ -1121,7 +1121,7 @@ class AppData extends ChangeNotifier {
   }
 
 
-  /// Create a one-time make-up booking for a selected date and time.
+  /// Create a one-time, zero-monthly-fee Make-up Walk linked to its main booking.
   /// The original scheduled walk / Missed record is intentionally preserved.
   /// Sunday limits are counted independently for each source booking.
   Future<DateTime> rescheduleWalk({
@@ -1161,7 +1161,7 @@ class AppData extends ChangeNotifier {
         item.id.startsWith(sourcePrefix) && item.id != bookingId).toList();
       if (sameSourceMakeup.isNotEmpty) {
         final existing = sameSourceMakeup.first;
-        throw StateError('इस पुरानी वॉक को पहले ही ${existing.startDate.day.toString().padLeft(2, '0')}/${existing.startDate.month.toString().padLeft(2, '0')}/${existing.startDate.year} पर Reschedule किया जा चुका है।');
+        throw StateError('इस पुरानी वॉक को पहले ही ${existing.startDate.day.toString().padLeft(2, '0')}/${existing.startDate.month.toString().padLeft(2, '0')}/${existing.startDate.year} पर Make-up Walk पहले से बनाई जा चुकी है।');
       }
 
       final duration = sourceBooking?.durationMinutes ?? sourceCustomer?.durationMinutes ?? customer.durationMinutes;
@@ -1249,7 +1249,7 @@ class AppData extends ChangeNotifier {
           item.startDate.month == day.month &&
           item.startDate.day == day.day).length;
         if (sundayMakeupsForBooking >= 2) {
-          throw StateError('इस Booking की इस रविवार के लिए 2 Rescheduled Walks पहले से शेड्यूल हैं। तीसरी Walk के लिए कोई दूसरा दिन चुनें।');
+          throw StateError('इस Booking की इस रविवार के लिए 2 Make-up Walks पहले से शेड्यूल हैं। तीसरी Walk के लिए कोई दूसरा दिन चुनें।');
         }
       }
 
