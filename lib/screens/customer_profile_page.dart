@@ -616,10 +616,28 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
           PopupMenuButton<String>(
             tooltip: hi ? 'और विकल्प' : 'More options',
             onSelected: (value) {
+              if (value == 'update') _updateBooking(booking, hi);
+              if (value == 'upgrade') _upgradeBooking(booking, customer, hi);
               if (value == 'close') _closeBooking(booking, hi);
             },
             itemBuilder: (_) => [
-              if (booking.isOpen)
+              if (booking.isOpen) ...[
+                PopupMenuItem(
+                  value: 'update',
+                  child: Row(children: [
+                    const Icon(Icons.edit_calendar),
+                    const SizedBox(width: 10),
+                    Text(hi ? 'Booking Update करें' : 'Update Booking'),
+                  ]),
+                ),
+                PopupMenuItem(
+                  value: 'upgrade',
+                  child: Row(children: [
+                    const Icon(Icons.upgrade),
+                    const SizedBox(width: 10),
+                    Text(hi ? 'Booking Upgrade करें' : 'Upgrade Booking'),
+                  ]),
+                ),
                 PopupMenuItem(
                   value: 'close',
                   child: Row(children: [
@@ -628,6 +646,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                     Text(hi ? 'Booking बंद करें' : 'Close booking'),
                   ]),
                 ),
+              ],
             ],
           ),
         ],
@@ -653,18 +672,6 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             ],
           ],
         ))),
-        if (booking.isOpen) ...[
-          OutlinedButton.icon(
-            onPressed: () => _updateBooking(booking, hi),
-            icon: const Icon(Icons.edit_calendar),
-            label: Text(hi ? 'Booking Update करें' : 'Update Booking'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => _upgradeBooking(booking, customer, hi),
-            icon: const Icon(Icons.upgrade),
-            label: Text(hi ? 'Booking Upgrade करें' : 'Upgrade Booking'),
-          ),
-        ],
         const SizedBox(height: 12),
         Card(child: ListTile(
           title: Text(hi ? 'इस Booking में कुल पेमेंट' : 'Total payments for this booking'),
