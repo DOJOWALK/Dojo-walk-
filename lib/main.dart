@@ -411,6 +411,8 @@ class _HomeShellState extends State<HomeShell> {
           hi ? 'कैलेंडर में वॉक शेड्यूल देखें' : 'View scheduled walks on the calendar',
           () => _openManageDestination(context, 'schedule')),
         const SizedBox(height: 10),
+        const OwnerProfileCard(),
+        const SizedBox(height: 10),
         _manageTile(context, Icons.settings_outlined,
           hi ? 'सेटिंग्स' : 'Settings',
           hi ? 'ऐप की भाषा, थीम और अकाउंट सेटिंग्स' : 'App language, theme and account settings',
