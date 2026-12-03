@@ -192,7 +192,13 @@ class _CustomersPageState extends State<CustomersPage> {
                     child: InkWell(
                       borderRadius: BorderRadius.circular(18),
                       onTap: () => Navigator.push(context, MaterialPageRoute(
-                        builder: (_) => CustomerProfilePage(data: widget.data, customer: c),
+                        builder: (_) => CustomerProfilePage(
+                          data: widget.data,
+                          customer: c,
+                          onAddBooking: () => Navigator.push(context, MaterialPageRoute(
+                            builder: (_) => RejoiningBookingPage(data: widget.data, customer: c),
+                          )),
+                        ),
                       )),
                       child: Container(
                         padding: const EdgeInsets.all(13),
@@ -1423,6 +1429,7 @@ class RejoiningBookingPage extends StatefulWidget {
 }
 
 class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
+  String selectedPetId = '';
   String plan = 'monthly_both';
   String session = 'morning';
   DateTime startDate = DateTime.now();
@@ -1434,6 +1441,12 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
   bool saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    selectedPetId = widget.customer.customerPets.first.id;
+  }
+
+  @override
   void dispose() {
     bookingPaidAmount.dispose();
     super.dispose();
@@ -1443,6 +1456,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
   Widget build(BuildContext context) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final c = widget.customer;
+    final selectedPet = c.customerPets.firstWhere((pet) => pet.id == selectedPetId, orElse: () => c.customerPets.first);
     final temporary = plan == 'temporary';
     final once = plan == 'monthly_once';
     final fee = plan == 'monthly_both' ? 2999 : once ? 1999 : 75;
@@ -1451,10 +1465,18 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
       if (sundayEnabled) 7,
     ]..sort();
     return Scaffold(
-      appBar: AppBar(title: Text(hi ? 'नई Rejoining Booking' : 'New rejoining booking')),
+      appBar: AppBar(title: Text(hi ? 'नई Booking जोड़ें' : 'Add Booking')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.pets)),
-          title: Text(c.name), subtitle: Text('${c.petName} • ${c.phone}'))),
+          title: Text(c.name), subtitle: Text('${selectedPet.name} • ${c.phone}'))),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          value: selectedPetId,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: hi ? 'इस Booking के लिए डॉग चुनें' : 'Choose dog for this booking'),
+          items: c.customerPets.map((pet) => DropdownMenuItem(value: pet.id, child: Text(pet.name))).toList(),
+          onChanged: (value) => setState(() => selectedPetId = value ?? selectedPetId),
+        ),
         const SizedBox(height: 12),
         Text(hi ? 'नया प्लान चुनें' : 'Choose a new plan', style: Theme.of(context).textTheme.titleMedium),
         RadioListTile<String>(value: 'monthly_both', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'सुबह + शाम – ₹2,999/माह' : 'Morning + Evening – ₹2,999/month')),
@@ -1531,6 +1553,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
             final booking = WalkBooking(
               id: 'booking-${DateTime.now().microsecondsSinceEpoch}',
               customerId: c.id, billingPlan: plan, startDate: startDate, fee: fee,
+              petId: selectedPet.id, petName: selectedPet.name,
               days: days,
               time: effectiveSession == 'evening' ? (c.eveningTime.isNotEmpty ? c.eveningTime : c.time) : c.time,
               eveningTime: effectiveSession == 'both' ? (c.eveningTime.isNotEmpty ? c.eveningTime : '18:00') : '',
@@ -2333,6 +2356,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               sundaySession: savedCustomer.sundaySession,
               durationMinutes: savedCustomer.durationMinutes,
               customTimes: savedCustomer.customTimes,
+              petId: savedCustomer.customerPets.first.id,
+              petName: savedCustomer.customerPets.first.name,
             );
       final received = initialPaymentStatus == 'pay_later'
           ? 0
