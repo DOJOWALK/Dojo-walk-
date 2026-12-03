@@ -1419,7 +1419,7 @@ class AppData extends ChangeNotifier {
               walk.scheduledAt.hour == at.hour &&
               walk.scheduledAt.minute == at.minute);
             final active = activeWalk != null &&
-              activeWalk!.customerId == customer.id &&
+              _sameBookingWalk(activeWalk!, customer) &&
               activeWalk!.scheduledAt.year == at.year &&
               activeWalk!.scheduledAt.month == at.month &&
               activeWalk!.scheduledAt.day == at.day &&
