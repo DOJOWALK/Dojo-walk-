@@ -191,7 +191,9 @@ class CloudSyncService {
       for (final walk in walks) {
         final route = (walk['route'] as List? ?? const []);
         if (route.isEmpty) {
-          final metadata = Map<String, dynamic>.from(walk)..remove('route');
+          final metadata = Map<String, dynamic>.from(walk)
+            ..['route'] = <dynamic>[]
+            ..['routeOffset'] = 0;
           batches.add({'walks': [metadata]});
           continue;
         }
