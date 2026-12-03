@@ -356,9 +356,10 @@ class _WalksPageState extends State<WalksPage> {
   String _tab = 'scheduled';
   String _query = '';
 
-  bool _matches(String customer, String pet) {
+  bool _matches(String customer, String pet, [String reason = '']) {
     final q = _query.trim().toLowerCase();
-    return q.isEmpty || customer.toLowerCase().contains(q) || pet.toLowerCase().contains(q);
+    return q.isEmpty || customer.toLowerCase().contains(q) ||
+        pet.toLowerCase().contains(q) || reason.toLowerCase().contains(q);
   }
 
   void _openScheduled(({WalkCustomer customer, DateTime at}) item) {
@@ -398,8 +399,14 @@ class _WalksPageState extends State<WalksPage> {
       final oldCompleted = !w.customerUnavailable && w.status != 'missed' &&
         (w.finishedAt == null || DateUtils.dateOnly(w.finishedAt!).isBefore(today));
       final exception = w.customerUnavailable || w.status == 'missed';
-      return (oldCompleted || exception) && _matches(w.customerName, w.petName);
+      return (oldCompleted || exception) &&
+          _matches(w.customerName, w.petName, w.unavailableReason);
     }).toList();
+    final historyCompletedCount = records.where((w) =>
+      !w.customerUnavailable && w.status != 'missed' &&
+      w.finishedAt != null && DateUtils.dateOnly(w.finishedAt!).isBefore(today)).length;
+    final historyMissedCount = records.where((w) => w.status == 'missed').length;
+    final historyUnavailableCount = records.where((w) => w.customerUnavailable).length;
 
     final tabs = [
       ('scheduled', hi ? 'शेड्यूल्ड' : 'Scheduled', Icons.event_available_outlined),
@@ -428,9 +435,24 @@ class _WalksPageState extends State<WalksPage> {
           : ListView(padding: const EdgeInsets.all(12), children: completedToday.map(_recordTile).toList());
         break;
       case 'history':
-        content = history.isEmpty
-          ? _empty(hi ? 'पुरानी वॉक हिस्ट्री उपलब्ध नहीं है।' : 'No older walk records found.')
-          : ListView(padding: const EdgeInsets.all(12), children: history.map(_recordTile).toList());
+        content = Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+            child: Row(children: [
+              Expanded(child: _historyCount(context, hi ? 'पूरी हुई' : 'Completed',
+                historyCompletedCount, Icons.check_circle_outline, Colors.green)),
+              const SizedBox(width: 8),
+              Expanded(child: _historyCount(context, 'Missed',
+                historyMissedCount, Icons.event_busy, Colors.red)),
+              const SizedBox(width: 8),
+              Expanded(child: _historyCount(context, hi ? 'उपलब्ध नहीं' : 'Unavailable',
+                historyUnavailableCount, Icons.person_off_outlined, Colors.deepOrange)),
+            ]),
+          ),
+          Expanded(child: history.isEmpty
+            ? _empty(hi ? 'पुरानी वॉक हिस्ट्री उपलब्ध नहीं है।' : 'No older walk records found.')
+            : ListView(padding: const EdgeInsets.all(12), children: history.map(_recordTile).toList())),
+        ]);
         break;
       default:
         content = scheduled.isEmpty
@@ -458,7 +480,7 @@ class _WalksPageState extends State<WalksPage> {
           TextField(
             onChanged: (value) => setState(() => _query = value),
             decoration: InputDecoration(
-              hintText: hi ? 'ग्राहक या पेट खोजें' : 'Search customer or pet',
+              hintText: hi ? 'ग्राहक, पेट या कारण खोजें' : 'Search customer, pet or reason',
               prefixIcon: const Icon(Icons.search),
               filled: true,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
@@ -505,14 +527,15 @@ class _WalksPageState extends State<WalksPage> {
           child: Icon(missed ? Icons.event_busy : unavailable ? Icons.person_off : Icons.pets, color: color),
         ),
         title: Text(walk.petName.isEmpty ? walk.customerName : walk.petName),
-        subtitle: Text('${walk.customerName}\n${formatDateTime(walk.scheduledAt)} • ${duration} • ${distance}'),
+        subtitle: Text('${walk.customerName}\n${formatDateTime(walk.scheduledAt)} • ${duration} • ${distance}'
+          '${(missed || unavailable) && walk.unavailableReason.trim().isNotEmpty ? '\n${walk.unavailableReason}' : ''}'),
         isThreeLine: true,
         trailing: Chip(
           label: Text(status, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700)),
           backgroundColor: color.withOpacity(.10),
           side: BorderSide.none,
         ),
-        onTap: (!missed && !unavailable) ? () => _openCompleted(walk) : null,
+        onTap: () => _openCompleted(walk),
       ),
     );
   }
