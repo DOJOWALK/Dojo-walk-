@@ -57,9 +57,10 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
         if (filter == 'unavailable') return w.customerUnavailable || w.status == 'owner_unavailable';
         return true;
       }).toList();
-      return Scaffold(
-        appBar: AppBar(title: Text(hi ? 'वॉक हिस्ट्री' : 'Dog Walk History')),
-        body: ListView(padding: const EdgeInsets.fromLTRB(12, 6, 12, 16), children: [
+      return ListView(padding: const EdgeInsets.fromLTRB(12, 6, 12, 16), children: [
+          Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 8), child: Text(
+            hi ? 'वॉक हिस्ट्री' : 'Dog Walk History',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
           Row(children: [
             IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.chevron_left),
               onPressed: () => setState(() { weekStart = weekStart.subtract(const Duration(days: 7)); selectedDay = weekStart; })),
@@ -127,8 +128,7 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
               isThreeLine: true, trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: w, data: widget.data)))));
           }),
-        ]),
-      );
+        ]);
     },
   );
 }
