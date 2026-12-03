@@ -1170,9 +1170,20 @@ class AppData extends ChangeNotifier {
       // An in-progress walk also occupies its scheduled duration.
       final runningWalk = activeWalk;
       if (runningWalk != null) {
-        final runningBooking = bookings.where((item) =>
-          item.id == runningWalk.bookingId && item.customerId == runningWalk.customerId).firstOrNull;
-        final runningCustomer = customers.where((item) => item.id == runningWalk.customerId).firstOrNull;
+        WalkBooking? runningBooking;
+        for (final item in bookings) {
+          if (item.id == runningWalk.bookingId && item.customerId == runningWalk.customerId) {
+            runningBooking = item;
+            break;
+          }
+        }
+        WalkCustomer? runningCustomer;
+        for (final item in customers) {
+          if (item.id == runningWalk.customerId) {
+            runningCustomer = item;
+            break;
+          }
+        }
         final runningDuration = runningBooking?.durationMinutes ??
             runningCustomer?.durationMinutes ?? duration;
         final runningEnd = runningWalk.scheduledAt.add(Duration(minutes: runningDuration));
