@@ -14,7 +14,7 @@ class TodaySchedulePage extends StatelessWidget {
     builder: (context, _) {
       final hi = Localizations.localeOf(context).languageCode == 'hi';
       final now = DateTime.now();
-      final today = data.upcoming(daysAhead: 1)
+      final today = data.upcoming(daysAhead: 1, includePreviousDayStartWindow: true)
         .where((e) => !isWalkStartWindowExpired(e.at, now))
         .toList()
         ..sort((a,b) => a.at.compareTo(b.at));
