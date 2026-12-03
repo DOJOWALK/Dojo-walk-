@@ -5,6 +5,18 @@ import 'package:geolocator/geolocator.dart';
 import '../services/walk_notification_service.dart';
 import '../services/auth_service.dart';
 
+const Duration walkLateThreshold = Duration(minutes: 5);
+const Duration walkStartGracePeriod = Duration(hours: 4);
+
+bool isWalkLate(DateTime scheduledAt, DateTime now) =>
+    !now.isBefore(scheduledAt.add(walkLateThreshold));
+
+bool isWalkStartWindowExpired(DateTime scheduledAt, DateTime now) =>
+    !now.isBefore(scheduledAt.add(walkStartGracePeriod));
+
+bool canStartWalkAt(DateTime scheduledAt, DateTime now) =>
+    !now.isBefore(scheduledAt) && !isWalkStartWindowExpired(scheduledAt, now);
+
 @immutable
 class CustomerPet {
   const CustomerPet({required this.id, required this.name, this.breed = '', this.age = 0, this.notes = ''});
@@ -1127,7 +1139,7 @@ class AppData extends ChangeNotifier {
           for (final slot in customer.scheduleTimesFor(day)) {
             final at = _scheduledTime(day, slot);
             if (at == null) continue;
-            final cutoff = at.add(const Duration(hours: 4));
+            final cutoff = at.add(walkStartGracePeriod);
             if (now.isBefore(cutoff)) continue;
             final alreadyHandled = walks.any((walk) =>
               walk.customerId == customer.id &&
@@ -1201,7 +1213,10 @@ class AppData extends ChangeNotifier {
           ? 'This walk is Missed and its four-hour start window has ended.'
           : 'A record already exists for this scheduled walk.');
       }
-      final cutoff = scheduledAt.add(const Duration(hours: 4));
+      if (now.isBefore(scheduledAt)) {
+        throw StateError('This walk cannot be started before its scheduled time.');
+      }
+      final cutoff = scheduledAt.add(walkStartGracePeriod);
       if (!now.isBefore(cutoff)) {
         final missed = WalkRecord(
           id: 'missed-${customer.id}-${scheduledAt.microsecondsSinceEpoch}',
