@@ -153,28 +153,6 @@ class _HomeShellState extends State<HomeShell> {
   Future<void> _start(WalkCustomer customer, DateTime at) async {
     if (_startingWalk) return;
     final hi = AppLocalizations.of(context).locale.languageCode == 'hi';
-    final now = DateTime.now();
-    final sameDate = now.year == at.year && now.month == at.month && now.day == at.day;
-    if (!sameDate) {
-      final message = now.isBefore(DateTime(at.year, at.month, at.day))
-          ? (hi ? 'यह वॉक निर्धारित तारीख से पहले शुरू नहीं हो सकती।' : 'This walk cannot start before its scheduled date.')
-          : (hi ? 'इस वॉक की निर्धारित तारीख निकल चुकी है।' : 'The scheduled date for this walk has passed.');
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-      return;
-    }
-    // Start time is flexible within the correct calendar date and AM/PM half-day.
-    final isMorningSlot = at.hour < 12;
-    final isMorningNow = now.hour < 12;
-    if (isMorningSlot != isMorningNow) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(isMorningSlot
-            ? (hi ? 'यह सुबह (AM) की वॉक है। इसे दोपहर 12 बजे से पहले शुरू करें।' : 'This is an AM walk. It must be started before 12:00 PM.')
-            : (hi ? 'यह शाम (PM) की वॉक है। इसे दोपहर 12 बजे या उसके बाद शुरू करें।' : 'This is a PM walk. It can only start at 12:00 PM or later.')),
-      ));
-      return;
-    }
     if (widget.data.activeWalk != null) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -285,16 +263,23 @@ class _HomeShellState extends State<HomeShell> {
     try {
       await widget.data.startWalk(customer, at);
       started = true;
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        final online = await AuthService.hasInternetAccess();
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(!online
-            ? (hi ? 'इंटरनेट कनेक्शन नहीं है। वॉक शुरू होने की Cloud पुष्टि नहीं मिली। इंटरनेट चालू करके इसी वॉक को Retry करें।' : 'No internet connection. Cloud has not confirmed the walk start. Turn on internet and retry this same walk.')
-            : (hi ? 'DOJO WALK Cloud Server से पुष्टि नहीं मिली। कृपया इसी वॉक को दोबारा Retry करें।' : 'DOJO WALK Cloud Server did not confirm the start. Please retry this same walk.')),
-          duration: const Duration(seconds: 7),
-        ));
+        if (error is StateError) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(error.message.toString()),
+            duration: const Duration(seconds: 7),
+          ));
+        } else {
+          final online = await AuthService.hasInternetAccess();
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(!online
+              ? (hi ? 'इंटरनेट कनेक्शन नहीं है। वॉक शुरू होने की Cloud पुष्टि नहीं मिली। इंटरनेट चालू करके इसी वॉक को Retry करें।' : 'No internet connection. Cloud has not confirmed the walk start. Turn on internet and retry this same walk.')
+              : (hi ? 'DOJO WALK Cloud Server से पुष्टि नहीं मिली। कृपया इसी वॉक को दोबारा Retry करें।' : 'DOJO WALK Cloud Server did not confirm the start. Please retry this same walk.')),
+            duration: const Duration(seconds: 7),
+          ));
+        }
       }
     } finally {
       if (mounted) {
