@@ -32,7 +32,7 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
       // Keep a scheduled walk visible throughout its four-hour start window,
       // including the Late grace period after its scheduled time.
       final upcoming = widget.data.upcoming(daysAhead: 370).where((e) =>
-        e.at.add(const Duration(hours: 4)).isAfter(now) &&
+        !isWalkStartWindowExpired(e.at, now) &&
         !e.at.isBefore(weekStart) && e.at.isBefore(weekEnd)).toList();
       final records = widget.data.walks.where((w) => w.finishedAt != null &&
         !w.scheduledAt.isBefore(weekStart) && w.scheduledAt.isBefore(weekEnd)).toList();
