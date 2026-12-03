@@ -651,61 +651,168 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
           ),
         ],
       ),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(customer.name, style: Theme.of(context).textTheme.titleLarge),
-            Text(customer.petName),
-            const Divider(),
-            _detail(hi ? 'प्लान' : 'Plan', plan),
-            _detail(hi ? 'शुरू तारीख' : 'Start date', '${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'),
-            _detail(hi ? 'स्थिति' : 'Status', booking.isOpen ? (hi ? 'चालू' : 'Open') : (hi ? 'बंद' : 'Closed')),
-            _detail(hi ? 'दिन' : 'Days', days.isEmpty ? '-' : days),
-            _detail(hi ? 'समय' : 'Time', booking.customTimes.isNotEmpty ? booking.customTimes.join(' • ') : booking.walkSession == 'both' ? '${booking.time} • ${booking.eveningTime}' : booking.walkSession == 'evening' ? booking.eveningTime : booking.time),
-            _detail(hi ? 'अवधि' : 'Duration', '${booking.durationMinutes} min'),
-            if (booking.billingPlan != 'temporary' && booking.nextPaymentDate != null)
-              _detail(hi ? 'अगली पेमेंट तारीख' : 'Next payment date', '${booking.nextPaymentDate!.day}/${booking.nextPaymentDate!.month}/${booking.nextPaymentDate!.year}'),
-            if (booking.closedAt != null) ...[
-              _detail(hi ? 'बंद तारीख' : 'Closed date', '${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}'),
-              if (booking.closeReason.isNotEmpty)
-                _detail(hi ? 'बंद करने का कारण' : 'Closure reason', booking.closeReason),
+      body: Container(
+        color: const Color(0xFFF5F6F8),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: const Color(0xFF475569),
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: const [BoxShadow(color: Color(0x22475569), blurRadius: 16, offset: Offset(0, 7))],
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Container(
+                    width: 54, height: 54,
+                    decoration: BoxDecoration(color: const Color(0xFFF47B20), borderRadius: BorderRadius.circular(17)),
+                    child: const Icon(Icons.pets_rounded, color: Colors.white, size: 28),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(customer.petName.isEmpty ? customer.name : customer.petName,
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 3),
+                    Text(customer.name, style: const TextStyle(color: Color(0xFFDCE3EC), fontSize: 13)),
+                  ])),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: booking.isOpen ? const Color(0x3322C55E) : const Color(0x33FFFFFF),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      booking.isOpen ? (hi ? 'चालू' : 'ACTIVE') : (hi ? 'बंद' : 'CLOSED'),
+                      style: TextStyle(color: booking.isOpen ? const Color(0xFF86EFAC) : Colors.white,
+                        fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .5),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 18),
+                Text(plan, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 5),
+                Text(
+                  '${hi ? 'शुरू हुई' : 'Started'} • ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}',
+                  style: const TextStyle(color: Color(0xFFDCE3EC), fontSize: 12),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            Row(children: [
+              Expanded(child: _bookingMetric(
+                hi ? 'फीस' : 'Booking fee', '₹${booking.fee}', Icons.currency_rupee_rounded, const Color(0xFFF47B20))),
+              const SizedBox(width: 10),
+              Expanded(child: _bookingMetric(
+                hi ? 'पेमेंट मिला' : 'Received', '₹$received', Icons.account_balance_wallet_outlined, const Color(0xFF16A34A))),
+            ]),
+            const SizedBox(height: 14),
+            _bookingSection(
+              hi ? 'शेड्यूल और जानकारी' : 'Schedule & details',
+              Icons.calendar_month_rounded,
+              [
+                _detail(hi ? 'दिन' : 'Days', days.isEmpty ? '-' : days),
+                _detail(hi ? 'समय' : 'Time', booking.customTimes.isNotEmpty ? booking.customTimes.join(' • ') : booking.walkSession == 'both' ? '${booking.time} • ${booking.eveningTime}' : booking.walkSession == 'evening' ? booking.eveningTime : booking.time),
+                _detail(hi ? 'वॉक अवधि' : 'Walk duration', '${booking.durationMinutes} min'),
+                if (booking.billingPlan != 'temporary' && booking.nextPaymentDate != null)
+                  _detail(hi ? 'अगली पेमेंट तारीख' : 'Next payment date', '${booking.nextPaymentDate!.day}/${booking.nextPaymentDate!.month}/${booking.nextPaymentDate!.year}'),
+                if (booking.closedAt != null) ...[
+                  _detail(hi ? 'बंद तारीख' : 'Closed date', '${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}'),
+                  if (booking.closeReason.isNotEmpty) _detail(hi ? 'बंद करने का कारण' : 'Closure reason', booking.closeReason),
+                ],
+              ],
+            ),
+            const SizedBox(height: 14),
+            _bookingSection(
+              hi ? 'पेमेंट हिस्ट्री' : 'Payment history',
+              Icons.receipt_long_rounded,
+              [
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                  Text(hi ? 'कुल ${payments.length} पेमेंट एंट्री' : '${payments.length} payment entries',
+                    style: const TextStyle(color: Color(0xFF64748B), fontSize: 12, fontWeight: FontWeight.w600)),
+                  Text('₹$received', style: const TextStyle(color: Color(0xFF475569), fontSize: 20, fontWeight: FontWeight.w800)),
+                ]),
+                const SizedBox(height: 10),
+                if (_loading)
+                  const Center(child: Padding(padding: EdgeInsets.all(14), child: CircularProgressIndicator()))
+                else if (payments.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(hi ? 'अभी कोई पेमेंट नहीं है' : 'No payments recorded yet',
+                      style: const TextStyle(color: Color(0xFF64748B))),
+                  )
+                else
+                  ...payments.map((entry) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Container(
+                      width: 38, height: 38,
+                      decoration: BoxDecoration(color: const Color(0xFFFFF0E2), borderRadius: BorderRadius.circular(12)),
+                      child: const Icon(Icons.payments_outlined, color: Color(0xFFF47B20), size: 20),
+                    ),
+                    title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}',
+                      style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+                    subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod == 'upi' ? 'UPI' : 'Cash'}${entry.note.isEmpty ? '' : ' • ${entry.note}'}'),
+                  )),
+              ],
+            ),
+            if (booking.isOpen) ...[
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFF47B20), foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                ),
+                onPressed: () async {
+                  await _recordBookingPayment(context, booking, customer, widget.data, hi);
+                  await _finance.load();
+                  if (mounted) setState(() {});
+                },
+                icon: const Icon(Icons.add_card_rounded),
+                label: Text(hi ? 'Advance / Paid दर्ज करें' : 'Record Advance / Paid'),
+              ),
             ],
           ],
-        ))),
-        const SizedBox(height: 12),
-        Card(child: ListTile(
-          title: Text(hi ? 'इस Booking में कुल पेमेंट' : 'Total payments for this booking'),
-          trailing: Text('₹$received', style: const TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: Text(hi ? '${payments.length} पेमेंट एंट्री' : '${payments.length} payment entries'),
-        )),
-        if (booking.isOpen)
-          FilledButton.icon(
-            onPressed: () async {
-              await _recordBookingPayment(context, booking, customer, widget.data, hi);
-              await _finance.load();
-              if (mounted) setState(() {});
-            },
-            icon: const Icon(Icons.add_card),
-            label: Text(hi ? 'Advance / Paid दर्ज करें' : 'Record Advance / Paid'),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-          child: Text(hi ? 'पेमेंट हिस्ट्री' : 'Payment history', style: Theme.of(context).textTheme.titleLarge),
         ),
-        if (_loading)
-          const Center(child: CircularProgressIndicator())
-        else if (payments.isEmpty)
-          Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(hi ? 'अभी कोई पेमेंट नहीं है' : 'No payments recorded yet')))
-        else
-          ...payments.map((entry) => Card(child: ListTile(
-            leading: const Icon(Icons.payments_outlined, color: Color(0xFF475569)),
-            title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}'),
-            subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod == 'upi' ? 'UPI' : 'Cash'}${entry.note.isEmpty ? '' : ' • ${entry.note}'}'),
-          ))),
-      ]),
+      ),
+    );
     );
       });
   }
+
+  Widget _bookingMetric(String label, String value, IconData icon, Color color) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17),
+      border: Border.all(color: const Color(0xFFE8EDF2))),
+    child: Row(children: [
+      Container(width: 38, height: 38, decoration: BoxDecoration(color: color.withOpacity(.12), borderRadius: BorderRadius.circular(12)),
+        child: Icon(icon, color: color, size: 19)),
+      const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 2),
+        Text(value, style: const TextStyle(color: Color(0xFF475569), fontSize: 17, fontWeight: FontWeight.w800)),
+      ])),
+    ]),
+  );
+
+  Widget _bookingSection(String title, IconData icon, List<Widget> children) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(19),
+      border: Border.all(color: const Color(0xFFE8EDF2)),
+      boxShadow: const [BoxShadow(color: Color(0x0A475569), blurRadius: 12, offset: Offset(0, 4))]),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Icon(icon, color: const Color(0xFFF47B20), size: 20),
+        const SizedBox(width: 8),
+        Text(title, style: const TextStyle(color: Color(0xFF475569), fontSize: 15, fontWeight: FontWeight.w800)),
+      ]),
+      const Divider(height: 22),
+      ...children,
+    ]),
+  );
 
   Future<void> _updateBooking(WalkBooking booking, bool hi) async {
     var morning = booking.time;
