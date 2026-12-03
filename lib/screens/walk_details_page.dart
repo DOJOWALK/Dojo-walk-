@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
 import '../utils/time_format.dart';
+import '../utils/booking_walk_design.dart';
 
 class WalkDetailsPage extends StatelessWidget {
   const WalkDetailsPage({super.key, required WalkRecord walk, this.data})
@@ -166,7 +167,7 @@ class WalkDetailsPage extends StatelessWidget {
                           const CircleAvatar(
                             radius: 28,
                             backgroundColor: Color(0x1FF47B20),
-                            child: Icon(Icons.pets, color: Color(0xFF475569), size: 30),
+                            child: Icon(Icons.pets, color: BookingWalkDesign.secondary, size: 30),
                           ),
                           const SizedBox(width: 12),
                           Expanded(child: Column(
@@ -179,7 +180,7 @@ class WalkDetailsPage extends StatelessWidget {
                           Chip(
                             label: Text(rescheduled ? (hi ? 'रीशेड्यूल' : 'Rescheduled') : 'Missed'),
                             backgroundColor: rescheduled ? const Color(0x1FF47B20) : const Color(0x1FF44336),
-                            labelStyle: TextStyle(color: rescheduled ? const Color(0xFFF47B20) : Colors.red, fontWeight: FontWeight.w700),
+                            labelStyle: TextStyle(color: rescheduled ? const BookingWalkDesign.primary : Colors.red, fontWeight: FontWeight.w700),
                           ),
                         ]),
                         const Divider(height: 28),
@@ -250,7 +251,7 @@ class WalkDetailsPage extends StatelessWidget {
                       Row(children: [
                         const CircleAvatar(
                           backgroundColor: Color(0x1FF47B20),
-                          child: Icon(Icons.pets, color: Color(0xFF475569)),
+                          child: Icon(Icons.pets, color: BookingWalkDesign.secondary),
                         ),
                         const SizedBox(width: 10),
                         Expanded(child: Column(
@@ -353,7 +354,7 @@ class WalkDetailsPage extends StatelessWidget {
           : activeForThisWalk ? (hi ? 'वॉक जारी है' : 'In Progress')
           : late ? (hi ? 'लेट' : 'Late') : (hi ? 'शेड्यूल्ड' : 'Scheduled');
         final statusColor = missed || late ? Colors.deepOrange
-          : unavailable ? Colors.blueGrey : record != null ? Colors.green : const Color(0xFFF47B20);
+          : unavailable ? Colors.blueGrey : record != null ? Colors.green : const BookingWalkDesign.primary;
         final canChange = record == null && !alreadyActive;
         final canReschedule = missed || (record == null && !alreadyActive);
         return Scaffold(
@@ -426,7 +427,7 @@ class WalkDetailsPage extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       const CircleAvatar(radius: 28, backgroundColor: Color(0x1FF47B20),
-                        child: Icon(Icons.pets, color: Color(0xFF475569), size: 30)),
+                        child: Icon(Icons.pets, color: BookingWalkDesign.secondary, size: 30)),
                       const SizedBox(width: 12),
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(c.petName.isEmpty ? c.name : c.petName,
@@ -463,7 +464,7 @@ class WalkDetailsPage extends StatelessWidget {
                 const SizedBox(height: 18),
                 SizedBox(width: double.infinity,
                   child: FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFFF47B20),
+                    style: FilledButton.styleFrom(backgroundColor: const BookingWalkDesign.primary,
                       padding: const EdgeInsets.symmetric(vertical: 16)),
                     onPressed: canStart ? () async {
                       final confirmed = await showDialog<bool>(
@@ -570,7 +571,7 @@ class _WalkRouteMap extends StatelessWidget {
           userAgentPackageName: 'com.dojowalk.walk_manager_pro',
         ),
         PolylineLayer(polylines: [
-          Polyline(points: locations, color: const Color(0xFF475569), strokeWidth: 5),
+          Polyline(points: locations, color: const BookingWalkDesign.secondary, strokeWidth: 5),
         ]),
         MarkerLayer(markers: [
           Marker(
