@@ -124,7 +124,7 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
                 child: Icon(missed ? Icons.event_busy : unavailable ? Icons.person_off_outlined : Icons.check_circle_outline,
                   size: 18, color: color)),
               title: Text(w.petName.isEmpty ? w.customerName : w.petName),
-              subtitle: Text('${w.customerName} • ${formatClock(w.scheduledAt)} • ${duration}\\n${formatClock(w.startedAt)}–${formatClock(w.finishedAt ?? w.startedAt)} • ${status}'),
+              subtitle: Text('${w.customerName} • ${formatClock(w.scheduledAt)} • ${duration}\n${formatClock(w.startedAt)}–${formatClock(w.finishedAt ?? w.startedAt)} • ${status}'),
               isThreeLine: true, trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: w, data: widget.data)))));
           }),
