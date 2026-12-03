@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
-import '../utils/time_format.dart';
+import '../utils/time_format.dart';\nimport '../utils/booking_walk_design.dart';
 import 'walk_details_page.dart';
 import '../utils/booking_walk_design.dart';
 
@@ -35,7 +35,7 @@ class TodaySchedulePage extends StatelessWidget {
                   child: Icon(Icons.pets, color: BookingWalkDesign.primary)),
                 title: Text(e.customer.petName.isEmpty ? e.customer.name : e.customer.petName,
                   style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${e.customer.name} • ${formatClock(e.at)} • ${e.customer.durationMinutes} min'),
+                subtitle: Text('${e.customer.name}\n${e.at.day.toString().padLeft(2, '0')}/${e.at.month.toString().padLeft(2, '0')}/${e.at.year} • ${formatClock(e.at)} • ${e.customer.durationMinutes} min'),
                 trailing: isWalkLate(e.at, now) && !isWalkStartWindowExpired(e.at, now)
                   ? Chip(label: Text(hi ? 'लेट' : 'Late'),
                       backgroundColor: Colors.deepOrange.withOpacity(.12),
