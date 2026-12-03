@@ -51,7 +51,7 @@ Do not use a placeholder URL in a production build. If the define is omitted, th
 
 
 ## Manual sync client
-The Android Settings screen exposes manual sync, cloud status and merge-restore actions after a successful login. The client uploads customers and bookings, then completed/active walks and route slices, then payments and expenses. It marks the sync complete only on the final successful request. Restore adds cloud-only records by ID; existing local records win conflicts. The client applies account-scoped deletion tombstones when loading Cloud snapshots. Payment and expense delete actions write tombstones; customer, booking and walk delete actions are not currently exposed. Background reconciliation is not implemented. Cloud merge restore validates downloaded records before applying them and attempts to roll both local data stores back if a persistence step fails.
+The Android client writes normal business-record changes to Cloud immediately after authenticated operations. It does not provide offline business-data access or background reconciliation. The Settings screen contains device security only; sync status and restore controls are not exposed there. The client applies account-scoped deletion tombstones when loading Cloud snapshots. Payment and expense delete actions write tombstones; customer, booking and walk delete actions are not currently exposed. Cloud merge restore validates downloaded records before applying them and attempts to roll both local data stores back if a persistence step fails.
 
 
 ## Account data isolation
