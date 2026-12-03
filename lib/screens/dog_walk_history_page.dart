@@ -151,7 +151,7 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
             leading: const CircleAvatar(radius: 18, backgroundColor: Color(0x1FF47B20),
               child: Icon(Icons.pets, size: 18, color: BookingWalkDesign.primary)),
             title: Text(e.customer.petName.isEmpty ? e.customer.name : e.customer.petName),
-            subtitle: Text('${e.customer.name}\n${e.at.day.toString().padLeft(2, '0')}/${e.at.month.toString().padLeft(2, '0')}/${e.at.year} • ${formatClock(e.at)} • ${e.customer.durationMinutes} min\n${isWalkLate(e.at, now) ? (hi ? 'लेट' : 'Late') : (hi ? 'शेड्यूल्ड' : 'Scheduled')}'),
+            subtitle: Text('${e.customer.name}\nBooking ID: ${e.customer.bookingId.isEmpty ? '-' : e.customer.bookingId} • Customer ID: ${e.customer.id}\n${e.at.day.toString().padLeft(2, '0')}/${e.at.month.toString().padLeft(2, '0')}/${e.at.year} • ${formatClock(e.at)} • ${e.customer.durationMinutes} min\n${isWalkLate(e.at, now) ? (hi ? 'लेट' : 'Late') : (hi ? 'शेड्यूल्ड' : 'Scheduled')}'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
               customer: e.customer, at: e.at, data: widget.data, start: widget.start)))))),
