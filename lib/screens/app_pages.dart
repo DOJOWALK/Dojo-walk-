@@ -290,9 +290,9 @@ class BookingsPage extends StatefulWidget {
 class _BookingsPageState extends State<BookingsPage> {
   final TextEditingController _search = TextEditingController();
 
-  static const Color _primary = Color(0xFFF28C28);
-  static const Color _secondary = Color(0xFF344054);
-  static const Color _softOrange = Color(0xFFFFF3E7);
+  static const Color _primary = appOrange;
+  static const Color _secondary = Color(0xFF475569);
+  static const Color _softOrange = Color(0xFFFFF0E2);
 
   @override
   void dispose() {
@@ -326,7 +326,7 @@ class _BookingsPageState extends State<BookingsPage> {
     final closedCount = widget.data.bookings.length - openCount;
 
     return ColoredBox(
-      color: const Color(0xFFFFFAF5),
+      color: const Color(0xFFFFF7EF),
       child: Column(
         children: [
           Padding(
@@ -412,11 +412,11 @@ class _BookingsPageState extends State<BookingsPage> {
                     contentPadding: const EdgeInsets.symmetric(vertical: 15),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: Color(0xFFFFDFC2)),
+                      borderSide: const BorderSide(color: Color(0xFFFFDDBB)),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: Color(0xFFFFDFC2)),
+                      borderSide: const BorderSide(color: Color(0xFFFFDDBB)),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -447,7 +447,7 @@ class _BookingsPageState extends State<BookingsPage> {
                           ? (customer?.name ?? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer unavailable'))
                           : customer.petName;
                       final isOpen = booking.isOpen;
-                      final statusColor = isOpen ? _primary : const Color(0xFF667085);
+                      final statusColor = isOpen ? _primary : const Color(0xFF64748B);
                       final subtitle = customer == null
                           ? booking.customerId
                           : customer.name;
@@ -474,10 +474,10 @@ class _BookingsPageState extends State<BookingsPage> {
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(19),
-                              border: Border.all(color: const Color(0xFFF1E8DE)),
+                              border: Border.all(color: const Color(0xFFF1E5D9)),
                               boxShadow: const [
                                 BoxShadow(
-                                  color: Color(0x0A344054),
+                                  color: Color(0x0A475569),
                                   blurRadius: 12,
                                   offset: Offset(0, 4),
                                 ),
@@ -489,7 +489,7 @@ class _BookingsPageState extends State<BookingsPage> {
                                   width: 50,
                                   height: 50,
                                   decoration: BoxDecoration(
-                                    color: isOpen ? _softOrange : const Color(0xFFF2F4F7),
+                                    color: isOpen ? _softOrange : const Color(0xFFF1F3F6),
                                     borderRadius: BorderRadius.circular(16),
                                   ),
                                   child: Icon(
@@ -543,7 +543,7 @@ class _BookingsPageState extends State<BookingsPage> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                                       decoration: BoxDecoration(
-                                        color: isOpen ? _softOrange : const Color(0xFFF2F4F7),
+                                        color: isOpen ? _softOrange : const Color(0xFFF1F3F6),
                                         borderRadius: BorderRadius.circular(20),
                                       ),
                                       child: Text(
@@ -584,7 +584,7 @@ class _BookingsPageState extends State<BookingsPage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFFF1E8DE)),
+        border: Border.all(color: const Color(0xFFF1E5D9)),
       ),
       child: Row(
         children: [
