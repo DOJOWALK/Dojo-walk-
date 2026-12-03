@@ -142,6 +142,11 @@ class _CustomersPageState extends State<CustomersPage> {
   final TextEditingController _search = TextEditingController();
   late String _statusFilter = widget.initialFilter;
 
+  static const Color _primary = appOrange;
+  static const Color _secondary = Color(0xFF475569);
+  static const Color _page = Color(0xFFF5F6F8);
+  static const Color _softPrimary = Color(0xFFFFF0E2);
+
   @override
   void dispose() {
     _search.dispose();
@@ -153,10 +158,11 @@ class _CustomersPageState extends State<CustomersPage> {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final query = _search.text.trim().toLowerCase();
     final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
-    final allCustomers = widget.data.customers.where((c) =>
-      _statusFilter == 'active' ? c.active : !c.active).toList();
     final activeCount = widget.data.customers.where((c) => c.active).length;
     final inactiveCount = widget.data.customers.length - activeCount;
+    final allCustomers = widget.data.customers.where((c) =>
+      _statusFilter == 'active' ? c.active : !c.active).toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     final customers = allCustomers.where((c) {
       if (query.isEmpty) return true;
       return c.name.toLowerCase().contains(query) ||
@@ -165,89 +171,163 @@ class _CustomersPageState extends State<CustomersPage> {
     }).toList();
 
     return Scaffold(
-      // This page is also pushed directly from dashboard metric cards. Never
-      // leave the route transparent: it can reveal the platform's black canvas.
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: widget.showAppBar ? AppBar(title: Text(hi ? 'ग्राहक' : 'Customers')) : null,
+      backgroundColor: _page,
+      appBar: widget.showAppBar ? AppBar(
+        title: Text(hi ? 'ग्राहक' : 'Customers'),
+        backgroundColor: _primary,
+        foregroundColor: Colors.white,
+      ) : null,
       body: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: Row(children: [
-            Expanded(child: ChoiceChip(
-              label: Text(hi ? 'Active ($activeCount)' : 'Active ($activeCount)'),
-              selected: _statusFilter == 'active',
-              onSelected: (_) => setState(() => _statusFilter = 'active'),
-              avatar: const Icon(Icons.circle, color: Colors.green, size: 11),
-            )),
-            const SizedBox(width: 10),
-            Expanded(child: ChoiceChip(
-              label: Text(hi ? 'Deactive ($inactiveCount)' : 'Deactive ($inactiveCount)'),
-              selected: _statusFilter == 'inactive',
-              onSelected: (_) => setState(() => _statusFilter = 'inactive'),
-            )),
-          ]),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-          child: TextField(
-            controller: _search,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.search),
-              hintText: hi
-                  ? 'डॉग नाम, ग्राहक नाम या मोबाइल नंबर खोजें'
-                  : 'Search dog name, customer name or mobile number',
-              suffixIcon: _search.text.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.clear),
-                      tooltip: hi ? 'खोज हटाएँ' : 'Clear search',
-                      onPressed: () {
-                        _search.clear();
-                        setState(() {});
-                      },
-                    ),
-              border: const OutlineInputBorder(),
-              filled: true,
-            ),
-          ),
-        ),
         Expanded(
-          child: widget.data.customers.isEmpty
-              ? _empty(hi ? 'अभी कोई ग्राहक नहीं है' : 'No customers yet')
-              : customers.isEmpty
-                  ? _empty(query.isNotEmpty
-                      ? (hi ? 'कोई ग्राहक नहीं मिला' : 'No matching customers found')
-                      : (_statusFilter == 'active'
-                          ? (hi ? 'कोई Active ग्राहक नहीं है' : 'No active customers')
-                          : (hi ? 'कोई Deactive ग्राहक नहीं है' : 'No deactive customers')))
-                  : ListView(
-                      padding: const EdgeInsets.all(12),
-                      children: customers.map((c) => Card(
-                        child: ListTile(
-                          leading: Stack(alignment: Alignment.bottomRight, children: [
-                            const CircleAvatar(child: Icon(Icons.pets, color: appOrange)),
-                            if (c.active) const Positioned(
-                              right: 0, bottom: 0,
-                              child: Icon(Icons.circle, color: Colors.green, size: 12),
+          child: ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
+            children: [
+              Row(children: [
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(hi ? 'आपके ग्राहक' : 'Your customers',
+                      style: const TextStyle(color: _secondary, fontSize: 22, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text(hi ? 'ग्राहक और उनके डॉग एक जगह मैनेज करें' : 'Manage your customers and their dogs in one place',
+                      style: TextStyle(color: _secondary.withOpacity(.72), fontSize: 12.5)),
+                  ],
+                )),
+                Container(
+                  width: 48, height: 48,
+                  decoration: BoxDecoration(color: _softPrimary, borderRadius: BorderRadius.circular(15)),
+                  child: const Icon(Icons.people_alt_rounded, color: _primary, size: 25),
+                ),
+              ]),
+              const SizedBox(height: 16),
+              Row(children: [
+                Expanded(child: _customerSummary(
+                  label: hi ? 'Active' : 'Active',
+                  count: activeCount,
+                  icon: Icons.check_circle_rounded,
+                  color: _primary,
+                )),
+                const SizedBox(width: 10),
+                Expanded(child: _customerSummary(
+                  label: hi ? 'Deactive' : 'Inactive',
+                  count: inactiveCount,
+                  icon: Icons.pause_circle_filled_rounded,
+                  color: _secondary,
+                )),
+              ]),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search_rounded, color: _primary),
+                  hintText: hi ? 'डॉग, ग्राहक या मोबाइल नंबर खोजें' : 'Search dog, customer or mobile number',
+                  hintStyle: TextStyle(color: _secondary.withOpacity(.55), fontSize: 13),
+                  suffixIcon: _search.text.isEmpty ? null : IconButton(
+                    icon: const Icon(Icons.close_rounded, color: _secondary),
+                    tooltip: hi ? 'खोज हटाएँ' : 'Clear search',
+                    onPressed: () { _search.clear(); setState(() {}); },
+                  ),
+                  filled: true,
+                  fillColor: Colors.white,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 15),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: _primary, width: 1.5)),
+                ),
+              ),
+              const SizedBox(height: 13),
+              Row(children: [
+                Expanded(child: _customerFilter('active', hi ? 'Active' : 'Active', activeCount)),
+                const SizedBox(width: 10),
+                Expanded(child: _customerFilter('inactive', hi ? 'Deactive' : 'Inactive', inactiveCount)),
+              ]),
+              const SizedBox(height: 14),
+              Row(children: [
+                Text(_statusFilter == 'active'
+                    ? (hi ? 'Active ग्राहक' : 'Active customers')
+                    : (hi ? 'Deactive ग्राहक' : 'Inactive customers'),
+                  style: const TextStyle(color: _secondary, fontWeight: FontWeight.w800, fontSize: 15)),
+                const Spacer(),
+                Text('${customers.length} ${hi ? 'कुल' : 'total'}',
+                  style: TextStyle(color: _secondary.withOpacity(.7), fontSize: 12, fontWeight: FontWeight.w600)),
+              ]),
+              const SizedBox(height: 9),
+              if (widget.data.customers.isEmpty)
+                _customerEmpty(hi ? 'अभी कोई ग्राहक नहीं है' : 'No customers yet',
+                  hi ? 'नया ग्राहक जोड़ने पर यहाँ दिखाई देगा।' : 'New customers will appear here.')
+              else if (customers.isEmpty)
+                _customerEmpty(
+                  query.isNotEmpty
+                    ? (hi ? 'कोई ग्राहक नहीं मिला' : 'No matching customers found')
+                    : (_statusFilter == 'active'
+                        ? (hi ? 'कोई Active ग्राहक नहीं है' : 'No active customers')
+                        : (hi ? 'कोई Deactive ग्राहक नहीं है' : 'No inactive customers')),
+                  hi ? 'दूसरा फ़िल्टर चुनें या खोज बदलें।' : 'Try another filter or change your search.',
+                )
+              else
+                ...customers.map((c) => Padding(
+                  padding: const EdgeInsets.only(bottom: 9),
+                  child: Material(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: () => Navigator.push(context, MaterialPageRoute(
+                        builder: (_) => CustomerProfilePage(data: widget.data, customer: c),
+                      )),
+                      child: Container(
+                        padding: const EdgeInsets.all(13),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: const Color(0xFFE9EBEF)),
+                        ),
+                        child: Row(children: [
+                          Stack(alignment: Alignment.bottomRight, children: [
+                            Container(
+                              width: 48, height: 48,
+                              decoration: BoxDecoration(color: _softPrimary, borderRadius: BorderRadius.circular(15)),
+                              child: const Icon(Icons.pets_rounded, color: _primary, size: 24),
+                            ),
+                            if (c.active) Container(
+                              width: 12, height: 12,
+                              decoration: BoxDecoration(color: const Color(0xFF16A34A), shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 2)),
                             ),
                           ]),
-                          title: Text(c.name),
-                          subtitle: Text('${c.customerPets.map((pet) => pet.name).join(', ')} • ${c.phone}'),
-                          onTap: () => Navigator.push(context, MaterialPageRoute(
-                            builder: (_) => CustomerProfilePage(
-                              data: widget.data,
-                              customer: c,
-                            ),
+                          const SizedBox(width: 12),
+                          Expanded(child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Color(0xFF1F2937), fontWeight: FontWeight.w800, fontSize: 14)),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${c.customerPets.map((pet) => pet.name).join(', ')} • ${c.phone}',
+                                maxLines: 2, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: _secondary, fontSize: 11.5, height: 1.25)),
+                              const SizedBox(height: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: c.active ? const Color(0xFFEAF7EF) : const Color(0xFFE2E8F0),
+                                  borderRadius: BorderRadius.circular(20)),
+                                child: Text(c.active ? 'Active' : 'Inactive',
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700,
+                                    color: c.active ? const Color(0xFF15803D) : _secondary)),
+                              ),
+                            ],
                           )),
-                          trailing: PopupMenuButton<String>(
+                          PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_vert_rounded, color: _secondary),
                             onSelected: (v) async {
                               if (v == 'toggle') {
                                 try {
                                   await widget.data.setCustomerActive(c.id, !c.active);
-                                } catch (error) {
+                                } catch (_) {
                                   if (context.mounted) {
-                                    final hi = Localizations.localeOf(context).languageCode == 'hi';
                                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                                       content: Text(hi
                                         ? 'Cloud में बदलाव सेव नहीं हुआ। इंटरनेट जाँचकर दोबारा कोशिश करें।'
@@ -263,20 +343,76 @@ class _CustomersPageState extends State<CustomersPage> {
                                   : (hi ? 'फिर शुरू करें' : 'Rejoin'))),
                             ],
                           ),
-                        ),
-                      )).toList(),
+                          const Icon(Icons.chevron_right_rounded, color: _secondary, size: 19),
+                        ]),
+                      ),
                     ),
+                  ),
+                )),
+            ],
+          ),
         ),
       ]),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: appOrange,
+        backgroundColor: _primary,
         foregroundColor: Colors.white,
         onPressed: () => openAddCustomerSearch(context, widget.data),
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_rounded),
         label: Text(hi ? 'ग्राहक जोड़ें' : 'Add customer'),
       ),
     );
   }
+
+  Widget _customerSummary({required String label, required int count, required IconData icon, required Color color}) {
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: const Color(0xFFE9EBEF))),
+      child: Row(children: [
+        Container(width: 36, height: 36,
+          decoration: BoxDecoration(color: color.withOpacity(.10), borderRadius: BorderRadius.circular(11)),
+          child: Icon(icon, color: color, size: 19)),
+        const SizedBox(width: 9),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('$count', style: const TextStyle(color: _secondary, fontSize: 19, fontWeight: FontWeight.w800)),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: _secondary.withOpacity(.72), fontSize: 11, fontWeight: FontWeight.w600)),
+        ])),
+      ]),
+    );
+  }
+
+  Widget _customerFilter(String value, String label, int count) {
+    final selected = _statusFilter == value;
+    return ChoiceChip(
+      showCheckmark: false,
+      selected: selected,
+      onSelected: (_) => setState(() => _statusFilter = value),
+      label: SizedBox(width: double.infinity,
+        child: Text('$label ($count)', textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      labelStyle: TextStyle(color: selected ? Colors.white : _secondary, fontSize: 12, fontWeight: FontWeight.w700),
+      selectedColor: _primary,
+      backgroundColor: Colors.white,
+      side: BorderSide(color: selected ? _primary : const Color(0xFFE2E8F0)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 8),
+    );
+  }
+
+  Widget _customerEmpty(String title, String subtitle) => Container(
+    padding: const EdgeInsets.all(22),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: const Color(0xFFE9EBEF))),
+    child: Column(children: [
+      Container(width: 48, height: 48,
+        decoration: BoxDecoration(color: _softPrimary, borderRadius: BorderRadius.circular(15)),
+        child: const Icon(Icons.people_outline_rounded, color: _primary, size: 25)),
+      const SizedBox(height: 10),
+      Text(title, style: const TextStyle(color: _secondary, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 4),
+      Text(subtitle, textAlign: TextAlign.center, style: TextStyle(color: _secondary.withOpacity(.7), fontSize: 12)),
+    ]),
+  );
 }
 
 class BookingsPage extends StatefulWidget {
