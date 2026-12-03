@@ -24,8 +24,6 @@ class SettingsPage extends StatelessWidget {
         children: [
           Text(t.preferences, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 12),
-          const OwnerProfileCard(),
-          const SizedBox(height: 12),
           const DeviceLockCard(),
           const SizedBox(height: 12),
           Card(
