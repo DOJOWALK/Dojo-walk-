@@ -944,7 +944,7 @@ class AppData extends ChangeNotifier {
     final result = <({WalkCustomer customer, DateTime at})>[];
     for (final entry in _scheduledCustomers()) {
       final customer = entry.customer;
-      for (var offset = 0; offset < daysAhead; offset++) {
+      for (var offset = -1; offset < daysAhead; offset++) {
         final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
         if (day.isBefore(DateTime(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
         if (entry.endDate != null && day.isAfter(DateTime(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) continue;
@@ -953,6 +953,7 @@ class AppData extends ChangeNotifier {
         for (final slot in slots) {
           final at = _scheduledTime(day, slot);
           if (at == null) continue;
+          if (offset < 0 && isWalkStartWindowExpired(at, now)) continue;
           final alreadyRecorded = walks.any((walk) => walk.customerId == customer.id &&
             walk.scheduledAt.year == at.year && walk.scheduledAt.month == at.month &&
             walk.scheduledAt.day == at.day && walk.scheduledAt.hour == at.hour &&
@@ -978,12 +979,13 @@ class AppData extends ChangeNotifier {
     return result;
   }
 
-  List<({WalkCustomer customer, DateTime at})> upcoming({int daysAhead = 7}) {
+  List<({WalkCustomer customer, DateTime at})> upcoming({int daysAhead = 7, bool includePreviousDayStartWindow = false}) {
     final now = DateTime.now();
     final result = <({WalkCustomer customer, DateTime at})>[];
     for (final entry in _scheduledCustomers()) {
       final c = entry.customer;
-      for (var offset = 0; offset < daysAhead; offset++) {
+      final firstOffset = includePreviousDayStartWindow ? -1 : 0;
+      for (var offset = firstOffset; offset < daysAhead; offset++) {
         final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
         if (day.isBefore(DateTime(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
         if (entry.endDate != null && day.isAfter(DateTime(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) continue;
@@ -992,6 +994,7 @@ class AppData extends ChangeNotifier {
         for (final slot in slots) {
           final at = _scheduledTime(day, slot);
           if (at == null) continue;
+          if (offset < 0 && isWalkStartWindowExpired(at, now)) continue;
           final currentlyActive = activeWalk != null && activeWalk!.customerId == c.id &&
             activeWalk!.scheduledAt.year == at.year && activeWalk!.scheduledAt.month == at.month &&
             activeWalk!.scheduledAt.day == at.day && activeWalk!.scheduledAt.hour == at.hour &&
