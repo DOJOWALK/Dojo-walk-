@@ -86,6 +86,26 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
             IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.chevron_left),
               onPressed: () => setState(() { weekStart = weekStart.subtract(const Duration(days: 7)); selectedDay = weekStart; })),
             Expanded(child: Center(child: Text(range, style: const TextStyle(fontWeight: FontWeight.w800)))),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: hi ? 'तारीख चुनें' : 'Choose date',
+              icon: const Icon(Icons.calendar_month_rounded),
+              onPressed: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: selectedDay,
+                  firstDate: DateTime(2000),
+                  lastDate: DateTime(2100),
+                  helpText: hi ? 'वॉक की तारीख चुनें' : 'Select walk date',
+                );
+                if (picked != null && mounted) {
+                  setState(() {
+                    selectedDay = DateUtils.dateOnly(picked);
+                    weekStart = selectedDay.subtract(Duration(days: selectedDay.weekday - 1));
+                  });
+                }
+              },
+            ),
             IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.chevron_right),
               onPressed: () => setState(() { weekStart = weekStart.add(const Duration(days: 7)); selectedDay = weekStart; })),
           ]),
