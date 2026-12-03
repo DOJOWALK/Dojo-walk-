@@ -162,7 +162,12 @@ class WalkDetailsPage extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleMedium),
                         const SizedBox(height: 8),
                         _line(hi ? 'तारीख' : 'Date', formatDateTime(walk.scheduledAt)),
-                        _line(hi ? 'स्थिति' : 'Status', rescheduled ? (hi ? 'रीशेड्यूल की गई' : 'Rescheduled') : (hi ? 'मिस्ड' : 'Missed')), 
+                        _line(hi ? 'स्थिति' : 'Status', rescheduled ? (hi ? 'रीशेड्यूल की गई' : 'Rescheduled') : (hi ? 'मिस्ड' : 'Missed')),
+                        if (rescheduled && walk.rescheduledFor != null) ...[
+                          _line(hi ? 'रीशेड्यूल दिन' : 'Rescheduled day', (hi ? ['सोमवार','मंगलवार','बुधवार','गुरुवार','शुक्रवार','शनिवार','रविवार'] : ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'])[walk.rescheduledFor!.weekday - 1]),
+                          _line(hi ? 'नई तारीख' : 'New date', formatDateTime(walk.rescheduledFor!)),
+                          _line(hi ? 'नया समय' : 'New time', formatClock(walk.rescheduledFor!)),
+                        ],
                         if (customerInfo != null) ...[
                           _line(hi ? 'फोन' : 'Phone', customerInfo.phone),
                           _line(hi ? 'पता' : 'Address', customerInfo.address),
