@@ -763,13 +763,31 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             ]),
             const SizedBox(height: 14),
             _bookingSection(
-              hi ? 'पहचान और IDs' : 'Identifiers',
-              Icons.badge_outlined,
+              hi ? 'Make-up Walks' : 'Make-up Walks',
+              Icons.event_repeat_outlined,
               [
-                _detail('Booking ID', booking.id),
-                _detail('Customer ID', customer.id),
-                _detail('Pet ID', booking.petId.isNotEmpty ? booking.petId : (customer.pets.isNotEmpty ? customer.pets.first.id : '-')),
-                _detail(hi ? 'कुल Walks' : 'Total walks', '${bookingWalks.length}'),
+                if (makeUpBookings.isEmpty)
+                  Text(hi ? 'अभी कोई Make-up Walk नहीं है' : 'No make-up walks yet',
+                    style: const TextStyle(color: Color(0xFF64748B))),
+                ...makeUpBookings.map((item) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: BookingWalkDesign.softPrimary,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${item.startDate.day.toString().padLeft(2, '0')}/${item.startDate.month.toString().padLeft(2, '0')}/${item.startDate.year} • ${item.time}',
+                        style: const TextStyle(fontWeight: FontWeight.w800, color: BookingWalkDesign.secondary)),
+                      const SizedBox(height: 4),
+                      Text(hi ? 'एक बार की कवर वॉक • ₹0 अतिरिक्त मासिक शुल्क' : 'One-time cover walk • No additional monthly fee',
+                        style: const TextStyle(fontSize: 12, color: BookingWalkDesign.secondary)),
+                      _detail('Make-up Walk ID', item.id),
+                      _detail('Main Booking ID', item.parentBookingId),
+                    ]),
+                  ),
+                )),
               ],
             ),
             const SizedBox(height: 14),
@@ -794,7 +812,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                 if (bookingWalks.isEmpty)
                   Text(hi ? 'अभी इस बुकिंग की कोई वॉक एंट्री नहीं है' : 'No walk entries for this booking yet',
                     style: const TextStyle(color: Color(0xFF64748B))),
-                ...bookingWalks.map((walk) => Padding(
+                ...relatedWalks.map((walk) => Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Container(
                     padding: const EdgeInsets.all(11),
@@ -812,8 +830,6 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                       ]),
                       const SizedBox(height: 4),
                       _detail('Walk ID', walk.id),
-                      _detail('Booking ID', walk.bookingId),
-                      _detail('Customer ID', walk.customerId),
                       if (walk.finishedAt != null)
                         _detail(hi ? 'पूरी हुई' : 'Finished', '${walk.finishedAt!.day}/${walk.finishedAt!.month}/${walk.finishedAt!.year} • ${TimeOfDay.fromDateTime(walk.finishedAt!).format(context)}'),
                     ]),
@@ -835,6 +851,27 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                   _detail(hi ? 'बंद तारीख' : 'Closed date', '${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}'),
                   if (booking.closeReason.isNotEmpty) _detail(hi ? 'बंद करने का कारण' : 'Closure reason', booking.closeReason),
                 ],
+              ],
+            ),
+            const SizedBox(height: 14),
+            _bookingSection(
+              hi ? 'पहचान और IDs' : 'Identifiers',
+              Icons.badge_outlined,
+              [
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(bottom: 8),
+                  title: Text(hi ? 'Booking और Customer IDs' : 'Booking & Customer IDs',
+                    style: const TextStyle(fontWeight: FontWeight.w700, color: BookingWalkDesign.secondary)),
+                  subtitle: Text('${relatedWalks.length} ${hi ? 'Walk Records' : 'walk records'}',
+                    style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                  children: [
+                    _detail('Booking ID', booking.id),
+                    _detail('Customer ID', customer.id),
+                    _detail('Pet ID', booking.petId.isNotEmpty ? booking.petId : (customer.pets.isNotEmpty ? customer.pets.first.id : '-')),
+                    ...makeUpBookings.map((item) => _detail('Make-up ID', item.id)),
+                  ],
+                ),
               ],
             ),
             const SizedBox(height: 14),
