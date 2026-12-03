@@ -4,7 +4,6 @@ import '../utils/time_format.dart';
 import 'app_pages.dart';
 import 'walk_details_page.dart';
 import 'today_schedule_page.dart';
-import 'reports_page.dart';
 
 const _orange = Color(0xFFF47B20);
 
@@ -23,7 +22,7 @@ class PremiumDashboardPage extends StatelessWidget {
     final completedWalks = data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').toList();
     final completedToday = completedWalks.where((w) => DateUtils.isSameDay(w.finishedAt, todayDate)).length;
     final missedToday = data.walks.where((w) =>
-      w.status == 'missed' && DateUtils.isSameDay(w.at, todayDate)).length;
+      w.status == 'missed' && DateUtils.isSameDay(w.scheduledAt, todayDate)).length;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
