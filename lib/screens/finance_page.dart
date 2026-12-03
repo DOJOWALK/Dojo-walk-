@@ -60,7 +60,8 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     final nextMonth = DateTime(now.year, now.month + 1);
     if (!booking.startDate.isBefore(nextMonth) ||
         (booking.closedAt != null && !booking.closedAt!.isAfter(monthStart))) return 0;
-    final charge = booking.billingPlan == 'monthly_both' ? 2999
+    final charge = booking.billingPlan == 'makeup' ? 0
+        : booking.billingPlan == 'monthly_both' ? 2999
         : booking.billingPlan == 'monthly_once' ? 1999
         : booking.billingPlan == 'temporary'
             ? appData.walks.where((walk) => walk.bookingId == booking.id &&
@@ -98,6 +99,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
       final beganBeforeMonthEnd = booking.startDate.isBefore(nextMonth);
       final notClosedBeforeMonth = booking.closedAt == null || booking.closedAt!.isAfter(monthStart);
       if (!beganBeforeMonthEnd || !notClosedBeforeMonth) continue;
+      if (booking.billingPlan == 'makeup') continue;
       if (booking.billingPlan == 'monthly_both') total += 2999;
       else if (booking.billingPlan == 'monthly_once') total += 1999;
       else if (booking.billingPlan == 'temporary') {
