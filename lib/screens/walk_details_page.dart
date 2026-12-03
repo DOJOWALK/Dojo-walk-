@@ -67,216 +67,216 @@ class WalkDetailsPage extends StatelessWidget {
     final date = '${started.day.toString().padLeft(2, '0')}/${started.month.toString().padLeft(2, '0')}/${started.year}';
     final time = '${formatClock(started)} – ${finished == null ? '-' : formatClock(finished)}';
     return Scaffold(
-      extendBodyBehindAppBar: true,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: walk.route.length >= 2
-                ? _WalkRouteMap(points: walk.route)
-                : Container(
-                    color: const Color(0xFFE8E8E8),
-                    child: Center(
-                      child: Text(hi
-                          ? 'मैप दिखाने के लिए पर्याप्त GPS पॉइंट नहीं हैं'
-                          : 'Not enough GPS points to show the map'),
+      appBar: AppBar(
+        title: Text(hi ? (missed ? 'Missed Walk' : 'Completed Walk') : (missed ? 'Missed Walk' : 'Completed Walk')),
+        actions: [
+          if (!missed && !walk.customerUnavailable)
+            IconButton(
+              tooltip: hi ? 'रिपोर्ट शेयर करें' : 'Share report',
+              icon: const Icon(Icons.share_outlined),
+              onPressed: () => _shareReport(context, hi),
+            ),
+          if (missed && customerInfo != null)
+            PopupMenuButton<String>(
+              tooltip: hi ? 'अन्य विकल्प' : 'More options',
+              onSelected: (value) async {
+                if (value != 'reschedule') return;
+                try {
+                  final nextAt = await _pickRescheduleDateTime(context, walk.scheduledAt, hi);
+                  if (nextAt == null || !context.mounted) return;
+                  await data!.rescheduleWalk(
+                    customer: customerInfo, sourceAt: walk.scheduledAt, targetAt: nextAt,
+                  );
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(hi
+                        ? 'मेकअप वॉक ${formatDateTime(nextAt)} पर शेड्यूल हो गई। पुराना Missed रिकॉर्ड सुरक्षित है।'
+                        : 'Make-up walk scheduled for ${formatDateTime(nextAt)}. Original Missed record is preserved.'),
+                    ));
+                  }
+                } catch (error) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(hi ? 'रीशेड्यूल नहीं हुआ: $error' : 'Could not reschedule: $error'),
+                    ));
+                  }
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'reschedule',
+                  child: ListTile(contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.event_repeat_outlined),
+                    title: Text(hi ? 'रीशेड्यूल करें' : 'Reschedule…'))),
+              ],
+            ),
+        ],
+      ),
+      body: missed
+          ? ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          const CircleAvatar(
+                            radius: 28,
+                            backgroundColor: Color(0x1FF47B20),
+                            child: Icon(Icons.pets, color: Color(0xFF475569), size: 30),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(walk.petName, style: Theme.of(context).textTheme.titleLarge),
+                              Text(walk.customerName, style: const TextStyle(color: Colors.grey)),
+                            ],
+                          )),
+                          const Chip(
+                            label: Text('Missed'),
+                            backgroundColor: Color(0x1FF44336),
+                            labelStyle: TextStyle(color: Colors.red, fontWeight: FontWeight.w700),
+                          ),
+                        ]),
+                        const Divider(height: 28),
+                        Text(hi ? 'निर्धारित वॉक' : 'Scheduled walk',
+                          style: Theme.of(context).textTheme.titleMedium),
+                        const SizedBox(height: 8),
+                        _line(hi ? 'तारीख' : 'Date', formatDateTime(walk.scheduledAt)),
+                        _line(hi ? 'स्थिति' : 'Status', hi ? 'मिस्ड' : 'Missed'),
+                        if (customerInfo != null) ...[
+                          _line(hi ? 'फोन' : 'Phone', customerInfo.phone),
+                          _line(hi ? 'पता' : 'Address', customerInfo.address),
+                          _line(hi ? 'अवधि' : 'Planned duration', '${customerInfo.durationMinutes} min'),
+                          _line(hi ? 'फीस' : 'Fee', '₹${bookingInfo?.fee ?? customerInfo.fee}'),
+                          if (customerInfo.notes.trim().isNotEmpty)
+                            _line(hi ? 'निर्देश' : 'Instructions', customerInfo.notes),
+                        ],
+                        if (walk.unavailableReason.trim().isNotEmpty)
+                          _line(hi ? 'कारण' : 'Reason', walk.unavailableReason),
+                      ],
                     ),
                   ),
-          ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                child: Row(
-                  children: [
-                    Material(
-                      color: Colors.white,
-                      shape: const CircleBorder(),
-                      elevation: 3,
-                      child: IconButton(
-                        tooltip: hi ? 'वापस' : 'Back',
-                        icon: const Icon(Icons.arrow_back),
-                        onPressed: () => Navigator.of(context).maybePop(),
-                      ),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Icon(Icons.info_outline),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(hi
+                        ? 'इस वॉक का GPS रूट रिकॉर्ड नहीं हुआ, इसलिए यहाँ मैप उपलब्ध नहीं है। ऊपर ⋮ से नई तारीख और समय चुनकर इसे रीशेड्यूल कर सकते हैं।'
+                        : 'No GPS route was recorded for this missed walk, so there is no map to show. Use ⋮ above to choose a new date and time.')),
+                    ]),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (customerInfo != null)
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () async {
+                        final nextAt = await _pickRescheduleDateTime(context, walk.scheduledAt, hi);
+                        if (nextAt == null || !context.mounted) return;
+                        try {
+                          await data!.rescheduleWalk(
+                            customer: customerInfo, sourceAt: walk.scheduledAt, targetAt: nextAt,
+                          );
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content: Text(hi
+                                ? 'मेकअप वॉक ${formatDateTime(nextAt)} पर शेड्यूल हो गई।'
+                                : 'Make-up walk scheduled for ${formatDateTime(nextAt)}.'),
+                            ));
+                          }
+                        } catch (error) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content: Text(hi ? 'रीशेड्यूल नहीं हुआ: $error' : 'Could not reschedule: $error'),
+                            ));
+                          }
+                        }
+                      },
+                      icon: const Icon(Icons.event_repeat_outlined),
+                      label: Text(hi ? 'नई तारीख और समय चुनें' : 'Choose new date & time'),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(24),
-                          boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8)],
-                        ),
-                        child: Text(
-                          hi ? 'वॉक की जानकारी' : 'Walk Details',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    if (!walk.customerUnavailable && !missed)
-                      Material(
-                        color: Colors.white,
-                        shape: const CircleBorder(),
-                        elevation: 3,
-                        child: IconButton(
-                          tooltip: hi ? 'रिपोर्ट शेयर करें' : 'Share report',
-                          icon: const Icon(Icons.share_outlined),
-                          onPressed: () => _shareReport(context, hi),
-                        ),
-                      ),
-                    if (missed && customerInfo != null)
-                      Material(
-                        color: Colors.white,
-                        shape: const CircleBorder(),
-                        elevation: 3,
-                        child: PopupMenuButton<String>(
-                          tooltip: hi ? 'अन्य विकल्प' : 'More options',
-                          onSelected: (value) async {
-                            if (value != 'reschedule') return;
-                            try {
-                              final nextAt = await _pickRescheduleDateTime(context, walk.scheduledAt, hi);
-                              if (nextAt == null || !context.mounted) return;
-                              await data!.rescheduleWalk(
-                                customer: customerInfo, sourceAt: walk.scheduledAt, targetAt: nextAt,
-                              );
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                  content: Text(hi
-                                    ? 'मेकअप वॉक ${formatDateTime(nextAt)} पर शेड्यूल हो गई। पुराना Missed रिकॉर्ड सुरक्षित है।'
-                                    : 'Make-up walk scheduled for ${formatDateTime(nextAt)}. Original Missed record is preserved.'),
-                                ));
-                              }
-                            } catch (error) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                  content: Text(hi ? 'रीशेड्यूल नहीं हुआ: $error' : 'Could not reschedule: $error'),
-                                ));
-                              }
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            PopupMenuItem(value: 'reschedule',
-                              child: ListTile(contentPadding: EdgeInsets.zero,
-                                leading: const Icon(Icons.event_repeat_outlined),
-                                title: Text(hi ? 'रीशेड्यूल करें' : 'Reschedule…'))),
-                          ],
-                          child: const Padding(
-                            padding: EdgeInsets.all(12),
-                            child: Icon(Icons.more_vert, color: Colors.black87),
+                  ),
+              ],
+            )
+          : Column(
+              children: [
+                Expanded(
+                  flex: 6,
+                  child: walk.route.length >= 2
+                    ? _WalkRouteMap(points: walk.route)
+                    : Container(
+                        width: double.infinity,
+                        color: const Color(0xFFE8E8E8),
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(hi
+                              ? 'इस वॉक के लिए पर्याप्त GPS पॉइंट रिकॉर्ड नहीं हुए।'
+                              : 'Not enough GPS points were recorded for this walk.'),
                           ),
                         ),
                       ),
-                  ],
                 ),
-              ),
-            ),
-          ),
-          DraggableScrollableSheet(
-            initialChildSize: 0.32,
-            minChildSize: 0.19,
-            maxChildSize: 0.88,
-            snap: true,
-            snapSizes: const [0.32, 0.62, 0.88],
-            builder: (context, scrollController) {
-              return Container(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                  boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 14, offset: Offset(0, -3))],
-                ),
-                child: ListView(
-                  controller: scrollController,
-                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 30),
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 42,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade400,
-                          borderRadius: BorderRadius.circular(8),
+                Expanded(
+                  flex: 5,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+                    children: [
+                      Row(children: [
+                        const CircleAvatar(
+                          backgroundColor: Color(0x1FF47B20),
+                          child: Icon(Icons.pets, color: Color(0xFF475569)),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(children: [
-                      const CircleAvatar(
-                        backgroundColor: Color(0x1FF47B20),
-                        child: Icon(Icons.pets, color: Color(0xFF475569)),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(walk.petName, style: Theme.of(context).textTheme.titleLarge),
-                          Text(walk.customerName, style: const TextStyle(color: Colors.grey)),
-                        ],
-                      )),
-                      Chip(
-                        label: Text(status),
-                        backgroundColor: (missed ? Colors.red : walk.customerUnavailable ? Colors.deepOrange : Colors.green).withOpacity(.12),
-                        labelStyle: TextStyle(
-                          color: missed ? Colors.red : walk.customerUnavailable ? Colors.deepOrange : Colors.green,
-                          fontWeight: FontWeight.w700,
+                        const SizedBox(width: 10),
+                        Expanded(child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(walk.petName, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                            Text(walk.customerName, style: const TextStyle(color: Colors.grey)),
+                          ],
+                        )),
+                        Chip(
+                          label: Text(status),
+                          backgroundColor: Colors.green.withOpacity(.12),
+                          labelStyle: const TextStyle(color: Colors.green, fontWeight: FontWeight.w700),
                         ),
-                      ),
-                    ]),
-                    const Divider(height: 26),
-                    Text(hi ? 'वॉक की जानकारी' : 'Walk information',
-                        style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 8),
-                    _line(hi ? 'स्थिति' : 'Status', status),
-                    _line(hi ? 'तारीख' : 'Date', date),
-                    _line(hi ? 'समय' : 'Time', time),
-                    if (walk.unavailableReason.trim().isNotEmpty)
-                      _line(hi ? 'कारण' : 'Reason', walk.unavailableReason),
-                    _line(hi ? 'अवधि' : 'Duration', '${walk.durationSeconds ~/ 3600}h ${(walk.durationSeconds ~/ 60) % 60}m'),
-                    _line(hi ? 'दूरी' : 'Distance', '${walk.distanceMeters.toStringAsFixed(0)} m'),
-                    _line(hi ? 'GPS पॉइंट' : 'GPS points', '${walk.route.length}'),
-                    _line(hi ? 'Walk ID' : 'Walk ID', walk.id),
-                    if (customerInfo != null) ...[
-                      _line(hi ? 'फोन' : 'Phone', customerInfo.phone),
-                      _line(hi ? 'पता' : 'Address', customerInfo.address),
-                      _line(hi ? 'फीस' : 'Fee', '₹${bookingInfo?.fee ?? customerInfo.fee}'),
-                      if (customerInfo.notes.trim().isNotEmpty)
-                        _line(hi ? 'निर्देश' : 'Instructions', customerInfo.notes),
+                      ]),
+                      const Divider(height: 22),
+                      _line(hi ? 'तारीख' : 'Date', date),
+                      _line(hi ? 'समय' : 'Time', time),
+                      _line(hi ? 'अवधि' : 'Duration', '${walk.durationSeconds ~/ 3600}h ${(walk.durationSeconds ~/ 60) % 60}m'),
+                      _line(hi ? 'दूरी' : 'Distance', walk.distanceMeters >= 1000
+                        ? '${(walk.distanceMeters / 1000).toStringAsFixed(2)} km'
+                        : '${walk.distanceMeters.toStringAsFixed(0)} m'),
+                      _line(hi ? 'GPS पॉइंट' : 'GPS points', '${walk.route.length}'),
+                      _line(hi ? 'Pee' : 'Pee', '${walk.peeCount}'),
+                      _line(hi ? 'Poop' : 'Poop', '${walk.poopCount}'),
+                      if (customerInfo != null) ...[
+                        _line(hi ? 'फोन' : 'Phone', customerInfo.phone),
+                        _line(hi ? 'पता' : 'Address', customerInfo.address),
+                      ],
+                      if (walk.notes.trim().isNotEmpty) ...[
+                        const Divider(height: 18),
+                        Text(hi ? 'वॉक नोट्स' : 'Walk notes',
+                          style: Theme.of(context).textTheme.titleSmall),
+                        const SizedBox(height: 5),
+                        Text(walk.notes),
+                      ],
                     ],
-                    const Divider(height: 26),
-                    Text(hi ? 'रिकॉर्ड किया गया रूट' : 'Recorded route',
-                        style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 8),
-                    _line(hi ? 'शुरुआती GPS' : 'Start GPS', walk.route.isEmpty
-                        ? '-' : '${walk.route.first['lat']!.toStringAsFixed(5)}, ${walk.route.first['lon']!.toStringAsFixed(5)}'),
-                    _line(hi ? 'आखिरी GPS' : 'Finish GPS', walk.route.isEmpty
-                        ? '-' : '${walk.route.last['lat']!.toStringAsFixed(5)}, ${walk.route.last['lon']!.toStringAsFixed(5)}'),
-                    const Divider(height: 26),
-                    Text(hi ? 'वॉक नोट्स' : 'Walk notes',
-                        style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 8),
-                    Text(walk.notes.isEmpty
-                        ? (hi ? 'कोई नोट नहीं जोड़ा गया।' : 'No notes were added.')
-                        : walk.notes),
-                    const SizedBox(height: 18),
-                    if (!walk.customerUnavailable && !missed)
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: () => _shareReport(context, hi),
-                          icon: const Icon(Icons.share_outlined),
-                          label: Text(hi ? 'वॉक रिपोर्ट शेयर करें' : 'Share walk report'),
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
-              );
-            },
-          ),
-        ],
-      ),
+              ],
+            ),
     );
   }
 
