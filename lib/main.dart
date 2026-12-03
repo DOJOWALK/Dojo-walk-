@@ -443,7 +443,7 @@ class _HomeShellState extends State<HomeShell> {
                 label: t.locale.languageCode == 'hi' ? 'जोड़ें' : 'Add',
                 tooltip: t.locale.languageCode == 'hi' ? 'ग्राहक जोड़ें' : 'Add Customer',
               ),
-              NavigationDestination(icon: const Icon(Icons.pets_outlined), selectedIcon: const Icon(Icons.pets), label: t.locale.languageCode == 'hi' ? 'वॉक' : 'Walks'),
+              NavigationDestination(icon: const Icon(Icons.pets_outlined), selectedIcon: const Icon(Icons.pets), label: t.locale.languageCode == 'hi' ? 'वॉक हिस्ट्री' : 'Walk History'),
               NavigationDestination(
                 icon: const Icon(Icons.grid_view_rounded, color: brandSlate),
                 selectedIcon: const Icon(Icons.grid_view_rounded, color: brandSlate),
