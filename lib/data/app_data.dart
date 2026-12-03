@@ -221,10 +221,10 @@ class WalkBooking {
     required this.id, required this.customerId, required this.billingPlan,
     required this.startDate, required this.fee, required this.days,
     required this.time, this.eveningTime = '', this.walkSession = 'morning',
-    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.closedAt, this.closeReason = '', this.endDate, this.nextPaymentDate, this.petId = '', this.petName = '',
+    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.closedAt, this.closeReason = '', this.endDate, this.nextPaymentDate, this.petId = '', this.petName = '', this.parentBookingId = '',
   });
 
-  final String id, customerId, billingPlan, time, eveningTime, walkSession, sundaySession;
+  final String id, customerId, billingPlan, time, eveningTime, walkSession, sundaySession, parentBookingId;
   final DateTime startDate;
   final DateTime? closedAt, endDate, nextPaymentDate;
   final String closeReason, petId, petName;
@@ -257,7 +257,7 @@ class WalkBooking {
     startDate: startDate, fee: fee, days: days, time: time,
     eveningTime: eveningTime, walkSession: walkSession,
     sundaySession: sundaySession, durationMinutes: durationMinutes, customTimes: customTimes,
-    petId: petId, petName: petName,
+    petId: petId, petName: petName, parentBookingId: parentBookingId,
     closedAt: at, closeReason: reason.trim(), endDate: endDate,
     nextPaymentDate: nextPaymentDate,
   );
@@ -268,7 +268,7 @@ class WalkBooking {
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
     'walkSession': walkSession, 'sundaySession': sundaySession,
     'customTimes': customTimes, 'durationMinutes': durationMinutes,
-    'petId': petId, 'petName': petName,
+    'petId': petId, 'petName': petName, 'parentBookingId': parentBookingId,
     'nextPaymentDate': nextPaymentDate?.toIso8601String(),
   };
 
@@ -287,6 +287,7 @@ class WalkBooking {
     customTimes: (j['customTimes'] as List? ?? const []).map((e) => e.toString()).toList(),
     durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
     petId: j['petId'] as String? ?? '', petName: j['petName'] as String? ?? '',
+    parentBookingId: j['parentBookingId'] as String? ?? '',
     closeReason: j['closeReason'] as String? ?? '',
     nextPaymentDate: j['nextPaymentDate'] == null ? null : DateTime.tryParse(j['nextPaymentDate'] as String),
   );
@@ -1257,16 +1258,17 @@ class AppData extends ChangeNotifier {
         customerId: customer.id,
         petId: sourceBooking?.petId.isNotEmpty == true ? sourceBooking!.petId : customer.customerPets.first.id,
         petName: sourceBooking?.petName.isNotEmpty == true ? sourceBooking!.petName : customer.petName,
-        billingPlan: sourceBooking?.billingPlan ?? sourceCustomer?.billingPlan ?? customer.billingPlan,
+        billingPlan: 'makeup',
         startDate: day,
         endDate: day,
-        fee: sourceBooking?.fee ?? sourceCustomer?.fee ?? customer.fee,
+        fee: 0,
         days: [day.weekday],
         time: time,
         walkSession: 'morning',
         sundaySession: 'off',
         durationMinutes: duration,
         customTimes: [time],
+        parentBookingId: sourceBookingId,
       );
 
       final previous = bookings;
