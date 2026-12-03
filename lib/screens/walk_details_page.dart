@@ -350,7 +350,7 @@ class WalkDetailsPage extends StatelessWidget {
         final status = missed ? (hi ? 'मिस्ड' : 'Missed')
           : unavailable ? (hi ? 'ओनर उपलब्ध नहीं' : 'Owner Unavailable')
           : record != null ? (hi ? 'पूरी हुई' : 'Completed')
-          : alreadyActive ? (hi ? 'वॉक जारी है' : 'In Progress')
+          : activeForThisWalk ? (hi ? 'वॉक जारी है' : 'In Progress')
           : late ? (hi ? 'लेट' : 'Late') : (hi ? 'शेड्यूल्ड' : 'Scheduled');
         final statusColor = missed || late ? Colors.deepOrange
           : unavailable ? Colors.blueGrey : record != null ? Colors.green : const Color(0xFFF47B20);
