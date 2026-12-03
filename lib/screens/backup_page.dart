@@ -154,6 +154,15 @@ class _BackupPageState extends State<BackupPage> {
         } catch (rollbackError) {
           throw Exception('Restore failed ($restoreError); rollback also failed ($rollbackError).');
         }
+        // stop() ran before restore. If rollback restores an active walk,
+        // resume its GPS tracker before reporting the failed restore.
+        if (widget.data.activeWalk != null) {
+          try {
+            await WalkGpsTracker.instance.start(widget.data, requestPermission: false);
+          } catch (gpsError) {
+            throw Exception('Restore failed ($restoreError). Previous data was restored, but GPS tracking could not restart: $gpsError');
+          }
+        }
         rethrow;
       }
       if (widget.data.activeWalk != null) {
