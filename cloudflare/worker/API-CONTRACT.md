@@ -57,7 +57,7 @@ The API returns `ok: true`, accepted record counts (including `bookings`), and `
 
 ## Important limitations before production
 - The Worker source and D1 migration are maintained in this repository; deploying the Worker and applying pending migrations are separate manual steps.
-- The current Worker issues a 10-year bearer session unless it is revoked. This is long-lived and should be shortened before expanding beyond the single-owner deployment. Keep the session token in secure device storage; never embed a shared permanent API token in the APK.
+- The Worker issues a 30-day bearer session and enforces the maximum age from session creation. Keep the session token in secure device storage; never embed a shared permanent API token in the APK. Keep the session token in secure device storage; never embed a shared permanent API token in the APK.
 - The API supports upload/upsert, full-account download and account-scoped deletion tombstones. It does not resolve concurrent edits or field-level conflicts.
 - Download uses independent offset cursors for each record group: 100 customers, bookings, walks or finance records and 5,000 GPS points per page. Continue until `nextCursor` is `null`. Offset pagination assumes the account is not being modified during restore.
 - Never clear local app data just because a request was sent. Retain it until server acknowledgement and a tested restore path exist.
