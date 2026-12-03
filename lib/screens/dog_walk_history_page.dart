@@ -174,8 +174,8 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
               title: Text(w.petName.isEmpty ? w.customerName : w.petName),
               subtitle: Text(
                 missed || unavailable || rescheduled
-                  ? '${w.scheduledAt.day.toString().padLeft(2, '0')}/${w.scheduledAt.month.toString().padLeft(2, '0')}/${w.scheduledAt.year} • ${formatClock(w.scheduledAt)} • ${status}$rescheduleInfo'
-                  : '${w.scheduledAt.day.toString().padLeft(2, '0')}/${w.scheduledAt.month.toString().padLeft(2, '0')}/${w.scheduledAt.year} • ${formatClock(w.scheduledAt)} • ${duration}\n${hi ? 'शुरू' : 'Started'}: ${formatClock(w.startedAt)} – ${formatClock(w.finishedAt ?? w.startedAt)} • ${status}'
+                  ? 'Walk ID: ${w.id} • Booking ID: ${w.bookingId.isEmpty ? '-' : w.bookingId}\\nCustomer ID: ${w.customerId}\\n${w.scheduledAt.day.toString().padLeft(2, '0')}/${w.scheduledAt.month.toString().padLeft(2, '0')}/${w.scheduledAt.year} • ${formatClock(w.scheduledAt)} • ${status}$rescheduleInfo'
+                  : 'Walk ID: ${w.id} • Booking ID: ${w.bookingId.isEmpty ? '-' : w.bookingId}\\nCustomer ID: ${w.customerId}\\n${w.scheduledAt.day.toString().padLeft(2, '0')}/${w.scheduledAt.month.toString().padLeft(2, '0')}/${w.scheduledAt.year} • ${formatClock(w.scheduledAt)} • ${duration}\n${hi ? 'शुरू' : 'Started'}: ${formatClock(w.startedAt)} – ${formatClock(w.finishedAt ?? w.startedAt)} • ${status}'
               ),
               isThreeLine: true, trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: w, data: widget.data)))));
