@@ -186,7 +186,7 @@ class WalkDetailsPage extends StatelessWidget {
                           Chip(
                             label: Text(rescheduled ? (hi ? 'रीशेड्यूल' : 'Rescheduled') : walk.customerUnavailable ? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer Unavailable') : (hi ? 'मिस्ड' : 'Missed')),
                             backgroundColor: rescheduled || walk.customerUnavailable ? const Color(0x1FF47B20) : const Color(0x1FF44336),
-                            labelStyle: TextStyle(color: rescheduled || walk.customerUnavailable ? const BookingWalkDesign.primary : Colors.red, fontWeight: FontWeight.w700),
+                            labelStyle: TextStyle(color: rescheduled || walk.customerUnavailable ? BookingWalkDesign.primary : Colors.red, fontWeight: FontWeight.w700),
                           ),
                         ]),
                         const Divider(height: 28),
@@ -362,7 +362,7 @@ class WalkDetailsPage extends StatelessWidget {
           : activeForThisWalk ? (hi ? 'वॉक जारी है' : 'In Progress')
           : late ? (hi ? 'लेट' : 'Late') : (hi ? 'शेड्यूल्ड' : 'Scheduled');
         final statusColor = missed || late ? Colors.deepOrange
-          : unavailable ? Colors.blueGrey : record != null ? Colors.green : const BookingWalkDesign.primary;
+          : unavailable ? Colors.blueGrey : record != null ? Colors.green : BookingWalkDesign.primary;
         final canChange = record == null && !alreadyActive;
         final canReschedule = missed || (record == null && !alreadyActive);
         return Scaffold(
@@ -478,7 +478,7 @@ class WalkDetailsPage extends StatelessWidget {
                 const SizedBox(height: 18),
                 SizedBox(width: double.infinity,
                   child: FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: const BookingWalkDesign.primary,
+                    style: FilledButton.styleFrom(backgroundColor: BookingWalkDesign.primary,
                       padding: const EdgeInsets.symmetric(vertical: 16)),
                     onPressed: canStart ? () async {
                       final confirmed = await showDialog<bool>(
@@ -585,7 +585,7 @@ class _WalkRouteMap extends StatelessWidget {
           userAgentPackageName: 'com.dojowalk.walk_manager_pro',
         ),
         PolylineLayer(polylines: [
-          Polyline(points: locations, color: const BookingWalkDesign.secondary, strokeWidth: 5),
+          Polyline(points: locations, color: BookingWalkDesign.secondary, strokeWidth: 5),
         ]),
         MarkerLayer(markers: [
           Marker(
