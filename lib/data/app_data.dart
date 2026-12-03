@@ -8,6 +8,11 @@ import '../services/auth_service.dart';
 const Duration walkLateThreshold = Duration(minutes: 5);
 const Duration walkStartGracePeriod = Duration(hours: 4);
 
+bool _sameBookingWalk(WalkRecord walk, WalkCustomer customer) =>
+    walk.customerId == customer.id &&
+    (walk.bookingId == customer.bookingId ||
+      (walk.bookingId.isEmpty && customer.bookingId.startsWith('legacy-')));
+
 bool isWalkLate(DateTime scheduledAt, DateTime now) =>
     !now.isBefore(scheduledAt.add(walkLateThreshold));
 
@@ -211,13 +216,13 @@ class WalkBooking {
     required this.id, required this.customerId, required this.billingPlan,
     required this.startDate, required this.fee, required this.days,
     required this.time, this.eveningTime = '', this.walkSession = 'morning',
-    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.closedAt, this.closeReason = '', this.endDate, this.nextPaymentDate,
+    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.closedAt, this.closeReason = '', this.endDate, this.nextPaymentDate, this.petId = '', this.petName = '',
   });
 
   final String id, customerId, billingPlan, time, eveningTime, walkSession, sundaySession;
   final DateTime startDate;
   final DateTime? closedAt, endDate, nextPaymentDate;
-  final String closeReason;
+  final String closeReason, petId, petName;
   final int fee, durationMinutes;
   final List<int> days;
   final List<String> customTimes;
@@ -247,6 +252,7 @@ class WalkBooking {
     startDate: startDate, fee: fee, days: days, time: time,
     eveningTime: eveningTime, walkSession: walkSession,
     sundaySession: sundaySession, durationMinutes: durationMinutes, customTimes: customTimes,
+    petId: petId, petName: petName,
     closedAt: at, closeReason: reason.trim(), endDate: endDate,
     nextPaymentDate: nextPaymentDate,
   );
@@ -257,6 +263,7 @@ class WalkBooking {
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
     'walkSession': walkSession, 'sundaySession': sundaySession,
     'customTimes': customTimes, 'durationMinutes': durationMinutes,
+    'petId': petId, 'petName': petName,
     'nextPaymentDate': nextPaymentDate?.toIso8601String(),
   };
 
@@ -274,6 +281,7 @@ class WalkBooking {
     sundaySession: j['sundaySession'] as String? ?? 'off',
     customTimes: (j['customTimes'] as List? ?? const []).map((e) => e.toString()).toList(),
     durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
+    petId: j['petId'] as String? ?? '', petName: j['petName'] as String? ?? '',
     closeReason: j['closeReason'] as String? ?? '',
     nextPaymentDate: j['nextPaymentDate'] == null ? null : DateTime.tryParse(j['nextPaymentDate'] as String),
   );
@@ -744,13 +752,20 @@ class AppData extends ChangeNotifier {
     }
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
-      // A customer may have only one open booking. Upgrades use
-      // replaceBookingBundle(), which closes the old booking atomically.
-      final activeBookings = bookings.where((item) =>
-        item.customerId == booking.customerId && item.isOpen &&
-        item.id != booking.id).toList();
+      // Multiple active bookings are allowed for different dogs. Prevent
+      // duplicate active bookings for the same dog only.
+      WalkCustomer? owner;
+      for (final candidate in customers) {
+        if (candidate.id == booking.customerId) { owner = candidate; break; }
+      }
+      final targetPetId = booking.petId.isNotEmpty ? booking.petId : owner?.customerPets.first.id ?? '';
+      final activeBookings = bookings.where((item) {
+        if (item.customerId != booking.customerId || !item.isOpen || item.id == booking.id) return false;
+        final existingPetId = item.petId.isNotEmpty ? item.petId : owner?.customerPets.first.id ?? '';
+        return existingPetId == targetPetId;
+      }).toList();
       if (activeBookings.isNotEmpty) {
-        throw StateError('इस ग्राहक की एक Active Booking पहले से मौजूद है। नई Booking बनाने से पहले मौजूदा Booking बंद करें या Upgrade करें।');
+        throw StateError('इस डॉग की एक Active Booking पहले से मौजूद है। दूसरी Booking के लिए Customer Profile में सही डॉग चुनें।');
       }
       final records = <WalkBooking>[];
       if (!bookings.any((item) => item.customerId == booking.customerId)) {
@@ -771,6 +786,8 @@ class AppData extends ChangeNotifier {
             walkSession: legacy.walkSession,
             sundaySession: legacy.sundaySession,
             durationMinutes: legacy.durationMinutes,
+            petId: legacy.customerPets.first.id,
+            petName: legacy.customerPets.first.name,
           ));
         }
       }
@@ -826,6 +843,7 @@ class AppData extends ChangeNotifier {
             fee: legacy.fee, days: legacy.days, time: legacy.time,
             eveningTime: legacy.eveningTime, walkSession: legacy.walkSession,
             sundaySession: legacy.sundaySession, durationMinutes: legacy.durationMinutes,
+            petId: legacy.customerPets.first.id, petName: legacy.customerPets.first.name,
           )];
         }
       }
@@ -949,7 +967,11 @@ class AppData extends ChangeNotifier {
         result.add((customer: WalkCustomer(
           id: base.id, name: base.name, phone: base.phone, address: base.address,
           addressFlat: base.addressFlat, addressSociety: base.addressSociety, addressArea: base.addressArea, addressCity: base.addressCity, addressPin: base.addressPin,
-          pets: base.pets, petName: base.petName, breed: base.breed, age: base.age, notes: base.notes,
+          pets: [base.customerPets.firstWhere((pet) => pet.id == booking.petId, orElse: () => base.customerPets.first)],
+          petName: booking.petName.isNotEmpty ? booking.petName : base.customerPets.firstWhere((pet) => pet.id == booking.petId, orElse: () => base.customerPets.first).name,
+          breed: base.customerPets.firstWhere((pet) => pet.id == booking.petId, orElse: () => base.customerPets.first).breed,
+          age: base.customerPets.firstWhere((pet) => pet.id == booking.petId, orElse: () => base.customerPets.first).age,
+          notes: base.customerPets.firstWhere((pet) => pet.id == booking.petId, orElse: () => base.customerPets.first).notes,
           fee: booking.fee, days: booking.days, time: booking.time,
           eveningTime: booking.eveningTime, walkSession: booking.walkSession,
           billingPlan: booking.billingPlan, sundaySession: booking.sundaySession,
@@ -976,18 +998,18 @@ class AppData extends ChangeNotifier {
           final at = _scheduledTime(day, slot);
           if (at == null) continue;
           if (offset < 0 && isWalkStartWindowExpired(at, now)) continue;
-          final alreadyRecorded = walks.any((walk) => walk.customerId == customer.id &&
+          final alreadyRecorded = walks.any((walk) => _sameBookingWalk(walk, customer) &&
             walk.scheduledAt.year == at.year && walk.scheduledAt.month == at.month &&
             walk.scheduledAt.day == at.day && walk.scheduledAt.hour == at.hour &&
             walk.scheduledAt.minute == at.minute);
           final currentlyActive = activeWalk != null &&
-            activeWalk!.customerId == customer.id &&
+            _sameBookingWalk(activeWalk!, customer) &&
             activeWalk!.scheduledAt.year == at.year &&
             activeWalk!.scheduledAt.month == at.month &&
             activeWalk!.scheduledAt.day == at.day &&
             activeWalk!.scheduledAt.hour == at.hour &&
             activeWalk!.scheduledAt.minute == at.minute;
-          final alreadyQueued = result.any((item) => item.customer.id == customer.id &&
+          final alreadyQueued = result.any((item) => item.customer.id == customer.id && item.customer.bookingId == customer.bookingId &&
             item.at.year == at.year && item.at.month == at.month && item.at.day == at.day &&
             item.at.hour == at.hour && item.at.minute == at.minute);
           if (!alreadyRecorded && !currentlyActive && !alreadyQueued) {
@@ -1017,15 +1039,15 @@ class AppData extends ChangeNotifier {
           final at = _scheduledTime(day, slot);
           if (at == null) continue;
           if (offset < 0 && isWalkStartWindowExpired(at, now)) continue;
-          final currentlyActive = activeWalk != null && activeWalk!.customerId == c.id &&
+          final currentlyActive = activeWalk != null && _sameBookingWalk(activeWalk!, c) &&
             activeWalk!.scheduledAt.year == at.year && activeWalk!.scheduledAt.month == at.month &&
             activeWalk!.scheduledAt.day == at.day && activeWalk!.scheduledAt.hour == at.hour &&
             activeWalk!.scheduledAt.minute == at.minute;
-          final already = walks.any((w) => w.customerId == c.id &&
+          final already = walks.any((w) => _sameBookingWalk(w, c) &&
             w.scheduledAt.year == at.year && w.scheduledAt.month == at.month &&
             w.scheduledAt.day == at.day && w.scheduledAt.hour == at.hour &&
             w.scheduledAt.minute == at.minute);
-          final alreadyQueued = result.any((item) => item.customer.id == c.id &&
+          final alreadyQueued = result.any((item) => item.customer.id == c.id && item.customer.bookingId == c.bookingId &&
             item.at.year == at.year && item.at.month == at.month && item.at.day == at.day &&
             item.at.hour == at.hour && item.at.minute == at.minute);
           if (!already && !currentlyActive && !alreadyQueued) result.add((customer: c, at: at));
@@ -1320,7 +1342,7 @@ class AppData extends ChangeNotifier {
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
       final existing = walks.where((walk) =>
-        walk.customerId == customer.id &&
+        _sameBookingWalk(walk, customer) &&
         walk.scheduledAt.year == scheduledAt.year &&
         walk.scheduledAt.month == scheduledAt.month &&
         walk.scheduledAt.day == scheduledAt.day &&
@@ -1329,7 +1351,7 @@ class AppData extends ChangeNotifier {
       if (existing.isNotEmpty) return;
       final now = DateTime.now();
       final record = WalkRecord(
-        id: 'missed-${customer.id}-${scheduledAt.microsecondsSinceEpoch}',
+        id: 'missed-${customer.id}-${customer.bookingId}-${scheduledAt.microsecondsSinceEpoch}',
         customerId: customer.id, customerName: customer.name,
         petName: customer.petName, bookingId: customer.bookingId,
         scheduledAt: scheduledAt, startedAt: scheduledAt,
@@ -1379,14 +1401,14 @@ class AppData extends ChangeNotifier {
             final cutoff = at.add(walkStartGracePeriod);
             if (now.isBefore(cutoff)) continue;
             final alreadyHandled = walks.any((walk) =>
-              walk.customerId == customer.id &&
+              _sameBookingWalk(walk, customer) &&
               walk.scheduledAt.year == at.year &&
               walk.scheduledAt.month == at.month &&
               walk.scheduledAt.day == at.day &&
               walk.scheduledAt.hour == at.hour &&
               walk.scheduledAt.minute == at.minute);
             final alreadyPending = pending.any((walk) =>
-              walk.customerId == customer.id &&
+              _sameBookingWalk(walk, customer) &&
               walk.scheduledAt.year == at.year &&
               walk.scheduledAt.month == at.month &&
               walk.scheduledAt.day == at.day &&
@@ -1401,7 +1423,7 @@ class AppData extends ChangeNotifier {
               activeWalk!.scheduledAt.minute == at.minute;
             if (alreadyHandled || alreadyPending || active) continue;
             pending.add(WalkRecord(
-              id: 'missed-${customer.id}-${at.microsecondsSinceEpoch}',
+              id: 'missed-${customer.id}-${customer.bookingId}-${at.microsecondsSinceEpoch}',
               customerId: customer.id, customerName: customer.name,
               petName: customer.petName, bookingId: customer.bookingId,
               scheduledAt: at, startedAt: at, finishedAt: cutoff,
