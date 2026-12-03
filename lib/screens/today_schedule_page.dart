@@ -15,7 +15,7 @@ class TodaySchedulePage extends StatelessWidget {
       final hi = Localizations.localeOf(context).languageCode == 'hi';
       final now = DateTime.now();
       final today = data.upcoming(daysAhead: 1)
-        .where((e) => e.at.isAfter(now) || now.isBefore(e.at.add(const Duration(hours: 4))))
+        .where((e) => !isWalkStartWindowExpired(e.at, now))
         .toList()
         ..sort((a,b) => a.at.compareTo(b.at));
       return Scaffold(
@@ -35,7 +35,7 @@ class TodaySchedulePage extends StatelessWidget {
                 title: Text(e.customer.petName.isEmpty ? e.customer.name : e.customer.petName,
                   style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('${e.customer.name} • ${formatClock(e.at)} • ${e.customer.durationMinutes} min'),
-                trailing: !now.isBefore(e.at.add(const Duration(minutes: 5)))
+                trailing: isWalkLate(e.at, now) && !isWalkStartWindowExpired(e.at, now)
                   ? Chip(label: Text(hi ? 'लेट' : 'Late'),
                       backgroundColor: Colors.deepOrange.withOpacity(.12),
                       labelStyle: const TextStyle(color: Colors.deepOrange, fontWeight: FontWeight.w700))
