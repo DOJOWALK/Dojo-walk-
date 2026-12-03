@@ -1574,12 +1574,12 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
               await widget.data.saveBookingBundle(booking, payment: payment?.toJson());
               if (payment != null) FinanceData.notifyExternalCloudWrite();
               if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'नई Booking सेव हो गई।' : 'New booking saved.')));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? '${selectedPet.name} की नई Booking सेव हो गई।' : 'New booking for ${selectedPet.name} saved.')));
               Navigator.pop(context);
-            } catch (_) {
+            } catch (error) {
               if (!mounted) return;
               setState(() => saving = false);
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'Booking Cloud में सेव नहीं हुई।' : 'Booking could not be saved to Cloud.')));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
             }
           },
           icon: const Icon(Icons.save),
