@@ -1,0 +1,133 @@
+import 'package:flutter/material.dart';
+import '../data/app_data.dart';
+import '../utils/time_format.dart';
+import 'walk_details_page.dart';
+
+class DogWalkHistoryPage extends StatefulWidget {
+  const DogWalkHistoryPage({super.key, required this.data, required this.start});
+  final AppData data;
+  final void Function(WalkCustomer, DateTime) start;
+  @override
+  State<DogWalkHistoryPage> createState() => _DogWalkHistoryPageState();
+}
+
+class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
+  late DateTime weekStart, selectedDay;
+  String filter = 'all';
+  @override
+  void initState() {
+    super.initState();
+    final today = DateUtils.dateOnly(DateTime.now());
+    weekStart = today.subtract(Duration(days: today.weekday - 1));
+    selectedDay = today;
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: widget.data,
+    builder: (context, _) {
+      final hi = Localizations.localeOf(context).languageCode == 'hi';
+      final weekEnd = weekStart.add(const Duration(days: 7));
+      final upcoming = widget.data.upcoming(daysAhead: 370).where((e) =>
+        !e.at.isBefore(weekStart) && e.at.isBefore(weekEnd)).toList();
+      final records = widget.data.walks.where((w) => w.finishedAt != null &&
+        !w.scheduledAt.isBefore(weekStart) && w.scheduledAt.isBefore(weekEnd)).toList();
+      final dayUpcoming = upcoming.where((e) => DateUtils.isSameDay(e.at, selectedDay)).toList()
+        ..sort((a,b) => a.at.compareTo(b.at));
+      final dayRecords = records.where((w) => DateUtils.isSameDay(w.scheduledAt, selectedDay)).toList()
+        ..sort((a,b) => a.scheduledAt.compareTo(b.scheduledAt));
+      final names = hi ? ['जनवरी','फ़रवरी','मार्च','अप्रैल','मई','जून','जुलाई','अगस्त','सितंबर','अक्टूबर','नवंबर','दिसंबर']
+        : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      final end = weekEnd.subtract(const Duration(days: 1));
+      final range = weekStart.month == end.month
+        ? '${weekStart.day}–${end.day} ${names[end.month-1]} ${end.year}'
+        : '${weekStart.day} ${names[weekStart.month-1]} – ${end.day} ${names[end.month-1]} ${end.year}';
+      final days = hi ? ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+      final filters = [
+        ('all', hi ? 'सभी' : 'All'), ('upcoming', hi ? 'आगामी वॉक' : 'Upcoming Walk'),
+        ('completed', hi ? 'पूरी हुई' : 'Completed Walk'), ('missed', 'Missed Walk'),
+        ('unavailable', hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer Unavailable'),
+      ];
+      final shownUpcoming = filter == 'all' || filter == 'upcoming' ? dayUpcoming : [];
+      final shownRecords = dayRecords.where((w) {
+        if (filter == 'upcoming') return false;
+        if (filter == 'completed') return !w.customerUnavailable && w.status != 'missed';
+        if (filter == 'missed') return w.status == 'missed';
+        if (filter == 'unavailable') return w.customerUnavailable || w.status == 'owner_unavailable';
+        return true;
+      }).toList();
+      return Scaffold(
+        appBar: AppBar(title: Text(hi ? 'वॉक हिस्ट्री' : 'Dog Walk History')),
+        body: ListView(padding: const EdgeInsets.fromLTRB(12, 6, 12, 16), children: [
+          Row(children: [
+            IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.chevron_left),
+              onPressed: () => setState(() { weekStart = weekStart.subtract(const Duration(days: 7)); selectedDay = weekStart; })),
+            Expanded(child: Center(child: Text(range, style: const TextStyle(fontWeight: FontWeight.w800)))),
+            IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.chevron_right),
+              onPressed: () => setState(() { weekStart = weekStart.add(const Duration(days: 7)); selectedDay = weekStart; })),
+          ]),
+          Row(children: List.generate(7, (i) => Expanded(child: Center(child: Text(days[i],
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700)))))),
+          const SizedBox(height: 5),
+          Row(children: List.generate(7, (i) {
+            final date = weekStart.add(Duration(days: i));
+            final selected = DateUtils.isSameDay(date, selectedDay);
+            final count = upcoming.where((e) => DateUtils.isSameDay(e.at, date)).length +
+              records.where((w) => DateUtils.isSameDay(w.scheduledAt, date)).length;
+            return Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: InkWell(
+              borderRadius: BorderRadius.circular(9), onTap: () => setState(() => selectedDay = date),
+              child: Container(height: 46, decoration: BoxDecoration(
+                color: selected ? const Color(0xFFF47B20) : Theme.of(context).colorScheme.surface,
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: selected ? const Color(0xFFF47B20) : Theme.of(context).dividerColor)),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text('${date.day}', style: TextStyle(fontWeight: FontWeight.w800,
+                    color: selected ? Colors.white : Theme.of(context).colorScheme.onSurface)),
+                  const SizedBox(height: 2),
+                  Container(width: 5, height: 5, decoration: BoxDecoration(shape: BoxShape.circle,
+                    color: count == 0 ? Colors.transparent : selected ? Colors.white : const Color(0xFFF47B20))),
+                ]),
+              ),
+            )));
+          })),
+          const SizedBox(height: 10),
+          SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: filters.map((f) =>
+            Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(
+              visualDensity: VisualDensity.compact, label: Text(f.$2, style: const TextStyle(fontSize: 11)),
+              selected: filter == f.$1, onSelected: (_) => setState(() => filter = f.$1),
+            ))).toList())),
+          const SizedBox(height: 8),
+          Text(hi ? '${selectedDay.day} ${names[selectedDay.month-1]} की वॉक' :
+            'Walks on ${names[selectedDay.month-1]} ${selectedDay.day}',
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+          if (shownUpcoming.isEmpty && shownRecords.isEmpty)
+            Card(child: Padding(padding: const EdgeInsets.all(15),
+              child: Text(hi ? 'इस दिन कोई वॉक रिकॉर्ड नहीं है।' : 'No walk records for this day.'))),
+          ...shownUpcoming.map((e) => Card(child: ListTile(dense: true,
+            leading: const CircleAvatar(radius: 18, backgroundColor: Color(0x1FF47B20),
+              child: Icon(Icons.pets, size: 18, color: Color(0xFFF47B20))),
+            title: Text(e.customer.petName.isEmpty ? e.customer.name : e.customer.petName),
+            subtitle: Text('${e.customer.name} • ${formatClock(e.at)} • ${e.customer.durationMinutes} min'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
+              customer: e.customer, at: e.at, data: widget.data, start: widget.start)))))),
+          ...shownRecords.map((w) {
+            final missed = w.status == 'missed';
+            final unavailable = w.customerUnavailable || w.status == 'owner_unavailable';
+            final color = missed ? Colors.red : unavailable ? Colors.deepOrange : Colors.green;
+            final status = missed ? 'Missed Walk' : unavailable ? 'Customer Unavailable' : 'Completed Walk';
+            final duration = w.durationSeconds > 0 ? '${w.durationSeconds ~/ 60} min' : '—';
+            return Card(child: ListTile(dense: true,
+              leading: CircleAvatar(radius: 18, backgroundColor: color.withOpacity(.12),
+                child: Icon(missed ? Icons.event_busy : unavailable ? Icons.person_off_outlined : Icons.check_circle_outline,
+                  size: 18, color: color)),
+              title: Text(w.petName.isEmpty ? w.customerName : w.petName),
+              subtitle: Text('${w.customerName} • ${formatClock(w.scheduledAt)} • ${duration}\\n${formatClock(w.startedAt)}–${formatClock(w.finishedAt ?? w.startedAt)} • ${status}'),
+              isThreeLine: true, trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: w, data: widget.data)))));
+          }),
+        ]),
+      );
+    },
+  );
+}
