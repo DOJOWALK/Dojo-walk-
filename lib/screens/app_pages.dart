@@ -548,20 +548,28 @@ class _WalksPageState extends State<WalksPage> {
       ? '${walk.durationSeconds ~/ 60} min'
       : '${walk.durationSeconds} sec';
     return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
       child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: CircleAvatar(
+          radius: 25,
           backgroundColor: color.withOpacity(.12),
           child: Icon(missed ? Icons.event_busy : unavailable ? Icons.person_off : Icons.pets, color: color),
         ),
-        title: Text(walk.petName.isEmpty ? walk.customerName : walk.petName),
-        subtitle: Text('${walk.customerName}\n${formatDateTime(walk.scheduledAt)} • ${duration} • ${distance}'
-          '${(missed || unavailable) && walk.unavailableReason.trim().isNotEmpty ? '\n${walk.unavailableReason}' : ''}'),
-        isThreeLine: true,
-        trailing: Chip(
-          label: Text(status, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700)),
-          backgroundColor: color.withOpacity(.10),
-          side: BorderSide.none,
+        title: Text(walk.petName.isEmpty ? walk.customerName : walk.petName,
+          style: const TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Text('${walk.customerName}\n${formatDateTime(walk.scheduledAt)} • ${duration} • ${distance}'
+            '${(missed || unavailable) && walk.unavailableReason.trim().isNotEmpty ? '\n${walk.unavailableReason}' : ''}'),
         ),
+        isThreeLine: true,
+        trailing: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.chevron_right, color: color),
+          const SizedBox(height: 4),
+          Text(status, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800)),
+        ]),
         onTap: () => _openCompleted(walk),
       ),
     );
