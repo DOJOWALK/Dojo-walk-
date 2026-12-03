@@ -309,6 +309,41 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  Future<void> _confirmManageLogout() async {
+    final hi = AppLocalizations.of(context).locale.languageCode == 'hi';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(hi ? 'Logout करें?' : 'Sign out?'),
+        content: Text(hi
+            ? 'इस डिवाइस का Cloud Session बंद हो जाएगा।'
+            : 'This device cloud session will be revoked.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(hi ? 'रद्द करें' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(hi ? 'Logout' : 'Sign out'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await widget.onLogout();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(hi
+              ? 'Logout पूरा नहीं हो पाया। कृपया दोबारा कोशिश करें।'
+              : 'Sign out could not be completed. Please try again.'),
+        ));
+      }
+    }
+  }
+
   void _openManageDestination(BuildContext context, String destination) {
     final hi = AppLocalizations.of(context).locale.languageCode == 'hi';
     Widget page;
@@ -386,37 +421,44 @@ class _HomeShellState extends State<HomeShell> {
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 5),
         Text(
-          hi ? 'अपने बिज़नेस के सभी टूल और रिकॉर्ड यहाँ से खोलें।'
-             : 'Open your business tools and records from one place.',
+          hi ? 'अपने रोज़ के काम और रिकॉर्ड क्रम से मैनेज करें।'
+             : 'Manage your daily work and records in a practical order.',
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 18),
-        _manageTile(context, Icons.account_balance_wallet_outlined,
-          hi ? 'फाइनेंस' : 'Finance',
-          hi ? 'कमाई, पेमेंट और बकाया देखें' : 'View earnings, payments and dues',
-          () => _openManageDestination(context, 'finance')),
+        _manageTile(context, Icons.calendar_month_outlined,
+          hi ? 'शेड्यूल' : 'Schedule',
+          hi ? 'आज और आने वाली वॉक का कैलेंडर' : 'Calendar for today and upcoming walks',
+          () => _openManageDestination(context, 'schedule')),
         const SizedBox(height: 10),
         _manageTile(context, Icons.event_note_rounded,
           hi ? 'बुकिंग्स' : 'Bookings',
           hi ? 'ग्राहकों की बुकिंग और प्लान मैनेज करें' : 'Manage customer bookings and plans',
           () => _openManageDestination(context, 'bookings')),
         const SizedBox(height: 10),
+        _manageTile(context, Icons.account_balance_wallet_outlined,
+          hi ? 'फाइनेंस' : 'Finance',
+          hi ? 'कमाई, पेमेंट और बकाया देखें' : 'View earnings, payments and dues',
+          () => _openManageDestination(context, 'finance')),
+        const SizedBox(height: 10),
         _manageTile(context, Icons.analytics_outlined,
           hi ? 'रिपोर्ट' : 'Reports',
           hi ? 'वॉक और बिज़नेस की रिपोर्ट देखें' : 'Review walk and business reports',
           () => _openManageDestination(context, 'reports')),
         const SizedBox(height: 10),
-        _manageTile(context, Icons.calendar_month_outlined,
-          hi ? 'शेड्यूल' : 'Schedule',
-          hi ? 'कैलेंडर में वॉक शेड्यूल देखें' : 'View scheduled walks on the calendar',
-          () => _openManageDestination(context, 'schedule')),
-        const SizedBox(height: 10),
         const OwnerProfileCard(),
         const SizedBox(height: 10),
         _manageTile(context, Icons.settings_outlined,
           hi ? 'सेटिंग्स' : 'Settings',
-          hi ? 'ऐप की भाषा, थीम और अकाउंट सेटिंग्स' : 'App language, theme and account settings',
+          hi ? 'भाषा, थीम और सुरक्षा सेटिंग्स' : 'Language, theme and security preferences',
           () => _openManageDestination(context, 'settings')),
+        if (AuthService.instance.isConfigured) ...[
+          const SizedBox(height: 10),
+          _manageTile(context, Icons.logout_rounded,
+            hi ? 'लॉगआउट' : 'Log out',
+            hi ? 'इस डिवाइस से Cloud अकाउंट साइन आउट करें' : 'Sign out of the cloud account on this device',
+            _confirmManageLogout),
+        ],
       ],
     );
   }
