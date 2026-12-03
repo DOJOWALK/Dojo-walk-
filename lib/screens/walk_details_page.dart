@@ -153,7 +153,7 @@ class WalkDetailsPage extends StatelessWidget {
             ),
         ],
       ),
-      body: (missed || rescheduled)
+      body: (missed || rescheduled || walk.customerUnavailable)
           ? ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -184,9 +184,9 @@ class WalkDetailsPage extends StatelessWidget {
                             ],
                           )),
                           Chip(
-                            label: Text(rescheduled ? (hi ? 'रीशेड्यूल' : 'Rescheduled') : 'Missed'),
-                            backgroundColor: rescheduled ? const Color(0x1FF47B20) : const Color(0x1FF44336),
-                            labelStyle: TextStyle(color: rescheduled ? const BookingWalkDesign.primary : Colors.red, fontWeight: FontWeight.w700),
+                            label: Text(rescheduled ? (hi ? 'रीशेड्यूल' : 'Rescheduled') : walk.customerUnavailable ? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer Unavailable') : (hi ? 'मिस्ड' : 'Missed')),
+                            backgroundColor: rescheduled || walk.customerUnavailable ? const Color(0x1FF47B20) : const Color(0x1FF44336),
+                            labelStyle: TextStyle(color: rescheduled || walk.customerUnavailable ? const BookingWalkDesign.primary : Colors.red, fontWeight: FontWeight.w700),
                           ),
                         ]),
                         const Divider(height: 28),
@@ -223,8 +223,8 @@ class WalkDetailsPage extends StatelessWidget {
                       const Icon(Icons.info_outline),
                       const SizedBox(width: 10),
                       Expanded(child: Text(hi
-                        ? (rescheduled ? 'यह पुरानी वॉक रीशेड्यूल हो चुकी है। नई वॉक Upcoming में चुनी गई तारीख और समय पर मिलेगी।' : 'इस वॉक का GPS रूट रिकॉर्ड नहीं हुआ, इसलिए यहाँ मैप उपलब्ध नहीं है। ऊपर ⋮ से नई तारीख और समय चुनकर इसे रीशेड्यूल कर सकते हैं।')
-                        : (rescheduled ? 'This original walk has been rescheduled. The make-up walk is listed in Upcoming at the selected date and time.' : 'No GPS route was recorded for this missed walk, so there is no map to show. Use ⋮ above to choose a new date and time.'))),
+                        ? (rescheduled ? 'यह पुरानी वॉक रीशेड्यूल हो चुकी है। नई वॉक Upcoming में चुनी गई तारीख और समय पर मिलेगी।' : walk.customerUnavailable ? 'इस निर्धारित वॉक के समय ग्राहक उपलब्ध नहीं था। कारण ऊपर दिया गया है।' : 'इस वॉक का GPS रूट रिकॉर्ड नहीं हुआ, इसलिए यहाँ मैप उपलब्ध नहीं है। ऊपर ⋮ से नई तारीख और समय चुनकर इसे रीशेड्यूल कर सकते हैं।')
+                        : (rescheduled ? 'This original walk has been rescheduled. The make-up walk is listed in Upcoming at the selected date and time.' : walk.customerUnavailable ? 'The customer was unavailable for this scheduled walk. The reason is shown above.' : 'No GPS route was recorded for this missed walk, so there is no map to show. Use ⋮ above to choose a new date and time.'))),
                     ]),
                   ),
                 ),
@@ -254,7 +254,7 @@ class WalkDetailsPage extends StatelessWidget {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
                     children: [
-                      const WalkProgressFlow(stage: 2),
+                      WalkProgressFlow(stage: 2, hi: hi),
                       const SizedBox(height: 12),
                       Row(children: [
                         const CircleAvatar(
