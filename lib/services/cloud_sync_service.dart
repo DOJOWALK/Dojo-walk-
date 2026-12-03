@@ -134,8 +134,8 @@ class CloudSyncService {
         await finance.mergeCloudData(cloud);
       } catch (restoreError) {
         try {
-          await appData.restoreBackup(previousApp);
-          await finance.restoreBackup(previousFinance);
+          await appData.restoreBackup(previousApp, syncCloud: false);
+          await finance.restoreBackup(previousFinance, syncCloud: false);
         } catch (rollbackError) {
           throw Exception('Cloud restore failed ($restoreError); local rollback also failed ($rollbackError).');
         }
