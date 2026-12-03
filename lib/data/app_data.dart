@@ -1289,7 +1289,7 @@ class AppData extends ChangeNotifier {
       // A Late scheduled slot has no walk record yet. Persist its source as
       // Rescheduled so it disappears from Today/Upcoming while remaining in History.
       final hasSourceRecord = walks.any((walk) =>
-        walk.customerId == customer.id && walk.bookingId == sourceBookingId &&
+        _sameBookingWalk(walk, customer) &&
         walk.scheduledAt.year == sourceAt.year &&
         walk.scheduledAt.month == sourceAt.month &&
         walk.scheduledAt.day == sourceAt.day &&
@@ -1299,7 +1299,7 @@ class AppData extends ChangeNotifier {
         final source = sourceCustomer ?? customer;
         walks = [
           WalkRecord(
-            id: 'rescheduled-${customer.id}-${sourceAt.microsecondsSinceEpoch}',
+            id: 'rescheduled-${customer.id}-${sourceBookingId}-${sourceAt.microsecondsSinceEpoch}',
             customerId: customer.id,
             customerName: source.name,
             petName: source.petName,
@@ -1314,7 +1314,7 @@ class AppData extends ChangeNotifier {
         ];
       } else {
         walks = walks.map((walk) {
-          final matchesSource = walk.customerId == customer.id && walk.bookingId == sourceBookingId &&
+          final matchesSource = _sameBookingWalk(walk, customer) &&
             walk.scheduledAt.year == sourceAt.year &&
             walk.scheduledAt.month == sourceAt.month &&
             walk.scheduledAt.day == sourceAt.day &&
