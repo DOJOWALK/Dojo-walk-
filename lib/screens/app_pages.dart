@@ -395,15 +395,6 @@ class _WalksPageState extends State<WalksPage> {
         pet.toLowerCase().contains(q) || reason.toLowerCase().contains(q);
   }
 
-  void _openScheduled(({WalkCustomer customer, DateTime at}) item) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
-      customer: item.customer,
-      at: item.at,
-      data: widget.data,
-      start: widget.start,
-    )));
-  }
-
   void _openLive() {
     Navigator.push(context, MaterialPageRoute(builder: (_) => LiveWalkPage(data: widget.data)));
   }
