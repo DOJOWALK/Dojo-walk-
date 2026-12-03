@@ -1157,6 +1157,38 @@ class AppData extends ChangeNotifier {
         throw StateError('Retry the previously requested walk start before starting another walk.');
       }
       final now = DateTime.now();
+      final existing = walks.where((walk) =>
+        walk.customerId == customer.id &&
+        walk.scheduledAt.year == scheduledAt.year &&
+        walk.scheduledAt.month == scheduledAt.month &&
+        walk.scheduledAt.day == scheduledAt.day &&
+        walk.scheduledAt.hour == scheduledAt.hour &&
+        walk.scheduledAt.minute == scheduledAt.minute).toList();
+      if (existing.isNotEmpty) {
+        throw StateError(existing.first.status == 'missed'
+          ? 'This walk is Missed and its four-hour start window has ended.'
+          : 'A record already exists for this scheduled walk.');
+      }
+      final cutoff = scheduledAt.add(const Duration(hours: 4));
+      if (!now.isBefore(cutoff)) {
+        final missed = WalkRecord(
+          id: 'missed-${customer.id}-${scheduledAt.microsecondsSinceEpoch}',
+          customerId: customer.id, customerName: customer.name,
+          petName: customer.petName, bookingId: customer.bookingId,
+          scheduledAt: scheduledAt, startedAt: scheduledAt,
+          finishedAt: cutoff, status: 'missed',
+        );
+        final previous = walks;
+        walks = [missed, ...walks];
+        try {
+          await _saveUnlocked();
+        } catch (_) {
+          walks = previous;
+          notifyListeners();
+          rethrow;
+        }
+        throw StateError('The four-hour start window has ended. This walk is now Missed.');
+      }
       await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
       final record = pending ?? WalkRecord(
         id: 'walk-${now.microsecondsSinceEpoch}', customerId: customer.id,
