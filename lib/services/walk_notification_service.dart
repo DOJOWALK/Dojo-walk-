@@ -130,28 +130,27 @@ class WalkNotificationService {
       final missedId = _id(key, 2);
       final now = DateTime.now();
 
-      // Recover a late alert immediately if the app was closed at its threshold.
-      if (lateAt.isAfter(now)) {
-        await _scheduleReminder(
-          id: lateId,
-          title: 'Walk is late',
-          body: '$pet • ${customer.name} की वॉक 5 मिनट से शुरू नहीं हुई है।',
-          scheduledAt: lateAt,
-          payload: key,
-        );
-        desiredIds.add(lateId);
-      } else if (missedAt.isAfter(now)) {
-        await showOnce(
-          id: lateId,
-          sentKey: 'wmp_late_alert_sent_$key',
-          title: 'Walk is late',
-          body: '$pet • ${customer.name} की वॉक 5 मिनट से शुरू नहीं हुई है।',
-          payload: key,
-        );
-        desiredIds.add(lateId);
-      }
-
+      // Recover due alerts when the app was closed. Do not send a separate
+      // late alert once the four-hour window has already expired.
       if (missedAt.isAfter(now)) {
+        if (lateAt.isAfter(now)) {
+          await _scheduleReminder(
+            id: lateId,
+            title: 'Walk is late',
+            body: '$pet • ${customer.name} की वॉक 5 मिनट से शुरू नहीं हुई है।',
+            scheduledAt: lateAt,
+            payload: key,
+          );
+        } else {
+          await showOnce(
+            id: lateId,
+            sentKey: 'wmp_late_alert_sent_$key',
+            title: 'Walk is late',
+            body: '$pet • ${customer.name} की वॉक 5 मिनट से शुरू नहीं हुई है।',
+            payload: key,
+          );
+        }
+        desiredIds.add(lateId);
         await _scheduleReminder(
           id: missedId,
           title: 'Missed Walk',
