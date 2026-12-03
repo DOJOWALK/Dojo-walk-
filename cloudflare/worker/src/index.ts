@@ -165,8 +165,8 @@ function dojoScheduleTimes(config, weekday) {
   if (config.walkSession === "both") return [config.time, config.eveningTime].filter(Boolean);
   return [config.time];
 }
-async function markScheduledWalksMissed(env, now = new Date()) {
-  const local = dojoLocalParts(now);
+async function markScheduledWalksMissed(env, now = new Date(), scheduleDate = now) {
+  const local = dojoLocalParts(scheduleDate);
   const todayEpoch = Date.UTC(local.year, local.month - 1, local.day);
   const weekday = new Date(todayEpoch).getUTCDay() || 7;
   const customersResult = await env.DB.prepare(
@@ -256,7 +256,12 @@ async function markScheduledWalksMissed(env, now = new Date()) {
 
 export default {
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(markScheduledWalksMissed(env, new Date(controller.scheduledTime)));
+    const now = new Date(controller.scheduledTime);
+    const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    ctx.waitUntil(Promise.all([
+      markScheduledWalksMissed(env, now, now),
+      markScheduledWalksMissed(env, now, yesterday),
+    ]));
   },
   async fetch(request, env) {
     const url = new URL(request.url);
