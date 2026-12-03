@@ -496,7 +496,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
             child: Icon(payment ? Icons.payments_outlined : Icons.receipt_long_outlined, color: const Color(0xFF475569)),
           ),
           title: Text(entry.title),
-          subtitle: Text('${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}${payment ? ' • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}' : ''}${payment ? ' • ' + (entry.paymentMethod == 'upi' ? 'UPI' : 'Cash') : ''}${entry.note.isEmpty ? '' : ' • ${entry.note}'}'),
+          subtitle: Text('${payment && entry.bookingId != null ? 'Booking ID: ${entry.bookingId} • ' : ''}${payment && entry.customerId != null ? 'Customer ID: ${entry.customerId} • ' : ''}${entry.date.day.toString().padLeft(2, '0')}/${entry.date.month.toString().padLeft(2, '0')}/${entry.date.year}${payment ? ' • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}' : ''}${payment ? ' • ' + (entry.paymentMethod == 'upi' ? 'UPI' : 'Cash') : ''}${entry.note.isEmpty ? '' : ' • ${entry.note}'}'),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             Text('₹${entry.amount}', style: const TextStyle(fontWeight: FontWeight.w800)),
             IconButton(
