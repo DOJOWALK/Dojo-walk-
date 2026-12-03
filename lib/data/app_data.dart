@@ -147,7 +147,7 @@ class WalkRecord {
   const WalkRecord({
     required this.id, required this.customerId, required this.customerName,
     required this.petName, required this.scheduledAt, required this.startedAt,
-    this.finishedAt, this.durationSeconds = 0, this.distanceMeters = 0,
+    this.finishedAt, this.rescheduledFor, this.durationSeconds = 0, this.distanceMeters = 0,
     this.notes = '', this.route = const [], this.bookingId = '',
     this.customerUnavailable = false, this.unavailableReason = '',
     this.status = 'completed',
@@ -159,7 +159,7 @@ class WalkRecord {
   final String status;
   final int peeCount, poopCount;
   final DateTime scheduledAt, startedAt;
-  final DateTime? finishedAt;
+  final DateTime? finishedAt, rescheduledFor;
   final int durationSeconds;
   final double distanceMeters;
   final List<Map<String, dynamic>> route;
@@ -167,7 +167,7 @@ class WalkRecord {
   WalkRecord copyWith({DateTime? finishedAt, int? durationSeconds, double? distanceMeters, String? notes, List<Map<String, dynamic>>? route, String? status, int? peeCount, int? poopCount}) =>
     WalkRecord(id: id, customerId: customerId, customerName: customerName,
       petName: petName, scheduledAt: scheduledAt, startedAt: startedAt,
-      bookingId: bookingId, finishedAt: finishedAt ?? this.finishedAt,
+      bookingId: bookingId, finishedAt: finishedAt ?? this.finishedAt, rescheduledFor: rescheduledFor ?? this.rescheduledFor,
       durationSeconds: durationSeconds ?? this.durationSeconds,
       distanceMeters: distanceMeters ?? this.distanceMeters, notes: notes ?? this.notes, route: route ?? this.route,
       customerUnavailable: customerUnavailable, unavailableReason: unavailableReason,
@@ -178,7 +178,7 @@ class WalkRecord {
     'id': id, 'customerId': customerId, 'customerName': customerName,
     'petName': petName, 'scheduledAt': scheduledAt.toIso8601String(),
     'startedAt': startedAt.toIso8601String(),
-    'finishedAt': finishedAt?.toIso8601String(),
+    'finishedAt': finishedAt?.toIso8601String(), 'rescheduledFor': rescheduledFor?.toIso8601String(),
     'durationSeconds': durationSeconds, 'distanceMeters': distanceMeters, 'notes': notes, 'route': route, 'bookingId': bookingId,
     'customerUnavailable': customerUnavailable, 'unavailableReason': unavailableReason,
     'status': status,
@@ -192,6 +192,7 @@ class WalkRecord {
     scheduledAt: DateTime.parse(j['scheduledAt'] as String),
     startedAt: DateTime.parse(j['startedAt'] as String),
     finishedAt: j['finishedAt'] == null ? null : DateTime.parse(j['finishedAt'] as String),
+    rescheduledFor: j['rescheduledFor'] == null ? null : DateTime.parse(j['rescheduledFor'] as String),
     durationSeconds: (j['durationSeconds'] as num?)?.toInt() ?? 0,
     distanceMeters: (j['distanceMeters'] as num?)?.toDouble() ?? 0,
     notes: j['notes'] as String? ?? '', bookingId: j['bookingId'] as String? ?? '',
@@ -1272,6 +1273,7 @@ class AppData extends ChangeNotifier {
             scheduledAt: sourceAt,
             startedAt: sourceAt,
             finishedAt: DateTime.now(),
+            rescheduledFor: targetAt,
             status: 'rescheduled',
           ),
           ...walks,
