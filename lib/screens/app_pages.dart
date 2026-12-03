@@ -326,7 +326,7 @@ class _BookingsPageState extends State<BookingsPage> {
     final closedCount = widget.data.bookings.length - openCount;
 
     return ColoredBox(
-      color: const Color(0xFFFFF7EF),
+      color: const Color(0xFFF5F6F8),
       child: Column(
         children: [
           Padding(
