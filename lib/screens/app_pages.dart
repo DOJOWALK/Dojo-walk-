@@ -767,7 +767,21 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
                     decoration: BoxDecoration(color: Theme.of(sheetContext).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(18)),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(completed.petName, style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
+                      Row(children: [
+                        Expanded(child: _completionMetric(
+                          hindi ? 'अवधि' : 'Duration',
+                          minutes.toString() + 'm ' + seconds.toString() + 's',
+                          Icons.timer_outlined,
+                        )),
+                        const SizedBox(width: 10),
+                        Expanded(child: _completionMetric(
+                          hindi ? 'दूरी' : 'Distance',
+                          distance,
+                          Icons.route_outlined,
+                        )),
+                      ]),
+                      const SizedBox(height: 12),
                       Text((hindi ? 'वॉकर: ' : 'Walker: ') + walkerName),
                       Text((hindi ? 'ग्राहक: ' : 'Customer: ') + completed.customerName),
                       const SizedBox(height: 8),
@@ -999,6 +1013,24 @@ Widget _reliefCounter({required String label, required int count, required IconD
     ]),
   ),
 );
+
+Widget _completionMetric(String label, String value, IconData icon) =>
+  Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+    decoration: BoxDecoration(
+      color: appOrange.withOpacity(.09),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(children: [
+      Icon(icon, color: appOrange, size: 20),
+      const SizedBox(width: 8),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          maxLines: 1, overflow: TextOverflow.ellipsis),
+      ])),
+    ]),
+  );
 
 Widget _liveMetric(String label, String value, IconData icon) => Card(
   child: Padding(
