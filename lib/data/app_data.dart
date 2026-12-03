@@ -164,7 +164,7 @@ class WalkRecord {
   final double distanceMeters;
   final List<Map<String, dynamic>> route;
 
-  WalkRecord copyWith({DateTime? finishedAt, int? durationSeconds, double? distanceMeters, String? notes, List<Map<String, dynamic>>? route, String? status, int? peeCount, int? poopCount}) =>
+  WalkRecord copyWith({DateTime? finishedAt, int? durationSeconds, double? distanceMeters, String? notes, List<Map<String, dynamic>>? route, String? status, DateTime? rescheduledFor, int? peeCount, int? poopCount}) =>
     WalkRecord(id: id, customerId: customerId, customerName: customerName,
       petName: petName, scheduledAt: scheduledAt, startedAt: startedAt,
       bookingId: bookingId, finishedAt: finishedAt ?? this.finishedAt, rescheduledFor: rescheduledFor ?? this.rescheduledFor,
@@ -1278,6 +1278,18 @@ class AppData extends ChangeNotifier {
           ),
           ...walks,
         ];
+      } else {
+        walks = walks.map((walk) {
+          final matchesSource = walk.customerId == customer.id &&
+            walk.scheduledAt.year == sourceAt.year &&
+            walk.scheduledAt.month == sourceAt.month &&
+            walk.scheduledAt.day == sourceAt.day &&
+            walk.scheduledAt.hour == sourceAt.hour &&
+            walk.scheduledAt.minute == sourceAt.minute;
+          return matchesSource
+            ? walk.copyWith(status: 'rescheduled', rescheduledFor: targetAt)
+            : walk;
+        }).toList();
       }
       try {
         await _saveUnlocked();
