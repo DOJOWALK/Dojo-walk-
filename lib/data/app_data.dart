@@ -1091,7 +1091,7 @@ class AppData extends ChangeNotifier {
       final now = DateTime.now();
       await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
       final record = WalkRecord(
-        id: 'unavailable-${customer.id}-${scheduledAt.microsecondsSinceEpoch}', customerId: customer.id,
+        id: 'unavailable-${customer.id}-${customer.bookingId}-${scheduledAt.microsecondsSinceEpoch}', customerId: customer.id,
         customerName: customer.name, petName: customer.petName,
         bookingId: customer.bookingId, scheduledAt: scheduledAt,
         startedAt: scheduledAt, finishedAt: now, customerUnavailable: true,
