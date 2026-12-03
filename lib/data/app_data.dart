@@ -292,6 +292,7 @@ class AppData extends ChangeNotifier {
   }
 
   Timer? _missedWalkTimer;
+  DateTime? _lastMissedHistoryBackfillDay;
 
   void _handleExternalSave() {
     if (_storageRevision.value == _observedRevision) return;
@@ -1106,9 +1107,14 @@ class AppData extends ChangeNotifier {
   Future<void> markOverdueMorningWalksMissed() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final firstDay = today.subtract(const Duration(days: 370));
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
+      // Historical backfill is needed once per app day; today's cutoff is
+      // still checked every minute by the existing timer.
+      final backfillAlreadyDone = _lastMissedHistoryBackfillDay == today;
+      final firstDay = backfillAlreadyDone
+          ? today
+          : today.subtract(const Duration(days: 370));
       final pending = <WalkRecord>[];
       for (final entry in _scheduledCustomers()) {
         final customer = entry.customer;
@@ -1155,11 +1161,15 @@ class AppData extends ChangeNotifier {
           }
         }
       }
-      if (pending.isEmpty) return;
+      if (pending.isEmpty) {
+        _lastMissedHistoryBackfillDay = today;
+        return;
+      }
       final previous = walks;
       walks = [...pending, ...walks];
       try {
         await _saveUnlocked();
+        _lastMissedHistoryBackfillDay = today;
       } catch (_) {
         walks = previous;
         notifyListeners();
