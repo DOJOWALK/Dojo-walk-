@@ -8,7 +8,6 @@ import 'app/app_localizations.dart';
 import 'data/app_data.dart';
 import 'screens/app_pages.dart';
 import 'screens/reports_page.dart';
-import 'screens/calendar_page.dart';
 import 'screens/settings_page.dart';
 import 'screens/notifications_page.dart';
 import 'services/walk_gps_tracker.dart';
@@ -345,9 +344,6 @@ class _HomeShellState extends State<HomeShell> {
       case 'reports':
         page = ReportsPage(data: widget.data);
         break;
-      case 'schedule':
-        page = CalendarPage(data: widget.data, start: _start);
-        break;
       case 'settings':
         page = SettingsPage(
           controller: widget.controller,
@@ -412,11 +408,6 @@ class _HomeShellState extends State<HomeShell> {
         ),
         const SizedBox(height: 18),
         const OwnerProfileCard(),
-        const SizedBox(height: 10),
-        _manageTile(context, Icons.calendar_month_outlined,
-          hi ? 'शेड्यूल' : 'Schedule',
-          hi ? 'आज और आने वाली वॉक का कैलेंडर' : 'Calendar for today and upcoming walks',
-          () => _openManageDestination(context, 'schedule')),
         const SizedBox(height: 10),
         _manageTile(context, Icons.event_note_rounded,
           hi ? 'बुकिंग्स' : 'Bookings',
