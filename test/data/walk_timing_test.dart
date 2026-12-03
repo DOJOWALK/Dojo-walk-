@@ -1,0 +1,30 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:walk_manager_pro/data/app_data.dart';
+
+void main() {
+  group('Walk start timing rules', () {
+    final scheduled = DateTime(2026, 12, 3, 9, 30);
+
+    test('Late begins exactly five minutes after scheduled time', () {
+      expect(isWalkLate(scheduled, DateTime(2026, 12, 3, 9, 34, 59)), isFalse);
+      expect(isWalkLate(scheduled, DateTime(2026, 12, 3, 9, 35)), isTrue);
+    });
+
+    test('walk cannot start before its scheduled time', () {
+      expect(canStartWalkAt(scheduled, DateTime(2026, 12, 3, 9, 29, 59)), isFalse);
+      expect(canStartWalkAt(scheduled, scheduled), isTrue);
+    });
+
+    test('walk can start during the complete four-hour window', () {
+      expect(canStartWalkAt(scheduled, DateTime(2026, 12, 3, 9, 35)), isTrue);
+      expect(canStartWalkAt(scheduled, DateTime(2026, 12, 3, 13, 29, 59)), isTrue);
+      expect(isWalkStartWindowExpired(scheduled, DateTime(2026, 12, 3, 13, 29, 59)), isFalse);
+    });
+
+    test('walk expires at exactly four hours, including across midnight', () {
+      expect(canStartWalkAt(scheduled, DateTime(2026, 12, 3, 13, 30)), isFalse);
+      expect(isWalkStartWindowExpired(scheduled, DateTime(2026, 12, 3, 13, 30)), isTrue);
+      expect(canStartWalkAt(scheduled, DateTime(2026, 12, 4, 0, 30)), isFalse);
+    });
+  });
+}
