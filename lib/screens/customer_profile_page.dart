@@ -668,7 +668,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFF475569),
+                color: const Color(0xFFF47B20),
                 borderRadius: BorderRadius.circular(22),
                 boxShadow: const [BoxShadow(color: Color(0x22475569), blurRadius: 16, offset: Offset(0, 7))],
               ),
