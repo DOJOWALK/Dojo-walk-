@@ -4,6 +4,7 @@ import '../utils/time_format.dart';
 import 'app_pages.dart';
 import 'walk_details_page.dart';
 import 'today_schedule_page.dart';
+import 'dog_walk_history_page.dart';
 
 const _orange = Color(0xFFF47B20);
 
@@ -45,7 +46,7 @@ class PremiumDashboardPage extends StatelessWidget {
         Row(children: [
           Expanded(child: _metric(context, hi ? 'आज की वॉक' : "Today's walks", '${today.length}', Icons.calendar_today_rounded, iconColor: _orange, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TodaySchedulePage(data: data, start: start))))),
           const SizedBox(width: 10),
-          Expanded(child: _metric(context, hi ? 'आज पूरी हुई' : 'Completed today', '$completedToday', Icons.check_circle_rounded, iconColor: const Color(0xFF16A34A), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'आज पूरी हुई वॉक' : 'Completed today')), body: WalksPage(data: data, start: start, initialTab: 'completed')))))),
+          Expanded(child: _metric(context, hi ? 'आज पूरी हुई' : 'Completed today', '$completedToday', Icons.check_circle_rounded, iconColor: const Color(0xFF16A34A), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DogWalkHistoryPage(data: data, start: start, initialFilter: 'completed'))))),
         ]),
         const SizedBox(height: 10),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
