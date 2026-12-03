@@ -1,10 +1,8 @@
 name: Build DOJO WALK APK
 
 on:
+  # APK builds run only when manually started from GitHub Actions.
   workflow_dispatch:
-  push:
-    branches:
-      - main
 
 permissions:
   contents: read
@@ -21,6 +19,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -237,8 +239,22 @@ jobs:
       - name: Analyze Dart and Flutter source
         run: flutter analyze --no-fatal-infos
 
-      - name: Build universal release APK
-        run: flutter build apk --release --dart-define=DOJO_API_URL=https://dojo-walk-api.dojowalkadmin.workers.dev
+      - name: Build universal release APK (retry transient Maven rate limits)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "APK build attempt ${attempt}/3"
+            if flutter build apk --release --dart-define=DOJO_API_URL=https://dojo-walk-api.dojowalkadmin.workers.dev; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              delay=$((attempt * 60))
+              echo "Build failed; waiting ${delay}s before retrying (for transient dependency download/rate-limit errors)."
+              sleep "${delay}"
+            fi
+          done
+          echo "APK build failed after 3 attempts."
+          exit 1
 
       - name: Rename the single universal APK
         run: cp build/app/outputs/flutter-apk/app-release.apk DOJO-WALK.apk
