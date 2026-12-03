@@ -574,6 +574,15 @@ class CustomerProfilePage extends StatelessWidget {
   );
 
 
+  String _displayTime(String value) {
+    final parts = value.split(':');
+    if (parts.length != 2) return value;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null || hour < 0 || hour > 23 || minute < 0 || minute > 59) return value;
+    return TimeOfDay(hour: hour, minute: minute).format(context);
+  }
+
   Widget _detail(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 7),
     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -748,6 +757,10 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                   '${hi ? 'शुरू हुई' : 'Started'} • ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}',
                   style: const TextStyle(color: Color(0xFFDCE3EC), fontSize: 12),
                 ),
+                const SizedBox(height: 5),
+                Text('Booking ID • ${booking.id}',
+                  maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFFFFE8D6), fontSize: 10, fontWeight: FontWeight.w600)),
               ]),
             ),
             const SizedBox(height: 14),
@@ -775,7 +788,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                       borderRadius: BorderRadius.circular(13),
                     ),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${item.startDate.day.toString().padLeft(2, '0')}/${item.startDate.month.toString().padLeft(2, '0')}/${item.startDate.year} • ${item.time}',
+                      Text('${item.startDate.day.toString().padLeft(2, '0')}/${item.startDate.month.toString().padLeft(2, '0')}/${item.startDate.year} • ${_displayTime(item.time)}',
                         style: const TextStyle(fontWeight: FontWeight.w800, color: BookingWalkDesign.secondary)),
                       const SizedBox(height: 4),
                       Text(hi ? 'एक बार की कवर वॉक • ₹0 अतिरिक्त मासिक शुल्क' : 'One-time cover walk • No additional monthly fee',
