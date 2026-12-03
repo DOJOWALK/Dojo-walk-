@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/app_data.dart';
 import '../utils/time_format.dart';
 import 'walk_details_page.dart';
+import '../utils/booking_walk_design.dart';
 
 class TodaySchedulePage extends StatelessWidget {
   const TodaySchedulePage({super.key, required this.data, required this.start});
@@ -22,7 +23,7 @@ class TodaySchedulePage extends StatelessWidget {
         appBar: AppBar(title: Text(hi ? 'आज का शेड्यूल' : "Today's Schedule")),
         body: today.isEmpty
           ? Center(child: Text(hi ? 'आज कोई आगामी वॉक नहीं है।' : 'No upcoming walks scheduled for today.'))
-          : ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 16), children: [
+          : ListView(padding: BookingWalkDesign.pagePadding, children: [
               Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 8), child: Row(children: [
                 Expanded(child: Text(hi ? 'आगामी वॉक' : 'Upcoming Walks',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
@@ -31,7 +32,7 @@ class TodaySchedulePage extends StatelessWidget {
               ...today.map((e) => Card(child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                 leading: const CircleAvatar(radius: 20, backgroundColor: Color(0x1FF47B20),
-                  child: Icon(Icons.pets, color: Color(0xFFF47B20))),
+                  child: Icon(Icons.pets, color: BookingWalkDesign.primary)),
                 title: Text(e.customer.petName.isEmpty ? e.customer.name : e.customer.petName,
                   style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('${e.customer.name} • ${formatClock(e.at)} • ${e.customer.durationMinutes} min'),
