@@ -87,6 +87,11 @@ async function syncData(request, env, userId) {
         if (value.route.length > 1000) throw new Error("A walk route exceeds the 1000 point batch limit");
         const routeOffset = value.routeOffset === undefined ? 0 : Number(value.routeOffset);
         if (!Number.isSafeInteger(routeOffset) || routeOffset < 0 || routeOffset > 1000000) throw new Error("Invalid GPS route offset");
+        // Offset zero denotes a full route replacement, including an empty route.
+        // Remove stale points before inserting the replacement snapshot.
+        if (routeOffset === 0) {
+          statements.push(env.DB.prepare("DELETE FROM cloud_route_points WHERE user_id=? AND walk_id=?").bind(userId,id));
+        }
         for (let i=0;i<value.route.length;i++) {
           const point=value.route[i];
           if (!isRecord(point)||typeof point.lat!=="number"||typeof point.lon!=="number"||!Number.isFinite(point.lat)||!Number.isFinite(point.lon)||Math.abs(point.lat)>90||Math.abs(point.lon)>180) throw new Error("Invalid GPS route point");
