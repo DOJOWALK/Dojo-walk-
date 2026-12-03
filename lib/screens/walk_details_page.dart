@@ -58,6 +58,10 @@ class WalkDetailsPage extends StatelessWidget {
     final customerInfo = _customerForWalk(walk);
     final bookingInfo = _bookingForWalk(walk);
     final hi = Localizations.localeOf(context).languageCode == 'hi';
+    final missed = walk.status == 'missed';
+    final status = missed ? 'Missed'
+      : walk.customerUnavailable ? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer Unavailable')
+      : (hi ? 'पूरी हुई' : 'Completed');
     final started = walk.startedAt.toLocal();
     final finished = walk.finishedAt?.toLocal();
     final date = '${started.day.toString().padLeft(2, '0')}/${started.month.toString().padLeft(2, '0')}/${started.year}';
@@ -113,7 +117,7 @@ class WalkDetailsPage extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    if (!walk.customerUnavailable)
+                    if (!walk.customerUnavailable && !missed)
                       Material(
                         color: Colors.white,
                         shape: const CircleBorder(),
@@ -170,15 +174,24 @@ class WalkDetailsPage extends StatelessWidget {
                           Text(walk.customerName, style: const TextStyle(color: Colors.grey)),
                         ],
                       )),
-                      Icon(walk.customerUnavailable ? Icons.person_off : Icons.check_circle,
-                        color: walk.customerUnavailable ? Colors.deepOrange : Colors.green),
+                      Chip(
+                        label: Text(status),
+                        backgroundColor: (missed ? Colors.red : walk.customerUnavailable ? Colors.deepOrange : Colors.green).withOpacity(.12),
+                        labelStyle: TextStyle(
+                          color: missed ? Colors.red : walk.customerUnavailable ? Colors.deepOrange : Colors.green,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ]),
                     const Divider(height: 26),
                     Text(hi ? 'वॉक की जानकारी' : 'Walk information',
                         style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 8),
+                    _line(hi ? 'स्थिति' : 'Status', status),
                     _line(hi ? 'तारीख' : 'Date', date),
                     _line(hi ? 'समय' : 'Time', time),
+                    if (walk.unavailableReason.trim().isNotEmpty)
+                      _line(hi ? 'कारण' : 'Reason', walk.unavailableReason),
                     _line(hi ? 'अवधि' : 'Duration', '${walk.durationSeconds ~/ 3600}h ${(walk.durationSeconds ~/ 60) % 60}m'),
                     _line(hi ? 'दूरी' : 'Distance', '${walk.distanceMeters.toStringAsFixed(0)} m'),
                     _line(hi ? 'GPS पॉइंट' : 'GPS points', '${walk.route.length}'),
@@ -206,7 +219,7 @@ class WalkDetailsPage extends StatelessWidget {
                         ? (hi ? 'कोई नोट नहीं जोड़ा गया।' : 'No notes were added.')
                         : walk.notes),
                     const SizedBox(height: 18),
-                    if (!walk.customerUnavailable)
+                    if (!walk.customerUnavailable && !missed)
                       SizedBox(
                         width: double.infinity,
                         child: OutlinedButton.icon(
