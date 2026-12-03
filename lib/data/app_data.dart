@@ -1250,6 +1250,8 @@ class AppData extends ChangeNotifier {
       final booking = WalkBooking(
         id: bookingId,
         customerId: customer.id,
+        petId: sourceBooking?.petId.isNotEmpty == true ? sourceBooking!.petId : customer.customerPets.first.id,
+        petName: sourceBooking?.petName.isNotEmpty == true ? sourceBooking!.petName : customer.petName,
         billingPlan: sourceBooking?.billingPlan ?? sourceCustomer?.billingPlan ?? customer.billingPlan,
         startDate: day,
         endDate: day,
@@ -1279,13 +1281,15 @@ class AppData extends ChangeNotifier {
           sundaySession: sourceCustomer.sundaySession,
           durationMinutes: sourceCustomer.durationMinutes,
           customTimes: sourceCustomer.customTimes,
+          petId: sourceCustomer.customerPets.first.id,
+          petName: sourceCustomer.customerPets.first.name,
         ));
       }
       bookings = [...nextBookings.where((item) => item.id != bookingId), booking];
       // A Late scheduled slot has no walk record yet. Persist its source as
       // Rescheduled so it disappears from Today/Upcoming while remaining in History.
       final hasSourceRecord = walks.any((walk) =>
-        walk.customerId == customer.id &&
+        walk.customerId == customer.id && walk.bookingId == sourceBookingId &&
         walk.scheduledAt.year == sourceAt.year &&
         walk.scheduledAt.month == sourceAt.month &&
         walk.scheduledAt.day == sourceAt.day &&
@@ -1310,7 +1314,7 @@ class AppData extends ChangeNotifier {
         ];
       } else {
         walks = walks.map((walk) {
-          final matchesSource = walk.customerId == customer.id &&
+          final matchesSource = walk.customerId == customer.id && walk.bookingId == sourceBookingId &&
             walk.scheduledAt.year == sourceAt.year &&
             walk.scheduledAt.month == sourceAt.month &&
             walk.scheduledAt.day == sourceAt.day &&
@@ -1456,12 +1460,12 @@ class AppData extends ChangeNotifier {
       if (activeWalk != null) return;
       final pending = _pendingStartWalk;
       if (pending != null &&
-          (pending.customerId != customer.id || pending.scheduledAt != scheduledAt)) {
+          (pending.customerId != customer.id || pending.bookingId != customer.bookingId || pending.scheduledAt != scheduledAt)) {
         throw StateError('Retry the previously requested walk start before starting another walk.');
       }
       final now = DateTime.now();
       final existing = walks.where((walk) =>
-        walk.customerId == customer.id &&
+        _sameBookingWalk(walk, customer) &&
         walk.scheduledAt.year == scheduledAt.year &&
         walk.scheduledAt.month == scheduledAt.month &&
         walk.scheduledAt.day == scheduledAt.day &&
@@ -1479,7 +1483,7 @@ class AppData extends ChangeNotifier {
       final cutoff = scheduledAt.add(walkStartGracePeriod);
       if (!now.isBefore(cutoff)) {
         final missed = WalkRecord(
-          id: 'missed-${customer.id}-${scheduledAt.microsecondsSinceEpoch}',
+          id: 'missed-${customer.id}-${customer.bookingId}-${scheduledAt.microsecondsSinceEpoch}',
           customerId: customer.id, customerName: customer.name,
           petName: customer.petName, bookingId: customer.bookingId,
           scheduledAt: scheduledAt, startedAt: scheduledAt,
@@ -1498,7 +1502,7 @@ class AppData extends ChangeNotifier {
       }
       await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
       final record = pending ?? WalkRecord(
-        id: 'walk-${now.microsecondsSinceEpoch}', customerId: customer.id,
+        id: 'walk-${customer.id}-${customer.bookingId}-${now.microsecondsSinceEpoch}', customerId: customer.id,
         customerName: customer.name, petName: customer.petName,
         bookingId: customer.bookingId,
         scheduledAt: scheduledAt, startedAt: now,
