@@ -690,7 +690,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                   ),
                   const SizedBox(width: 13),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(customer.petName.isEmpty ? customer.name : customer.petName,
+                    Text(booking.petName.isEmpty ? (customer.petName.isEmpty ? customer.name : customer.petName) : booking.petName,
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 3),
@@ -941,6 +941,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       startDate: booking.startDate, fee: booking.fee, days: (selectedDays.toList()..sort()),
       time: morning, eveningTime: evening, walkSession: booking.walkSession,
       sundaySession: booking.sundaySession, durationMinutes: booking.durationMinutes,
+      petId: booking.petId, petName: booking.petName,
       customTimes: const [], closedAt: booking.closedAt,
       closeReason: booking.closeReason, endDate: booking.endDate,
       nextPaymentDate: booking.billingPlan == 'temporary' ? null : nextPaymentDate,
@@ -989,7 +990,8 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       startDate: DateTime.now(), fee: selected == 'monthly_both' ? 2999 : selected == 'monthly_once' ? 1999 : 75,
       days: booking.days, time: booking.time, eveningTime: booking.eveningTime,
       walkSession: session, sundaySession: booking.sundaySession,
-      durationMinutes: booking.durationMinutes, customTimes: const [],
+      durationMinutes: booking.durationMinutes, petId: booking.petId, petName: booking.petName,
+      customTimes: const [],
       nextPaymentDate: selected == 'temporary' ? null : booking.nextPaymentDate,
     );
     try {
