@@ -374,7 +374,27 @@ class WalkDetailsPage extends StatelessWidget {
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(backgroundColor: const Color(0xFFF47B20),
                       padding: const EdgeInsets.symmetric(vertical: 16)),
-                    onPressed: alreadyActive ? null : () {
+                    onPressed: alreadyActive ? null : () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (dialogContext) => AlertDialog(
+                          title: Text(hi ? 'वॉक शुरू करें?' : 'Start this walk?'),
+                          content: Text(hi
+                              ? '${c.petName.isEmpty ? c.name : c.petName} की वॉक अभी शुरू करें?'
+                              : 'Are you ready to start the walk for ${c.petName.isEmpty ? c.name : c.petName}?'),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(dialogContext, false),
+                              child: Text(hi ? 'रद्द करें' : 'Cancel'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(dialogContext, true),
+                              child: Text(hi ? 'हाँ, शुरू करें' : 'Yes, start walk'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed != true || !context.mounted) return;
                       Navigator.pop(context);
                       start!(c, when);
                     },
