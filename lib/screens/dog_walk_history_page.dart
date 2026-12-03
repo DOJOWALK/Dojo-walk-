@@ -121,15 +121,15 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
             return Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: InkWell(
               borderRadius: BorderRadius.circular(9), onTap: () => setState(() => selectedDay = date),
               child: Container(height: 46, decoration: BoxDecoration(
-                color: selected ? const BookingWalkDesign.primary : Theme.of(context).colorScheme.surface,
+                color: selected ? BookingWalkDesign.primary : Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: selected ? const BookingWalkDesign.primary : Theme.of(context).dividerColor)),
+                border: Border.all(color: selected ? BookingWalkDesign.primary : Theme.of(context).dividerColor)),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text('${date.day}', style: TextStyle(fontWeight: FontWeight.w800,
                     color: selected ? Colors.white : Theme.of(context).colorScheme.onSurface)),
                   const SizedBox(height: 2),
                   Container(width: 5, height: 5, decoration: BoxDecoration(shape: BoxShape.circle,
-                    color: count == 0 ? Colors.transparent : selected ? Colors.white : const BookingWalkDesign.primary)),
+                    color: count == 0 ? Colors.transparent : selected ? Colors.white : BookingWalkDesign.primary)),
                 ]),
               ),
             )));
