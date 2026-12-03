@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/app_data.dart';
 import '../utils/time_format.dart';
 import 'walk_details_page.dart';
+import '../utils/booking_walk_design.dart';
 
 class DogWalkHistoryPage extends StatefulWidget {
   const DogWalkHistoryPage({super.key, required this.data, required this.start, this.initialFilter = 'all'});
@@ -78,7 +79,7 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
             return true;
         }
       }).toList();
-      return ListView(padding: const EdgeInsets.fromLTRB(12, 6, 12, 16), children: [
+      return ListView(padding: BookingWalkDesign.pagePadding, children: [
           Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 8), child: Text(
             hi ? 'वॉक हिस्ट्री' : 'Dog Walk History',
             style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
@@ -120,15 +121,15 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
             return Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: InkWell(
               borderRadius: BorderRadius.circular(9), onTap: () => setState(() => selectedDay = date),
               child: Container(height: 46, decoration: BoxDecoration(
-                color: selected ? const Color(0xFFF47B20) : Theme.of(context).colorScheme.surface,
+                color: selected ? const BookingWalkDesign.primary : Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: selected ? const Color(0xFFF47B20) : Theme.of(context).dividerColor)),
+                border: Border.all(color: selected ? const BookingWalkDesign.primary : Theme.of(context).dividerColor)),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text('${date.day}', style: TextStyle(fontWeight: FontWeight.w800,
                     color: selected ? Colors.white : Theme.of(context).colorScheme.onSurface)),
                   const SizedBox(height: 2),
                   Container(width: 5, height: 5, decoration: BoxDecoration(shape: BoxShape.circle,
-                    color: count == 0 ? Colors.transparent : selected ? Colors.white : const Color(0xFFF47B20))),
+                    color: count == 0 ? Colors.transparent : selected ? Colors.white : const BookingWalkDesign.primary)),
                 ]),
               ),
             )));
@@ -148,7 +149,7 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
               child: Text(hi ? 'इस दिन कोई वॉक रिकॉर्ड नहीं है।' : 'No walk records for this day.'))),
           ...shownUpcoming.map((e) => Card(child: ListTile(dense: true,
             leading: const CircleAvatar(radius: 18, backgroundColor: Color(0x1FF47B20),
-              child: Icon(Icons.pets, size: 18, color: Color(0xFFF47B20))),
+              child: Icon(Icons.pets, size: 18, color: BookingWalkDesign.primary)),
             title: Text(e.customer.petName.isEmpty ? e.customer.name : e.customer.petName),
             subtitle: Text('${e.customer.name} • ${formatClock(e.at)} • ${e.customer.durationMinutes} min'),
             trailing: const Icon(Icons.chevron_right),
