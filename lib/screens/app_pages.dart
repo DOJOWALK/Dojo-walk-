@@ -165,7 +165,9 @@ class _CustomersPageState extends State<CustomersPage> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      // This page is also pushed directly from dashboard metric cards. Never
+      // leave the route transparent: it can reveal the platform's black canvas.
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: widget.showAppBar ? AppBar(title: Text(hi ? 'ग्राहक' : 'Customers')) : null,
       body: Column(children: [
         Padding(
