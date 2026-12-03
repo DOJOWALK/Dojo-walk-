@@ -492,8 +492,8 @@ class WalkDetailsPage extends StatelessWidget {
                     icon: const Icon(Icons.play_arrow_rounded),
                     label: Text(canStart
                       ? (hi ? 'वॉक शुरू करें' : 'Start Walk')
-                      : now.isBefore(when)
-                        ? (hi ? 'रीशेड्यूल समय पर उपलब्ध होगा' : (c.bookingId.startsWith('makeup-') ? 'Available at rescheduled time' : 'Available at scheduled time'))
+                      : now.isBefore(walkStartAvailableAt(when))
+                        ? (hi ? '12:00 PM से उपलब्ध होगा' : 'Available from ' + formatClock(walkStartAvailableAt(when)))
                         : (hi ? 'शुरू करने की समय-सीमा खत्म' : 'Start window ended')),
                   ),
                 ),
