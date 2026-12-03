@@ -13,8 +13,9 @@ class TodaySchedulePage extends StatelessWidget {
     animation: data,
     builder: (context, _) {
       final hi = Localizations.localeOf(context).languageCode == 'hi';
-      final today = data.upcoming(daysAhead: 1)..sort((a,b) => a.at.compareTo(b.at));
       final now = DateTime.now();
+      final today = data.upcoming(daysAhead: 1).where((e) => e.at.isAfter(now)).toList()
+        ..sort((a,b) => a.at.compareTo(b.at));
       return Scaffold(
         appBar: AppBar(title: Text(hi ? 'आज का शेड्यूल' : "Today's Schedule")),
         body: today.isEmpty
