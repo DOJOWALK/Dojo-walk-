@@ -1035,6 +1035,17 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
                     ),
                   ]),
                   const SizedBox(height: 14),
+                  WalkProgressFlow(stage: 1, hi: hi),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    const Icon(Icons.schedule, color: appOrange, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(
+                      (hi ? 'निर्धारित समय: ' : 'Scheduled: ') + formatDateTime(w.scheduledAt),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    )),
+                  ]),
+                  const SizedBox(height: 14),
                   Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(color: appOrange, borderRadius: BorderRadius.circular(18)),
