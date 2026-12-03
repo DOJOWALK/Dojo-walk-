@@ -88,17 +88,31 @@ class WalkDetailsPage extends StatelessWidget {
                     customer: customerInfo, sourceAt: walk.scheduledAt, targetAt: nextAt,
                   );
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text(hi
-                        ? 'मेकअप वॉक ${formatDateTime(nextAt)} पर शेड्यूल हो गई। पुराना Missed रिकॉर्ड सुरक्षित है।'
-                        : 'Make-up walk scheduled for ${formatDateTime(nextAt)}. Original Missed record is preserved.'),
-                    ));
+                    await showDialog<void>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        icon: const Icon(Icons.check_circle, color: Colors.green, size: 36),
+                        title: Text(hi ? 'वॉक शेड्यूल हो गई' : 'Walk scheduled successfully'),
+                        content: Text(hi
+                          ? 'नई Make-up Walk: ${formatDateTime(nextAt)}। पुराना Missed रिकॉर्ड सुरक्षित है।'
+                          : 'New make-up walk: ${formatDateTime(nextAt)}. Original Missed record is preserved.'),
+                        actions: [FilledButton(onPressed: () => Navigator.pop(dialogContext),
+                          child: Text(hi ? 'ठीक है' : 'OK'))],
+                      ),
+                    );
                   }
                 } catch (error) {
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text(hi ? 'रीशेड्यूल नहीं हुआ: $error' : 'Could not reschedule: $error'),
-                    ));
+                    await showDialog<void>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        icon: const Icon(Icons.error_outline, color: Colors.red, size: 36),
+                        title: Text(hi ? 'वॉक शेड्यूल नहीं हुई' : 'Walk was not scheduled'),
+                        content: Text(error.toString()),
+                        actions: [FilledButton(onPressed: () => Navigator.pop(dialogContext),
+                          child: Text(hi ? 'समझ गया' : 'OK'))],
+                      ),
+                    );
                   }
                 }
               },
@@ -329,11 +343,18 @@ class WalkDetailsPage extends StatelessWidget {
                         if (nextAt == null || !context.mounted) return;
                         await store.rescheduleWalk(customer: c, sourceAt: when, targetAt: nextAt);
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          await showDialog<void>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            icon: const Icon(Icons.check_circle, color: Colors.green, size: 36),
+                            title: Text(hi ? 'वॉक शेड्यूल हो गई' : 'Walk scheduled successfully'),
                             content: Text(hi
-                              ? 'मेकअप वॉक ${formatDateTime(nextAt)} पर शेड्यूल हो गई। पुराना रिकॉर्ड सुरक्षित है।'
-                              : 'Make-up walk scheduled for ${formatDateTime(nextAt)}. Original record is preserved.'),
-                          ));
+                              ? 'नई Make-up Walk: ${formatDateTime(nextAt)}। पुराना रिकॉर्ड सुरक्षित है।'
+                              : 'New make-up walk: ${formatDateTime(nextAt)}. Original record is preserved.'),
+                            actions: [FilledButton(onPressed: () => Navigator.pop(dialogContext),
+                              child: Text(hi ? 'ठीक है' : 'OK'))],
+                          ),
+                        );
                         }
                         return;
                       }
