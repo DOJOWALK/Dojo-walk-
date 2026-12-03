@@ -744,6 +744,14 @@ class AppData extends ChangeNotifier {
     }
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
+      // A customer may have only one open booking. Upgrades use
+      // replaceBookingBundle(), which closes the old booking atomically.
+      final activeBooking = bookings.where((item) =>
+        item.customerId == booking.customerId && item.isOpen &&
+        item.id != booking.id).firstOrNull;
+      if (activeBooking != null) {
+        throw StateError('इस ग्राहक की एक Active Booking पहले से मौजूद है। नई Booking बनाने से पहले मौजूदा Booking बंद करें या Upgrade करें।');
+      }
       final records = <WalkBooking>[];
       if (!bookings.any((item) => item.customerId == booking.customerId)) {
         WalkCustomer? legacy;
