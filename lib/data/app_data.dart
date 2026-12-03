@@ -1242,6 +1242,7 @@ class AppData extends ChangeNotifier {
       walks = [...pending, ...walks];
       try {
         await _saveUnlocked();
+        await WalkNotificationService.instance.sync(this);
         _lastMissedHistoryBackfillDay = today;
       } catch (_) {
         walks = previous;
