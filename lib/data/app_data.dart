@@ -411,11 +411,22 @@ class AppData extends ChangeNotifier {
       if (!metadataChanged && !routeChanged) continue;
       final offset = route.length < previousLength ? 0 : previousLength;
       final routeDelta = route.skip(offset).toList();
-      if (routeDelta.isNotEmpty || route.length < previousLength) {
-        record['route'] = routeDelta;
-        record['routeOffset'] = offset;
+      if (routeDelta.isNotEmpty) {
+        for (var chunkOffset = 0; chunkOffset < routeDelta.length; chunkOffset += 1000) {
+          walkRecords.add({
+            ...record,
+            'route': routeDelta.skip(chunkOffset).take(1000).toList(),
+            'routeOffset': offset + chunkOffset,
+          });
+        }
+      } else if (route.length < previousLength) {
+        // An empty route still needs an explicit offset-zero replacement.
+        record['route'] = <dynamic>[];
+        record['routeOffset'] = 0;
+        walkRecords.add(record);
+      } else {
+        walkRecords.add(record);
       }
-      walkRecords.add(record);
       pendingRouteLengths[item.id] = route.length;
     }
     final batches = <Map<String, dynamic>>[];
