@@ -97,47 +97,23 @@ class _LoginPageState extends State<LoginPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(22, 22, 22, 28),
               children: [
-                Container(
-                  padding: const EdgeInsets.fromLTRB(22, 25, 22, 25),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [_loginOrange, Color(0xFFE96816)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(24),
-                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 18),
                   child: Column(
                     children: [
-                      Container(
-                        width: 68,
-                        height: 68,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(21),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
-                        ),
-                        child: const Icon(Icons.pets_rounded, size: 36, color: Colors.white),
-                      ),
-                      const SizedBox(height: 13),
                       const Text(
                         'DOJO WALK',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: _loginOrange,
                           fontSize: 25,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
                         ),
                       ),
                       const SizedBox(height: 5),
                       Text(
-                        hi ? 'डॉग वॉकिंग मैनेजमेंट' : 'DOG WALKING MANAGEMENT',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.92),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 1.1,
-                        ),
+                        hi ? 'आपका पर्सनल वॉक मैनेजर' : 'Your personal walk manager',
+                        style: theme.textTheme.bodySmall?.copyWith(color: _loginSlate),
                       ),
                     ],
                   ),
