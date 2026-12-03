@@ -328,6 +328,13 @@ class _HomeShellState extends State<HomeShell> {
       case 'schedule':
         page = CalendarPage(data: widget.data, start: _start);
         break;
+      case 'settings':
+        page = SettingsPage(
+          controller: widget.controller,
+          data: widget.data,
+          onLogout: widget.onLogout,
+        );
+        break;
       default:
         return;
     }
@@ -403,6 +410,11 @@ class _HomeShellState extends State<HomeShell> {
           hi ? 'शेड्यूल' : 'Schedule',
           hi ? 'कैलेंडर में वॉक शेड्यूल देखें' : 'View scheduled walks on the calendar',
           () => _openManageDestination(context, 'schedule')),
+        const SizedBox(height: 10),
+        _manageTile(context, Icons.settings_outlined,
+          hi ? 'सेटिंग्स' : 'Settings',
+          hi ? 'ऐप की भाषा, थीम और अकाउंट सेटिंग्स' : 'App language, theme and account settings',
+          () => _openManageDestination(context, 'settings')),
       ],
     );
   }
@@ -425,13 +437,6 @@ class _HomeShellState extends State<HomeShell> {
           appBar: AppBar(
             title: const Text('DOJO WALK', style: TextStyle(fontWeight: FontWeight.w800)),
             actions: [
-              IconButton(
-                tooltip: t.settings,
-                icon: const Icon(Icons.settings_outlined),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsPage(
-                  controller: widget.controller, data: widget.data, onLogout: widget.onLogout,
-                ))),
-              ),
               IconButton(
                 tooltip: t.locale.languageCode == 'hi' ? 'जरूरी अलर्ट' : 'Important alerts',
                 icon: const Icon(Icons.notifications_outlined),
