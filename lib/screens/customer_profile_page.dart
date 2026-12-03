@@ -542,10 +542,14 @@ class CustomerProfilePage extends StatelessWidget {
 
 
   Widget _detail(String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 5),
+    padding: const EdgeInsets.symmetric(vertical: 7),
     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(width: 112, child: Text(label, style: const TextStyle(color: Colors.grey))),
-      Expanded(child: Text(value.isEmpty ? '-' : value)),
+      Expanded(flex: 4, child: Text(label,
+        style: const TextStyle(color: Color(0xFF64748B), fontSize: 12, fontWeight: FontWeight.w500))),
+      const SizedBox(width: 12),
+      Expanded(flex: 6, child: Text(value.isEmpty ? '-' : value,
+        textAlign: TextAlign.end,
+        style: const TextStyle(color: Color(0xFF334155), fontSize: 13, fontWeight: FontWeight.w700))),
     ]),
   );
 }
@@ -572,8 +576,13 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
   }
 
   Future<void> _loadPayments() async {
-    await _finance.load();
-    if (mounted) setState(() => _loading = false);
+    try {
+      await _finance.load();
+    } catch (_) {
+      // Keep the details page usable even if payment history is temporarily unavailable.
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -744,16 +753,32 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                       style: const TextStyle(color: Color(0xFF64748B))),
                   )
                 else
-                  ...payments.map((entry) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Container(
-                      width: 38, height: 38,
-                      decoration: BoxDecoration(color: const Color(0xFFFFF0E2), borderRadius: BorderRadius.circular(12)),
-                      child: const Icon(Icons.payments_outlined, color: Color(0xFFF47B20), size: 20),
+                  ...payments.map((entry) => Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFE8EDF2)),
                     ),
-                    title: Text('₹${entry.amount} • ${entry.paymentStatus == 'paid' ? 'Paid' : 'Advance'}',
-                      style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF475569))),
-                    subtitle: Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod == 'upi' ? 'UPI' : 'Cash'}${entry.note.isEmpty ? '' : ' • ${entry.note}'}'),
+                    child: Row(children: [
+                      Container(
+                        width: 38, height: 38,
+                        decoration: BoxDecoration(color: const Color(0xFFFFF0E2), borderRadius: BorderRadius.circular(12)),
+                        child: const Icon(Icons.payments_outlined, color: Color(0xFFF47B20), size: 20),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(entry.paymentStatus == 'paid' ? 'Paid' : 'Advance',
+                          style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+                        const SizedBox(height: 3),
+                        Text('${entry.date.day}/${entry.date.month}/${entry.date.year} • ${entry.paymentMethod == 'upi' ? 'UPI' : 'Cash'}${entry.note.isEmpty ? '' : ' • ${entry.note}'}',
+                          maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                      ])),
+                      const SizedBox(width: 8),
+                      Text('₹${entry.amount}', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF475569))),
+                    ]),
                   )),
               ],
             ),
@@ -761,8 +786,9 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
               const SizedBox(height: 14),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFF47B20), foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  backgroundColor: const Color(0xFF475569), foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                 ),
                 onPressed: () async {
@@ -804,11 +830,15 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       boxShadow: const [BoxShadow(color: Color(0x0A475569), blurRadius: 12, offset: Offset(0, 4))]),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Icon(icon, color: const Color(0xFFF47B20), size: 20),
-        const SizedBox(width: 8),
-        Text(title, style: const TextStyle(color: Color(0xFF475569), fontSize: 15, fontWeight: FontWeight.w800)),
+        Container(
+          width: 34, height: 34,
+          decoration: BoxDecoration(color: const Color(0xFFFFF0E2), borderRadius: BorderRadius.circular(11)),
+          child: Icon(icon, color: const Color(0xFFF47B20), size: 18),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Text(title, style: const TextStyle(color: Color(0xFF475569), fontSize: 15, fontWeight: FontWeight.w800))),
       ]),
-      const Divider(height: 22),
+      const Divider(height: 24, color: Color(0xFFE8EDF2)),
       ...children,
     ]),
   );
