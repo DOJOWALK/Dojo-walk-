@@ -1100,38 +1100,59 @@ class AppData extends ChangeNotifier {
   /// Any untouched scheduled walk becomes Missed after a four-hour grace period.
   /// The timestamp is the exact scheduled time plus four hours, even if the
   /// app was closed and this fallback runs later.
+  /// Backfill untouched scheduled walks as Missed after their four-hour
+  /// start window. Scan a bounded 370-day history so missed days are recovered
+  /// when the app has been closed, without an unbounded legacy-booking loop.
   Future<void> markOverdueMorningWalksMissed() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
+    final firstDay = today.subtract(const Duration(days: 370));
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
       final pending = <WalkRecord>[];
       for (final entry in _scheduledCustomers()) {
         final customer = entry.customer;
-        if (!customer.days.contains(today.weekday)) continue;
-        if (today.isBefore(DateTime(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
-        if (entry.endDate != null && today.isAfter(DateTime(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) continue;
-        for (final slot in customer.scheduleTimesFor(today)) {
-          final at = _scheduledTime(today, slot);
-          if (at == null) continue;
-          final cutoff = at.add(const Duration(hours: 4));
-          if (now.isBefore(cutoff)) continue;
-          final handled = walks.any((walk) => walk.customerId == customer.id &&
-            walk.scheduledAt.year == at.year && walk.scheduledAt.month == at.month &&
-            walk.scheduledAt.day == at.day && walk.scheduledAt.hour == at.hour &&
-            walk.scheduledAt.minute == at.minute);
-          final active = activeWalk != null && activeWalk!.customerId == customer.id &&
-            activeWalk!.scheduledAt.year == at.year && activeWalk!.scheduledAt.month == at.month &&
-            activeWalk!.scheduledAt.day == at.day && activeWalk!.scheduledAt.hour == at.hour &&
-            activeWalk!.scheduledAt.minute == at.minute;
-          if (handled || active) continue;
-          pending.add(WalkRecord(
-            id: 'missed-${customer.id}-${at.microsecondsSinceEpoch}',
-            customerId: customer.id, customerName: customer.name,
-            petName: customer.petName, bookingId: customer.bookingId,
-            scheduledAt: at, startedAt: at, finishedAt: cutoff,
-            status: 'missed',
-          ));
+        for (var offset = 0; offset <= 370; offset++) {
+          final day = firstDay.add(Duration(days: offset));
+          if (!customer.days.contains(day.weekday)) continue;
+          if (day.isBefore(DateTime(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
+          if (entry.endDate != null &&
+              day.isAfter(DateTime(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) continue;
+          for (final slot in customer.scheduleTimesFor(day)) {
+            final at = _scheduledTime(day, slot);
+            if (at == null) continue;
+            final cutoff = at.add(const Duration(hours: 4));
+            if (now.isBefore(cutoff)) continue;
+            final alreadyHandled = walks.any((walk) =>
+              walk.customerId == customer.id &&
+              walk.scheduledAt.year == at.year &&
+              walk.scheduledAt.month == at.month &&
+              walk.scheduledAt.day == at.day &&
+              walk.scheduledAt.hour == at.hour &&
+              walk.scheduledAt.minute == at.minute);
+            final alreadyPending = pending.any((walk) =>
+              walk.customerId == customer.id &&
+              walk.scheduledAt.year == at.year &&
+              walk.scheduledAt.month == at.month &&
+              walk.scheduledAt.day == at.day &&
+              walk.scheduledAt.hour == at.hour &&
+              walk.scheduledAt.minute == at.minute);
+            final active = activeWalk != null &&
+              activeWalk!.customerId == customer.id &&
+              activeWalk!.scheduledAt.year == at.year &&
+              activeWalk!.scheduledAt.month == at.month &&
+              activeWalk!.scheduledAt.day == at.day &&
+              activeWalk!.scheduledAt.hour == at.hour &&
+              activeWalk!.scheduledAt.minute == at.minute;
+            if (alreadyHandled || alreadyPending || active) continue;
+            pending.add(WalkRecord(
+              id: 'missed-${customer.id}-${at.microsecondsSinceEpoch}',
+              customerId: customer.id, customerName: customer.name,
+              petName: customer.petName, bookingId: customer.bookingId,
+              scheduledAt: at, startedAt: at, finishedAt: cutoff,
+              status: 'missed',
+            ));
+          }
         }
       }
       if (pending.isEmpty) return;
