@@ -345,15 +345,16 @@ class _BookingsPageState extends State<BookingsPage> {
 }
 
 class WalksPage extends StatefulWidget {
-  const WalksPage({super.key, required this.data, required this.start});
+  const WalksPage({super.key, required this.data, required this.start, this.initialTab = 'scheduled'});
   final AppData data;
   final void Function(WalkCustomer, DateTime) start;
+  final String initialTab;
   @override
   State<WalksPage> createState() => _WalksPageState();
 }
 
 class _WalksPageState extends State<WalksPage> {
-  String _tab = 'scheduled';
+  late String _tab = widget.initialTab;
   String _query = '';
 
   bool _matches(String customer, String pet, [String reason = '']) {
