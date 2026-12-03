@@ -10,9 +10,17 @@ void main() {
       expect(isWalkLate(scheduled, DateTime(2026, 12, 3, 9, 35)), isTrue);
     });
 
-    test('walk cannot start before its scheduled time', () {
+    test('morning walk starts at its scheduled time', () {
       expect(canStartWalkAt(scheduled, DateTime(2026, 12, 3, 9, 29, 59)), isFalse);
       expect(canStartWalkAt(scheduled, scheduled), isTrue);
+    });
+
+    test('PM walk becomes startable from noon on its scheduled date', () {
+      final eveningWalk = DateTime(2026, 12, 3, 19);
+      expect(canStartWalkAt(eveningWalk, DateTime(2026, 12, 3, 11, 59, 59)), isFalse);
+      expect(canStartWalkAt(eveningWalk, DateTime(2026, 12, 3, 12)), isTrue);
+      expect(canStartWalkAt(eveningWalk, DateTime(2026, 12, 3, 18, 59)), isTrue);
+      expect(canStartWalkAt(eveningWalk, DateTime(2026, 12, 3, 23)), isFalse);
     });
 
     test('walk can start during the complete four-hour window', () {
