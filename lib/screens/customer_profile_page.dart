@@ -389,23 +389,26 @@ class CustomerProfilePage extends StatelessWidget {
     final nextMonth = DateTime(now.year, now.month + 1);
     final customerBookings = data.bookings.where((b) => b.customerId == c.id).toList();
     customerBookings.sort((a, b) => b.startDate.compareTo(a.startDate));
+    // Only the current open booking contributes to this month's recurring fee.
+    // Closed booking history must never be added to the active monthly charge.
+    final activeBookings = customerBookings.where((booking) => booking.isOpen &&
+      booking.startDate.isBefore(nextMonth)).toList()
+      ..sort((a, b) => b.startDate.compareTo(a.startDate));
     var currentMonthCharge = 0;
-    if (customerBookings.isEmpty) {
+    if (activeBookings.isEmpty && customerBookings.isEmpty) {
       currentMonthCharge = c.billingPlan == 'monthly_both' ? 2999
         : c.billingPlan == 'monthly_once' ? 1999
         : c.billingPlan == 'temporary' ? thisMonthWalks * 75 : c.fee;
-    } else {
-      for (final booking in customerBookings) {
-        final started = booking.startDate.isBefore(nextMonth);
-        final overlapped = booking.closedAt == null || booking.closedAt!.isAfter(monthStart);
-        if (!started || !overlapped) continue;
-        if (booking.billingPlan == 'monthly_both') currentMonthCharge += 2999;
-        else if (booking.billingPlan == 'monthly_once') currentMonthCharge += 1999;
-        else if (booking.billingPlan == 'temporary') {
-          currentMonthCharge += completedHistory.where((w) => w.bookingId == booking.id &&
-            !w.startedAt.isBefore(monthStart) &&
-            w.startedAt.isBefore(nextMonth)).length * 75;
-        } else currentMonthCharge += booking.fee;
+    } else if (activeBookings.isNotEmpty) {
+      final booking = activeBookings.first;
+      if (booking.billingPlan == 'monthly_both') currentMonthCharge = 2999;
+      else if (booking.billingPlan == 'monthly_once') currentMonthCharge = 1999;
+      else if (booking.billingPlan == 'temporary') {
+        currentMonthCharge = completedHistory.where((w) => w.bookingId == booking.id &&
+          !w.startedAt.isBefore(monthStart) &&
+          w.startedAt.isBefore(nextMonth)).length * 75;
+      } else {
+        currentMonthCharge = booking.fee;
       }
     }
     final dayNames = hi
