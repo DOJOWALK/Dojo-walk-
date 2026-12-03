@@ -400,7 +400,6 @@ class AppData extends ChangeNotifier {
       .where((record) => _cloudBookingFingerprints[record['id']] != jsonEncode(record)).toList();
     final allWalks = [...walks, if (activeWalk != null) activeWalk!];
     final walkRecords = <Map<String, dynamic>>[];
-    final pendingRouteLengths = <String, int>{};
     for (final item in allWalks) {
       final record = item.toJson();
       final route = List<dynamic>.from(record['route'] as List? ?? const []);
@@ -427,7 +426,6 @@ class AppData extends ChangeNotifier {
       } else {
         walkRecords.add(record);
       }
-      pendingRouteLengths[item.id] = route.length;
     }
     final batches = <Map<String, dynamic>>[];
     for (var i = 0; i < customerRecords.length; i += 10) {
