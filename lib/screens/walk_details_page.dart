@@ -157,6 +157,12 @@ class WalkDetailsPage extends StatelessWidget {
           ? ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                WalkProgressFlow(
+                  stage: 0,
+                  hi: hi,
+                  exceptionStatus: missed ? 'missed' : rescheduled ? 'rescheduled' : 'unavailable',
+                ),
+                const SizedBox(height: 12),
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(18),
@@ -248,6 +254,8 @@ class WalkDetailsPage extends StatelessWidget {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
                     children: [
+                      const WalkProgressFlow(stage: 2),
+                      const SizedBox(height: 12),
                       Row(children: [
                         const CircleAvatar(
                           backgroundColor: Color(0x1FF47B20),
@@ -421,6 +429,12 @@ class WalkDetailsPage extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              WalkProgressFlow(
+                stage: record != null ? 2 : activeForThisWalk ? 1 : 0,
+                hi: hi,
+                exceptionStatus: missed ? 'missed' : unavailable ? 'unavailable' : null,
+              ),
+              const SizedBox(height: 12),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(20),
@@ -441,7 +455,7 @@ class WalkDetailsPage extends StatelessWidget {
                     const Divider(height: 28),
                     _line(hi ? 'तारीख और समय' : 'Date & time', formatDateTime(when)),
                     _line(hi ? 'फोन' : 'Phone', c.phone),
-                    _line(hi ? 'पता' : 'Address', c.address),
+                    _line(hi ? 'कहाँ जाना है' : 'Walk location', c.address.isEmpty ? (hi ? 'पता उपलब्ध नहीं' : 'Address not available') : c.address),
                     _line(hi ? 'अवधि' : 'Duration', '${c.durationMinutes} min'),
                     _line(hi ? 'फीस' : 'Fee', '₹${c.fee}'),
                     if (c.notes.trim().isNotEmpty)
