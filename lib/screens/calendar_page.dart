@@ -90,8 +90,25 @@ class _CalendarPageState extends State<CalendarPage> {
           Expanded(child: Center(child: Text(title, style: Theme.of(context).textTheme.titleLarge))),
           IconButton(onPressed: () => setState(() => month = DateTime(month.year, month.month + 1)), icon: const Icon(Icons.chevron_right)),
         ]),
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(.55),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(children: [
+            Expanded(child: _calendarStat(hi ? 'इस महीने' : 'This month',
+              byDay.values.fold<int>(0, (sum, count) => sum + count), Icons.event_note_rounded)),
+            const SizedBox(width: 12),
+            Expanded(child: _calendarStat(hi ? 'चुना दिन' : 'Selected day',
+              selected == null ? 0 : (byDay[selected!] ?? 0), Icons.today_rounded)),
+          ]),
+        ),
         const SizedBox(height: 8),
-        Row(children: labels.map((e) => Expanded(child: Center(child: Text(e, style: Theme.of(context).textTheme.labelSmall)))).toList()),
+        Row(children: labels.map((e) => Expanded(child: Center(child: Text(e,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700,
+            color: Theme.of(context).colorScheme.onSurfaceVariant))))).toList()),
         const SizedBox(height: 8),
         GridView.builder(
           shrinkWrap: true,
@@ -177,6 +194,16 @@ class _CalendarPageState extends State<CalendarPage> {
       });
   }
 }
+
+Widget _calendarStat(String label, int count, IconData icon) => Row(children: [
+  Icon(icon, size: 18, color: const Color(0xFFF47B20)),
+  const SizedBox(width: 7),
+  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text('$count', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+      style: const TextStyle(fontSize: 11, color: Colors.grey)),
+  ])),
+]);
 
 const _monthsEn = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const _monthsHi = ['जनवरी','फ़रवरी','मार्च','अप्रैल','मई','जून','जुलाई','अगस्त','सितंबर','अक्टूबर','नवंबर','दिसंबर'];
