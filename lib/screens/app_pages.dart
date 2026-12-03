@@ -396,16 +396,12 @@ class _WalksPageState extends State<WalksPage> {
       !w.customerUnavailable && w.status != 'missed' &&
       DateUtils.isSameDay(w.finishedAt, today) &&
       _matches(w.customerName, w.petName)).toList();
-    final history = records.where((w) {
-      final oldCompleted = !w.customerUnavailable && w.status != 'missed' &&
-        (w.finishedAt == null || DateUtils.dateOnly(w.finishedAt!).isBefore(today));
-      final exception = w.customerUnavailable || w.status == 'missed';
-      return (oldCompleted || exception) &&
-          _matches(w.customerName, w.petName, w.unavailableReason);
-    }).toList();
+    // History is the complete archive, including today's completed walks.
+    // The Completed tab remains a focused view of today's finished walks.
+    final history = records.where((w) =>
+      _matches(w.customerName, w.petName, w.unavailableReason)).toList();
     final historyCompletedCount = records.where((w) =>
-      !w.customerUnavailable && w.status != 'missed' &&
-      w.finishedAt != null && DateUtils.dateOnly(w.finishedAt!).isBefore(today)).length;
+      !w.customerUnavailable && w.status != 'missed').length;
     final historyMissedCount = records.where((w) => w.status == 'missed').length;
     final historyUnavailableCount = records.where((w) => w.customerUnavailable).length;
 
