@@ -87,7 +87,7 @@ class WalkDetailsPage extends StatelessWidget {
     final missed = walk.status == 'missed';
     final rescheduled = walk.status == 'rescheduled';
     final status = missed ? 'Missed'
-      : rescheduled ? (hi ? 'रीशेड्यूल की गई' : 'Rescheduled')
+      : rescheduled ? (hi ? 'Make-up से कवर' : 'Covered by Make-up')
       : walk.customerUnavailable ? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer Unavailable')
       : (hi ? 'पूरी हुई' : 'Completed');
     final started = walk.startedAt.toLocal();
@@ -96,7 +96,7 @@ class WalkDetailsPage extends StatelessWidget {
     final time = '${formatClock(started)} – ${finished == null ? '-' : formatClock(finished)}';
     return Scaffold(
       appBar: AppBar(
-        title: Text(missed ? 'Missed Walk' : rescheduled ? (hi ? 'रीशेड्यूल वॉक' : 'Rescheduled Walk') : 'Completed Walk'),
+        title: Text(missed ? 'Missed Walk' : rescheduled ? (hi ? 'कवर की गई वॉक' : 'Covered Walk') : 'Completed Walk'),
         actions: [
           if (!missed && !rescheduled && !walk.customerUnavailable)
             IconButton(
@@ -148,7 +148,7 @@ class WalkDetailsPage extends StatelessWidget {
                 PopupMenuItem(value: 'reschedule',
                   child: ListTile(contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.event_repeat_outlined),
-                    title: Text(hi ? 'रीशेड्यूल करें' : 'Reschedule…'))),
+                    title: Text(hi ? 'Make-up Walk शेड्यूल करें' : 'Schedule Make-up Walk…'))),
               ],
             ),
         ],
@@ -184,7 +184,7 @@ class WalkDetailsPage extends StatelessWidget {
                             ],
                           )),
                           Chip(
-                            label: Text(rescheduled ? (hi ? 'रीशेड्यूल' : 'Rescheduled') : walk.customerUnavailable ? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer Unavailable') : (hi ? 'मिस्ड' : 'Missed')),
+                            label: Text(rescheduled ? (hi ? 'Make-up से कवर' : 'Covered by Make-up') : walk.customerUnavailable ? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer Unavailable') : (hi ? 'मिस्ड' : 'Missed')),
                             backgroundColor: rescheduled || walk.customerUnavailable ? const Color(0x1FF47B20) : const Color(0x1FF44336),
                             labelStyle: TextStyle(color: rescheduled || walk.customerUnavailable ? BookingWalkDesign.primary : Colors.red, fontWeight: FontWeight.w700),
                           ),
@@ -194,11 +194,11 @@ class WalkDetailsPage extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleMedium),
                         const SizedBox(height: 8),
                         _line(hi ? 'तारीख' : 'Date', formatDateTime(walk.scheduledAt)),
-                        _line(hi ? 'स्थिति' : 'Status', rescheduled ? (hi ? 'रीशेड्यूल की गई' : 'Rescheduled') : (hi ? 'मिस्ड' : 'Missed')),
+                        _line(hi ? 'स्थिति' : 'Status', rescheduled ? (hi ? 'Make-up से कवर' : 'Covered by Make-up') : (hi ? 'मिस्ड' : 'Missed')),
                         if (rescheduled && walk.rescheduledFor != null) ...[
-                          _line(hi ? 'रीशेड्यूल दिन' : 'Rescheduled day', (hi ? ['सोमवार','मंगलवार','बुधवार','गुरुवार','शुक्रवार','शनिवार','रविवार'] : ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'])[walk.rescheduledFor!.weekday - 1]),
-                          _line(hi ? 'नई तारीख' : 'New date', formatDateTime(walk.rescheduledFor!)),
-                          _line(hi ? 'नया समय' : 'New time', formatClock(walk.rescheduledFor!)),
+                          _line(hi ? 'Make-up दिन' : 'Make-up day', (hi ? ['सोमवार','मंगलवार','बुधवार','गुरुवार','शुक्रवार','शनिवार','रविवार'] : ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'])[walk.rescheduledFor!.weekday - 1]),
+                          _line(hi ? 'Make-up तारीख' : 'Make-up date', formatDateTime(walk.rescheduledFor!)),
+                          _line(hi ? 'Make-up समय' : 'Make-up time', formatClock(walk.rescheduledFor!)),
                         ],
                         if (customerInfo != null) ...[
                           _line(hi ? 'फोन' : 'Phone', customerInfo.phone),
@@ -223,8 +223,8 @@ class WalkDetailsPage extends StatelessWidget {
                       const Icon(Icons.info_outline),
                       const SizedBox(width: 10),
                       Expanded(child: Text(hi
-                        ? (rescheduled ? 'यह पुरानी वॉक रीशेड्यूल हो चुकी है। नई वॉक Upcoming में चुनी गई तारीख और समय पर मिलेगी।' : walk.customerUnavailable ? 'इस निर्धारित वॉक के समय ग्राहक उपलब्ध नहीं था। कारण ऊपर दिया गया है।' : 'इस वॉक का GPS रूट रिकॉर्ड नहीं हुआ, इसलिए यहाँ मैप उपलब्ध नहीं है। ऊपर ⋮ से नई तारीख और समय चुनकर इसे रीशेड्यूल कर सकते हैं।')
-                        : (rescheduled ? 'This original walk has been rescheduled. The make-up walk is listed in Upcoming at the selected date and time.' : walk.customerUnavailable ? 'The customer was unavailable for this scheduled walk. The reason is shown above.' : 'No GPS route was recorded for this missed walk, so there is no map to show. Use ⋮ above to choose a new date and time.'))),
+                        ? (rescheduled ? 'यह वॉक एक बार की Make-up Walk से कवर हो गई है। नई वॉक आपकी चुनी हुई तारीख और समय पर Upcoming में मिलेगी।' : walk.customerUnavailable ? 'इस निर्धारित वॉक के समय ग्राहक उपलब्ध नहीं था। कारण ऊपर दिया गया है।' : 'इस वॉक का GPS रूट रिकॉर्ड नहीं हुआ, इसलिए यहाँ मैप उपलब्ध नहीं है। ऊपर ⋮ से नई तारीख और समय चुनकर इसे रीशेड्यूल कर सकते हैं।')
+                        : (rescheduled ? 'This original walk is covered by a one-time Make-up Walk. It appears in Upcoming at the date and time you selected.' : walk.customerUnavailable ? 'The customer was unavailable for this scheduled walk. The reason is shown above.' : 'No GPS route was recorded for this missed walk, so there is no map to show. Use ⋮ above to choose a new date and time.'))),
                     ]),
                   ),
                 ),
@@ -418,7 +418,7 @@ class WalkDetailsPage extends StatelessWidget {
                     if (canReschedule)
                       PopupMenuItem(value: 'reschedule',
                         child: ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.event_repeat_outlined),
-                          title: Text(hi ? 'तारीख और समय बदलें' : 'Reschedule…'))),
+                          title: Text(hi ? 'Make-up Walk शेड्यूल करें' : 'Schedule Make-up Walk…'))),
                     if (canChange) PopupMenuItem(value: 'unavailable',
                       child: ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.person_off_outlined),
                         title: Text(hi ? 'Owner Unavailable' : 'Owner Unavailable'))),
