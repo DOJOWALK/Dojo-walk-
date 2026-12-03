@@ -133,12 +133,13 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
           ...shownRecords.map((w) {
             final missed = isMissed(w);
             final unavailable = isUnavailable(w);
-            final color = missed ? Colors.red : unavailable ? Colors.deepOrange : Colors.green;
-            final status = missed ? 'Missed Walk' : unavailable ? 'Customer Unavailable' : 'Completed Walk';
+            final rescheduled = w.status == 'rescheduled';
+            final color = missed ? Colors.red : unavailable || rescheduled ? Colors.deepOrange : Colors.green;
+            final status = missed ? 'Missed Walk' : rescheduled ? 'Rescheduled Walk' : unavailable ? 'Customer Unavailable' : 'Completed Walk';
             final duration = w.durationSeconds > 0 ? '${w.durationSeconds ~/ 60} min' : '—';
             return Card(child: ListTile(dense: true,
               leading: CircleAvatar(radius: 18, backgroundColor: color.withOpacity(.12),
-                child: Icon(missed ? Icons.event_busy : unavailable ? Icons.person_off_outlined : Icons.check_circle_outline,
+                child: Icon(missed ? Icons.event_busy : rescheduled ? Icons.event_repeat_outlined : unavailable ? Icons.person_off_outlined : Icons.check_circle_outline,
                   size: 18, color: color)),
               title: Text(w.petName.isEmpty ? w.customerName : w.petName),
               subtitle: Text('${w.customerName} • ${formatClock(w.scheduledAt)} • ${duration}\n${formatClock(w.startedAt)}–${formatClock(w.finishedAt ?? w.startedAt)} • ${status}'),
