@@ -33,20 +33,39 @@ class _CalendarPageState extends State<CalendarPage> {
     final first = DateTime(month.year, month.month, 1);
     final days = DateTime(month.year, month.month + 1, 0).day;
     final offset = first.weekday - 1;
+    // Show both pending recurring slots and saved walk records. The previous
+    // calendar used upcoming() only, which intentionally removes recorded
+    // slots and made completed/missed/unavailable walks disappear.
     final all = widget.data.upcoming(daysAhead: 370);
-    final byDay = <DateTime, List<({WalkCustomer customer, DateTime at})>>{};
+    final records = widget.data.walks.where((walk) => walk.finishedAt != null).toList()
+      ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+    final byDay = <DateTime, int>{};
     for (final item in all) {
       final key = DateUtils.dateOnly(item.at);
       if (key.year == month.year && key.month == month.month) {
-        byDay.putIfAbsent(key, () => []).add(item);
+        byDay[key] = (byDay[key] ?? 0) + 1;
       }
+    }
+    for (final walk in records) {
+      final key = DateUtils.dateOnly(walk.scheduledAt);
+      if (key.year == month.year && key.month == month.month) {
+        byDay[key] = (byDay[key] ?? 0) + 1;
+      }
+    }
+    bool matchesTime(DateTime at) => sessionFilter == 'all' ||
+      (sessionFilter == 'morning' ? at.hour < 12 : at.hour >= 12);
+    bool matchesQuery(String customer, String pet) {
+      final q = query.trim().toLowerCase();
+      return q.isEmpty || customer.toLowerCase().contains(q) || pet.toLowerCase().contains(q);
     }
     final chosen = selected == null ? <({WalkCustomer customer, DateTime at})>[] :
       all.where((e) => DateUtils.isSameDay(e.at, selected) &&
-        (sessionFilter == 'all' || (sessionFilter == 'morning' ? e.at.hour < 12 : e.at.hour >= 12)) &&
-        (query.trim().isEmpty || e.customer.name.toLowerCase().contains(query.toLowerCase()) ||
-          e.customer.petName.toLowerCase().contains(query.toLowerCase()))).toList();
+        matchesTime(e.at) && matchesQuery(e.customer.name, e.customer.petName)).toList();
+    final chosenRecords = selected == null ? <WalkRecord>[] :
+      records.where((walk) => DateUtils.isSameDay(walk.scheduledAt, selected) &&
+        matchesTime(walk.scheduledAt) && matchesQuery(walk.customerName, walk.petName)).toList();
     chosen.sort((a, b) => a.at.compareTo(b.at));
+    chosenRecords.sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
     final labels = hi ? ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
     final title = hi
       ? '${_monthsHi[month.month - 1]} ${month.year}'
@@ -83,7 +102,7 @@ class _CalendarPageState extends State<CalendarPage> {
             final number = index - offset + 1;
             if (number < 1 || number > days) return const SizedBox.shrink();
             final date = DateTime(month.year, month.month, number);
-            final count = byDay[date]?.length ?? 0;
+            final count = byDay[date] ?? 0;
             final isSelected = selected != null && DateUtils.isSameDay(date, selected);
             return InkWell(
               borderRadius: BorderRadius.circular(12),
@@ -127,18 +146,32 @@ class _CalendarPageState extends State<CalendarPage> {
           (hi ? '${selected!.day} ${_monthsHi[selected!.month - 1]} की वॉक' : 'Walks on ${_monthsEn[selected!.month - 1]} ${selected!.day}'),
           style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
-        if (chosen.isEmpty)
-          Card(child: Padding(padding: const EdgeInsets.all(18), child: Text(hi ? 'इस दिन कोई शेड्यूल वॉक नहीं है।' : 'No scheduled walks on this day.')))
-        else
-          ...chosen.map((item) => Card(child: ListTile(
-            leading: const Icon(Icons.pets, color: Color(0xFF475569)),
-            title: Text(item.customer.petName.isEmpty ? item.customer.name : item.customer.petName),
-            subtitle: Text('${item.customer.name} • ${formatClock(item.at)}'),
+        if (chosen.isEmpty && chosenRecords.isEmpty)
+          Card(child: Padding(padding: const EdgeInsets.all(18), child: Text(hi ? 'इस दिन कोई वॉक रिकॉर्ड या शेड्यूल नहीं है।' : 'No walks or schedule entries on this day.'))),
+        ...chosenRecords.map((walk) {
+          final missed = walk.status == 'missed';
+          final unavailable = walk.customerUnavailable || walk.status == 'owner_unavailable';
+          final status = missed ? (hi ? 'Missed' : 'Missed')
+            : unavailable ? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer Unavailable')
+            : (hi ? 'पूरी हुई' : 'Completed');
+          final color = missed ? Colors.red : unavailable ? Colors.deepOrange : Colors.green;
+          return Card(child: ListTile(
+            leading: Icon(missed ? Icons.event_busy : unavailable ? Icons.person_off_outlined : Icons.check_circle_outline, color: color),
+            title: Text(walk.petName.isEmpty ? walk.customerName : walk.petName),
+            subtitle: Text('${walk.customerName} • ${formatClock(walk.scheduledAt)} • $status'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
-              customer: item.customer, at: item.at, data: widget.data, start: widget.start,
-            ))),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: walk, data: widget.data))),
+          ));
+        }),
+        ...chosen.map((item) => Card(child: ListTile(
+          leading: const Icon(Icons.pets, color: Color(0xFF475569)),
+          title: Text(item.customer.petName.isEmpty ? item.customer.name : item.customer.petName),
+          subtitle: Text('${item.customer.name} • ${formatClock(item.at)} • ${hi ? 'शेड्यूल्ड' : 'Scheduled'}'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
+            customer: item.customer, at: item.at, data: widget.data, start: widget.start,
           ))),
+        ))),
       ]),
     );
       });
