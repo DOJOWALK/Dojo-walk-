@@ -44,15 +44,15 @@ class PremiumDashboardPage extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(child: _metric(context, hi ? 'आज की वॉक' : "Today's walks", '${today.length}', Icons.calendar_today_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TodaySchedulePage(data: data, start: start))))),
+          Expanded(child: _metric(context, hi ? 'आज की वॉक' : "Today's walks", '${today.length}', Icons.calendar_today_rounded, iconColor: _orange, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TodaySchedulePage(data: data, start: start))))),
           const SizedBox(width: 10),
-          Expanded(child: _metric(context, hi ? 'आज पूरी हुई' : 'Completed today', '$completedToday', Icons.check_circle_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'आज पूरी हुई वॉक' : 'Completed today')), body: WalksPage(data: data, start: start, initialTab: 'completed')))))),
+          Expanded(child: _metric(context, hi ? 'आज पूरी हुई' : 'Completed today', '$completedToday', Icons.check_circle_rounded, iconColor: const Color(0xFF16A34A), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'आज पूरी हुई वॉक' : 'Completed today')), body: WalksPage(data: data, start: start, initialTab: 'completed')))))),
         ]),
         const SizedBox(height: 10),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: _metric(context, hi ? 'सक्रिय ग्राहक' : 'Active customers', '$active', Icons.people_alt_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomersPage(data: data, showAppBar: true, initialFilter: 'active'))))),
+          Expanded(child: _metric(context, hi ? 'सक्रिय ग्राहक' : 'Active customers', '$active', Icons.people_alt_rounded, iconColor: const Color(0xFF475569), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomersPage(data: data, showAppBar: true, initialFilter: 'active'))))),
           const SizedBox(width: 10),
-          Expanded(child: _metric(context, hi ? 'आज छूटी वॉक' : 'Missed today', '$missedToday', Icons.event_busy_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'आज छूटी वॉक' : 'Missed today')), body: WalksPage(data: data, start: start, initialTab: 'missed')))))),
+          Expanded(child: _metric(context, hi ? 'आज छूटी वॉक' : 'Missed today', '$missedToday', Icons.event_busy_rounded, iconColor: const Color(0xFFDC2626), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'आज छूटी वॉक' : 'Missed today')), body: WalksPage(data: data, start: start, initialTab: 'missed')))))),
         ]),
         const SizedBox(height: 20),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -83,7 +83,7 @@ class PremiumDashboardPage extends StatelessWidget {
     );
   }
 
-  Widget _metric(BuildContext context, String label, String value, IconData icon, {VoidCallback? onTap}) => SizedBox(
+  Widget _metric(BuildContext context, String label, String value, IconData icon, {Color iconColor = _orange, VoidCallback? onTap}) => SizedBox(
     height: 88,
     child: Card(
       margin: EdgeInsets.zero,
@@ -97,10 +97,10 @@ class PremiumDashboardPage extends StatelessWidget {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: const Color(0x1FF47B20),
+                color: iconColor.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: _orange, size: 21),
+              child: Icon(icon, color: iconColor, size: 21),
             ),
             const SizedBox(width: 9),
             Expanded(child: Column(
