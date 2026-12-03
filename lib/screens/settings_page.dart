@@ -24,8 +24,6 @@ class SettingsPage extends StatelessWidget {
         children: [
           Text(t.preferences, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 12),
-          const DeviceLockCard(),
-          const SizedBox(height: 12),
           Card(
             child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -46,6 +44,26 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
           ),
+          Card(
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              leading: const Icon(Icons.palette_outlined),
+              title: Text(t.theme),
+              subtitle: Text(t.themeHelp),
+              trailing: DropdownButton<ThemeMode>(
+                value: controller.themeMode,
+                underline: const SizedBox.shrink(),
+                items: [
+                  DropdownMenuItem(value: ThemeMode.system, child: Text(t.system)),
+                  DropdownMenuItem(value: ThemeMode.light, child: Text(t.light)),
+                  DropdownMenuItem(value: ThemeMode.dark, child: Text(t.dark)),
+                ],
+                onChanged: (value) { if (value != null) controller.setTheme(value); },
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          const DeviceLockCard(),
           const SizedBox(height: 16),
           if (AuthService.instance.isConfigured)
             Card(
@@ -67,60 +85,8 @@ class SettingsPage extends StatelessWidget {
                 onTap: () => _showDevices(context, t.locale.languageCode == 'hi'),
               ),
             ),
-          if (onLogout != null && AuthService.instance.isConfigured)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.logout, color: Colors.red),
-                title: Text(t.locale.languageCode == 'hi' ? 'Cloud अकाउंट से Logout' : 'Sign out of cloud account'),
-                subtitle: Text(t.locale.languageCode == 'hi' ? 'इस डिवाइस का Session बंद करें' : 'Revoke this device session'),
-                onTap: () async {
-                  final confirm = await showDialog<bool>(
-                    context: context,
-                    builder: (dialogContext) => AlertDialog(
-                      title: Text(t.locale.languageCode == 'hi' ? 'Logout करें?' : 'Sign out?'),
-                      content: Text(t.locale.languageCode == 'hi' ? 'इस डिवाइस का Cloud Session बंद हो जाएगा।' : 'This device cloud session will be revoked.'),
-                      actions: [
-                        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(t.locale.languageCode == 'hi' ? 'रद्द करें' : 'Cancel')),
-                        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(t.locale.languageCode == 'hi' ? 'Logout' : 'Sign out')),
-                      ],
-                    ),
-                  );
-                  if (confirm == true) {
-                    try {
-                      await onLogout!();
-                      if (context.mounted) Navigator.of(context).pop();
-                    } catch (_) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text(t.locale.languageCode == 'hi'
-                            ? 'Logout पूरा नहीं हो पाया। कृपया दोबारा कोशिश करें।'
-                            : 'Sign out could not be completed. Please try again.'),
-                        ));
-                      }
-                    }
-                  }
-                },
-              ),
-            ),
           const SizedBox(height: 16),
-          Card(
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              leading: const Icon(Icons.palette_outlined),
-              title: Text(t.theme),
-              subtitle: Text(t.themeHelp),
-              trailing: DropdownButton<ThemeMode>(
-                value: controller.themeMode,
-                underline: const SizedBox.shrink(),
-                items: [
-                  DropdownMenuItem(value: ThemeMode.system, child: Text(t.system)),
-                  DropdownMenuItem(value: ThemeMode.light, child: Text(t.light)),
-                  DropdownMenuItem(value: ThemeMode.dark, child: Text(t.dark)),
-                ],
-                onChanged: (value) { if (value != null) controller.setTheme(value); },
-              ),
-            ),
-          ),
+
         ],
       ),
     );
