@@ -277,73 +277,101 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  void _showManageMenu(BuildContext context) {
+  void _openManageDestination(BuildContext context, String destination) {
     final hi = AppLocalizations.of(context).locale.languageCode == 'hi';
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      builder: (sheetContext) => SafeArea(
+    Widget page;
+    switch (destination) {
+      case 'finance':
+        page = FinancePage(appData: widget.data);
+        break;
+      case 'bookings':
+        page = Scaffold(
+          appBar: AppBar(title: Text(hi ? 'बुकिंग्स' : 'Bookings')),
+          body: BookingsPage(data: widget.data),
+        );
+        break;
+      case 'reports':
+        page = ReportsPage(data: widget.data);
+        break;
+      case 'schedule':
+        page = CalendarPage(data: widget.data, start: _start);
+        break;
+      default:
+        return;
+    }
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+  }
+
+  Widget _manageTile(BuildContext context, IconData icon, String title,
+      String subtitle, VoidCallback onTap) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(hi ? 'मैनेज' : 'Manage',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+          padding: const EdgeInsets.all(16),
+          child: Row(children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: brandOrange.withValues(alpha: dark ? 0.18 : 0.10),
+                borderRadius: BorderRadius.circular(14),
               ),
-              const SizedBox(height: 12),
-              GridView.count(
-                crossAxisCount: 3,
-                shrinkWrap: true,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 1.25,
-                physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  _manageTile(sheetContext, Icons.account_balance_wallet_outlined, hi ? 'फाइनेंस' : 'Finance', () {
-                    Navigator.pop(sheetContext);
-                    setState(() => index = 4);
-                  }),
-                  _manageTile(sheetContext, Icons.event_note_rounded, hi ? 'बुकिंग्स' : 'Bookings', () {
-                    Navigator.pop(sheetContext);
-                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(
-                      appBar: AppBar(title: Text(hi ? 'बुकिंग्स' : 'Bookings')),
-                      body: BookingsPage(data: widget.data),
-                    )));
-                  }),
-                  _manageTile(sheetContext, Icons.analytics_outlined, hi ? 'रिपोर्ट' : 'Reports', () {
-                    Navigator.pop(sheetContext);
-                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReportsPage(data: widget.data)));
-                  }),
-                  _manageTile(sheetContext, Icons.calendar_month_outlined, hi ? 'शेड्यूल' : 'Schedule', () {
-                    Navigator.pop(sheetContext);
-                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => CalendarPage(data: widget.data, start: _start)));
-                  }),
-                ],
-              ),
-            ],
-          ),
+              child: Icon(icon, color: brandOrange, size: 24),
+            ),
+            const SizedBox(width: 14),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                const SizedBox(height: 3),
+                Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            )),
+            Icon(Icons.chevron_right_rounded, color: Theme.of(context).colorScheme.secondary),
+          ]),
         ),
       ),
     );
   }
 
-  Widget _manageTile(BuildContext context, IconData icon, String label, VoidCallback onTap) {
-    return Material(
-      color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF202A35) : const Color(0xFFF5F6F8),
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(icon, color: brandSlate, size: 25),
-          const SizedBox(height: 6),
-          Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-        ]),
-      ),
+  Widget _buildManagePage(BuildContext context) {
+    final hi = AppLocalizations.of(context).locale.languageCode == 'hi';
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+      children: [
+        Text(hi ? 'मैनेज' : 'Manage',
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 5),
+        Text(
+          hi ? 'अपने बिज़नेस के सभी टूल और रिकॉर्ड यहाँ से खोलें।'
+             : 'Open your business tools and records from one place.',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 18),
+        _manageTile(context, Icons.account_balance_wallet_outlined,
+          hi ? 'फाइनेंस' : 'Finance',
+          hi ? 'कमाई, पेमेंट और बकाया देखें' : 'View earnings, payments and dues',
+          () => _openManageDestination(context, 'finance')),
+        const SizedBox(height: 10),
+        _manageTile(context, Icons.event_note_rounded,
+          hi ? 'बुकिंग्स' : 'Bookings',
+          hi ? 'ग्राहकों की बुकिंग और प्लान मैनेज करें' : 'Manage customer bookings and plans',
+          () => _openManageDestination(context, 'bookings')),
+        const SizedBox(height: 10),
+        _manageTile(context, Icons.analytics_outlined,
+          hi ? 'रिपोर्ट' : 'Reports',
+          hi ? 'वॉक और बिज़नेस की रिपोर्ट देखें' : 'Review walk and business reports',
+          () => _openManageDestination(context, 'reports')),
+        const SizedBox(height: 10),
+        _manageTile(context, Icons.calendar_month_outlined,
+          hi ? 'शेड्यूल' : 'Schedule',
+          hi ? 'कैलेंडर में वॉक शेड्यूल देखें' : 'View scheduled walks on the calendar',
+          () => _openManageDestination(context, 'schedule')),
+      ],
     );
   }
 
@@ -358,7 +386,7 @@ class _HomeShellState extends State<HomeShell> {
           CustomersPage(data: widget.data),
           null,
           DogWalkHistoryPage(data: widget.data, start: _start),
-          FinancePage(appData: widget.data),
+          _buildManagePage(context),
         ];
         final active = widget.data.activeWalk;
         return Scaffold(
@@ -429,8 +457,6 @@ class _HomeShellState extends State<HomeShell> {
             onDestinationSelected: (value) {
               if (value == 2) {
                 openAddCustomerSearch(context, widget.data);
-              } else if (value == 4) {
-                _showManageMenu(context);
               } else {
                 setState(() => index = value);
               }
