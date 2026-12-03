@@ -2112,10 +2112,6 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       final received = initialPaymentStatus == 'pay_later'
           ? 0
           : (int.tryParse(initialPaidAmount.text.trim()) ?? 0);
-      final charge = selectedBillingPlan == 'monthly_both' ? 2999
-          : selectedBillingPlan == 'monthly_once' ? 1999
-          : selectedBillingPlan == 'temporary' ? 0
-          : (int.tryParse(fee.text.trim()) ?? 0);
       final initialPayment = received > 0
           ? FinanceEntry(
               id: 'finance-${DateTime.now().microsecondsSinceEpoch}',
@@ -2255,10 +2251,6 @@ Widget _timePickerField(
   );
 }
 
-Widget _field(TextEditingController c, String label, {TextInputType? keyboard}) => Padding(
-  padding: const EdgeInsets.only(top: 8),
-  child: TextField(controller: c, keyboardType: keyboard,
-    decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true)));
 
 Widget _customerField(TextEditingController c, String label, {TextInputType? keyboard}) => Padding(
   padding: const EdgeInsets.symmetric(vertical: 8),
