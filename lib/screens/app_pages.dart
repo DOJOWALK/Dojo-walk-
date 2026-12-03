@@ -10,14 +10,10 @@ import '../data/finance_data.dart';
 import '../utils/time_format.dart';
 import '../services/walk_gps_tracker.dart';
 import '../services/auth_service.dart';
-import 'reports_page.dart';
-import 'calendar_page.dart';
 
 import 'finance_page.dart';
 import 'customer_profile_page.dart';
-import 'walk_details_page.dart';
-import 'notifications_page.dart';
-const appOrange = Color(0xFFF47B20);
+import 'walk_details_page.dart';const appOrange = Color(0xFFF47B20);
 
 /// Encodes a full 10-digit Open Location Code (Plus Code).
 String _fullPlusCode(double latitude, double longitude) {
@@ -39,94 +35,6 @@ String _fullPlusCode(double latitude, double longitude) {
   final digits = code.toString();
   return digits.substring(0, 8) + '+' + digits.substring(8);
 }
-
-class DashboardPage extends StatelessWidget {
-  const DashboardPage({super.key, required this.data, required this.start});
-  final AppData data;
-  final void Function(WalkCustomer, DateTime) start;
-  @override
-  Widget build(BuildContext context) {
-    final hi = Localizations.localeOf(context).languageCode == 'hi';
-    final items = data.upcoming(daysAhead: 1);
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(
-        color: appOrange, borderRadius: BorderRadius.circular(22)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(hi ? 'नमस्ते! आपका दिन कैसा चल रहा है?' : 'Ready for a great walk?',
-            style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Text(hi ? 'आज की वॉक और ग्राहकों का काम एक जगह मैनेज करें।' : 'Manage your walks and customers in one place.',
-            style: const TextStyle(color: Colors.white70)),
-          const SizedBox(height: 18),
-          Text((hi ? 'सक्रिय ग्राहक: ' : 'Active customers: ') + data.customers.where((c) => c.active).length.toString(),
-            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-          Text((hi ? 'पूरी वॉक: ' : 'Completed walks: ') + data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').length.toString(),
-            style: const TextStyle(color: Colors.white)),
-        ])),
-      const SizedBox(height: 14),
-      Row(children: [
-        Expanded(child: _homeStatCard(hi ? 'आज की वॉक' : "Today's walks",
-          data.upcoming(daysAhead: 1).length.toString(), Icons.calendar_today_rounded, const Color(0xFF2563EB))),
-        const SizedBox(width: 10),
-        Expanded(child: _homeStatCard(hi ? 'पूरी हुई' : 'Completed',
-          data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').length.toString(),
-          Icons.check_circle_rounded, Colors.green)),
-      ]),
-      const SizedBox(height: 12),
-      Card(child: ListTile(leading: const Icon(Icons.analytics_outlined, color: appOrange),
-        title: Text(hi ? 'रिपोर्ट और विश्लेषण' : 'Reports & Analytics'),
-        subtitle: Text(hi ? 'वॉक, दूरी और समय का सारांश' : 'Summary of walks, distance and time'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReportsPage(data: data))))),
-      Card(child: ListTile(leading: const Icon(Icons.account_balance_wallet_outlined, color: appOrange),
-        title: Text(hi ? 'पेमेंट और खर्च' : 'Payments & Expenses'),
-        subtitle: Text(hi ? 'मिली हुई फीस और खर्च दर्ज करें' : 'Record received fees and expenses'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FinancePage(appData: data))))),
-      Card(child: ListTile(leading: const Icon(Icons.calendar_month, color: appOrange),
-        title: Text(hi ? 'महीने का कैलेंडर' : 'Monthly calendar'),
-        subtitle: Text(hi ? 'तारीख के अनुसार आगामी वॉक देखें' : 'View upcoming walks by date'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarPage(data: data))))),
-      Card(child: ListTile(leading: const Icon(Icons.notifications_none, color: appOrange),
-        title: Text(hi ? 'नोटिफिकेशन' : 'Notifications'),
-        subtitle: Text(hi ? 'आने वाली वॉक और हाल के अपडेट' : 'Upcoming walk reminders and recent updates'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => NotificationsPage(data: data))))),
-      const SizedBox(height: 22),
-      Text(hi ? 'आज का शेड्यूल' : "Today's schedule", style: Theme.of(context).textTheme.titleLarge),
-      if (data.activeWalk != null)
-        Card(child: ListTile(leading: const Icon(Icons.directions_walk, color: Colors.green),
-          title: Text(data.activeWalk!.petName), subtitle: Text(hi ? 'वॉक जारी है' : 'Walk in progress'),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LiveWalkPage(data: data))))),
-      if (items.isEmpty) _empty(hi ? 'आज कोई वॉक बाकी नहीं है' : 'No more walks scheduled today')
-      else ...items.map((e) => _WalkTile(item: e, data: data, start: () => start(e.customer, e.at),
-        walkAlreadyActive: data.activeWalk != null,
-        unavailable: (reason) => data.markCustomerUnavailable(e.customer, e.at, reason))),
-    ]);
-  }
-}
-
-Widget _homeStatCard(String label, String value, IconData icon, Color color) =>
-  Container(
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: color.withOpacity(.08),
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: color.withOpacity(.16)),
-    ),
-    child: Row(children: [
-      Container(width: 38, height: 38,
-        decoration: BoxDecoration(color: color.withOpacity(.14), borderRadius: BorderRadius.circular(12)),
-        child: Icon(icon, color: color, size: 20)),
-      const SizedBox(width: 10),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: color)),
-        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-      ])),
-    ]),
-  );
 
 class CustomersPage extends StatefulWidget {
   const CustomersPage({super.key, required this.data, this.showAppBar = false, this.initialFilter = 'all'});
