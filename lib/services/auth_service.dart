@@ -191,6 +191,23 @@ class AuthService {
     return body;
   }
 
+  /// Delete records from the authenticated account in bounded, acknowledged batches.
+  /// Used by full JSON backup restore so records omitted from a replacement backup
+  /// do not reappear on the next Cloud download.
+  Future<void> deleteCloudRecords(List<Map<String, dynamic>> deletions) async {
+    for (var offset = 0; offset < deletions.length; offset += 500) {
+      final batch = deletions.skip(offset).take(500).toList();
+      final response = await syncBatch({
+        'deletions': batch,
+        'complete': offset + batch.length >= deletions.length,
+      });
+      final accepted = response['accepted'];
+      if (accepted is! Map || accepted['deletions'] != batch.length) {
+        throw Exception('Cloud ने सभी हटाए जाने वाले रिकॉर्ड की पुष्टि नहीं की।');
+      }
+    }
+  }
+
   Future<Map<String, dynamic>> downloadAll() async {
     final token = await _requireToken();
     final customers = <dynamic>[];
