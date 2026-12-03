@@ -415,7 +415,47 @@ class CustomerProfilePage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(hi ? 'ग्राहक प्रोफाइल' : 'Customer profile'),
-        
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: hi ? 'और विकल्प' : 'More options',
+            onSelected: (value) {
+              if (value == 'add_booking') {
+                onAddBooking();
+              } else if (value == 'weekly_report') {
+                _shareCustomerPeriodPdf(context, data, c, false, hi);
+              } else if (value == 'monthly_report') {
+                _shareCustomerPeriodPdf(context, data, c, true, hi);
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'add_booking',
+                child: Row(children: [
+                  const Icon(Icons.add_circle_outline),
+                  const SizedBox(width: 10),
+                  Text(hi ? 'Booking जोड़ें' : 'Add Booking'),
+                ]),
+              ),
+              const PopupMenuDivider(),
+              PopupMenuItem(
+                value: 'weekly_report',
+                child: Row(children: [
+                  const Icon(Icons.date_range_outlined),
+                  const SizedBox(width: 10),
+                  Text(hi ? 'Weekly Report' : 'Weekly Report'),
+                ]),
+              ),
+              PopupMenuItem(
+                value: 'monthly_report',
+                child: Row(children: [
+                  const Icon(Icons.calendar_month_outlined),
+                  const SizedBox(width: 10),
+                  Text(hi ? 'Monthly Report' : 'Monthly Report'),
+                ]),
+              ),
+            ],
+          ),
+        ],
       ),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Card(child: Padding(padding: const EdgeInsets.all(18), child: Row(children: [
@@ -475,29 +515,9 @@ class CustomerProfilePage extends StatelessWidget {
           _detail(hi ? 'इस महीने की वॉक फीस' : 'This month’s walk charge', '₹$currentMonthCharge'),
           if (c.billingPlan == 'temporary') _detail(hi ? 'इस महीने पूरी वॉक' : 'Completed walks this month', '$thisMonthWalks × ₹75'),
         ]),
-        Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8), child: Text(hi ? 'रिपोर्ट शेयर करें' : 'Share Reports', style: Theme.of(context).textTheme.titleLarge)),
-        Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(hi ? 'ज़रूरत होने पर ही PDF बनाएं और WhatsApp पर भेजें। अपने आप कोई PDF नहीं बनेगी।' : 'Generate and share PDFs only when needed. Nothing is generated automatically.',
-            style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(child: OutlinedButton.icon(onPressed: () => _shareCustomerPeriodPdf(context,data,c,false,hi),
-              icon: const Icon(Icons.picture_as_pdf_outlined),label: Text(hi?'वीकली PDF':'Weekly PDF'))),
-            const SizedBox(width: 8),
-            Expanded(child: FilledButton.icon(onPressed: () => _shareCustomerPeriodPdf(context,data,c,true,hi),
-              icon: const Icon(Icons.picture_as_pdf),label: Text(hi?'मंथली PDF':'Monthly PDF'))),
-          ]),
-        ]))),
+
         Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-          child: Row(children: [
-            Expanded(child: Text(hi ? 'बुकिंग हिस्ट्री (${customerBookings.length})' : 'Booking history (${customerBookings.length})', style: Theme.of(context).textTheme.titleLarge)),
-            FilledButton.icon(
-              onPressed: onAddBooking,
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFF47B20), foregroundColor: Colors.white),
-              icon: const Icon(Icons.add),
-              label: Text(hi ? 'Booking जोड़ें' : 'Add Booking'),
-            ),
-          ])),
+          child: Text(hi ? 'बुकिंग हिस्ट्री (${customerBookings.length})' : 'Booking history (${customerBookings.length})', style: Theme.of(context).textTheme.titleLarge)),
         ...customerBookings.take(2).map((booking) => Card(child: Column(children: [
           ListTile(
           leading: Icon(booking.isOpen ? Icons.event_available : Icons.event_busy,
