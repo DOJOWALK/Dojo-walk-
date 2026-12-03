@@ -40,8 +40,8 @@ async function authenticated(request, env) {
   const row = await env.DB.prepare(
     "SELECT s.id AS session_id, s.user_id, s.device_id, u.email FROM auth_sessions s " +
     "JOIN auth_users u ON u.id=s.user_id JOIN auth_devices d ON d.user_id=s.user_id AND d.device_id=s.device_id " +
-    "WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND d.revoked_at IS NULL"
-  ).bind(hash, new Date().toISOString()).first();
+    "WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND s.created_at>? AND d.revoked_at IS NULL"
+  ).bind(hash, new Date().toISOString(), new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()).first();
   return row ?? null;
 }
 async function syncData(request, env, userId) {
@@ -333,7 +333,7 @@ export default {
         ]);
         // Enforce one active device per account. Revoke every previous device
         // and session atomically with registering the device that just signed in.
-        const now=new Date().toISOString(),expires=new Date(Date.now()+10*365*24*60*60*1000).toISOString();
+        const now=new Date().toISOString(),expires=new Date(Date.now()+30*24*60*60*1000).toISOString();
         const token=randomToken(),sessionId="ses_"+randomToken().slice(0,22);
         await env.DB.batch([
           env.DB.prepare("UPDATE auth_sessions SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL").bind(now,user.id),
