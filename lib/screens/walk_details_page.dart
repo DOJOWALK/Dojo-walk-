@@ -24,10 +24,35 @@ class WalkDetailsPage extends StatelessWidget {
   final void Function(WalkCustomer, DateTime)? start;
 
   WalkCustomer? _customerForWalk(WalkRecord record) {
+    WalkCustomer? base;
     for (final item in data?.customers ?? const <WalkCustomer>[]) {
-      if (item.id == record.customerId) return item;
+      if (item.id == record.customerId) { base = item; break; }
     }
-    return null;
+    if (base == null) return null;
+    final booking = _bookingForWalk(record);
+    final pet = base.customerPets.firstWhere(
+      (item) => item.id == (booking?.petId ?? ''),
+      orElse: () => base!.customerPets.first,
+    );
+    return WalkCustomer(
+      id: base.id, name: base.name, phone: base.phone, address: base.address,
+      addressFlat: base.addressFlat, addressSociety: base.addressSociety,
+      addressArea: base.addressArea, addressCity: base.addressCity, addressPin: base.addressPin,
+      pets: [pet],
+      petName: booking?.petName.isNotEmpty == true
+          ? booking!.petName
+          : record.petName.isNotEmpty ? record.petName : pet.name,
+      breed: pet.breed, age: pet.age, notes: pet.notes,
+      fee: booking?.fee ?? base.fee, days: booking?.days ?? base.days,
+      time: booking?.time ?? base.time, eveningTime: booking?.eveningTime ?? base.eveningTime,
+      walkSession: booking?.walkSession ?? base.walkSession,
+      billingPlan: booking?.billingPlan ?? base.billingPlan,
+      sundaySession: booking?.sundaySession ?? base.sundaySession,
+      customTimes: booking?.customTimes ?? base.customTimes,
+      bookingId: record.bookingId,
+      durationMinutes: booking?.durationMinutes ?? base.durationMinutes,
+      active: base.active,
+    );
   }
 
   WalkBooking? _bookingForWalk(WalkRecord record) {
@@ -41,7 +66,7 @@ class WalkDetailsPage extends StatelessWidget {
     final c = customer!;
     final when = at!;
     for (final item in data!.walks) {
-      if (item.customerId == c.id &&
+      if (item.customerId == c.id && item.bookingId == c.bookingId &&
           item.scheduledAt.year == when.year &&
           item.scheduledAt.month == when.month &&
           item.scheduledAt.day == when.day &&
@@ -309,7 +334,7 @@ class WalkDetailsPage extends StatelessWidget {
         final active = store.activeWalk;
         final alreadyActive = active != null;
         final activeForThisWalk = active != null &&
-            active.customerId == c.id &&
+            active.customerId == c.id && active.bookingId == c.bookingId &&
             active.scheduledAt.year == when.year &&
             active.scheduledAt.month == when.month &&
             active.scheduledAt.day == when.day &&
