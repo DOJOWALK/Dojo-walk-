@@ -22,7 +22,8 @@ class PremiumDashboardPage extends StatelessWidget {
     final active = data.customers.where((c) => c.active).length;
     final completedWalks = data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').toList();
     final completedToday = completedWalks.where((w) => DateUtils.isSameDay(w.finishedAt, todayDate)).length;
-    final distance = completedWalks.fold<double>(0, (sum, w) => sum + w.distanceMeters);
+    final missedToday = data.walks.where((w) =>
+      w.status == 'missed' && DateUtils.isSameDay(w.at, todayDate)).length;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
@@ -48,14 +49,10 @@ class PremiumDashboardPage extends StatelessWidget {
           Expanded(child: _metric(context, hi ? 'आज पूरी हुई' : 'Completed today', '$completedToday', Icons.check_circle_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'आज पूरी हुई वॉक' : 'Completed today')), body: WalksPage(data: data, start: start, initialTab: 'completed')))))),
         ]),
         const SizedBox(height: 10),
-        Row(children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: _metric(context, hi ? 'सक्रिय ग्राहक' : 'Active customers', '$active', Icons.people_alt_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomersPage(data: data, showAppBar: true, initialFilter: 'active'))))),
           const SizedBox(width: 10),
-          Expanded(child: _metric(context, hi ? 'कुल दूरी' : 'Total distance', '${(distance / 1000).toStringAsFixed(1)} km', Icons.route_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReportsPage(data: data))))),
-        ]),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: _metric(context, hi ? 'बुकिंग्स' : 'Bookings', '${data.bookings.length}', Icons.event_note_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'बुकिंग्स' : 'Bookings')), body: BookingsPage(data: data)))))),
+          Expanded(child: _metric(context, hi ? 'आज छूटी वॉक' : 'Missed today', '$missedToday', Icons.event_busy_rounded, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(hi ? 'आज छूटी वॉक' : 'Missed today')), body: WalksPage(data: data, start: start, initialTab: 'missed')))))),
         ]),
         const SizedBox(height: 20),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -86,16 +83,41 @@ class PremiumDashboardPage extends StatelessWidget {
     );
   }
 
-  Widget _metric(BuildContext context, String label, String value, IconData icon, {VoidCallback? onTap}) => Card(
-    child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(18), child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
-      Container(width: 40, height: 40, decoration: BoxDecoration(color: const Color(0x1FF47B20), borderRadius: BorderRadius.circular(13)),
-        child: Icon(icon, color: _orange)),
-      const SizedBox(width: 10),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(value, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
-        Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-      ])),
-    ]))),
+  Widget _metric(BuildContext context, String label, String value, IconData icon, {VoidCallback? onTap}) => SizedBox(
+    height: 88,
+    child: Card(
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Row(children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: const Color(0x1FF47B20),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: _orange, size: 21),
+            ),
+            const SizedBox(width: 9),
+            Expanded(child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
+                const SizedBox(height: 2),
+                Text(label, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, height: 1.1, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              ],
+            )),
+          ]),
+        ),
+      ),
+    ),
   );
 
   Widget _emptySchedule(String message) => Card(child: Padding(
