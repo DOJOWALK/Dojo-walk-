@@ -1232,6 +1232,7 @@ class AppData extends ChangeNotifier {
       );
 
       final previous = bookings;
+      final previousWalks = walks;
       final nextBookings = [...bookings];
       if (!nextBookings.any((item) => item.customerId == customer.id) && sourceCustomer != null) {
         nextBookings.add(WalkBooking(
@@ -1250,10 +1251,37 @@ class AppData extends ChangeNotifier {
         ));
       }
       bookings = [...nextBookings.where((item) => item.id != bookingId), booking];
+      // A Late scheduled slot has no walk record yet. Persist its source as
+      // Rescheduled so it disappears from Today/Upcoming while remaining in History.
+      final hasSourceRecord = walks.any((walk) =>
+        walk.customerId == customer.id &&
+        walk.scheduledAt.year == sourceAt.year &&
+        walk.scheduledAt.month == sourceAt.month &&
+        walk.scheduledAt.day == sourceAt.day &&
+        walk.scheduledAt.hour == sourceAt.hour &&
+        walk.scheduledAt.minute == sourceAt.minute);
+      if (!hasSourceRecord) {
+        final source = sourceCustomer ?? customer;
+        walks = [
+          WalkRecord(
+            id: 'rescheduled-${customer.id}-${sourceAt.microsecondsSinceEpoch}',
+            customerId: customer.id,
+            customerName: source.name,
+            petName: source.petName,
+            bookingId: sourceBookingId,
+            scheduledAt: sourceAt,
+            startedAt: sourceAt,
+            finishedAt: DateTime.now(),
+            status: 'rescheduled',
+          ),
+          ...walks,
+        ];
+      }
       try {
         await _saveUnlocked();
       } catch (_) {
         bookings = previous;
+        walks = previousWalks;
         notifyListeners();
         rethrow;
       }
