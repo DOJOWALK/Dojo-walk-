@@ -10,9 +10,10 @@ import '../data/finance_data.dart';
 import '../utils/time_format.dart';
 import '../services/walk_gps_tracker.dart';
 import '../services/auth_service.dart';
+import '../utils/booking_walk_design.dart';
 
 import 'customer_profile_page.dart';
-import 'walk_details_page.dart';const appOrange = Color(0xFFF47B20);
+import 'walk_details_page.dart';const appOrange = BookingWalkDesign.primary;
 
 /// Encodes a full 10-digit Open Location Code (Plus Code).
 String _fullPlusCode(double latitude, double longitude) {
@@ -50,9 +51,9 @@ class _CustomersPageState extends State<CustomersPage> {
   late String _statusFilter = widget.initialFilter;
 
   static const Color _primary = appOrange;
-  static const Color _secondary = Color(0xFF475569);
-  static const Color _page = Color(0xFFF5F6F8);
-  static const Color _softPrimary = Color(0xFFFFF0E2);
+  static const Color _secondary = BookingWalkDesign.secondary;
+  static const Color _page = BookingWalkDesign.page;
+  static const Color _softPrimary = BookingWalkDesign.softPrimary;
 
   @override
   void dispose() {
@@ -143,8 +144,8 @@ class _CustomersPageState extends State<CustomersPage> {
                   filled: true,
                   fillColor: Colors.white,
                   contentPadding: const EdgeInsets.symmetric(vertical: 15),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: BookingWalkDesign.border)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: BookingWalkDesign.border)),
                   focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: _primary, width: 1.5)),
                 ),
               ),
@@ -215,7 +216,7 @@ class _CustomersPageState extends State<CustomersPage> {
                             ),
                             if (c.active) Container(
                               width: 12, height: 12,
-                              decoration: BoxDecoration(color: const Color(0xFF16A34A), shape: BoxShape.circle,
+                              decoration: BoxDecoration(color: const BookingWalkDesign.success, shape: BoxShape.circle,
                                 border: Border.all(color: Colors.white, width: 2)),
                             ),
                           ]),
@@ -234,7 +235,7 @@ class _CustomersPageState extends State<CustomersPage> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: c.active ? const Color(0xFFEAF7EF) : const Color(0xFFE2E8F0),
+                                  color: c.active ? const Color(0xFFEAF7EF) : const BookingWalkDesign.border,
                                   borderRadius: BorderRadius.circular(20)),
                                 child: Text(c.active ? 'Active' : 'Inactive',
                                   style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700,
@@ -315,7 +316,7 @@ class _CustomersPageState extends State<CustomersPage> {
       labelStyle: TextStyle(color: selected ? Colors.white : _secondary, fontSize: 12, fontWeight: FontWeight.w700),
       selectedColor: _primary,
       backgroundColor: Colors.white,
-      side: BorderSide(color: selected ? _primary : const Color(0xFFE2E8F0)),
+      side: BorderSide(color: selected ? _primary : const BookingWalkDesign.border),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 8),
     );
@@ -349,8 +350,8 @@ class _BookingsPageState extends State<BookingsPage> {
   final TextEditingController _search = TextEditingController();
 
   static const Color _primary = appOrange;
-  static const Color _secondary = Color(0xFF475569);
-  static const Color _softOrange = Color(0xFFFFF0E2);
+  static const Color _secondary = BookingWalkDesign.secondary;
+  static const Color _softOrange = BookingWalkDesign.softPrimary;
 
   @override
   void dispose() {
@@ -389,7 +390,7 @@ class _BookingsPageState extends State<BookingsPage> {
     }).toList();
 
     return ColoredBox(
-      color: const Color(0xFFF5F6F8),
+      color: const BookingWalkDesign.page,
       child: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.only(bottom: 24),
@@ -551,7 +552,7 @@ class _BookingsPageState extends State<BookingsPage> {
         ),
         selectedColor: _primary,
         backgroundColor: Colors.white,
-        side: BorderSide(color: selected ? _primary : const Color(0xFFE2E8F0)),
+        side: BorderSide(color: selected ? _primary : const BookingWalkDesign.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
       ),
