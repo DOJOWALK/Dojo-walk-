@@ -1302,7 +1302,7 @@ class AppData extends ChangeNotifier {
             id: 'rescheduled-${customer.id}-${sourceBookingId}-${sourceAt.microsecondsSinceEpoch}',
             customerId: customer.id,
             customerName: source.name,
-            petName: source.petName,
+            petName: sourceBooking?.petName.isNotEmpty == true ? sourceBooking!.petName : customer.petName,
             bookingId: sourceBookingId,
             scheduledAt: sourceAt,
             startedAt: sourceAt,
