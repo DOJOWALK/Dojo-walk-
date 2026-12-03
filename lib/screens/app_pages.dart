@@ -1479,6 +1479,11 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
           items: c.customerPets.map((pet) => DropdownMenuItem(value: pet.id, child: Text(pet.name))).toList(),
           onChanged: (value) => setState(() => selectedPetId = value ?? selectedPetId),
         ),
+        const SizedBox(height: 8),
+        Text(
+          hi ? 'Booking सिर्फ़ आपके Save करने पर बनेगी। अपने आप कोई दूसरी Booking नहीं बनेगी।' : 'This booking is created only when you tap Save. No additional booking is created automatically.',
+          style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
+        ),
         const SizedBox(height: 12),
         Text(hi ? 'नया प्लान चुनें' : 'Choose a new plan', style: Theme.of(context).textTheme.titleMedium),
         RadioListTile<String>(value: 'monthly_both', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'सुबह + शाम – ₹2,999/माह' : 'Morning + Evening – ₹2,999/month')),
