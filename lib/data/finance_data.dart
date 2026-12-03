@@ -165,9 +165,36 @@ class FinanceData extends ChangeNotifier {
     final nextExpenses = (backup['expenses'] as List)
         .map((e) => FinanceEntry.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
-    payments = nextPayments;
-    expenses = nextExpenses;
-    await _save();
+
+    await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
+      final keepPayments = nextPayments.map((entry) => entry.id).toSet();
+      final keepExpenses = nextExpenses.map((entry) => entry.id).toSet();
+      final deletions = <Map<String, dynamic>>[
+        for (final entry in payments)
+          if (!keepPayments.contains(entry.id))
+            {'entityType': 'payment', 'id': entry.id},
+        for (final entry in expenses)
+          if (!keepExpenses.contains(entry.id))
+            {'entityType': 'expense', 'id': entry.id},
+      ];
+      try {
+        await AuthService.instance.deleteCloudRecords(deletions);
+        payments = nextPayments;
+        expenses = nextExpenses;
+        _cloudFingerprints.clear();
+        await _saveUnlocked();
+        if (nextPayments.isEmpty && nextExpenses.isEmpty) {
+          _rememberCloudState();
+          _observedRevision = _storageRevision.value + 1;
+          _storageRevision.value++;
+          notifyListeners();
+        }
+      } catch (_) {
+        _needsCloudReconciliation = true;
+        rethrow;
+      }
+    });
   }
 
   Future<void> deletePayment(String id) async {
