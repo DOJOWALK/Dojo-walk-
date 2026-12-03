@@ -484,14 +484,12 @@ class _WalksPageState extends State<WalksPage> {
       default:
         content = scheduled.isEmpty
           ? _empty(hi ? 'कोई आगामी वॉक शेड्यूल नहीं है।' : 'No upcoming walks scheduled.')
-          : ListView(padding: const EdgeInsets.all(12), children: scheduled.map((item) => Card(
-              child: ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.pets, color: appOrange)),
-                title: Text(item.customer.petName.isEmpty ? item.customer.name : item.customer.petName),
-                subtitle: Text('${item.customer.name} • ${formatDateTime(item.at)}'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _openScheduled(item),
-              ),
+          : ListView(padding: const EdgeInsets.all(12), children: scheduled.map((item) => _WalkTile(
+              item: item,
+              data: data,
+              start: () => widget.start(item.customer, item.at),
+              unavailable: (reason) => data.markCustomerUnavailable(item.customer, item.at, reason),
+              walkAlreadyActive: active != null,
             )).toList());
     }
 
