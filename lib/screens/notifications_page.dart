@@ -19,10 +19,10 @@ class NotificationsPage extends StatelessWidget {
         final alerts = data.walks.where((walk) {
           if (walk.status == 'missed') return true;
           return walk.status == 'completed' &&
-              walk.startedAt.isAfter(walk.scheduledAt.add(const Duration(minutes: 15)));
+              walk.startedAt.isAfter(walk.scheduledAt.add(walkLateThreshold));
         }).toList()..sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
         final activeIsLate = active != null &&
-            DateTime.now().isAfter(active.scheduledAt.add(const Duration(minutes: 15)));
+            active.startedAt.isAfter(active.scheduledAt.add(walkLateThreshold));
         return Scaffold(
           appBar: AppBar(title: Text(hi ? 'जरूरी अलर्ट' : 'Important alerts')),
           body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -31,7 +31,7 @@ class NotificationsPage extends StatelessWidget {
               Card(child: ListTile(
                 leading: const CircleAvatar(backgroundColor: Color(0x22F47B20), child: Icon(Icons.warning_amber_rounded, color: _orange)),
                 title: Text(active.petName.isEmpty ? active.customerName : active.petName),
-                subtitle: Text(hi ? 'निर्धारित समय से 15 मिनट से ज्यादा हो गए हैं।' : 'More than 15 minutes past the scheduled start.'),
+                subtitle: Text(hi ? 'वॉक निर्धारित समय से 5 मिनट से ज्यादा देर से शुरू हुई।' : 'Walk started more than 5 minutes after its scheduled time.'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage(walk: active))),
               )),
