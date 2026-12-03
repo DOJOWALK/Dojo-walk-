@@ -20,9 +20,8 @@ bool isWalkStartWindowExpired(DateTime scheduledAt, DateTime now) =>
     !now.isBefore(scheduledAt.add(walkStartGracePeriod));
 
 DateTime walkStartAvailableAt(DateTime scheduledAt) =>
-    scheduledAt.hour >= 12
-        ? DateTime(scheduledAt.year, scheduledAt.month, scheduledAt.day, 12)
-        : scheduledAt;
+    DateTime(scheduledAt.year, scheduledAt.month, scheduledAt.day,
+        scheduledAt.hour >= 12 ? 12 : 0);
 
 bool canStartWalkAt(DateTime scheduledAt, DateTime now) =>
     !now.isBefore(walkStartAvailableAt(scheduledAt)) &&
