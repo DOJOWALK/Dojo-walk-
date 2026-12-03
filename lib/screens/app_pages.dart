@@ -63,6 +63,15 @@ class DashboardPage extends StatelessWidget {
           Text((hi ? 'पूरी वॉक: ' : 'Completed walks: ') + data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').length.toString(),
             style: const TextStyle(color: Colors.white)),
         ])),
+      const SizedBox(height: 14),
+      Row(children: [
+        Expanded(child: _homeStatCard(hi ? 'आज की वॉक' : "Today's walks",
+          data.upcoming(daysAhead: 1).length.toString(), Icons.calendar_today_rounded, const Color(0xFF2563EB))),
+        const SizedBox(width: 10),
+        Expanded(child: _homeStatCard(hi ? 'पूरी हुई' : 'Completed',
+          data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').length.toString(),
+          Icons.check_circle_rounded, Colors.green)),
+      ]),
       const SizedBox(height: 12),
       Card(child: ListTile(leading: const Icon(Icons.analytics_outlined, color: appOrange),
         title: Text(hi ? 'रिपोर्ट और विश्लेषण' : 'Reports & Analytics'),
@@ -97,6 +106,27 @@ class DashboardPage extends StatelessWidget {
     ]);
   }
 }
+
+Widget _homeStatCard(String label, String value, IconData icon, Color color) =>
+  Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: color.withOpacity(.08),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: color.withOpacity(.16)),
+    ),
+    child: Row(children: [
+      Container(width: 38, height: 38,
+        decoration: BoxDecoration(color: color.withOpacity(.14), borderRadius: BorderRadius.circular(12)),
+        child: Icon(icon, color: color, size: 20)),
+      const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: color)),
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+      ])),
+    ]),
+  );
 
 class CustomersPage extends StatefulWidget {
   const CustomersPage({super.key, required this.data, this.showAppBar = false, this.initialFilter = 'active'});
@@ -518,20 +548,28 @@ class _WalksPageState extends State<WalksPage> {
       ? '${walk.durationSeconds ~/ 60} min'
       : '${walk.durationSeconds} sec';
     return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
       child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: CircleAvatar(
+          radius: 25,
           backgroundColor: color.withOpacity(.12),
           child: Icon(missed ? Icons.event_busy : unavailable ? Icons.person_off : Icons.pets, color: color),
         ),
-        title: Text(walk.petName.isEmpty ? walk.customerName : walk.petName),
-        subtitle: Text('${walk.customerName}\n${formatDateTime(walk.scheduledAt)} • ${duration} • ${distance}'
-          '${(missed || unavailable) && walk.unavailableReason.trim().isNotEmpty ? '\n${walk.unavailableReason}' : ''}'),
-        isThreeLine: true,
-        trailing: Chip(
-          label: Text(status, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700)),
-          backgroundColor: color.withOpacity(.10),
-          side: BorderSide.none,
+        title: Text(walk.petName.isEmpty ? walk.customerName : walk.petName,
+          style: const TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Text('${walk.customerName}\n${formatDateTime(walk.scheduledAt)} • ${duration} • ${distance}'
+            '${(missed || unavailable) && walk.unavailableReason.trim().isNotEmpty ? '\n${walk.unavailableReason}' : ''}'),
         ),
+        isThreeLine: true,
+        trailing: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.chevron_right, color: color),
+          const SizedBox(height: 4),
+          Text(status, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800)),
+        ]),
         onTap: () => _openCompleted(walk),
       ),
     );
@@ -729,7 +767,21 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
                     decoration: BoxDecoration(color: Theme.of(sheetContext).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(18)),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(completed.petName, style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
+                      Row(children: [
+                        Expanded(child: _completionMetric(
+                          hindi ? 'अवधि' : 'Duration',
+                          minutes.toString() + 'm ' + seconds.toString() + 's',
+                          Icons.timer_outlined,
+                        )),
+                        const SizedBox(width: 10),
+                        Expanded(child: _completionMetric(
+                          hindi ? 'दूरी' : 'Distance',
+                          distance,
+                          Icons.route_outlined,
+                        )),
+                      ]),
+                      const SizedBox(height: 12),
                       Text((hindi ? 'वॉकर: ' : 'Walker: ') + walkerName),
                       Text((hindi ? 'ग्राहक: ' : 'Customer: ') + completed.customerName),
                       const SizedBox(height: 8),
@@ -962,6 +1014,24 @@ Widget _reliefCounter({required String label, required int count, required IconD
   ),
 );
 
+Widget _completionMetric(String label, String value, IconData icon) =>
+  Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+    decoration: BoxDecoration(
+      color: appOrange.withOpacity(.09),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(children: [
+      Icon(icon, color: appOrange, size: 20),
+      const SizedBox(width: 8),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          maxLines: 1, overflow: TextOverflow.ellipsis),
+      ])),
+    ]),
+  );
+
 Widget _liveMetric(String label, String value, IconData icon) => Card(
   child: Padding(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
@@ -1103,14 +1173,25 @@ class _WalkTileState extends State<_WalkTile> {
     final date = DateUtils.isSameDay(at, DateTime.now()) ? (hi ? 'आज' : 'Today') : at.day.toString() + '/' + at.month.toString();
     final clock = formatClock(at);
     final late = !DateTime.now().isBefore(at.add(const Duration(minutes: 5)));
-    return Card(child: ListTile(
-      leading: const CircleAvatar(child: Icon(Icons.pets, color: appOrange)),
-      title: Text(c.petName.isEmpty ? c.name : c.petName),
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+      leading: CircleAvatar(radius: 25, backgroundColor: appOrange.withOpacity(.12),
+        child: const Icon(Icons.pets, color: appOrange)),
+      title: Text(c.petName.isEmpty ? c.name : c.petName,
+        style: const TextStyle(fontWeight: FontWeight.w800)),
       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(c.name + ' • ' + date + ' • ' + clock),
-        const SizedBox(height: 4),
-        Text(late ? (hi ? 'लेट (Late)' : 'Late') : (hi ? 'शेड्यूल्ड' : 'Scheduled'),
-          style: TextStyle(fontWeight: FontWeight.w600, color: late ? Colors.deepOrange : Colors.blueGrey)),
+        const SizedBox(height: 7),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(color: (late ? Colors.deepOrange : Colors.blueGrey).withOpacity(.10),
+            borderRadius: BorderRadius.circular(20)),
+          child: Text(late ? (hi ? 'लेट (Late)' : 'Late') : (hi ? 'शेड्यूल्ड' : 'Scheduled'),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700,
+              color: late ? Colors.deepOrange : Colors.blueGrey)),
+        ),
       ]),
       isThreeLine: true,
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
