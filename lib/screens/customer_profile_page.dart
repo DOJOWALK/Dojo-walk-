@@ -574,15 +574,6 @@ class CustomerProfilePage extends StatelessWidget {
   );
 
 
-  String _displayTime(String value) {
-    final parts = value.split(':');
-    if (parts.length != 2) return value;
-    final hour = int.tryParse(parts[0]);
-    final minute = int.tryParse(parts[1]);
-    if (hour == null || minute == null || hour < 0 || hour > 23 || minute < 0 || minute > 59) return value;
-    return TimeOfDay(hour: hour, minute: minute).format(context);
-  }
-
   Widget _detail(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 7),
     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -851,7 +842,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
               hi ? 'वॉक रिकॉर्ड और Walk IDs' : 'Walk records & Walk IDs',
               Icons.directions_walk_rounded,
               [
-                if (bookingWalks.isEmpty)
+                if (relatedWalks.isEmpty)
                   Text(hi ? 'अभी इस बुकिंग की कोई वॉक एंट्री नहीं है' : 'No walk entries for this booking yet',
                     style: const TextStyle(color: Color(0xFF64748B))),
                 ...relatedWalks.map((walk) => Padding(
