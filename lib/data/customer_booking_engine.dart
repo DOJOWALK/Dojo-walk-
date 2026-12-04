@@ -39,8 +39,8 @@ abstract final class CustomerBookingEngine {
 
   static String? petProfileIssue({required String name, required String age}) {
     if (name.trim().isEmpty) return 'customer_pet_name_required';
-    final value = int.tryParse(age.trim());
-    if (value == null || value < 0) return 'customer_pet_age_invalid';
+    final value = int.tryParse(age.trim()) ?? 0;
+    if (value < 0) return 'customer_pet_age_invalid';
     return null;
   }
 
