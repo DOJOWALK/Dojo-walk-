@@ -4,6 +4,32 @@ abstract final class CustomerBookingEngine {
   static final RegExp _pin = RegExp(r'^\d{6}$');
   static final RegExp _time = RegExp(r'^(\d{2}):(\d{2})$');
 
+  static String? customerValidationIssue({
+    required String name,
+    required String phone,
+    required String flat,
+    required String society,
+    required String area,
+    required String city,
+    required String pin,
+    required Iterable<String> petNames,
+  }) {
+    if (name.trim().isEmpty) return 'customer_name_required';
+    if (!_phone.hasMatch(phone.trim())) return 'customer_phone_invalid';
+    if (flat.trim().isEmpty || society.trim().isEmpty ||
+        area.trim().isEmpty || city.trim().isEmpty) {
+      return 'customer_address_incomplete';
+    }
+    if (pin.trim().isNotEmpty && !_pin.hasMatch(pin.trim())) {
+      return 'customer_pin_invalid';
+    }
+    final names = petNames.map((value) => value.trim()).toList();
+    if (names.isEmpty || names.any((value) => value.isEmpty)) {
+      return 'customer_pet_name_required';
+    }
+    return null;
+  }
+
   static void validateCustomer({
     required String name,
     required String phone,
@@ -14,20 +40,22 @@ abstract final class CustomerBookingEngine {
     required String pin,
     required Iterable<String> petNames,
   }) {
-    if (name.trim().isEmpty) throw ArgumentError('Customer name is required.');
-    if (!_phone.hasMatch(phone.trim())) {
-      throw ArgumentError('Enter a valid 10-digit mobile number.');
-    }
-    if (flat.trim().isEmpty || society.trim().isEmpty ||
-        area.trim().isEmpty || city.trim().isEmpty) {
-      throw ArgumentError('Flat, society, area and city are required.');
-    }
-    if (pin.trim().isNotEmpty && !_pin.hasMatch(pin.trim())) {
-      throw ArgumentError('PIN Code must contain 6 digits.');
-    }
-    final names = petNames.map((value) => value.trim()).toList();
-    if (names.isEmpty || names.any((value) => value.isEmpty)) {
-      throw ArgumentError('Every pet must have a name.');
+    final issue = customerValidationIssue(
+      name: name, phone: phone, flat: flat, society: society,
+      area: area, city: city, pin: pin, petNames: petNames,
+    );
+    if (issue == null) return;
+    switch (issue) {
+      case 'customer_name_required':
+        throw ArgumentError('Customer name is required.');
+      case 'customer_phone_invalid':
+        throw ArgumentError('Enter a valid 10-digit mobile number.');
+      case 'customer_address_incomplete':
+        throw ArgumentError('Flat, society, area and city are required.');
+      case 'customer_pin_invalid':
+        throw ArgumentError('PIN Code must contain 6 digits.');
+      default:
+        throw ArgumentError('Every pet must have a name.');
     }
   }
 
