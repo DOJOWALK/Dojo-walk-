@@ -263,6 +263,28 @@ class AppRepository {
   List<WalkCustomer> activeCustomers(AppData store) =>
       store.customers.where((customer) => customer.active).toList();
 
+  List<WalkCustomer> customersMatchingQuery(
+    AppData store, {bool? active, String query = ''}
+  ) {
+    final normalized = query.trim().toLowerCase();
+    final digits = normalized.replaceAll(RegExp(r'[^0-9]'), '');
+    final result = store.customers.where((customer) {
+      if (active != null && customer.active != active) return false;
+      if (normalized.isEmpty) return true;
+      return customer.name.toLowerCase().contains(normalized) ||
+        customer.customerPets.any((pet) =>
+          pet.name.toLowerCase().contains(normalized)) ||
+        (digits.isNotEmpty &&
+          customer.phone.replaceAll(RegExp(r'[^0-9]'), '').contains(digits));
+    }).toList();
+    result.sort((a, b) =>
+      a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return result;
+  }
+
+  int openBookingCount(AppData store) =>
+      store.bookings.where((booking) => booking.isOpen).length;
+
   bool hasOpenBookingForCustomer(AppData store, String customerId) =>
       bookingsForCustomer(store, customerId, openOnly: true).isNotEmpty;
 
