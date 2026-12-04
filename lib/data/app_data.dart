@@ -1018,7 +1018,7 @@ class AppData extends ChangeNotifier {
       final index = bookings.indexWhere((item) => item.id == bookingId);
       if (index < 0 || !bookings[index].isOpen) return;
       final previous = bookings;
-      bookings = [...bookings]..[index] = bookings[index].close(BusinessTime.now(), reason);
+      bookings = [...bookings]..[index] = bookings[index].close(BusinessTime.now(), normalizedReason);
       try {
         await _saveUnlocked();
       } catch (_) {
