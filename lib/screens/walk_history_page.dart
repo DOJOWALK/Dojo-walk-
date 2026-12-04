@@ -12,7 +12,7 @@ class WalkHistoryPage extends StatefulWidget {
   final void Function(WalkCustomer, DateTime) start;
   final String initialFilter;
   @override
-  State<WalkHistoryPage> createState() => _DogWalkHistoryPageState();
+  State<WalkHistoryPage> createState() => _WalkHistoryPageState();
 }
 
 class _WalkHistoryPageState extends State<WalkHistoryPage> {
