@@ -18,6 +18,13 @@ A bilingual Hindi/English Flutter Android app for managing dog-walking customers
 - Cloudflare Worker API and D1 storage with account-scoped records, bookings, walks, route points and finance entries.
 - Internet-required operation: customer, booking, walk and finance data are stored in Cloud; offline business-data access and background reconciliation are not provided.
 
+## Business timezone and timestamps
+
+- DOJO WALK uses `Asia/Kolkata` (IST) as its business timezone, independent of the phone's configured timezone.
+- Walk scheduled/rescheduled times, booking calendar dates, finance entry dates, billing month boundaries, late/missed deadlines and reminders are interpreted using IST.
+- Actual walk event timestamps (start and finish) are stored with an explicit timezone offset; legacy timestamps without an offset are interpreted as IST wall-clock values.
+- The Cloudflare Worker scheduling logic also uses `Asia/Kolkata`. Device and server must retain this same business-timezone contract.
+
 ## Android compatibility and build
 
 - Minimum Android SDK: 21 (Android 5.0).
