@@ -30,6 +30,23 @@ abstract final class BusinessTime {
     location, year, month, day, hour, minute, second, millisecond, microsecond,
   );
 
+  static tz.TZDateTime startOfDay(DateTime value) =>
+      at(value.year, value.month, value.day);
+
+  static tz.TZDateTime startOfMonth(DateTime value) =>
+      at(value.year, value.month);
+
+  static tz.TZDateTime startOfNextMonth(DateTime value) =>
+      at(value.year, value.month + 1);
+
+  static bool isSameDay(DateTime first, DateTime second) =>
+      first.year == second.year &&
+      first.month == second.month &&
+      first.day == second.day;
+
+  static bool isSameMonth(DateTime first, DateTime second) =>
+      first.year == second.year && first.month == second.month;
+
   /// Parse timestamps as instants, but interpret legacy offset-free values as
   /// India-local wall time so records remain stable on devices in other zones.
   static tz.TZDateTime parse(String value) {
