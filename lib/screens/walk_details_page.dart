@@ -7,6 +7,7 @@ import '../data/app_repository.dart';
 import '../data/walk_status_engine.dart';
 import '../utils/time_format.dart';
 import '../utils/booking_walk_design.dart';
+import '../utils/business_time.dart';
 
 class WalkDetailsPage extends StatelessWidget {
   const WalkDetailsPage({super.key, required WalkRecord walk, this.data})
@@ -317,7 +318,7 @@ class WalkDetailsPage extends StatelessWidget {
   Future<DateTime?> _pickRescheduleDateTime(
     BuildContext context, DateTime initial, bool hi,
   ) async {
-    final now = DateTime.now();
+    final now = BusinessTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final initialDate = initial.isBefore(today) ? today : DateTime(initial.year, initial.month, initial.day);
     final date = await showDatePicker(
@@ -359,7 +360,7 @@ class WalkDetailsPage extends StatelessWidget {
             active.scheduledAt.day == when.day &&
             active.scheduledAt.hour == when.hour &&
             active.scheduledAt.minute == when.minute;
-        final now = DateTime.now();
+        final now = BusinessTime.now();
         final windowExpired = isWalkStartWindowExpired(when, now);
         final late = record == null && isWalkLate(when, now) && !windowExpired;
         final missed = WalkStatusEngine.isMissed(record?.status ?? '') ||
