@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import '../data/finance_data.dart';
 import '../data/app_data.dart';
+import '../utils/numeric_ids.dart';
 
 class FinancePage extends StatefulWidget {
   const FinancePage({super.key, required this.appData});
@@ -306,7 +307,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     final value = int.tryParse(amount.text.trim());
     if (ok == true && title.text.trim().isNotEmpty && value != null && value > 0) {
       final entry = FinanceEntry(
-        id: 'finance-${DateTime.now().microsecondsSinceEpoch}',
+        id: nextNumericId(6, [...data.payments.map((item) => item.id), ...data.expenses.map((item) => item.id)]),
         title: title.text.trim(),
         amount: value,
         date: DateTime.now(),
