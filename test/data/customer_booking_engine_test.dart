@@ -3,6 +3,29 @@ import 'package:walk_manager_pro/data/customer_booking_engine.dart';
 
 void main() {
   group('CustomerBookingEngine', () {
+    test('returns stable issue codes for customer form validation', () {
+      String? issue({
+        String name = 'Asha',
+        String phone = '9876543210',
+        String flat = 'A-101',
+        String society = 'Green Homes',
+        String area = 'Sector 1',
+        String city = 'Noida',
+        String pin = '201301',
+        List<String> pets = const ['Bruno'],
+      }) => CustomerBookingEngine.customerValidationIssue(
+        name: name, phone: phone, flat: flat, society: society,
+        area: area, city: city, pin: pin, petNames: pets,
+      );
+
+      expect(issue(name: ''), 'customer_name_required');
+      expect(issue(phone: '123'), 'customer_phone_invalid');
+      expect(issue(area: ''), 'customer_address_incomplete');
+      expect(issue(pin: '12'), 'customer_pin_invalid');
+      expect(issue(pets: ['']), 'customer_pet_name_required');
+      expect(issue(), isNull);
+    });
+
     test('accepts a complete customer and pet profile', () {
       expect(
         () => CustomerBookingEngine.validateCustomer(
