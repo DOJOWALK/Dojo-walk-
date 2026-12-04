@@ -1,6 +1,7 @@
 import '../data/app_data.dart';
 import '../utils/business_time.dart';
 import 'finance_data.dart';
+import 'booking_lifecycle_engine.dart';
 
 /// The single source of truth for booking and customer charges.
 abstract final class BillingEngine {
@@ -152,8 +153,9 @@ abstract final class BillingEngine {
 
     final start = _monthStart(month);
     final next = BusinessTime.at(start.year, start.month + 1);
-    if (booking.billingPlan == 'monthly_both') return 2999;
-    if (booking.billingPlan == 'monthly_once') return 1999;
+    if (BookingLifecycleEngine.upgradePlans.contains(booking.billingPlan)) {
+      return BookingLifecycleEngine.upgradePlanMonthlyCharge(booking.billingPlan);
+    }
     if (booking.billingPlan == 'temporary') {
       return walks.where((walk) =>
           walk.bookingId == booking.id &&
