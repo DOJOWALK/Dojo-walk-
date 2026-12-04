@@ -31,6 +31,15 @@ function randomToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
+function stableNumericWalkId(source) {
+  let hash = 2166136261;
+  for (let i = 0; i < source.length; i++) {
+    hash ^= source.charCodeAt(i);
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  const suffix = (hash % 999999999) || 1;
+  return "4" + String(suffix).padStart(9, "0");
+}
 function validEmail(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254; }
 async function authenticated(request, env) {
   const header = request.headers.get("authorization") ?? "";
@@ -180,7 +189,11 @@ async function markScheduledWalksMissed(env, now = new Date(), scheduleDate = no
     "WHERE NOT EXISTS (SELECT 1 FROM cloud_deletions d WHERE d.user_id=b.user_id AND d.entity_type='booking' AND d.record_id=b.id)"
   ).all();
   const walksResult = await env.DB.prepare("SELECT user_id,id,payload,finished_at FROM cloud_walks").all();
+  const deletedWalksResult = await env.DB.prepare(
+    "SELECT user_id,record_id FROM cloud_deletions WHERE entity_type='walk'"
+  ).all();
   const customersByUser = new Map(), bookingsByCustomer = new Map(), walksByUser = new Map();
+  const usedWalkIdsByUser = new Map();
   for (const row of customersResult.results ?? []) {
     let payload; try { payload = JSON.parse(row.payload); } catch { continue; }
     if (payload.active !== true) continue;
@@ -198,6 +211,12 @@ async function markScheduledWalksMissed(env, now = new Date(), scheduleDate = no
     const key = row.user_id + "|" + (payload.customerId ?? "");
     if (!walksByUser.has(key)) walksByUser.set(key, []);
     walksByUser.get(key).push({ id: row.id, payload, finishedAt: row.finished_at });
+    if (!usedWalkIdsByUser.has(row.user_id)) usedWalkIdsByUser.set(row.user_id, new Set());
+    usedWalkIdsByUser.get(row.user_id).add(String(row.id));
+  }
+  for (const row of deletedWalksResult.results ?? []) {
+    if (!usedWalkIdsByUser.has(row.user_id)) usedWalkIdsByUser.set(row.user_id, new Set());
+    usedWalkIdsByUser.get(row.user_id).add(String(row.record_id));
   }
   let created = 0;
   const nowIso = now.toISOString();
@@ -236,7 +255,14 @@ async function markScheduledWalksMissed(env, now = new Date(), scheduleDate = no
           return sameBooking && Number.isFinite(existingAt) && existingAt === scheduledEpoch;
         });
         if (handled) continue;
-        const id = "missed-" + customer.id + "-" + bookingId + "-" + String(scheduledEpoch * 1000);
+        const idKey = customer.userId + "|" + customer.id + "|" + bookingId + "|" + String(scheduledEpoch);
+        const usedIds = usedWalkIdsByUser.get(customer.userId) ?? new Set();
+        let id = stableNumericWalkId(idKey);
+        let suffix = Number(id.slice(1));
+        while (usedIds.has(id)) {
+          suffix = suffix >= 999999999 ? 1 : suffix + 1;
+          id = "4" + String(suffix).padStart(9, "0");
+        }
         const record = {
           id, customerId: customer.id, customerName: base.name ?? "",
           petName: config.petName ?? base.petName ?? "", bookingId,
@@ -250,6 +276,8 @@ async function markScheduledWalksMissed(env, now = new Date(), scheduleDate = no
           "SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM cloud_deletions WHERE user_id=? AND entity_type='walk' AND record_id=?)"
         ).bind(customer.userId, id, customer.id, scheduledAt, cutoffAt, JSON.stringify(record), nowIso, customer.userId, id).run();
         if (inserted.meta?.changes) {
+          usedIds.add(id);
+          usedWalkIdsByUser.set(customer.userId, usedIds);
           prior.push({ id, payload: record, finishedAt: cutoffAt });
           walksByUser.set(key, prior);
           created++;
