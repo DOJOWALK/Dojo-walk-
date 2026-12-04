@@ -133,7 +133,7 @@ class AppRepository {
         customer: customer,
         bookings: bookings ?? store.bookings,
         walks: store.walks,
-        month: month ?? DateTime.now(),
+        month: month ?? BusinessTime.now(),
       );
 
   int bookingPaymentsReceived(
@@ -142,7 +142,7 @@ class AppRepository {
     WalkBooking booking, {
     DateTime? month,
   }) {
-    final period = month ?? DateTime.now();
+    final period = month ?? BusinessTime.now();
     final customerBookings = store.bookings
         .where((item) => item.customerId == booking.customerId)
         .toList();
@@ -162,7 +162,7 @@ class AppRepository {
     WalkBooking booking, {
     DateTime? month,
   }) {
-    final period = month ?? DateTime.now();
+    final period = month ?? BusinessTime.now();
     final charge = bookingCharge(store, booking, month: period);
     final received = bookingPaymentsReceived(
       store, finance, booking, month: period,
@@ -176,16 +176,16 @@ class AppRepository {
     String customerId, {
     DateTime? month,
   }) {
-    final period = month ?? DateTime.now();
+    final period = month ?? BusinessTime.now();
     final customerMatches = store.customers
         .where((item) => item.id == customerId)
         .toList();
     final customer = customerMatches.isEmpty ? null : customerMatches.first;
     final customerBookings = store.bookings.where((booking) =>
       booking.customerId == customerId &&
-      booking.startDate.isBefore(DateTime(period.year, period.month + 1)) &&
+      booking.startDate.isBefore(BusinessTime.at(period.year, period.month + 1)) &&
       (booking.closedAt == null ||
-       booking.closedAt!.isAfter(DateTime(period.year, period.month)))).toList();
+       booking.closedAt!.isAfter(BusinessTime.at(period.year, period.month)))).toList();
     final bookingIds = customerBookings.map((booking) => booking.id).toSet();
     return finance.payments.where((entry) {
       if (entry.date.year != period.year || entry.date.month != period.month) {
@@ -211,7 +211,7 @@ class AppRepository {
       allPaymentsReceived(finance) - allExpensesRecorded(finance);
 
   int paymentsReceivedForMonth(FinanceData finance, {DateTime? month}) {
-    final period = month ?? DateTime.now();
+    final period = month ?? BusinessTime.now();
     return finance.payments
         .where((entry) =>
             entry.date.year == period.year &&
@@ -220,7 +220,7 @@ class AppRepository {
   }
 
   int expensesForMonth(FinanceData finance, {DateTime? month}) {
-    final period = month ?? DateTime.now();
+    final period = month ?? BusinessTime.now();
     return finance.expenses
         .where((entry) =>
             entry.date.year == period.year &&
