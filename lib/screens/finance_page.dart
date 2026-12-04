@@ -191,7 +191,6 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
             final formIssue = BillingEngine.financeFormIssue(
               title: title.text, amount: amount.text,
             );
-            final entered = int.tryParse(amount.text.trim());
             if (formIssue == 'finance_title_required') {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                 content: Text(payment
