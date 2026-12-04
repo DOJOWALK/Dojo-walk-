@@ -6,7 +6,7 @@ import '../utils/business_time.dart';
 
 @immutable
 class FinanceEntry {
-  const FinanceEntry({required this.id, required this.title, required this.amount, required this.date, this.note = '', this.customerId, this.bookingId, this.paymentMethod = 'cash', this.paymentStatus = 'advance'});
+  const FinanceEntry({required this.id, required this.title, required this.amount, required this.date, this.note = '', this.customerId, this.bookingId, this.paymentMethod = 'cash', this.paymentStatus = 'advance', this.createdAt, this.updatedAt});
   final String id;
   final String title;
   final int amount;
@@ -15,8 +15,16 @@ class FinanceEntry {
   final String? customerId, bookingId;
   final String paymentMethod;
   final String paymentStatus;
+  final DateTime? createdAt, updatedAt;
 
-  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'amount': amount, 'date': BusinessTime.serializeWall(date), 'note': note, 'customerId': customerId, 'bookingId': bookingId, 'paymentMethod': paymentMethod, 'paymentStatus': paymentStatus};
+  FinanceEntry withAudit(DateTime now) => FinanceEntry(
+    id: id, title: title, amount: amount, date: date, note: note,
+    customerId: customerId, bookingId: bookingId,
+    paymentMethod: paymentMethod, paymentStatus: paymentStatus,
+    createdAt: createdAt ?? now, updatedAt: now,
+  );
+
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'amount': amount, 'date': BusinessTime.serializeWall(date), 'note': note, 'customerId': customerId, 'bookingId': bookingId, 'paymentMethod': paymentMethod, 'paymentStatus': paymentStatus, 'createdAt': createdAt == null ? null : BusinessTime.serialize(createdAt!), 'updatedAt': updatedAt == null ? null : BusinessTime.serialize(updatedAt!)};
   factory FinanceEntry.fromJson(Map<String, dynamic> json) => FinanceEntry(
     id: json['id'] as String,
     title: json['title'] as String? ?? '',
@@ -27,6 +35,8 @@ class FinanceEntry {
     bookingId: json['bookingId'] as String?,
     paymentMethod: json['paymentMethod'] as String? ?? 'cash',
     paymentStatus: json['paymentStatus'] as String? ?? 'advance',
+    createdAt: BusinessTime.tryParse(json['createdAt'] as String?),
+    updatedAt: BusinessTime.tryParse(json['updatedAt'] as String?),
   );
 }
 
@@ -262,7 +272,8 @@ class FinanceData extends ChangeNotifier {
   Future<void> addPayment(FinanceEntry entry) async {
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
-      payments = [entry, ...payments];
+      final savedEntry = entry.withAudit(BusinessTime.now());
+      payments = [savedEntry, ...payments];
       try {
         await _saveUnlocked();
       } catch (_) {
@@ -277,7 +288,8 @@ class FinanceData extends ChangeNotifier {
     Future<void> addExpense(FinanceEntry entry) async {
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
-      expenses = [entry, ...expenses];
+      final savedEntry = entry.withAudit(BusinessTime.now());
+      expenses = [savedEntry, ...expenses];
       try {
         await _saveUnlocked();
       } catch (_) {
