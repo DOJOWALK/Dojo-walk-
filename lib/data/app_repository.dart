@@ -1,5 +1,6 @@
 import '../services/cloud_sync_service.dart';
 import 'app_data.dart';
+import 'billing_engine.dart';
 import 'finance_data.dart';
 
 /// Application data gateway.
@@ -82,6 +83,25 @@ class AppRepository {
   Future<void> updateActiveWalkReliefCount(
     AppData store, {required bool pee, required int delta}
   ) => store.updateActiveWalkReliefCount(pee: pee, delta: delta);
+
+  int bookingCharge(AppData store, WalkBooking booking, {DateTime? month}) =>
+      BillingEngine.bookingCharge(
+        booking: booking,
+        walks: store.walks,
+        month: month ?? DateTime.now(),
+      );
+
+  int customerCharge(
+    AppData store,
+    WalkCustomer customer, {
+    DateTime? month,
+    List<WalkBooking>? bookings,
+  }) => BillingEngine.customerCharge(
+        customer: customer,
+        bookings: bookings ?? store.bookings,
+        walks: store.walks,
+        month: month ?? DateTime.now(),
+      );
 
   // Finance reads and mutations are routed through this facade while
   // FinanceData continues to own its observable state and Cloud persistence.
