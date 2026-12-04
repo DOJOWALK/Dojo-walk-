@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
+import '../data/app_repository.dart';
 import '../data/walk_status_engine.dart';
 import '../utils/time_format.dart';
 import '../utils/booking_walk_design.dart';
@@ -113,7 +114,7 @@ class WalkDetailsPage extends StatelessWidget {
                 try {
                   final nextAt = await _pickRescheduleDateTime(context, walk.scheduledAt, hi);
                   if (nextAt == null || !context.mounted) return;
-                  await data!.rescheduleWalk(
+                  await AppRepository.instance.rescheduleWalk(data!, 
                     customer: customerInfo, sourceAt: walk.scheduledAt, targetAt: nextAt,
                   );
                   if (context.mounted) {
@@ -384,14 +385,14 @@ class WalkDetailsPage extends StatelessWidget {
                   onSelected: (value) async {
                     try {
                       if (value == 'unavailable') {
-                        await store.markCustomerUnavailable(c, when,
+                        await AppRepository.instance.markCustomerUnavailable(store, c, when,
                           hi ? 'मालिक उपलब्ध नहीं था' : 'Owner unavailable');
                       } else if (value == 'missed') {
-                        await store.markWalkMissed(c, when);
+                        await AppRepository.instance.markWalkMissed(store, c, when);
                       } else if (value == 'reschedule') {
                         final nextAt = await _pickRescheduleDateTime(context, when, hi);
                         if (nextAt == null || !context.mounted) return;
-                        await store.rescheduleWalk(customer: c, sourceAt: when, targetAt: nextAt);
+                        await AppRepository.instance.rescheduleWalk(store, customer: c, sourceAt: when, targetAt: nextAt);
                         if (context.mounted) {
                           await showDialog<void>(
                           context: context,
