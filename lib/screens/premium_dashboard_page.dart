@@ -7,6 +7,7 @@ import 'walk_details_page.dart';
 import 'today_schedule_page.dart';
 import 'walk_history_page.dart';
 import '../utils/booking_walk_design.dart';
+import '../utils/business_time.dart';
 
 const _orange = BookingWalkDesign.primary;
 
@@ -20,7 +21,7 @@ class PremiumDashboardPage extends StatelessWidget {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final today = data.upcoming(daysAhead: 1);
     today.sort((a, b) => a.at.compareTo(b.at));
-    final todayDate = DateUtils.dateOnly(DateTime.now());
+    final todayDate = DateUtils.dateOnly(BusinessTime.now());
     final active = AppRepository.instance.activeCustomers(data).length;
     final completedWalks = AppRepository.instance.completedWalks(data);
     final completedToday = completedWalks.where((w) => DateUtils.isSameDay(w.finishedAt, todayDate)).length;
