@@ -57,6 +57,43 @@ void main() {
       );
     });
 
+    test('validates upgrade plans and derives canonical plan values', () {
+      expect(
+        BookingLifecycleEngine.upgradePlanIssue(
+          currentPlan: 'monthly_both',
+          selectedPlan: 'monthly_both',
+        ),
+        'booking_upgrade_plan_unchanged',
+      );
+      expect(
+        BookingLifecycleEngine.upgradePlanIssue(
+          currentPlan: 'monthly_both',
+          selectedPlan: 'unknown',
+        ),
+        'booking_upgrade_plan_invalid',
+      );
+      expect(
+        BookingLifecycleEngine.upgradePlanIssue(
+          currentPlan: 'monthly_both',
+          selectedPlan: 'temporary',
+        ),
+        isNull,
+      );
+      expect(BookingLifecycleEngine.upgradePlanFee('monthly_both'), 2999);
+      expect(BookingLifecycleEngine.upgradePlanFee('monthly_once'), 1999);
+      expect(BookingLifecycleEngine.upgradePlanFee('temporary'), 75);
+      expect(BookingLifecycleEngine.upgradePlanMonthlyCharge('temporary'), 0);
+      expect(BookingLifecycleEngine.upgradePlanMonthlyCharge('monthly_once'), 1999);
+      expect(BookingLifecycleEngine.upgradePlanSession('monthly_both', 'morning'), 'both');
+      expect(BookingLifecycleEngine.upgradePlanSession('monthly_once', 'evening'), 'evening');
+      expect(BookingLifecycleEngine.upgradePlanSession('monthly_once', 'both'), 'morning');
+      expect(BookingLifecycleEngine.upgradePlanSession('temporary', 'evening'), 'evening');
+      expect(
+        () => BookingLifecycleEngine.upgradePlanFee('unknown'),
+        throwsArgumentError,
+      );
+    });
+
     test('accepts a predefined cancellation reason', () {
       expect(
         BookingLifecycleEngine.validateCancellationReason('Time issue'),
