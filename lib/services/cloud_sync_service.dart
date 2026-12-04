@@ -2,6 +2,7 @@ import 'dart:convert';
 import '../data/app_data.dart';
 import '../data/finance_data.dart';
 import 'auth_service.dart';
+import 'cloud_data_gateway.dart';
 import 'walk_gps_tracker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -32,7 +33,7 @@ class CloudSyncService {
     final finance = FinanceData();
     try {
       await finance.load();
-      final remote = await AuthService.instance.syncStatus();
+      final remote = await CloudDataGateway.instance.syncStatus();
       final prefs = await SharedPreferences.getInstance();
       Map<String, dynamic> lastAttempt = {};
       final raw = prefs.getString(_lastAttemptKey);
@@ -61,10 +62,10 @@ class CloudSyncService {
   /// Fetch a validated Cloud snapshot and replace the app's in-memory business data.
   /// This is the Cloud-Only loading path; it never loads a local business-data snapshot.
   Future<Map<String, int>> loadCloudOnly(AppData appData, FinanceData financeData) async {
-    if (!AuthService.instance.isConfigured) {
+    if (!CloudDataGateway.instance.isConfigured) {
       throw Exception('Cloud Server अभी Configure नहीं है।');
     }
-    final cloud = await AuthService.instance.downloadAll();
+    final cloud = await CloudDataGateway.instance.downloadAll();
     for (final key in const ['customers', 'bookings', 'walks', 'payments', 'expenses', 'deletions']) {
       if (cloud[key] is! List) throw FormatException('Cloud $key data is invalid');
     }
@@ -100,13 +101,13 @@ class CloudSyncService {
   }
 
   Future<Map<String, int>> restoreMerge(AppData appData) async {
-    if (!AuthService.instance.isConfigured) {
+    if (!CloudDataGateway.instance.isConfigured) {
       throw Exception('Cloud Server अभी Configure नहीं है।');
     }
     final finance = FinanceData();
     try {
       await finance.load();
-      final cloud = await AuthService.instance.downloadAll();
+      final cloud = await CloudDataGateway.instance.downloadAll();
 
       // Validate the complete download before writing either local data store.
       List<dynamic> records(String key) {
@@ -158,7 +159,7 @@ class CloudSyncService {
   }
 
   Future<CloudSyncSummary> syncAll(AppData appData) async {
-    if (!AuthService.instance.isConfigured) {
+    if (!CloudDataGateway.instance.isConfigured) {
       throw Exception('Cloud Server अभी Configure नहीं है।');
     }
     final finance = FinanceData();
@@ -220,7 +221,7 @@ class CloudSyncService {
 
       for (var i = 0; i < batches.length; i++) {
         final batch = batches[i];
-        final response = await AuthService.instance.syncBatch({
+        final response = await CloudDataGateway.instance.syncBatch({
           ...batch,
           'complete': i == batches.length - 1,
         });
