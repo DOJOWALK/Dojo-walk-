@@ -1157,8 +1157,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             ),
             const SizedBox(height: 14),
             Builder(builder: (_) {
-              final newCharge = selectedPlan == 'monthly_both' ? 2999
-                : selectedPlan == 'monthly_once' ? 1999 : 0;
+              final newCharge = BookingLifecycleEngine.upgradePlanMonthlyCharge(selectedPlan);
               final combinedCharge = oldMonthCharge + newCharge;
               final due = (combinedCharge - oldMonthReceived).clamp(0, 1 << 31);
               return Container(
@@ -1197,22 +1196,25 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(hi ? 'रद्द करें' : 'Cancel')),
           FilledButton(
-            onPressed: selectedPlan == booking.billingPlan ? null : () => Navigator.pop(dialogContext, selectedPlan),
+            onPressed: BookingLifecycleEngine.upgradePlanIssue(
+              currentPlan: booking.billingPlan,
+              selectedPlan: selectedPlan,
+            ) != null ? null : () => Navigator.pop(dialogContext, selectedPlan),
             child: Text(hi ? 'Upgrade करें' : 'Upgrade'),
           ),
         ],
       )),
     );
     if (selected == null || !mounted) return;
-    final session = selected == 'monthly_both'
-      ? 'both'
-      : selected == 'monthly_once'
-        ? (booking.walkSession == 'evening' ? 'evening' : 'morning')
-        : booking.walkSession;
+    final session = BookingLifecycleEngine.upgradePlanSession(
+      selected,
+      booking.walkSession,
+    );
     final upgraded = WalkBooking(
       id: nextNumericId(NumericIdCategory.booking, AppRepository.instance.bookingIds(data)),
       customerId: booking.customerId, billingPlan: selected,
-      startDate: BusinessTime.now(), fee: selected == 'monthly_both' ? 2999 : selected == 'monthly_once' ? 1999 : 75,
+      startDate: BusinessTime.now(),
+      fee: BookingLifecycleEngine.upgradePlanFee(selected),
       days: booking.days, time: booking.time, eveningTime: booking.eveningTime,
       walkSession: session, sundaySession: booking.sundaySession,
       durationMinutes: booking.durationMinutes, petId: booking.petId, petName: booking.petName,
