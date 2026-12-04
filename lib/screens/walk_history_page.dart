@@ -37,7 +37,7 @@ class _WalkHistoryPageState extends State<WalkHistoryPage> {
       final hi = Localizations.localeOf(context).languageCode == 'hi';
       final weekEnd = weekStart.add(const Duration(days: 7));
       final now = BusinessTime.now();
-      // Keep a scheduled walk visible throughout its four-hour start window,
+      // Keep a scheduled walk visible throughout its session start window,
       // including the Late grace period after its scheduled time.
       final upcoming = widget.data.upcoming(daysAhead: 370, includePreviousDayStartWindow: true).where((e) =>
         !isWalkStartWindowExpired(e.at, now) &&
