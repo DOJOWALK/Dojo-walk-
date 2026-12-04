@@ -259,9 +259,9 @@ class WalkBooking {
   factory WalkBooking.fromJson(Map<String, dynamic> j) => WalkBooking(
     id: j['id'] as String, customerId: j['customerId'] as String,
     billingPlan: j['billingPlan'] as String? ?? 'monthly_both',
-    startDate: (j['startDate'] == null ? BusinessTime.now() : BusinessTime.parse(j['startDate'] as String)),
-    endDate: j['endDate'] == null ? null : BusinessTime.parse(j['endDate'] as String),
-    closedAt: j['closedAt'] == null ? null : BusinessTime.parse(j['closedAt'] as String),
+    startDate: BusinessTime.tryParse(j['startDate'] as String?) ?? BusinessTime.now(),
+    endDate: BusinessTime.tryParse(j['endDate'] as String?),
+    closedAt: BusinessTime.tryParse(j['closedAt'] as String?),
     fee: (j['fee'] as num?)?.toInt() ?? 0,
     days: (j['days'] as List? ?? const []).map((e) => (e as num).toInt()).toList(),
     time: j['time'] as String? ?? '07:00',
@@ -273,7 +273,7 @@ class WalkBooking {
     petId: j['petId'] as String? ?? '', petName: j['petName'] as String? ?? '',
     parentBookingId: j['parentBookingId'] as String? ?? '', sourceWalkId: j['sourceWalkId'] as String? ?? '',
     closeReason: j['closeReason'] as String? ?? '',
-    nextPaymentDate: j['nextPaymentDate'] == null ? null : BusinessTime.parse(j['nextPaymentDate'] as String),
+    nextPaymentDate: BusinessTime.tryParse(j['nextPaymentDate'] as String?),
   );
 }
 
