@@ -8,6 +8,7 @@ import '../utils/numeric_ids.dart';
 import '../utils/business_time.dart';
 import 'walk_status_engine.dart';
 import 'schedule_engine.dart';
+import 'booking_lifecycle_engine.dart';
 
 const Duration walkLateThreshold = WalkStatusEngine.lateThreshold;
 
@@ -1011,10 +1012,7 @@ class AppData extends ChangeNotifier {
   }
 
   Future<void> cancelBooking(String bookingId, {required String reason}) async {
-    final normalizedReason = reason.trim();
-    if (normalizedReason.isEmpty) {
-      throw ArgumentError('Cancellation reason is required.');
-    }
+    final normalizedReason = BookingLifecycleEngine.validateCancellationReason(reason);
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
       final index = bookings.indexWhere((item) => item.id == bookingId);
