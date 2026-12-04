@@ -87,8 +87,8 @@ class WalkDetailsPage extends StatelessWidget {
     final customerInfo = _customerForWalk(walk);
     final bookingInfo = _bookingForWalk(walk);
     final hi = Localizations.localeOf(context).languageCode == 'hi';
-    final missed = walk.status == 'missed';
-    final rescheduled = walk.status == 'rescheduled';
+    final missed = walk.status == WalkStatusEngine.missedStatus;
+    final rescheduled = walk.status == WalkStatusEngine.rescheduledStatus;
     final status = missed ? 'Missed'
       : rescheduled ? (hi ? 'Make-up से कवर' : 'Covered by Make-up')
       : walk.customerUnavailable ? (hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer Unavailable')
@@ -163,7 +163,7 @@ class WalkDetailsPage extends StatelessWidget {
                 WalkProgressFlow(
                   stage: 0,
                   hi: hi,
-                  exceptionStatus: missed ? 'missed' : rescheduled ? 'rescheduled' : 'unavailable',
+                  exceptionStatus: missed ? WalkStatusEngine.missedStatus : rescheduled ? WalkStatusEngine.rescheduledStatus : 'unavailable',
                 ),
                 const SizedBox(height: 12),
                 Card(
@@ -443,7 +443,7 @@ class WalkDetailsPage extends StatelessWidget {
                       } else if (value == 'unavailable') {
                         await AppRepository.instance.markCustomerUnavailable(store, c, when,
                           hi ? 'मालिक उपलब्ध नहीं था' : 'Owner unavailable');
-                      } else if (value == 'missed') {
+                      } else if (value == WalkStatusEngine.missedStatus) {
                         await AppRepository.instance.markWalkMissed(store, c, when);
                       } else if (value == 'reschedule') {
                         final nextAt = await _pickRescheduleDateTime(context, when, hi);
@@ -502,7 +502,7 @@ class WalkDetailsPage extends StatelessWidget {
               WalkProgressFlow(
                 stage: record != null ? 2 : activeForThisWalk ? 1 : 0,
                 hi: hi,
-                exceptionStatus: missed ? 'missed' : unavailable ? 'unavailable' : null,
+                exceptionStatus: missed ? WalkStatusEngine.missedStatus : unavailable ? 'unavailable' : null,
               ),
               const SizedBox(height: 12),
               Card(
@@ -598,7 +598,7 @@ class WalkDetailsPage extends StatelessWidget {
                   ),
                 ),
               ],
-              if (record != null && !record.customerUnavailable && record.status != 'missed')
+              if (record != null && !record.customerUnavailable && record.status != WalkStatusEngine.missedStatus)
                 Padding(
                   padding: const EdgeInsets.only(top: 18),
                   child: OutlinedButton.icon(
