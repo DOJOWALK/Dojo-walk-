@@ -1074,11 +1074,29 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one day.')));
       return;
     }
-    final updated = booking.copyWith(
+    final updated = WalkBooking(
+      id: booking.id,
+      customerId: booking.customerId,
+      billingPlan: booking.billingPlan,
+      startDate: booking.startDate,
+      endDate: booking.endDate,
+      closedAt: booking.closedAt,
+      closeReason: booking.closeReason,
+      fee: booking.fee,
       days: (selectedDays.toList()..sort()),
       time: morning,
       eveningTime: evening,
+      walkSession: booking.walkSession,
+      sundaySession: booking.sundaySession,
+      durationMinutes: booking.durationMinutes,
+      customTimes: booking.customTimes,
+      petId: booking.petId,
+      petName: booking.petName,
+      parentBookingId: booking.parentBookingId,
+      sourceWalkId: booking.sourceWalkId,
       nextPaymentDate: booking.billingPlan == 'temporary' ? null : nextPaymentDate,
+      createdAt: booking.createdAt,
+      updatedAt: booking.updatedAt,
     );
     try {
       await AppRepository.instance.saveBooking(widget.data, updated);
