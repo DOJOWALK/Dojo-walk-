@@ -5,9 +5,10 @@ import 'package:geolocator/geolocator.dart';
 import '../services/walk_notification_service.dart';
 import '../services/auth_service.dart';
 import '../utils/numeric_ids.dart';
+import 'walk_status_engine.dart';
 
-const Duration walkLateThreshold = Duration(minutes: 5);
-const Duration walkStartGracePeriod = Duration(hours: 4);
+const Duration walkLateThreshold = WalkStatusEngine.lateThreshold;
+const Duration walkStartGracePeriod = WalkStatusEngine.startGracePeriod;
 
 bool _sameBookingWalk(WalkRecord walk, WalkCustomer customer) =>
     walk.customerId == customer.id &&
@@ -15,18 +16,16 @@ bool _sameBookingWalk(WalkRecord walk, WalkCustomer customer) =>
       (walk.bookingId.isEmpty && customer.bookingId.startsWith('legacy-')));
 
 bool isWalkLate(DateTime scheduledAt, DateTime now) =>
-    !now.isBefore(scheduledAt.add(walkLateThreshold));
+    WalkStatusEngine.isLate(scheduledAt, now);
 
 bool isWalkStartWindowExpired(DateTime scheduledAt, DateTime now) =>
-    !now.isBefore(scheduledAt.add(walkStartGracePeriod));
+    WalkStatusEngine.isStartWindowExpired(scheduledAt, now);
 
 DateTime walkStartAvailableAt(DateTime scheduledAt) =>
-    DateTime(scheduledAt.year, scheduledAt.month, scheduledAt.day,
-        scheduledAt.hour >= 12 ? 12 : 0);
+    WalkStatusEngine.startAvailableAt(scheduledAt);
 
 bool canStartWalkAt(DateTime scheduledAt, DateTime now) =>
-    !now.isBefore(walkStartAvailableAt(scheduledAt)) &&
-    !isWalkStartWindowExpired(scheduledAt, now);
+    WalkStatusEngine.canStart(scheduledAt, now);
 
 @immutable
 class CustomerPet {
