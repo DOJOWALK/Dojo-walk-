@@ -1257,7 +1257,8 @@ class AppData extends ChangeNotifier {
       final alreadyExists = bookings.any((item) => item.id == bookingId);
       if (day.weekday == DateTime.sunday && !alreadyExists) {
         final sundayMakeupsForBooking = bookings.where((item) =>
-          item.id.startsWith('makeup-${customer.id}-${encodedBookingId}-') &&
+          item.billingPlan == 'makeup' &&
+          item.parentBookingId == sourceBookingId &&
           item.startDate.year == day.year &&
           item.startDate.month == day.month &&
           item.startDate.day == day.day).length;
