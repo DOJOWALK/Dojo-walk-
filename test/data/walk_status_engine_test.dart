@@ -6,6 +6,19 @@ void main() {
   final afternoon = DateTime(2026, 12, 4, 14);
   final evening = DateTime(2026, 12, 4, 21, 30);
 
+  test('scheduled-slot matching uses minute precision', () {
+    expect(WalkStatusEngine.sameScheduledSlot(morning, DateTime(2026, 12, 4, 8, 0, 59)), isTrue);
+    expect(WalkStatusEngine.sameScheduledSlot(morning, DateTime(2026, 12, 4, 8, 1)), isFalse);
+    expect(WalkStatusEngine.sameScheduledSlot(morning, DateTime(2026, 12, 5, 8)), isFalse);
+  });
+
+  test('start-window issue preserves early and deadline boundaries', () {
+    expect(WalkStatusEngine.startWindowIssue(morning, DateTime(2026, 12, 4, 7, 29, 59)), 'too_early');
+    expect(WalkStatusEngine.startWindowIssue(morning, DateTime(2026, 12, 4, 7, 30)), isNull);
+    expect(WalkStatusEngine.startWindowIssue(morning, DateTime(2026, 12, 4, 11)), isNull);
+    expect(WalkStatusEngine.startWindowIssue(morning, DateTime(2026, 12, 4, 11, 0, 1)), 'deadline_passed');
+  });
+
   test('Late begins exactly five minutes after scheduled time', () {
     expect(WalkStatusEngine.isLate(morning, morning.add(const Duration(minutes: 4, seconds: 59))), isFalse);
     expect(WalkStatusEngine.isLate(morning, morning.add(const Duration(minutes: 5))), isTrue);
