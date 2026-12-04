@@ -11,6 +11,7 @@ import '../utils/time_format.dart';
 import '../services/walk_gps_tracker.dart';
 import '../services/auth_service.dart';
 import '../utils/booking_walk_design.dart';
+import '../utils/numeric_ids.dart';
 
 import 'customer_profile_page.dart';
 import 'walk_details_page.dart';const appOrange = BookingWalkDesign.primary;
@@ -1572,7 +1573,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
             setState(() => saving = true);
             final effectiveSession = once ? session : temporary ? c.walkSession : 'both';
             final booking = WalkBooking(
-              id: 'booking-${DateTime.now().microsecondsSinceEpoch}',
+              id: nextNumericId(1, widget.data.bookings.map((item) => item.id)),
               customerId: c.id, billingPlan: plan, startDate: startDate, fee: fee,
               petId: selectedPet.id, petName: selectedPet.name,
               days: days,
@@ -1583,7 +1584,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
               durationMinutes: once || plan == 'monthly_both' ? 30 : c.durationMinutes,
             );
             final payment = received > 0 ? FinanceEntry(
-              id: 'finance-${DateTime.now().microsecondsSinceEpoch}', title: c.name,
+              id: nextNumericId(6, const []), title: c.name,
               amount: received, date: DateTime.now(), note: 'Booking payment',
               customerId: c.id, bookingId: booking.id,
               paymentMethod: bookingPaymentMethod,
@@ -2332,21 +2333,21 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   if (result == true) {
     final savedMorning = selectedSession == 'evening' ? eveningTime.text.trim() : time.text.trim();
     final savedEvening = selectedSession == 'both' ? eveningTime.text.trim() : '';
-    final savedCustomerId = old?.id ?? 'customer-' + DateTime.now().microsecondsSinceEpoch.toString();
+    final savedCustomerId = old?.id ?? nextNumericId(2, data.customers.map((item) => item.id));
     final previousBookings = old == null ? <WalkBooking>[] : data.bookings
         .where((booking) => booking.customerId == savedCustomerId).toList()
       ..sort((a, b) => b.startDate.compareTo(a.startDate));
     final initialBookingId = old?.bookingId.isNotEmpty == true
         ? old!.bookingId
-        : previousBookings.isNotEmpty ? previousBookings.first.id : 'legacy-$savedCustomerId';
+        : previousBookings.isNotEmpty ? previousBookings.first.id : nextNumericId(1, data.bookings.map((item) => item.id));
     final savedCustomer = WalkCustomer(
       id: savedCustomerId,
       name: name.text.trim(), phone: phone.text.trim(),
       address: [addressFlat.text.trim(), addressSociety.text.trim(), addressArea ?? '', addressCity.text.trim(), addressPin.text.trim()].where((v) => v.isNotEmpty).join(', '),
       addressFlat: addressFlat.text.trim(), addressSociety: addressSociety.text.trim(), addressArea: addressArea ?? '', addressCity: addressCity.text.trim(), addressPin: addressPin.text.trim(),
       pets: [
-        CustomerPet(id: old?.customerPets.first.id ?? 'pet-${DateTime.now().microsecondsSinceEpoch}', name: selectedPet == newPetValue ? pet.text.trim() : selectedPet, breed: selectedBreed == 'Other' ? breed.text.trim() : selectedBreed, age: int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim()) ?? 0, notes: notes.text.trim()),
-        ...extraPetNames.where((e) => e.text.trim().isNotEmpty).map((e) => CustomerPet(id: 'pet-${DateTime.now().microsecondsSinceEpoch}-${extraPetNames.indexOf(e)}', name: e.text.trim())),
+        CustomerPet(id: old?.customerPets.first.id ?? nextNumericId(3, data.customers.expand((item) => item.customerPets).map((pet) => pet.id)), name: selectedPet == newPetValue ? pet.text.trim() : selectedPet, breed: selectedBreed == 'Other' ? breed.text.trim() : selectedBreed, age: int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim()) ?? 0, notes: notes.text.trim()),
+        ...extraPetNames.where((e) => e.text.trim().isNotEmpty).map((e) => CustomerPet(id: (int.parse(nextNumericId(3, data.customers.expand((item) => item.customerPets).map((pet) => pet.id))) + extraPetNames.indexOf(e)).toString().padLeft(10, '0'), name: e.text.trim())),
       ],
       petName: selectedPet == newPetValue ? pet.text.trim() : selectedPet,
       breed: selectedBreed == 'Other' ? breed.text.trim() : selectedBreed,
@@ -2385,7 +2386,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
           : (int.tryParse(initialPaidAmount.text.trim()) ?? 0);
       final initialPayment = received > 0
           ? FinanceEntry(
-              id: 'finance-${DateTime.now().microsecondsSinceEpoch}',
+              id: nextNumericId(6, const []),
               title: savedCustomer.name,
               amount: received,
               date: DateTime.now(),
