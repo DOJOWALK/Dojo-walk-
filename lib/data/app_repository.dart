@@ -508,7 +508,7 @@ class AppRepository {
   Future<void> addPayment(FinanceData store, FinanceEntry entry) {
     BillingEngine.validateFinanceEntry(
       id: entry.id, title: entry.title, amount: entry.amount,
-      date: entry.date, isPayment: true,
+      isPayment: true,
       paymentMethod: entry.paymentMethod, paymentStatus: entry.paymentStatus,
     );
     return store.addPayment(entry);
@@ -517,7 +517,7 @@ class AppRepository {
   Future<void> addExpense(FinanceData store, FinanceEntry entry) {
     BillingEngine.validateFinanceEntry(
       id: entry.id, title: entry.title, amount: entry.amount,
-      date: entry.date, isPayment: false,
+      isPayment: false,
     );
     return store.addExpense(entry);
   }
