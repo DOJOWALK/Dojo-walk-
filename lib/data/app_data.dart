@@ -280,7 +280,7 @@ class WalkBooking {
     petId: petId, petName: petName, parentBookingId: parentBookingId, sourceWalkId: sourceWalkId,
     closedAt: at, closeReason: reason.trim(), endDate: endDate,
     nextPaymentDate: nextPaymentDate,
-    createdAt: createdAt, updatedAt: BusinessTime.now(),
+    createdAt: createdAt, updatedAt: at,
   );
 
   Map<String, dynamic> toJson() => {
