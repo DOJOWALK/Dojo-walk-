@@ -363,27 +363,14 @@ class _BookingsPageState extends State<BookingsPage> {
   @override
   Widget build(BuildContext context) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
-    final query = _search.text.trim().toLowerCase();
-    final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
-    final allEntries = widget.data.bookings.map((booking) {
-      return (booking: booking,
-        customer: AppRepository.instance.customerById(widget.data, booking.customerId));
-    }).toList()
-      ..sort((a, b) => b.booking.startDate.compareTo(a.booking.startDate));
-
+    final query = _search.text.trim();
     final openCount = AppRepository.instance.openBookingCount(widget.data);
     final closedCount = widget.data.bookings.length - openCount;
-    final entries = allEntries.where((entry) {
-      if (_statusFilter == 'active' && !entry.booking.isOpen) return false;
-      if (_statusFilter == 'closed' && entry.booking.isOpen) return false;
-      final customer = entry.customer;
-      if (query.isEmpty) return true;
-      if (customer == null) return false;
-      return customer.name.toLowerCase().contains(query) ||
-          customer.customerPets.any((pet) => pet.name.toLowerCase().contains(query)) ||
-          (digits.isNotEmpty &&
-              customer.phone.replaceAll(RegExp(r'[^0-9]'), '').contains(digits));
-    }).toList();
+    final entries = AppRepository.instance.bookingEntries(
+      widget.data,
+      isOpen: _statusFilter == 'active' ? true : _statusFilter == 'closed' ? false : null,
+      query: query,
+    );
 
     return ColoredBox(
       color: BookingWalkDesign.page,
