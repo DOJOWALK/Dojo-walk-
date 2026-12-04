@@ -56,42 +56,14 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     if (mounted) setState(() {});
   }
 
-  int _bookingDueThisMonth(WalkBooking booking) {
-    final charge = AppRepository.instance.bookingCharge(appData, booking);
-    final customerBookings = appData.bookings
-        .where((item) => item.customerId == booking.customerId)
-        .toList();
-    final now = DateTime.now();
-    final received = data.payments.where((entry) =>
-        entry.date.year == now.year && entry.date.month == now.month &&
-        (entry.bookingId == booking.id ||
-         (customerBookings.length == 1 && entry.bookingId == null &&
-          entry.customerId == booking.customerId)))
-        .fold<int>(0, (sum, entry) => sum + entry.amount);
-    return (charge - received).clamp(0, 1 << 31);
-  }
+  int _bookingDueThisMonth(WalkBooking booking) =>
+      AppRepository.instance.bookingDue(appData, data, booking);
 
   int _customerChargeThisMonth(WalkCustomer customer) =>
       AppRepository.instance.customerCharge(appData, customer);
 
-  int _customerPaymentsThisMonth(String customerId) {
-    final now = DateTime.now();
-    final customerMatches = appData.customers.where((item) => item.id == customerId).toList();
-    final customer = customerMatches.isEmpty ? null : customerMatches.first;
-    final customerBookings = appData.bookings.where((booking) =>
-      booking.customerId == customerId && booking.startDate.isBefore(DateTime(now.year, now.month + 1)) &&
-      (booking.closedAt == null || booking.closedAt!.isAfter(DateTime(now.year, now.month)))).toList();
-    final bookingIds = customerBookings.map((booking) => booking.id).toSet();
-    return data.payments.where((entry) {
-      if (entry.date.year != now.year || entry.date.month != now.month) return false;
-      if (customerBookings.isNotEmpty) {
-        return (entry.bookingId != null && bookingIds.contains(entry.bookingId)) ||
-          (entry.bookingId == null && entry.customerId == customerId);
-      }
-      return entry.customerId == customerId ||
-        (entry.customerId == null && customer != null && entry.title.trim().toLowerCase() == customer.name.trim().toLowerCase());
-    }).fold(0, (sum, entry) => sum + entry.amount);
-  }
+  int _customerPaymentsThisMonth(String customerId) =>
+      AppRepository.instance.customerPaymentsReceived(appData, data, customerId);
 
   Widget _customerDuesCard(bool hi) {
     final rows = appData.customers.map((customer) {
