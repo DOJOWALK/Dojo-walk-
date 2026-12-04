@@ -30,6 +30,38 @@ abstract final class BillingEngine {
     }
   }
 
+  /// Shared form-level checks used by Finance and Customer Profile screens.
+  static String? financeFormIssue({
+    required String title,
+    required String amount,
+  }) {
+    if (title.trim().isEmpty) return 'finance_title_required';
+    final value = int.tryParse(amount.trim());
+    if (value == null || value <= 0 || value > 9007199254740991) {
+      return 'finance_amount_invalid';
+    }
+    return null;
+  }
+
+  /// Stable payment-form issue codes; localized copy remains in the UI.
+  static String? bookingPaymentFormIssue({
+    required String amount,
+    required int due,
+    required String paymentStatus,
+  }) {
+    final value = int.tryParse(amount.trim());
+    if (value == null || value <= 0) return 'booking_payment_amount_invalid';
+    if (due <= 0) return 'booking_payment_no_due';
+    if (!isValidBookingPayment(
+      amount: value, due: due, paymentStatus: paymentStatus,
+    )) {
+      return paymentStatus == 'paid'
+          ? 'booking_payment_paid_mismatch'
+          : 'booking_payment_advance_mismatch';
+    }
+    return null;
+  }
+
   /// Keeps the existing booking payment rule in the domain layer.
   static bool isValidBookingPayment({
     required int amount,
