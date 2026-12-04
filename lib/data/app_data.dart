@@ -70,6 +70,8 @@ class WalkCustomer {
     this.addressFlat = '', this.addressSociety = '', this.addressArea = '', this.addressCity = '', this.addressPin = '',
     required this.durationMinutes,
     required this.active,
+    this.isMakeUp = false,
+    this.makeUpFor,
   });
 
   final String id, name, phone, address, petName, breed, notes, time, eveningTime, walkSession, billingPlan, sundaySession;
@@ -93,10 +95,13 @@ class WalkCustomer {
   final int age, fee, durationMinutes;
   final List<int> days;
   final bool active;
+  final bool isMakeUp;
+  final DateTime? makeUpFor;
 
   WalkCustomer copyWith({
     String? name, String? phone, String? address, String? petName,
     String? breed, String? notes, int? age, int? fee, List<int>? days,
+    bool? isMakeUp, DateTime? makeUpFor,
     List<CustomerPet>? pets, String? addressFlat, String? addressSociety, String? addressArea, String? addressCity, String? addressPin,
     String? time, String? eveningTime, String? walkSession, String? billingPlan, String? sundaySession, List<String>? customTimes, List<Map<String, dynamic>>? scheduleOverrides, String? bookingId, int? durationMinutes, bool? active, DateTime? createdAt, DateTime? updatedAt,
   }) => WalkCustomer(
@@ -118,6 +123,8 @@ class WalkCustomer {
     updatedAt: updatedAt ?? this.updatedAt,
     durationMinutes: durationMinutes ?? this.durationMinutes,
     active: active ?? this.active,
+    isMakeUp: isMakeUp ?? this.isMakeUp,
+    makeUpFor: makeUpFor ?? this.makeUpFor,
   );
 
   Map<String, dynamic> toJson() => {
@@ -170,10 +177,13 @@ class WalkRecord {
     this.customerUnavailable = false, this.unavailableReason = '',
     this.status = WalkStatusEngine.completedStatus,
     this.peeCount = 0, this.poopCount = 0,
+    this.isMakeUp = false, this.makeUpFor,
   });
 
   final String id, customerId, customerName, petName, notes, bookingId, unavailableReason;
   final bool customerUnavailable;
+  final bool isMakeUp;
+  final DateTime? makeUpFor;
   final String status;
   final int peeCount, poopCount;
   final DateTime scheduledAt, startedAt;
@@ -182,13 +192,14 @@ class WalkRecord {
   final double distanceMeters;
   final List<Map<String, dynamic>> route;
 
-  WalkRecord copyWith({DateTime? finishedAt, int? durationSeconds, double? distanceMeters, String? notes, List<Map<String, dynamic>>? route, String? status, DateTime? rescheduledFor, int? peeCount, int? poopCount}) =>
+  WalkRecord copyWith({DateTime? finishedAt, int? durationSeconds, double? distanceMeters, String? notes, List<Map<String, dynamic>>? route, String? status, DateTime? rescheduledFor, int? peeCount, int? poopCount, bool? isMakeUp, DateTime? makeUpFor}) =>
     WalkRecord(id: id, customerId: customerId, customerName: customerName,
       petName: petName, scheduledAt: scheduledAt, startedAt: startedAt,
       bookingId: bookingId, finishedAt: finishedAt ?? this.finishedAt, rescheduledFor: rescheduledFor ?? this.rescheduledFor,
       durationSeconds: durationSeconds ?? this.durationSeconds,
       distanceMeters: distanceMeters ?? this.distanceMeters, notes: notes ?? this.notes, route: route ?? this.route,
       customerUnavailable: customerUnavailable, unavailableReason: unavailableReason,
+      isMakeUp: isMakeUp ?? this.isMakeUp, makeUpFor: makeUpFor ?? this.makeUpFor,
       status: status ?? this.status,
       peeCount: peeCount ?? this.peeCount, poopCount: poopCount ?? this.poopCount);
 
@@ -199,7 +210,8 @@ class WalkRecord {
     'finishedAt': finishedAt == null ? null : BusinessTime.serialize(finishedAt!), 'rescheduledFor': rescheduledFor == null ? null : BusinessTime.serializeWall(rescheduledFor!),
     'durationSeconds': durationSeconds, 'distanceMeters': distanceMeters, 'notes': notes, 'route': route, 'bookingId': bookingId,
     'customerUnavailable': customerUnavailable, 'unavailableReason': unavailableReason,
-    'status': status,
+    'status': status, 'isMakeUp': isMakeUp,
+    'makeUpFor': makeUpFor == null ? null : BusinessTime.serializeWall(makeUpFor!),
     'peeCount': peeCount, 'poopCount': poopCount,
   };
 
@@ -217,6 +229,8 @@ class WalkRecord {
     customerUnavailable: j['customerUnavailable'] as bool? ?? false,
     unavailableReason: j['unavailableReason'] as String? ?? '',
     status: j['status'] as String? ?? ((j['customerUnavailable'] as bool? ?? false) ? WalkStatusEngine.unavailableStatus : WalkStatusEngine.completedStatus),
+    isMakeUp: j['isMakeUp'] as bool? ?? false,
+    makeUpFor: BusinessTime.tryParse(j['makeUpFor'] as String?),
     peeCount: (j['peeCount'] as num?)?.toInt() ?? 0,
     poopCount: (j['poopCount'] as num?)?.toInt() ?? 0,
     route: (j['route'] as List? ?? const []).map((e) => Map<String, dynamic>.from((e as Map).map((k, v) => MapEntry(k as String, v is num ? v.toDouble() : v)))).toList(),
@@ -229,7 +243,7 @@ class WalkBooking {
     required this.id, required this.customerId, required this.billingPlan,
     required this.startDate, required this.fee, required this.days,
     required this.time, this.eveningTime = '', this.walkSession = 'morning',
-    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.scheduleOverrides = const [], this.scheduleEffectiveFrom, this.previousSchedule, this.scheduleHistory = const [], this.closedAt, this.closeReason = '', this.endDate, this.nextPaymentDate, this.petId = '', this.petName = '', this.parentBookingId = '', this.sourceWalkId = '', this.createdAt, this.updatedAt,
+    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.scheduleOverrides = const [], this.scheduleEffectiveFrom, this.previousSchedule, this.scheduleHistory = const [], this.closedAt, this.closeReason = '', this.endDate, this.nextPaymentDate, this.petId = '', this.petName = '', this.parentBookingId = '', this.sourceWalkId = '', this.createdAt, this.updatedAt, this.makeUpWalks = const [],
   });
 
   final String id, customerId, billingPlan, time, eveningTime, walkSession, sundaySession, parentBookingId, sourceWalkId;
@@ -242,6 +256,7 @@ class WalkBooking {
   final List<int> days;
   final List<String> customTimes;
   final List<Map<String, dynamic>> scheduleOverrides;
+  final List<Map<String, dynamic>> makeUpWalks;
 
   WalkBooking copyWith({
     DateTime? startDate, DateTime? closedAt, String? closeReason,
@@ -249,7 +264,7 @@ class WalkBooking {
     DateTime? updatedAt, DateTime? scheduleEffectiveFrom, Map<String, dynamic>? previousSchedule, List<Map<String, dynamic>>? scheduleHistory, int? fee, List<int>? days,
     String? eveningTime, String? walkSession, String? sundaySession,
     int? durationMinutes, List<String>? customTimes, List<Map<String, dynamic>>? scheduleOverrides, String? petId,
-    String? petName, String? parentBookingId, String? sourceWalkId,
+    String? petName, String? parentBookingId, String? sourceWalkId, List<Map<String, dynamic>>? makeUpWalks,
   }) => WalkBooking(
     id: id, customerId: customerId, billingPlan: billingPlan,
     startDate: startDate ?? this.startDate, fee: fee ?? this.fee,
@@ -272,6 +287,7 @@ class WalkBooking {
     sourceWalkId: sourceWalkId ?? this.sourceWalkId,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    makeUpWalks: makeUpWalks ?? this.makeUpWalks,
   );
 
   bool get isOpen => closedAt == null;
@@ -299,7 +315,7 @@ class WalkBooking {
     petId: petId, petName: petName, parentBookingId: parentBookingId, sourceWalkId: sourceWalkId,
     closedAt: at, closeReason: reason.trim(), endDate: endDate,
     nextPaymentDate: nextPaymentDate,
-    createdAt: createdAt, updatedAt: at,
+    createdAt: createdAt, updatedAt: at, makeUpWalks: makeUpWalks,
   );
 
   Map<String, dynamic> toJson() => {
@@ -311,6 +327,7 @@ class WalkBooking {
     'scheduleEffectiveFrom': scheduleEffectiveFrom == null ? null : BusinessTime.serializeWall(scheduleEffectiveFrom!),
     'previousSchedule': previousSchedule,
     'scheduleHistory': scheduleHistory,
+    'makeUpWalks': makeUpWalks,
     'durationMinutes': durationMinutes,
     'petId': petId, 'petName': petName, 'parentBookingId': parentBookingId, 'sourceWalkId': sourceWalkId,
     'nextPaymentDate': nextPaymentDate == null ? null : BusinessTime.serializeWall(nextPaymentDate!),
@@ -335,6 +352,7 @@ class WalkBooking {
     scheduleEffectiveFrom: BusinessTime.tryParse(j['scheduleEffectiveFrom'] as String?),
     previousSchedule: j['previousSchedule'] is Map ? Map<String, dynamic>.from(j['previousSchedule'] as Map) : null,
     scheduleHistory: (j['scheduleHistory'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList(),
+    makeUpWalks: (j['makeUpWalks'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList(),
     durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
     petId: j['petId'] as String? ?? '', petName: j['petName'] as String? ?? '',
     parentBookingId: j['parentBookingId'] as String? ?? '', sourceWalkId: j['sourceWalkId'] as String? ?? '',
