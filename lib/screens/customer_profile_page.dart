@@ -1136,7 +1136,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       nextPaymentDate: selected == 'temporary' ? null : booking.nextPaymentDate,
     );
     try {
-      await widget.data.replaceBookingBundle(booking.id, upgraded);
+      await AppRepository.instance.replaceBookingBundle(widget.data, booking.id, upgraded);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'Booking Upgrade हो गई। पुरानी हिस्ट्री सुरक्षित है।' : 'Booking upgraded. Previous history is preserved.')));
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'Upgrade Cloud में सेव नहीं हुआ।' : 'Upgrade could not be saved to Cloud.')));
@@ -1188,7 +1188,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
     reasonController.dispose();
     if (reason == null || reason.isEmpty || !mounted) return;
     try {
-      await widget.data.closeBooking(booking.id, reason: reason);
+      await AppRepository.instance.closeBooking(widget.data, booking.id, reason: reason);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(hi ? 'Booking बंद कर दी गई' : 'Booking has been closed')),
