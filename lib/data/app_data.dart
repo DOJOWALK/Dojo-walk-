@@ -1643,11 +1643,7 @@ class AppData extends ChangeNotifier {
       await _reconcileIfNeeded();
       final existing = walks.where((walk) =>
         _sameBookingWalk(walk, customer) &&
-        walk.scheduledAt.year == scheduledAt.year &&
-        walk.scheduledAt.month == scheduledAt.month &&
-        walk.scheduledAt.day == scheduledAt.day &&
-        walk.scheduledAt.hour == scheduledAt.hour &&
-        walk.scheduledAt.minute == scheduledAt.minute).toList();
+        WalkStatusEngine.sameScheduledSlot(walk.scheduledAt, scheduledAt)).toList();
       if (existing.isNotEmpty) return;
       final now = BusinessTime.now();
       final record = WalkRecord(
@@ -1702,25 +1698,13 @@ class AppData extends ChangeNotifier {
             if (!WalkStatusEngine.isStartWindowExpired(at, now)) continue;
             final alreadyHandled = walks.any((walk) =>
               _sameBookingWalk(walk, customer) &&
-              walk.scheduledAt.year == at.year &&
-              walk.scheduledAt.month == at.month &&
-              walk.scheduledAt.day == at.day &&
-              walk.scheduledAt.hour == at.hour &&
-              walk.scheduledAt.minute == at.minute);
+              WalkStatusEngine.sameScheduledSlot(walk.scheduledAt, at));
             final alreadyPending = pending.any((walk) =>
               _sameBookingWalk(walk, customer) &&
-              walk.scheduledAt.year == at.year &&
-              walk.scheduledAt.month == at.month &&
-              walk.scheduledAt.day == at.day &&
-              walk.scheduledAt.hour == at.hour &&
-              walk.scheduledAt.minute == at.minute);
+              WalkStatusEngine.sameScheduledSlot(walk.scheduledAt, at));
             final active = activeWalk != null &&
               _sameBookingWalk(activeWalk!, customer) &&
-              activeWalk!.scheduledAt.year == at.year &&
-              activeWalk!.scheduledAt.month == at.month &&
-              activeWalk!.scheduledAt.day == at.day &&
-              activeWalk!.scheduledAt.hour == at.hour &&
-              activeWalk!.scheduledAt.minute == at.minute;
+              WalkStatusEngine.sameScheduledSlot(activeWalk!.scheduledAt, at);
             if (alreadyHandled || alreadyPending || active) continue;
             pending.add(WalkRecord(
               id: _nextWalkId(additional: pending.map((item) => item.id)),
@@ -1762,11 +1746,7 @@ class AppData extends ChangeNotifier {
       final now = BusinessTime.now();
       final existing = walks.where((walk) =>
         _sameBookingWalk(walk, customer) &&
-        walk.scheduledAt.year == scheduledAt.year &&
-        walk.scheduledAt.month == scheduledAt.month &&
-        walk.scheduledAt.day == scheduledAt.day &&
-        walk.scheduledAt.hour == scheduledAt.hour &&
-        walk.scheduledAt.minute == scheduledAt.minute).toList();
+        WalkStatusEngine.sameScheduledSlot(walk.scheduledAt, scheduledAt)).toList();
       if (existing.isNotEmpty &&
           (pending == null || existing.first.id != pending.id)) {
         throw StateError(existing.first.status == WalkStatusEngine.missedStatus
@@ -1907,7 +1887,7 @@ class AppData extends ChangeNotifier {
             )
           : current.copyWith(
               finishedAt: ended,
-              durationSeconds: ended.difference(current.startedAt).inSeconds,
+              durationSeconds: WalkStatusEngine.completedDurationSeconds(current.startedAt, ended),
               notes: notes,
             );
       final previousWalks = walks;
