@@ -958,6 +958,7 @@ class AppData extends ChangeNotifier {
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
       final savedReplacement = _withBookingAudit(replacement);
+      final savedPayment = payment == null ? null : _withFinanceAudit(payment);
       final oldIndex = bookings.indexWhere((item) => item.id == oldBookingId && item.isOpen);
       if (oldIndex < 0) throw StateError('Active booking not found.');
       final closedOld = bookings[oldIndex].close(BusinessTime.now(), 'Upgraded booking');
@@ -971,12 +972,12 @@ class AppData extends ChangeNotifier {
       try {
         final response = await CloudDataGateway.instance.syncBatch({
           'bookings': [closedOld.toJson(), savedReplacement.toJson()],
-          if (payment != null) 'payments': [payment],
+          if (savedPayment != null) 'payments': [savedPayment],
           'complete': true,
         });
         final accepted = response['accepted'];
         if (accepted is! Map || accepted['bookings'] != 2 ||
-            (payment != null && accepted['payments'] != 1)) {
+            (savedPayment != null && accepted['payments'] != 1)) {
           throw Exception('Cloud ने Upgrade की पूरी पुष्टि नहीं की।');
         }
       } catch (_) {
