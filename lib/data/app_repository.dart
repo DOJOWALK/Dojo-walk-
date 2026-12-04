@@ -168,6 +168,15 @@ class AppRepository {
     }).fold<int>(0, (sum, entry) => sum + entry.amount);
   }
 
+  int allPaymentsReceived(FinanceData finance) =>
+      finance.payments.fold<int>(0, (sum, entry) => sum + entry.amount);
+
+  int allExpensesRecorded(FinanceData finance) =>
+      finance.expenses.fold<int>(0, (sum, entry) => sum + entry.amount);
+
+  int netFinanceBalance(FinanceData finance) =>
+      allPaymentsReceived(finance) - allExpensesRecorded(finance);
+
   int paymentsReceivedForMonth(FinanceData finance, {DateTime? month}) {
     final period = month ?? DateTime.now();
     return finance.payments
