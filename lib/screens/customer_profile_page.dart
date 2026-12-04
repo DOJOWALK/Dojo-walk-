@@ -11,6 +11,7 @@ import 'customer_profile_edit_pages.dart';
 import '../utils/time_format.dart';
 import '../utils/booking_walk_design.dart';
 import '../utils/numeric_ids.dart';
+import '../utils/business_time.dart';
 
 Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, WalkCustomer customer, AppData appData, bool hi) async {
   final finance = FinanceData();
@@ -27,7 +28,7 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
     }
     return;
   }
-  final now = DateTime.now();
+  final now = BusinessTime.now();
   final charge = AppRepository.instance.bookingCharge(appData, booking, month: now);
   final received = AppRepository.instance.bookingPaymentsReceived(
     appData, finance, booking, month: now,
@@ -100,7 +101,7 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
         id: nextNumericId(NumericIdCategory.finance, const []),
         title: customer.name,
         amount: value,
-        date: DateTime.now(),
+        date: BusinessTime.now(),
         note: status == 'advance' ? 'Booking advance' : 'Booking paid',
         customerId: customer.id,
         bookingId: booking.id,
@@ -123,7 +124,7 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
 }
 
 Future<void> _shareCustomerPeriodPdf(BuildContext context, AppData data, WalkCustomer customer, bool monthly, bool hi) async {
-  final now = DateTime.now();
+  final now = BusinessTime.now();
   final initialStart = monthly ? DateTime(now.year, now.month) : now.subtract(const Duration(days: 6));
   final range = await showDateRangePicker(
     context: context, firstDate: DateTime(2000), lastDate: DateTime(now.year + 2, 12, 31),
@@ -378,7 +379,7 @@ class CustomerProfilePage extends StatelessWidget {
     final completedHistory = AppRepository.instance.customerCompletedWalks(
       data, customerId: c.id,
     );
-    final now = DateTime.now();
+    final now = BusinessTime.now();
     final thisMonthWalks = AppRepository.instance.customerCompletedWalks(
       data,
       customerId: c.id,
@@ -1046,7 +1047,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                   : '${nextPaymentDate!.day}/${nextPaymentDate!.month}/${nextPaymentDate!.year}'),
                 trailing: const Icon(Icons.calendar_month),
                 onTap: () async {
-                  final now = DateTime.now();
+                  final now = BusinessTime.now();
                   final picked = await showDatePicker(
                     context: context,
                     initialDate: nextPaymentDate ?? now,
@@ -1124,7 +1125,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
     final upgraded = WalkBooking(
       id: nextNumericId(NumericIdCategory.booking, AppRepository.instance.bookingIds(data)),
       customerId: booking.customerId, billingPlan: selected,
-      startDate: DateTime.now(), fee: selected == 'monthly_both' ? 2999 : selected == 'monthly_once' ? 1999 : 75,
+      startDate: BusinessTime.now(), fee: selected == 'monthly_both' ? 2999 : selected == 'monthly_once' ? 1999 : 75,
       days: booking.days, time: booking.time, eveningTime: booking.eveningTime,
       walkSession: session, sundaySession: booking.sundaySession,
       durationMinutes: booking.durationMinutes, petId: booking.petId, petName: booking.petName,
