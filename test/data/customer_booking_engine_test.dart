@@ -130,6 +130,13 @@ void main() {
       );
     });
 
+    test('central booking day policy rejects empty, invalid and duplicate days', () {
+      expect(CustomerBookingEngine.bookingDaysIssue([]), 'booking_days_required');
+      expect(CustomerBookingEngine.bookingDaysIssue([0]), 'booking_days_invalid');
+      expect(CustomerBookingEngine.bookingDaysIssue([1, 1]), 'booking_days_invalid');
+      expect(CustomerBookingEngine.bookingDaysIssue([1, 7]), isNull);
+    });
+
     test('returns stable booking form issue codes', () {
       String? issue({
         String fee = '500',
