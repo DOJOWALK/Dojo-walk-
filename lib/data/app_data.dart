@@ -615,6 +615,35 @@ class AppData extends ChangeNotifier {
     final activeCandidates = incomingWalks.where((walk) => walk.finishedAt == null &&
         deletedIds['walk']?.contains(walk.id) != true).toList()
       ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    var migratedActive = activeCandidates.isEmpty ? null : activeCandidates.first;
+    final migratedBookingIds = <String>[];
+    for (final legacy in nextBookings.where((item) => item.billingPlan == 'makeup').toList()) {
+      final parentIndex = nextBookings.indexWhere((item) =>
+        item.id == legacy.parentBookingId && item.customerId == legacy.customerId);
+      if (parentIndex < 0 || legacy.parentBookingId.isEmpty) continue;
+      final sourceRecords = nextWalks.where((walk) => walk.id == legacy.sourceWalkId).toList();
+      final sourceAt = sourceRecords.isEmpty ? null : sourceRecords.first.scheduledAt;
+      final targetAt = _scheduledTime(legacy.startDate, legacy.time);
+      if (sourceAt == null || targetAt == null) continue;
+      final parent = nextBookings[parentIndex];
+      if (!parent.makeUpWalks.any((item) => item['sourceWalkId'] == legacy.sourceWalkId)) {
+        nextBookings[parentIndex] = parent.copyWith(makeUpWalks: [
+          ...parent.makeUpWalks,
+          {
+            'scheduledAt': BusinessTime.serializeWall(targetAt),
+            'sourceAt': BusinessTime.serializeWall(sourceAt),
+            'sourceWalkId': legacy.sourceWalkId,
+          },
+        ]);
+      }
+      nextWalks = nextWalks.map((walk) => walk.bookingId == legacy.id
+        ? walk.copyWith(isMakeUp: true, makeUpFor: sourceAt) : walk).toList();
+      if (migratedActive?.bookingId == legacy.id) {
+        migratedActive = migratedActive!.copyWith(isMakeUp: true, makeUpFor: sourceAt);
+      }
+      migratedBookingIds.add(legacy.id);
+    }
+    nextBookings.removeWhere((item) => migratedBookingIds.contains(item.id));
     // A complete Cloud snapshot resolves any write whose response was lost.
     _pendingStartWalk = null;
     _pendingFinishWalk = null;
@@ -622,8 +651,14 @@ class AppData extends ChangeNotifier {
     customers = nextCustomers;
     bookings = nextBookings;
     walks = nextWalks;
-    activeWalk = activeCandidates.isEmpty ? null : activeCandidates.first;
+    activeWalk = migratedActive;
     _rememberCloudState();
+    if (migratedBookingIds.isNotEmpty) {
+      await _saveUnlocked();
+      await CloudDataGateway.instance.deleteCloudRecords(
+        migratedBookingIds.map((id) => {'entityType': 'booking', 'id': id}).toList(),
+      );
+    }
     notifyListeners();
     await WalkNotificationService.instance.sync(this);
   }
