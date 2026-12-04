@@ -88,3 +88,27 @@ test("accepts all valid sync collection arrays", () => {
   });
   assert.deepEqual(Object.values(result), [[], [], [], [], [], []]);
 });
+
+
+import { validateRoutePoint } from "../src/route-validation.mjs";
+
+test("accepts valid GPS route points and legacy points without accuracy", () => {
+  assert.equal(validateRoutePoint({ lat: 28.6, lon: 77.4, accuracy: 8 }).lat, 28.6);
+  assert.equal(validateRoutePoint({ lat: -90, lon: 180 }).lon, 180);
+});
+
+test("rejects invalid GPS coordinates and accuracy values", () => {
+  for (const point of [
+    { lat: 91, lon: 0 },
+    { lat: 0, lon: -181 },
+    { lat: NaN, lon: 0 },
+    { lat: 0, lon: Infinity },
+    { lat: 0, lon: 0, accuracy: -1 },
+    { lat: 0, lon: 0, accuracy: NaN },
+    { lat: 0, lon: 0, accuracy: Infinity },
+    { lat: 0, lon: 0, accuracy: "8" },
+    { lat: 0, lon: 0, accuracy: 101 },
+  ]) {
+    assert.throws(() => validateRoutePoint(point), /Invalid GPS route/);
+  }
+});
