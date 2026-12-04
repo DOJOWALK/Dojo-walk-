@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../services/cloud_data_gateway.dart';
+import '../utils/business_time.dart';
 
 @immutable
 class FinanceEntry {
@@ -15,12 +16,12 @@ class FinanceEntry {
   final String paymentMethod;
   final String paymentStatus;
 
-  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'amount': amount, 'date': date.toIso8601String(), 'note': note, 'customerId': customerId, 'bookingId': bookingId, 'paymentMethod': paymentMethod, 'paymentStatus': paymentStatus};
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'amount': amount, 'date': BusinessTime.serialize(date), 'note': note, 'customerId': customerId, 'bookingId': bookingId, 'paymentMethod': paymentMethod, 'paymentStatus': paymentStatus};
   factory FinanceEntry.fromJson(Map<String, dynamic> json) => FinanceEntry(
     id: json['id'] as String,
     title: json['title'] as String? ?? '',
     amount: (json['amount'] as num?)?.toInt() ?? 0,
-    date: DateTime.tryParse(json['date'] as String? ?? '') ?? DateTime.now(),
+    date: json['date'] == null ? BusinessTime.now() : BusinessTime.parse(json['date'] as String),
     note: json['note'] as String? ?? '',
     customerId: json['customerId'] as String?,
     bookingId: json['bookingId'] as String?,
