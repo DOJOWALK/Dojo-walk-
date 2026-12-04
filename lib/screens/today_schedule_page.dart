@@ -36,7 +36,7 @@ class TodaySchedulePage extends StatelessWidget {
                   child: Icon(Icons.pets, color: BookingWalkDesign.primary)),
                 title: Text(e.customer.petName.isEmpty ? e.customer.name : e.customer.petName,
                   style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${e.customer.name}\nBooking ID: ${e.customer.bookingId.isEmpty ? '-' : e.customer.bookingId} • Customer ID: ${e.customer.id}\n${e.at.day.toString().padLeft(2, '0')}/${e.at.month.toString().padLeft(2, '0')}/${e.at.year} • ${formatClock(e.at)} • ${e.customer.durationMinutes} min'),
+                subtitle: Text('${e.customer.name}${e.customer.isMakeUp ? '\nMake-up Walk • ' + (hi ? 'छूटी वॉक' : 'For missed walk') + (e.customer.makeUpFor == null ? '' : ': ${e.customer.makeUpFor!.day}/${e.customer.makeUpFor!.month}/${e.customer.makeUpFor!.year}') : ''}\nBooking ID: ${e.customer.bookingId.isEmpty ? '-' : e.customer.bookingId} • Customer ID: ${e.customer.id}\n${e.at.day.toString().padLeft(2, '0')}/${e.at.month.toString().padLeft(2, '0')}/${e.at.year} • ${formatClock(e.at)} • ${e.customer.durationMinutes} min'),
                 trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Chip(
                     visualDensity: VisualDensity.compact,
