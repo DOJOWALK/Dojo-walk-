@@ -66,16 +66,15 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
       AppRepository.instance.customerPaymentsReceived(appData, data, customerId);
 
   Widget _customerDuesCard(bool hi) {
-    final rows = appData.customers.map((customer) {
-      final charge = _customerChargeThisMonth(customer);
-      final received = _customerPaymentsThisMonth(customer.id);
-      return (customer: customer, charge: charge, received: received, due: charge - received);
-    }).where((row) => row.charge != 0 || row.received != 0).toList()
-      ..sort((a, b) => b.due.compareTo(a.due));
-    final totalCharge = rows.fold<int>(0, (sum, row) => sum + row.charge);
-    final totalReceived = rows.fold<int>(0, (sum, row) => sum + row.received);
-    final totalDue = rows.fold<int>(0, (sum, row) => sum + (row.due > 0 ? row.due : 0));
-    final totalCredit = rows.fold<int>(0, (sum, row) => sum + (row.due < 0 ? -row.due : 0));
+    final summary = AppRepository.instance.customerFinanceSummary(
+      appData,
+      data,
+    );
+    final rows = summary.rows;
+    final totalCharge = summary.totalCharge;
+    final totalReceived = summary.totalReceived;
+    final totalDue = summary.totalDue;
+    final totalCredit = summary.totalCredit;
     return Card(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
       child: ExpansionTile(
