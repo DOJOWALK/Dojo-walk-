@@ -1,3 +1,5 @@
+import '../utils/business_time.dart';
+
 /// Canonical walk timing and outcome rules shared by app screens.
 abstract final class WalkStatusEngine {
   static const Duration lateThreshold = Duration(minutes: 5);
@@ -13,7 +15,7 @@ abstract final class WalkStatusEngine {
 
   /// AM walks unlock at midnight; PM walks unlock at noon on their scheduled day.
   static DateTime startAvailableAt(DateTime scheduledAt) =>
-      DateTime(
+      BusinessTime.at(
         scheduledAt.year,
         scheduledAt.month,
         scheduledAt.day,
