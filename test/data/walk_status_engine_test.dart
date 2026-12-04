@@ -19,7 +19,7 @@ void main() {
     expect(WalkStatusEngine.startWindowIssue(morning, DateTime(2026, 12, 4, 11, 0, 1)), 'deadline_passed');
   });
 
-  test('Late begins exactly five minutes after scheduled time', () {
+  test('completed duration is persisted in whole seconds', () {\n    expect(\n      WalkStatusEngine.completedDurationSeconds(\n        DateTime(2026, 12, 4, 8),\n        DateTime(2026, 12, 4, 8, 30, 12, 999),\n      ),\n      18012,\n    );\n  });\n\n  test('Late begins exactly five minutes after scheduled time', () {
     expect(WalkStatusEngine.isLate(morning, morning.add(const Duration(minutes: 4, seconds: 59))), isFalse);
     expect(WalkStatusEngine.isLate(morning, morning.add(const Duration(minutes: 5))), isTrue);
   });
