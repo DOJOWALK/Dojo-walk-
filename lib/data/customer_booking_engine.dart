@@ -99,6 +99,13 @@ abstract final class CustomerBookingEngine {
     }
   }
 
+  static String? bookingDaysIssue(List<int> days) {
+    if (days.isEmpty) return 'booking_days_required';
+    if (days.any((day) => day < 1 || day > 7) ||
+        days.toSet().length != days.length) return 'booking_days_invalid';
+    return null;
+  }
+
   /// Stable issue codes for the customer/booking form. Parsing and policy
   /// stay here while the screen owns localized copy and presentation.
   static String? bookingFormValidationIssue({
@@ -115,11 +122,8 @@ abstract final class CustomerBookingEngine {
     if (fee.trim().isEmpty || feeValue == null || feeValue < 0) {
       return 'booking_fee_invalid';
     }
-    if (days.isEmpty) return 'booking_days_required';
-    if (days.any((day) => day < 1 || day > 7) ||
-        days.toSet().length != days.length) {
-      return 'booking_days_invalid';
-    }
+    final daysIssue = bookingDaysIssue(days);
+    if (daysIssue != null) return daysIssue;
     final requiredTimes = walkSession == 'evening'
         ? [eveningTime]
         : walkSession == 'both'
@@ -175,8 +179,7 @@ abstract final class CustomerBookingEngine {
     if (durationMinutes <= 0) {
       throw ArgumentError('Walk duration must be greater than zero.');
     }
-    if (days.isEmpty || days.any((day) => day < 1 || day > 7) ||
-        days.toSet().length != days.length) {
+    if (bookingDaysIssue(days) != null) {
       throw ArgumentError('Select valid, unique walk days.');
     }
     final requiredTimes = customTimes.isNotEmpty
