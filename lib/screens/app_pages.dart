@@ -68,20 +68,14 @@ class _CustomersPageState extends State<CustomersPage> {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final query = _search.text.trim().toLowerCase();
     final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
-    final activeCount = widget.data.customers.where((c) => c.active).length;
+    final activeCount = AppRepository.instance.activeCustomers(widget.data).length;
     final inactiveCount = widget.data.customers.length - activeCount;
-    final allCustomers = widget.data.customers.where((c) {
-      if (_statusFilter == 'active') return c.active;
-      if (_statusFilter == 'inactive') return !c.active;
-      return true;
-    }).toList()
-      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    final customers = allCustomers.where((c) {
-      if (query.isEmpty) return true;
-      return c.name.toLowerCase().contains(query) ||
-          c.customerPets.any((pet) => pet.name.toLowerCase().contains(query)) ||
-          (digits.isNotEmpty && c.phone.replaceAll(RegExp(r'[^0-9]'), '').contains(digits));
-    }).toList();
+    final customers = AppRepository.instance.customersMatchingQuery(
+      widget.data,
+      active: _statusFilter == 'active' ? true
+        : _statusFilter == 'inactive' ? false : null,
+      query: query,
+    );
 
     return Scaffold(
       backgroundColor: _page,
@@ -372,12 +366,12 @@ class _BookingsPageState extends State<BookingsPage> {
     final query = _search.text.trim().toLowerCase();
     final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
     final allEntries = widget.data.bookings.map((booking) {
-      final matches = widget.data.customers.where((c) => c.id == booking.customerId);
-      return (booking: booking, customer: matches.isEmpty ? null : matches.first);
+      return (booking: booking,
+        customer: AppRepository.instance.customerById(widget.data, booking.customerId));
     }).toList()
       ..sort((a, b) => b.booking.startDate.compareTo(a.booking.startDate));
 
-    final openCount = widget.data.bookings.where((b) => b.isOpen).length;
+    final openCount = AppRepository.instance.openBookingCount(widget.data);
     final closedCount = widget.data.bookings.length - openCount;
     final entries = allEntries.where((entry) {
       if (_statusFilter == 'active' && !entry.booking.isOpen) return false;
@@ -1636,15 +1630,9 @@ class _AddCustomerSearchPageState extends State<AddCustomerSearchPage> {
     final query = search.text.trim().toLowerCase();
     final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
     if (query.isEmpty) return [];
-    return widget.data.customers.where((customer) {
-      final customerName = customer.name.trim().toLowerCase();
-      final petNames = customer.customerPets.map((pet) => pet.name.trim().toLowerCase()).where((name) => name.isNotEmpty);
-      final phoneDigits = customer.phone.replaceAll(RegExp(r'[^0-9]'), '');
-      final customerNameMatch = customerName.contains(query);
-      final dogNameMatch = petNames.any((name) => name.contains(query));
-      final phoneMatch = digits.isNotEmpty && phoneDigits.contains(digits);
-      return customerNameMatch || dogNameMatch || phoneMatch;
-    }).toList();
+    return AppRepository.instance.customersMatchingQuery(
+      widget.data, query: query,
+    );
   }
 
   void _addNew() {
