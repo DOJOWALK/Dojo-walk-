@@ -29,7 +29,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     super.initState();
     tabs = TabController(length: 2, vsync: this);
     tabs.addListener(_handleTabChanged);
-    data.load().then((_) { if (mounted) setState(() { loading = false; loadError = null; }); }).catchError((error) { if (mounted) setState(() { loading = false; loadError = error.toString().replaceFirst('Exception: ', ''); }); });
+    AppRepository.instance.loadFinance(data).then((_) { if (mounted) setState(() { loading = false; loadError = null; }); }).catchError((error) { if (mounted) setState(() { loading = false; loadError = error.toString().replaceFirst('Exception: ', ''); }); });
   }
 
   @override
@@ -43,7 +43,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
   Future<void> _retryCloudFinance() async {
     setState(() { loading = true; loadError = null; });
     try {
-      await data.load();
+      await AppRepository.instance.loadFinance(data);
       if (mounted) setState(() => loading = false);
     } catch (error) {
       if (mounted) setState(() {
@@ -303,7 +303,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
           ));
           // A timed-out request may already have committed. Refresh now so the
           // same payment/expense is visible before the user attempts another entry.
-          try { await data.load(); } catch (_) {}
+          try { await AppRepository.instance.loadFinance(data); } catch (_) {}
         }
       }
     }
