@@ -531,6 +531,8 @@ class WalkDetailsPage extends StatelessWidget {
                     if (timeOverride != null) ...[
                       _line(hi ? 'मूल समय' : 'Original time',
                         formatDateTime(BusinessTime.parse(timeOverride!['originalAt'] as String))),
+                      _line(hi ? 'मूल Session' : 'Original session',
+                        (timeOverride!['originalSession'] ?? '').toString()),
                       _line(hi ? 'नया Session' : 'New session',
                         (timeOverride!['newSession'] ?? '').toString()),
                       if ((timeOverride!['reason'] ?? '').toString().trim().isNotEmpty)
