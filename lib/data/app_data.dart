@@ -657,7 +657,7 @@ class AppData extends ChangeNotifier {
             {'entityType': 'walk', 'id': item.id},
       ];
       try {
-        await AuthService.instance.deleteCloudRecords(deletions);
+        await CloudDataGateway.instance.deleteCloudRecords(deletions);
         customers = nextCustomers;
         walks = nextWalks;
         bookings = nextBookings;
