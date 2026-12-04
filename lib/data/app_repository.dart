@@ -413,6 +413,95 @@ class AppRepository {
     return result;
   }
 
+  /// Canonical schedule query used by the dashboard and today's schedule.
+  /// The optional previous-day window preserves walks that are still startable
+  /// shortly after midnight according to the existing session deadline rules.
+  List<({WalkCustomer customer, DateTime at})> scheduledWalks(
+    AppData store, {
+    int daysAhead = 1,
+    bool includePreviousDayStartWindow = false,
+    DateTime? now,
+  }) {
+    final current = now ?? BusinessTime.now();
+    final result = store.upcoming(
+      daysAhead: daysAhead,
+      includePreviousDayStartWindow: includePreviousDayStartWindow,
+    ).where((item) =>
+      !WalkStatusEngine.isStartWindowExpired(item.at, current)
+    ).toList()
+      ..sort((a, b) => a.at.compareTo(b.at));
+    return result;
+  }
+
+  /// Canonical weekly schedule query for the walk-history calendar.
+  List<({WalkCustomer customer, DateTime at})> scheduledWalksBetween(
+    AppData store, {
+    required DateTime startInclusive,
+    required DateTime endExclusive,
+    DateTime? now,
+  }) {
+    final current = now ?? BusinessTime.now();
+    final result = store.upcoming(
+      daysAhead: 370,
+      includePreviousDayStartWindow: true,
+    ).where((item) =>
+      !WalkStatusEngine.isStartWindowExpired(item.at, current) &&
+      !item.at.isBefore(startInclusive) &&
+      item.at.isBefore(endExclusive)
+    ).toList()
+      ..sort((a, b) => a.at.compareTo(b.at));
+    return result;
+  }
+
+  /// Returns finished records for one calendar day in scheduled-time order.
+  List<WalkRecord> walkRecordsOnDay(
+    AppData store,
+    DateTime day, {
+    bool finishedOnly = true,
+  }) {
+    final start = BusinessTime.at(day.year, day.month, day.day);
+    final end = start.add(const Duration(days: 1));
+    return walkRecordsScheduledBetween(
+      store,
+      startInclusive: start,
+      endExclusive: end,
+      finishedOnly: finishedOnly,
+    );
+  }
+
+  /// Applies the history filter in one place so every history surface uses
+  /// identical persisted status and legacy-unavailable semantics.
+  List<WalkRecord> filterWalkHistoryRecords(
+    Iterable<WalkRecord> records, {
+    required String filter,
+  }) => records.where((walk) {
+    switch (filter) {
+      case 'upcoming':
+        return false;
+      case WalkStatusEngine.completedStatus:
+        return WalkStatusEngine.isCompleted(
+          finishedAt: walk.finishedAt,
+          status: walk.status,
+          customerUnavailable: walk.customerUnavailable,
+        );
+      case WalkStatusEngine.missedStatus:
+        return WalkStatusEngine.isMissed(walk.status);
+      case 'unavailable':
+        return WalkStatusEngine.isUnavailable(
+          walk.customerUnavailable,
+          walk.status,
+        );
+      default:
+        return true;
+    }
+  }).toList();
+
+  int completedWalksFinishedOnDay(AppData store, DateTime day) =>
+      WalkAnalyticsEngine.completedWalks(store.walks).where((walk) =>
+        walk.finishedAt != null &&
+        BusinessTime.isSameDay(walk.finishedAt!, day)
+      ).length;
+
   List<String> bookingIds(AppData store) =>
       store.bookings.map((booking) => booking.id).toList();
 
