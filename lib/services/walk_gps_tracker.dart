@@ -85,6 +85,7 @@ class WalkGpsTracker {
     if (_subscription != null) {
       return true;
     }
+    _lastAcceptedPosition = null;
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
         status.value = 'location_disabled';
