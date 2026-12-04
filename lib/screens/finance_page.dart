@@ -59,12 +59,6 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
   int _bookingDueThisMonth(WalkBooking booking) =>
       AppRepository.instance.bookingDue(appData, data, booking);
 
-  int _customerChargeThisMonth(WalkCustomer customer) =>
-      AppRepository.instance.customerCharge(appData, customer);
-
-  int _customerPaymentsThisMonth(String customerId) =>
-      AppRepository.instance.customerPaymentsReceived(appData, data, customerId);
-
   Widget _customerDuesCard(bool hi) {
     final summary = AppRepository.instance.customerFinanceSummary(
       appData,
