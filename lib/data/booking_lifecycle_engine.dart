@@ -20,6 +20,37 @@ abstract final class BookingLifecycleEngine {
     return 'cancellation_reason_invalid';
   }
 
+  /// Validates the cancellation form before a reason is composed for storage.
+  static String? cancellationFormIssue({
+    String? selectedReason,
+    String? otherDetails,
+  }) {
+    final reason = selectedReason?.trim() ?? '';
+    if (reason.isEmpty) return 'cancellation_reason_required';
+    if (!cancellationReasons.contains(reason)) return 'cancellation_reason_invalid';
+    if (reason == 'Other' && (otherDetails?.trim().isEmpty ?? true)) {
+      return 'cancellation_other_details_required';
+    }
+    return null;
+  }
+
+  /// Combines the selected reason and optional details into the stored value.
+  static String cancellationFormValue({
+    required String selectedReason,
+    String? otherDetails,
+  }) {
+    final issue = cancellationFormIssue(
+      selectedReason: selectedReason,
+      otherDetails: otherDetails,
+    );
+    if (issue != null) {
+      throw ArgumentError('Choose a valid cancellation reason and provide details for Other.');
+    }
+    return selectedReason == 'Other'
+        ? 'Other: ${otherDetails!.trim()}'
+        : selectedReason.trim();
+  }
+
   /// Whether an open booking may enter its terminal cancelled state.
   static bool canCancel({required bool isOpen}) => isOpen;
 
