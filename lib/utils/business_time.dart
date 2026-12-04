@@ -1,0 +1,47 @@
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
+
+/// DOJO WALK business timestamps always use India Standard Time.
+abstract final class BusinessTime {
+  static const String timeZoneId = 'Asia/Kolkata';
+  static bool _initialized = false;
+
+  static void initialize() {
+    if (_initialized) return;
+    tzdata.initializeTimeZones();
+    tz.setLocalLocation(tz.getLocation(timeZoneId));
+    _initialized = true;
+  }
+
+  static tz.Location get location {
+    initialize();
+    return tz.getLocation(timeZoneId);
+  }
+
+  /// Current wall-clock time in the business timezone.
+  static tz.TZDateTime now() => tz.TZDateTime.now(location);
+
+  /// Construct a business-local date/time without relying on device timezone.
+  static tz.TZDateTime at(
+    int year, [int month = 1, int day = 1, int hour = 0,
+    int minute = 0, int second = 0, int millisecond = 0,
+    int microsecond = 0]
+  ) => tz.TZDateTime(
+    location, year, month, day, hour, minute, second, millisecond, microsecond,
+  );
+
+  /// Parse timestamps as instants, but interpret legacy offset-free values as
+  /// India-local wall time so records remain stable on devices in other zones.
+  static tz.TZDateTime parse(String value) {
+    initialize();
+    final hasOffset = RegExp(r'(Z|[+-]\d{2}:?\d{2})$',
+      caseSensitive: false).hasMatch(value.trim());
+    final parsed = DateTime.parse(value);
+    if (hasOffset) return tz.TZDateTime.from(parsed, location);
+    return at(parsed.year, parsed.month, parsed.day, parsed.hour,
+      parsed.minute, parsed.second, parsed.millisecond, parsed.microsecond);
+  }
+
+  static String serialize(DateTime value) =>
+      tz.TZDateTime.from(value, location).toIso8601String();
+}
