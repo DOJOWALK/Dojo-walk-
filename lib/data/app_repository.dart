@@ -54,8 +54,11 @@ class AppRepository {
 
   void _validatePaymentMap(Map<String, dynamic> payment) {
     final rawAmount = payment['amount'];
-    if (rawAmount is! num) {
-      throw ArgumentError('Finance amount must be a number.');
+    if (rawAmount is! num ||
+        !rawAmount.isFinite ||
+        rawAmount != rawAmount.toInt() ||
+        rawAmount > 9007199254740991) {
+      throw ArgumentError('Finance amount must be a positive whole number.');
     }
     BillingEngine.validateFinanceEntry(
       id: payment['id']?.toString() ?? '',
