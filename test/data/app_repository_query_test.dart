@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:walk_manager_pro/data/app_data.dart';
 import 'package:walk_manager_pro/data/app_repository.dart';
 import 'package:walk_manager_pro/data/walk_status_engine.dart';
@@ -24,6 +25,22 @@ WalkRecord record({
 
 void main() {
   setUpAll(BusinessTime.initialize);
+
+  group('AppRepository owner profile preferences', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    test('loads the existing default and persists a trimmed owner name', () async {
+      expect(
+        await AppRepository.instance.loadOwnerProfileName(),
+        AppRepository.defaultOwnerProfileName,
+      );
+      await AppRepository.instance.saveOwnerProfileName('  DOJO WALK Owner  ');
+      expect(
+        await AppRepository.instance.loadOwnerProfileName(),
+        'DOJO WALK Owner',
+      );
+    });
+  });
 
   group('AppRepository walk history queries', () {
     test('filters completed, missed, unavailable and upcoming consistently', () {
