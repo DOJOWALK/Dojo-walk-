@@ -86,6 +86,32 @@ void main() {
       );
     });
 
+    test('returns stable booking form issue codes', () {
+      String? issue({
+        String fee = '500',
+        List<int> days = const [1, 3],
+        String time = '07:00',
+        String eveningTime = '18:00',
+        String session = 'both',
+        String age = '4',
+        bool customAge = false,
+        String duration = '30',
+      }) => CustomerBookingEngine.bookingFormValidationIssue(
+        fee: fee, days: days, time: time, eveningTime: eveningTime,
+        walkSession: session, age: age, customAge: customAge,
+        duration: duration,
+      );
+
+      expect(issue(fee: 'x'), 'booking_fee_invalid');
+      expect(issue(days: []), 'booking_days_required');
+      expect(issue(days: [1, 1]), 'booking_days_invalid');
+      expect(issue(time: '25:00'), 'booking_time_invalid');
+      expect(issue(session: 'evening', eveningTime: 'x'), 'booking_time_invalid');
+      expect(issue(age: '', customAge: true), 'booking_age_or_duration_invalid');
+      expect(issue(duration: '0'), 'booking_age_or_duration_invalid');
+      expect(issue(), isNull);
+    });
+
     test('prevents overlapping active booking for same pet but ignores itself', () {
       final existing = [
         (bookingId: 'b1', customerId: 'c1', petId: 'p1', isOpen: true),
