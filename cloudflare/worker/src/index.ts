@@ -1,5 +1,6 @@
 import { validateFinanceRecord } from "./finance-validation.mjs";
 import { readSyncCollections } from "./sync-validation.mjs";
+import { validateRoutePoint } from "./route-validation.mjs";
 const json = (value, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: {
     "content-type": "application/json; charset=utf-8", "cache-control": "no-store",
@@ -100,7 +101,7 @@ async function syncData(request, env, userId) {
         }
         for (let i=0;i<value.route.length;i++) {
           const point=value.route[i];
-          if (!isRecord(point)||typeof point.lat!=="number"||typeof point.lon!=="number"||!Number.isFinite(point.lat)||!Number.isFinite(point.lon)||Math.abs(point.lat)>90||Math.abs(point.lon)>180) throw new Error("Invalid GPS route point");
+          validateRoutePoint(point);
           const recordedAt=typeof point.recordedAt==="string"?isoOrNow(point.recordedAt):null;
           statements.push(env.DB.prepare("INSERT INTO cloud_route_points (user_id,walk_id,point_index,latitude,longitude,accuracy,recorded_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id,walk_id,point_index) DO UPDATE SET latitude=excluded.latitude,longitude=excluded.longitude,accuracy=excluded.accuracy,recorded_at=excluded.recorded_at").bind(userId,id,routeOffset+i,point.lat,point.lon,typeof point.accuracy==="number"?point.accuracy:null,recordedAt));
         }
