@@ -51,6 +51,10 @@ abstract final class WalkStatusEngine {
       first.hour == second.hour &&
       first.minute == second.minute;
 
+  /// Duration persisted for a completed walk, in whole seconds.
+  static int completedDurationSeconds(DateTime startedAt, DateTime finishedAt) =>
+      finishedAt.difference(startedAt).inSeconds;
+
   /// Shared start-window policy used by all walk-start entry points.
   static String? startWindowIssue(DateTime scheduledAt, DateTime now) {
     if (now.isBefore(startAvailableAt(scheduledAt))) return 'too_early';
