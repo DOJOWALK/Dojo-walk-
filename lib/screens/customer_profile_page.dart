@@ -1100,6 +1100,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       sundaySession: booking.sundaySession,
       durationMinutes: booking.durationMinutes,
       customTimes: booking.customTimes,
+      scheduleOverrides: booking.scheduleOverrides,
       petId: booking.petId,
       petName: booking.petName,
       parentBookingId: booking.parentBookingId,
@@ -1214,6 +1215,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       walkSession: session, sundaySession: booking.sundaySession,
       durationMinutes: booking.durationMinutes, petId: booking.petId, petName: booking.petName,
       customTimes: booking.customTimes,
+      scheduleOverrides: booking.scheduleOverrides,
       nextPaymentDate: selected == 'temporary' ? null : booking.nextPaymentDate,
     );
     try {
