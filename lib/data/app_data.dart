@@ -10,7 +10,6 @@ import 'walk_status_engine.dart';
 import 'schedule_engine.dart';
 
 const Duration walkLateThreshold = WalkStatusEngine.lateThreshold;
-const Duration walkStartGracePeriod = WalkStatusEngine.startGracePeriod;
 
 bool _sameBookingWalk(WalkRecord walk, WalkCustomer customer) =>
     walk.customerId == customer.id &&
