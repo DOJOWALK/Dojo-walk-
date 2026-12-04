@@ -1281,6 +1281,7 @@ class AppData extends ChangeNotifier {
         }
       }
     }
+    _appendMakeUpCandidates(result, now, daysAhead, includePreviousDayStartWindow: true);
     result.sort((a, b) => a.at.compareTo(b.at));
     return result;
   }
@@ -1316,10 +1317,47 @@ class AppData extends ChangeNotifier {
         }
       }
     }
+    _appendMakeUpCandidates(result, now, daysAhead, includePreviousDayStartWindow: includePreviousDayStartWindow);
     result.sort((a,b) => a.at.compareTo(b.at));
     return result;
   }
 
+  void _appendMakeUpCandidates(List<({WalkCustomer customer, DateTime at})> result,
+    DateTime now, int daysAhead, {required bool includePreviousDayStartWindow}) {
+    final baseDay = BusinessTime.at(now.year, now.month, now.day);
+    for (final booking in bookings.where((item) => item.isOpen && item.makeUpWalks.isNotEmpty)) {
+      final foundCustomers = customers.where((item) => item.id == booking.customerId).toList();
+      if (foundCustomers.isEmpty || !foundCustomers.first.active) continue;
+      final base = foundCustomers.first;
+      final foundPets = base.customerPets.where((item) => item.id == booking.petId).toList();
+      final pet = foundPets.isEmpty ? base.customerPets.first : foundPets.first;
+      final customer = WalkCustomer(
+        id: base.id, name: base.name, phone: base.phone, address: base.address,
+        addressFlat: base.addressFlat, addressSociety: base.addressSociety, addressArea: base.addressArea,
+        addressCity: base.addressCity, addressPin: base.addressPin, pets: [pet],
+        petName: booking.petName.isNotEmpty ? booking.petName : pet.name, breed: pet.breed,
+        age: pet.age, notes: pet.notes, fee: booking.fee, days: booking.days, time: booking.time,
+        eveningTime: booking.eveningTime, walkSession: booking.walkSession, billingPlan: booking.billingPlan,
+        sundaySession: booking.sundaySession, customTimes: booking.customTimes,
+        scheduleOverrides: booking.scheduleOverrides, bookingId: booking.id,
+        durationMinutes: booking.durationMinutes, active: true,
+      );
+      for (final item in booking.makeUpWalks) {
+        final at = BusinessTime.tryParse(item['scheduledAt']?.toString());
+        if (at == null) continue;
+        final offset = BusinessTime.at(at.year, at.month, at.day).difference(baseDay).inDays;
+        if (offset < (includePreviousDayStartWindow ? -1 : 0) || offset >= daysAhead) continue;
+        final sourceAt = BusinessTime.tryParse(item['sourceAt']?.toString());
+        final makeupCustomer = customer.copyWith(isMakeUp: true, makeUpFor: sourceAt);
+        final recorded = walks.any((walk) => _sameBookingWalk(walk, makeupCustomer) && WalkStatusEngine.sameScheduledSlot(walk.scheduledAt, at));
+        final active = activeWalk != null && _sameBookingWalk(activeWalk!, makeupCustomer) && WalkStatusEngine.sameScheduledSlot(activeWalk!.scheduledAt, at);
+        final queued = result.any((entry) => entry.customer.id == makeupCustomer.id && entry.customer.bookingId == makeupCustomer.bookingId && WalkStatusEngine.sameScheduledSlot(entry.at, at));
+        if (!recorded && !active && !queued && !(offset < 0 && isWalkStartWindowExpired(at, now))) {
+          result.add((customer: makeupCustomer, at: at));
+        }
+      }
+    }
+  }
   Future<void> updateActiveWalkNotes(String value) {
     _activeNotesWrite = _activeNotesWrite
         .catchError((Object error) {
