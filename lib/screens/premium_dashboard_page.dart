@@ -19,7 +19,9 @@ class PremiumDashboardPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
-    final today = AppRepository.instance.scheduledWalks(data, daysAhead: 1);
+    final today = AppRepository.instance.scheduledWalks(
+      data, daysAhead: 1, excludeExpired: false,
+    );
     final todayDate = DateUtils.dateOnly(BusinessTime.now());
     final active = AppRepository.instance.activeCustomers(data).length;
     final completedToday = AppRepository.instance.completedWalksFinishedOnDay(data, todayDate);
