@@ -262,6 +262,9 @@ class AppRepository {
   List<WalkCustomer> activeCustomers(AppData store) =>
       store.customers.where((customer) => customer.active).toList();
 
+  bool hasOpenBookingForCustomer(AppData store, String customerId) =>
+      bookingsForCustomer(store, customerId, openOnly: true).isNotEmpty;
+
   List<WalkBooking> bookingsForCustomer(
     AppData store, String customerId, {bool openOnly = false}
   ) {
