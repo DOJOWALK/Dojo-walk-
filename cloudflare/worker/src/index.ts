@@ -1,3 +1,4 @@
+import { validateFinanceRecord } from "./finance-validation.mjs";
 const json = (value, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: {
     "content-type": "application/json; charset=utf-8", "cache-control": "no-store",
@@ -12,24 +13,6 @@ function requiredString(value, field, max = 200) {
 }
 function isoOrNow(value) {
   return typeof value === "string" && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : new Date().toISOString();
-}
-function validateFinanceRecord(value, kind) {
-  const id = requiredString(value.id, `${kind} id`);
-  if (typeof value.title !== "string" || value.title.trim().length === 0) throw new Error(`Invalid ${kind} title`);
-  if (!Number.isSafeInteger(value.amount) || value.amount <= 0) {
-    throw new Error(`Invalid ${kind} amount`);
-  }
-  if (kind === "payment") {
-    const paymentMethod = value.paymentMethod ?? "cash";
-    const paymentStatus = value.paymentStatus ?? "advance";
-    if (!["cash", "upi"].includes(paymentMethod)) {
-      throw new Error("Unsupported payment method");
-    }
-    if (!["advance", "paid"].includes(paymentStatus)) {
-      throw new Error("Unsupported payment status");
-    }
-  }
-  return id;
 }
 function toHex(bytes) { return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join(""); }
 function fromHex(value) {
