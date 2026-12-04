@@ -34,7 +34,7 @@ class CustomerPet {
   final int age;
   Map<String, dynamic> toJson() => {'id': id, 'name': name, 'breed': breed, 'age': age, 'notes': notes};
   factory CustomerPet.fromJson(Map<String, dynamic> json) => CustomerPet(
-    id: json['id']?.toString() ?? nextNumericId(3, const []),
+    id: json['id']?.toString() ?? 'legacy-pet-${json['name']?.toString() ?? 'unknown'}',
     name: json['name']?.toString() ?? '', breed: json['breed']?.toString() ?? '',
     age: (json['age'] as num?)?.toInt() ?? 0, notes: json['notes']?.toString() ?? '',
   );
