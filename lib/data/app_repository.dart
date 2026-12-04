@@ -4,6 +4,7 @@ import 'billing_engine.dart';
 import 'walk_analytics_engine.dart';
 import 'walk_status_engine.dart';
 import 'finance_data.dart';
+import '../utils/business_time.dart';
 
 /// Application data gateway.
 ///
@@ -120,7 +121,7 @@ class AppRepository {
       BillingEngine.bookingCharge(
         booking: booking,
         walks: store.walks,
-        month: month ?? DateTime.now(),
+        month: month ?? BusinessTime.now(),
       );
 
   int customerCharge(
