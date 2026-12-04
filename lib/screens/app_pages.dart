@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import '../data/app_data.dart';
+import '../data/app_repository.dart';
 import '../data/finance_data.dart';
 import '../utils/time_format.dart';
 import '../services/walk_gps_tracker.dart';
@@ -798,7 +799,7 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
     );
     if (confirmed != true || !mounted) return;
     try {
-      await widget.data.updateActiveWalkReliefCount(pee: pee, delta: delta);
+      await AppRepository.instance.updateActiveWalkReliefCount(widget.data, pee: pee, delta: delta);
       if (mounted) setState(() {});
     } catch (error) {
       if (!mounted) return;
@@ -1115,7 +1116,7 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
                   TextField(
                     controller: notes,
                     maxLines: 3,
-                    onChanged: (value) => unawaited(widget.data.updateActiveWalkNotes(value)),
+                    onChanged: (value) => unawaited(AppRepository.instance.updateActiveWalkNotes(widget.data, value)),
                     decoration: InputDecoration(
                       labelText: hi ? 'वॉक नोट्स' : 'Walk notes',
                       helperText: hi ? 'नोट्स अपने आप सेव होते हैं।' : 'Notes are saved automatically.',
@@ -1591,7 +1592,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
               paymentStatus: bookingPaymentStatus == 'paid' ? 'paid' : 'advance',
             ) : null;
             try {
-              await widget.data.saveBookingBundle(booking, payment: payment?.toJson());
+              await AppRepository.instance.saveBookingBundle(widget.data, booking, payment: payment?.toJson());
               if (payment != null) FinanceData.notifyExternalCloudWrite();
               if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? '${selectedPet.name} की नई Booking सेव हो गई।' : 'New booking for ${selectedPet.name} saved.')));
@@ -2417,7 +2418,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               paymentStatus: initialPaymentStatus == 'paid' ? 'paid' : 'advance',
             )
           : null;
-      await data.saveCustomerBundle(
+      await AppRepository.instance.saveCustomerBundle(data, 
         savedCustomer,
         booking: initialBooking,
         payment: initialPayment?.toJson(),
