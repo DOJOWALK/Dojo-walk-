@@ -67,7 +67,6 @@ class _CustomersPageState extends State<CustomersPage> {
   Widget build(BuildContext context) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final query = _search.text.trim().toLowerCase();
-    final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
     final activeCount = AppRepository.instance.activeCustomers(widget.data).length;
     final inactiveCount = widget.data.customers.length - activeCount;
     final customers = AppRepository.instance.customersMatchingQuery(
@@ -1628,7 +1627,6 @@ class _AddCustomerSearchPageState extends State<AddCustomerSearchPage> {
 
   List<WalkCustomer> get matches {
     final query = search.text.trim().toLowerCase();
-    final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
     if (query.isEmpty) return [];
     return AppRepository.instance.customersMatchingQuery(
       widget.data, query: query,
