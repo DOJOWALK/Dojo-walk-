@@ -24,6 +24,21 @@ void main() {
     expect(WalkStatusEngine.missedTransitionIssue(slotAlreadyHandled: true), 'walk_already_recorded');
   });
 
+  test('source walk identity uses booking and minute-precision slot', () {
+    final slot = DateTime(2026, 12, 4, 8);
+    expect(WalkStatusEngine.isSourceWalk(walkCustomerId: 'c1', walkBookingId: 'b1', walkScheduledAt: slot, customerId: 'c1', bookingId: 'b1', sourceAt: slot.add(const Duration(seconds: 45))), isTrue);
+    expect(WalkStatusEngine.isSourceWalk(walkCustomerId: 'c1', walkBookingId: '', walkScheduledAt: slot, customerId: 'c1', bookingId: 'legacy-c1', sourceAt: slot), isTrue);
+    expect(WalkStatusEngine.isSourceWalk(walkCustomerId: 'c2', walkBookingId: 'b1', walkScheduledAt: slot, customerId: 'c1', bookingId: 'b1', sourceAt: slot), isFalse);
+  });
+
+  test('make-up duplicate and Sunday quota policies', () {
+    expect(WalkStatusEngine.makeUpDuplicateIssue(alreadyCreated: false), isNull);
+    expect(WalkStatusEngine.makeUpDuplicateIssue(alreadyCreated: true), 'makeup_already_created');
+    expect(WalkStatusEngine.sundayMakeUpQuotaIssue(isSunday: false, existingForSourceBookingAndDay: 2), isNull);
+    expect(WalkStatusEngine.sundayMakeUpQuotaIssue(isSunday: true, existingForSourceBookingAndDay: 1), isNull);
+    expect(WalkStatusEngine.sundayMakeUpQuotaIssue(isSunday: true, existingForSourceBookingAndDay: 2), 'sunday_makeup_limit_reached');
+  });
+
   test('unavailable reason normalization trims surrounding whitespace', () {
     expect(WalkStatusEngine.normalizeUnavailableReason('  Customer not home  '), 'Customer not home');
     expect(WalkStatusEngine.normalizeUnavailableReason('   '), isEmpty);
