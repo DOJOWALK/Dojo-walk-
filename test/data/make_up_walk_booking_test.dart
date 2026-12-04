@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:dojo_walk/data/app_data.dart';
-import 'package:dojo_walk/data/walk_status_engine.dart';
+import 'package:walk_manager_pro/data/app_data.dart';
+import 'package:walk_manager_pro/data/walk_status_engine.dart';
 
 void main() {
   group('make-up walks on their original booking', () {
