@@ -28,31 +28,6 @@ DateTime walkStartAvailableAt(DateTime scheduledAt) =>
 bool canStartWalkAt(DateTime scheduledAt, DateTime now) =>
     WalkStatusEngine.canStart(scheduledAt, now);
 
-List<String> _applyScheduleOverrides(
-  List<String> times,
-  DateTime day,
-  List<Map<String, dynamic>> overrides,
-) => times.map((slot) {
-  final parts = slot.trim().split(':');
-  if (parts.length != 2) return slot;
-  final hour = int.tryParse(parts[0]) ?? -1;
-  final minute = int.tryParse(parts[1]) ?? -1;
-  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return slot;
-  final normalizedSlot = '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
-  for (final override in overrides) {
-    final original = BusinessTime.tryParse(override['originalAt'] as String?);
-    final replacement = BusinessTime.tryParse(override['newAt'] as String?);
-    if (original == null || replacement == null ||
-        original.year != day.year || original.month != day.month ||
-        original.day != day.day ||
-        '${original.hour.toString().padLeft(2, '0')}:${original.minute.toString().padLeft(2, '0')}' != normalizedSlot) {
-      continue;
-    }
-    return '${replacement.hour.toString().padLeft(2, '0')}:${replacement.minute.toString().padLeft(2, '0')}';
-  }
-  return slot;
-}).toList();
-
 @immutable
 class CustomerPet {
   const CustomerPet({required this.id, required this.name, this.breed = '', this.age = 0, this.notes = ''});
@@ -111,7 +86,7 @@ class WalkCustomer {
       day: day, customTimes: customTimes, sundaySession: sundaySession,
       walkSession: walkSession, time: time, eveningTime: eveningTime,
     );
-    return _applyScheduleOverrides(times, day, scheduleOverrides);
+    return ScheduleEngine.applyDateOverrides(times: times, day: day, overrides: scheduleOverrides);
   }
   final int age, fee, durationMinutes;
   final List<int> days;
@@ -293,8 +268,8 @@ class WalkBooking {
   );
 
   bool get isOpen => closedAt == null;
-  List<String> scheduleTimesFor(DateTime day) => _applyScheduleOverrides(
-    ScheduleEngine.scheduleTimesFor(
+  List<String> scheduleTimesFor(DateTime day) => ScheduleEngine.applyDateOverrides(
+    times: ScheduleEngine.scheduleTimesFor(
       day: day,
       customTimes: customTimes,
       sundaySession: sundaySession,
@@ -302,8 +277,8 @@ class WalkBooking {
       time: time,
       eveningTime: eveningTime,
     ),
-    day,
-    scheduleOverrides,
+    day: day,
+    overrides: scheduleOverrides,
   );
 
   WalkBooking close(DateTime at, String reason) => WalkBooking(
