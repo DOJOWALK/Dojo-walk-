@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
 import '../data/app_repository.dart';
+import '../data/billing_engine.dart';
 import '../data/booking_lifecycle_engine.dart';
 import '../data/finance_data.dart';
 import 'customer_profile_edit_pages.dart';
@@ -85,10 +86,10 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
           const SizedBox(height: 16),
           FilledButton(
             onPressed: () {
-              final value = int.tryParse(amount.text.trim());
-              if (value == null || !AppRepository.instance.isValidBookingPayment(
-                amount: value, due: due, paymentStatus: status,
-              )) {
+              final paymentIssue = BillingEngine.bookingPaymentFormIssue(
+                amount: amount.text, due: due, paymentStatus: status,
+              );
+              if (paymentIssue != null) {
                 final message = due <= 0
                     ? (hi ? 'इस महीने कोई बाकी रकम नहीं है।' : 'There is no outstanding amount this month.')
                     : status == 'paid'
