@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
+import '../data/app_repository.dart';
+import '../data/walk_status_engine.dart';
 import '../utils/time_format.dart';
 import 'walk_details_page.dart';
 
@@ -16,13 +18,9 @@ class NotificationsPage extends StatelessWidget {
       builder: (context, _) {
         final hi = Localizations.localeOf(context).languageCode == 'hi';
         final active = data.activeWalk;
-        final alerts = data.walks.where((walk) {
-          if (walk.status == 'missed') return true;
-          return walk.status == 'completed' &&
-              isWalkLate(walk.scheduledAt, walk.startedAt);
-        }).toList()..sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
+        final alerts = AppRepository.instance.importantWalkAlerts(data);
         final activeIsLate = active != null &&
-            isWalkLate(active.scheduledAt, active.startedAt);
+            WalkStatusEngine.isLate(active.scheduledAt, active.startedAt);
         return Scaffold(
           appBar: AppBar(title: Text(hi ? 'जरूरी अलर्ट' : 'Important alerts')),
           body: ListView(padding: const EdgeInsets.all(16), children: [
