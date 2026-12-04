@@ -213,28 +213,22 @@ class AppRepository {
       );
 
   int allPaymentsReceived(FinanceData finance) =>
-      finance.payments.fold<int>(0, (sum, entry) => sum + entry.amount);
+      BillingEngine.financeTotal(finance.payments);
 
   int allExpensesRecorded(FinanceData finance) =>
-      finance.expenses.fold<int>(0, (sum, entry) => sum + entry.amount);
+      BillingEngine.financeTotal(finance.expenses);
 
   int netFinanceBalance(FinanceData finance) =>
       allPaymentsReceived(finance) - allExpensesRecorded(finance);
 
   int paymentsReceivedForMonth(FinanceData finance, {DateTime? month}) {
     final period = month ?? BusinessTime.now();
-    return finance.payments
-        .where((entry) =>
-            BusinessTime.isSameMonth(entry.date, period))
-        .fold<int>(0, (sum, entry) => sum + entry.amount);
+    return BillingEngine.financeTotalForMonth(finance.payments, period);
   }
 
   int expensesForMonth(FinanceData finance, {DateTime? month}) {
     final period = month ?? BusinessTime.now();
-    return finance.expenses
-        .where((entry) =>
-            BusinessTime.isSameMonth(entry.date, period))
-        .fold<int>(0, (sum, entry) => sum + entry.amount);
+    return BillingEngine.financeTotalForMonth(finance.expenses, period);
   }
 
   List<FinanceEntry> paymentsForCustomer(
@@ -494,7 +488,7 @@ class AppRepository {
   }
 
   int paymentsTotal(Iterable<FinanceEntry> entries) =>
-      entries.fold<int>(0, (sum, entry) => sum + entry.amount);
+      BillingEngine.financeTotal(entries);
 
   /// Refresh the Cloud-backed customer, booking, and walk store.
   Future<void> loadAppData(AppData store) => store.load();
