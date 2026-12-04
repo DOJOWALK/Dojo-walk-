@@ -9,6 +9,7 @@ import '../utils/business_time.dart';
 import 'walk_status_engine.dart';
 import 'schedule_engine.dart';
 import 'booking_lifecycle_engine.dart';
+import 'customer_booking_engine.dart';
 
 const Duration walkLateThreshold = WalkStatusEngine.lateThreshold;
 
@@ -762,6 +763,27 @@ class AppData extends ChangeNotifier {
     }
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
+      CustomerBookingEngine.validateCustomer(
+        name: customer.name,
+        phone: customer.phone,
+        flat: customer.addressFlat,
+        society: customer.addressSociety,
+        area: customer.addressArea,
+        city: customer.addressCity,
+        pin: customer.addressPin,
+        petNames: customer.customerPets.map((pet) => pet.name),
+      );
+      if (booking != null) {
+        if (booking.customerId != customer.id) {
+          throw ArgumentError('Booking customer does not match the customer record.');
+        }
+        CustomerBookingEngine.validateBooking(
+          customerId: booking.customerId, bookingId: booking.id,
+          fee: booking.fee, days: booking.days, time: booking.time,
+          eveningTime: booking.eveningTime, walkSession: booking.walkSession,
+          durationMinutes: booking.durationMinutes, customTimes: booking.customTimes,
+        );
+      }
       final savedCustomer = _withCustomerAudit(customer);
       final savedBooking = booking == null ? null : _withBookingAudit(booking);
       final savedPayment = payment == null ? null : _withFinanceAudit(payment);
@@ -840,6 +862,12 @@ class AppData extends ChangeNotifier {
     }
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
+      CustomerBookingEngine.validateBooking(
+        customerId: booking.customerId, bookingId: booking.id,
+        fee: booking.fee, days: booking.days, time: booking.time,
+        eveningTime: booking.eveningTime, walkSession: booking.walkSession,
+        durationMinutes: booking.durationMinutes, customTimes: booking.customTimes,
+      );
       final savedBooking = _withBookingAudit(booking);
       final savedPayment = payment == null ? null : _withFinanceAudit(payment);
       WalkCustomer? owner;
@@ -848,16 +876,16 @@ class AppData extends ChangeNotifier {
       }
       final targetPetId = savedBooking.petId.isNotEmpty
           ? savedBooking.petId : owner?.customerPets.first.id ?? '';
-      final activeBookings = bookings.where((item) {
-        if (item.customerId != savedBooking.customerId ||
-            !item.isOpen || item.id == savedBooking.id) return false;
-        final existingPetId = item.petId.isNotEmpty
-            ? item.petId : owner?.customerPets.first.id ?? '';
-        return existingPetId == targetPetId;
-      }).toList();
-      if (activeBookings.isNotEmpty) {
-        throw StateError('इस डॉग की एक Active Booking पहले से मौजूद है। दूसरी Booking के लिए Customer Profile में सही डॉग चुनें।');
-      }
+      CustomerBookingEngine.ensureNoActiveBookingForPet(
+        existing: bookings.map((item) => (
+          customerId: item.customerId,
+          petId: item.petId.isNotEmpty ? item.petId : owner?.customerPets.first.id ?? '',
+          isOpen: item.isOpen,
+        )),
+        customerId: savedBooking.customerId,
+        petId: targetPetId,
+        candidateBookingId: savedBooking.id,
+      );
       final records = <WalkBooking>[];
       if (!bookings.any((item) => item.customerId == savedBooking.customerId)) {
         WalkCustomer? legacy;
