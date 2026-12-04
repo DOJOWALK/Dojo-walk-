@@ -282,7 +282,7 @@ class _CustomerPaymentHistoryState extends State<_CustomerPaymentHistory> {
 
   Future<void> _load() async {
     try {
-      await _AppRepository.instance.loadFinance(finance);
+      await AppRepository.instance.loadFinance(finance);
       if (mounted) setState(() { _loading = false; _error = null; });
     } catch (error) {
       if (mounted) setState(() { _loading = false; _error = error; });
@@ -319,10 +319,11 @@ class _CustomerPaymentHistoryState extends State<_CustomerPaymentHistory> {
         return Card(child: Padding(padding: const EdgeInsets.all(16),
           child: Text(widget.hi ? 'पेमेंट हिस्ट्री लोड नहीं हो सकी।' : 'Could not load payment history.')));
       }
-      final entries = _finance.payments.where((entry) =>
-        entry.customerId == widget.customerId ||
-        (entry.bookingId != null && widget.bookingIds.contains(entry.bookingId))).toList()
-        ..sort((a, b) => b.date.compareTo(a.date));
+      final entries = AppRepository.instance.paymentsForCustomer(
+        _finance,
+        customerId: widget.customerId,
+        bookingIds: widget.bookingIds,
+      );
       if (entries.isEmpty) {
         return Card(child: Padding(padding: const EdgeInsets.all(16),
           child: Text(widget.hi ? 'अभी कोई पेमेंट रिकॉर्ड नहीं है।' : 'No payment records yet.')));
@@ -578,7 +579,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
 
   Future<void> _loadPayments() async {
     try {
-      await _AppRepository.instance.loadFinance(finance);
+      await AppRepository.instance.loadFinance(finance);
     } catch (_) {
       // Keep the details page usable even if payment history is temporarily unavailable.
     } finally {
@@ -606,8 +607,10 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       (item) => item.id == widget.customer.id,
       orElse: () => widget.customer,
     );
-    final payments = _finance.payments.where((entry) => entry.bookingId == booking.id).toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
+    final payments = AppRepository.instance.paymentsForBooking(
+      _finance,
+      booking.id,
+    );
     final received = payments.fold<int>(0, (sum, entry) => sum + entry.amount);
     final makeUpBookings = widget.data.bookings.where((item) =>
       item.customerId == customer.id && item.parentBookingId == booking.id).toList()
@@ -935,7 +938,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                 ),
                 onPressed: () async {
                   await _recordBookingPayment(context, booking, customer, widget.data, hi);
-                  await _AppRepository.instance.loadFinance(finance);
+                  await AppRepository.instance.loadFinance(finance);
                   if (mounted) setState(() {});
                 },
                 icon: const Icon(Icons.add_card_rounded),
