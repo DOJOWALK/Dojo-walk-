@@ -15,7 +15,7 @@ function isoOrNow(value) {
 }
 function validateFinanceRecord(value, kind) {
   const id = requiredString(value.id, `${kind} id`);
-  requiredString(value.title, `${kind} title`, 2000);
+  if (typeof value.title !== "string" || value.title.trim().length === 0) throw new Error(`Invalid ${kind} title`);
   if (!Number.isSafeInteger(value.amount) || value.amount <= 0) {
     throw new Error(`Invalid ${kind} amount`);
   }
