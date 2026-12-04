@@ -622,7 +622,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       _finance,
       booking.id,
     );
-    final received = payments.fold<int>(0, (sum, entry) => sum + entry.amount);
+    final received = AppRepository.instance.paymentsTotal(payments);
     final makeUpBookings = widget.data.bookings.where((item) =>
       item.customerId == customer.id && item.parentBookingId == booking.id).toList()
       ..sort((a, b) => b.startDate.compareTo(a.startDate));
