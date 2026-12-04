@@ -44,6 +44,24 @@ void main() {
     expect(WalkStatusEngine.normalizeUnavailableReason('   '), isEmpty);
   });
 
+  test('one-off time change input policy preserves validation order and boundaries', () {
+    final scheduled = DateTime(2026, 12, 4, 8);
+    final now = DateTime(2026, 12, 4, 7);
+    expect(WalkStatusEngine.scheduledTimeChangeInputIssue(scheduledAt: scheduled, newAt: DateTime(2026, 12, 5, 9), reason: '', now: now), 'time_change_same_date_required');
+    expect(WalkStatusEngine.scheduledTimeChangeInputIssue(scheduledAt: scheduled, newAt: DateTime(2026, 12, 4, 9), reason: ' ', now: now), 'time_change_reason_required');
+    expect(WalkStatusEngine.scheduledTimeChangeInputIssue(scheduledAt: scheduled, newAt: scheduled, reason: 'reason', now: now), 'time_change_same_slot');
+    expect(WalkStatusEngine.scheduledTimeChangeInputIssue(scheduledAt: scheduled, newAt: DateTime(2026, 12, 4, 6), reason: 'reason', now: now), 'time_change_must_be_future');
+    expect(WalkStatusEngine.scheduledTimeChangeInputIssue(scheduledAt: scheduled, newAt: DateTime(2026, 12, 4, 11, 1), reason: 'reason', now: now), 'time_change_outside_session');
+    expect(WalkStatusEngine.scheduledTimeChangeInputIssue(scheduledAt: scheduled, newAt: DateTime(2026, 12, 4, 10, 59), reason: 'reason', now: now), isNull);
+  });
+
+  test('one-off time change source must be unhandled and before its deadline', () {
+    expect(WalkStatusEngine.scheduledTimeChangeSourceIssue(alreadyHandled: false, active: false, sourceDeadlinePassed: false), isNull);
+    expect(WalkStatusEngine.scheduledTimeChangeSourceIssue(alreadyHandled: true, active: false, sourceDeadlinePassed: false), 'time_change_walk_already_handled');
+    expect(WalkStatusEngine.scheduledTimeChangeSourceIssue(alreadyHandled: false, active: true, sourceDeadlinePassed: false), 'time_change_walk_already_handled');
+    expect(WalkStatusEngine.scheduledTimeChangeSourceIssue(alreadyHandled: false, active: false, sourceDeadlinePassed: true), 'time_change_source_missed');
+  });
+
   test('walk interval overlap treats touching endpoints as available', () {
     final start = DateTime(2026, 12, 4, 8);
     final end = DateTime(2026, 12, 4, 8, 30);
