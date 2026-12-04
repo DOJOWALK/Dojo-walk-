@@ -1331,7 +1331,10 @@ class AppData extends ChangeNotifier {
             scheduledAt.minute == sourceAt.minute;
           if (isSourceWalk) continue;
           final otherEnd = scheduledAt.add(Duration(minutes: entry.customer.durationMinutes));
-          if (WalkStatusEngine.intervalsOverlap(\n            firstStart: targetAt, firstEnd: targetEnd,\n            secondStart: scheduledAt, secondEnd: otherEnd,\n          )) {
+          if (WalkStatusEngine.intervalsOverlap(
+            firstStart: targetAt, firstEnd: targetEnd,
+            secondStart: scheduledAt, secondEnd: otherEnd,
+          )) {
             conflicts.add((name: entry.customer.name, at: scheduledAt, duration: entry.customer.durationMinutes));
           }
         }
@@ -1343,7 +1346,10 @@ class AppData extends ChangeNotifier {
         if (walk.status != WalkStatusEngine.completedStatus || walk.finishedAt == null) continue;
         final actualStart = walk.startedAt;
         final actualEnd = walk.finishedAt!;
-        if (WalkStatusEngine.intervalsOverlap(\n          firstStart: targetAt, firstEnd: targetEnd,\n          secondStart: actualStart, secondEnd: actualEnd,\n        )) {
+        if (WalkStatusEngine.intervalsOverlap(
+          firstStart: targetAt, firstEnd: targetEnd,
+          secondStart: actualStart, secondEnd: actualEnd,
+        )) {
           final actualMinutes = actualEnd.difference(actualStart).inMinutes;
           conflicts.add((
             name: walk.customerName,
@@ -1373,7 +1379,10 @@ class AppData extends ChangeNotifier {
         final runningDuration = runningBooking?.durationMinutes ??
             runningCustomer?.durationMinutes ?? duration;
         final runningEnd = runningWalk.scheduledAt.add(Duration(minutes: runningDuration));
-        if (WalkStatusEngine.intervalsOverlap(\n          firstStart: targetAt, firstEnd: targetEnd,\n          secondStart: runningWalk.scheduledAt, secondEnd: runningEnd,\n        )) {
+        if (WalkStatusEngine.intervalsOverlap(
+          firstStart: targetAt, firstEnd: targetEnd,
+          secondStart: runningWalk.scheduledAt, secondEnd: runningEnd,
+        )) {
           conflicts.add((
             name: runningWalk.customerName,
             at: runningWalk.scheduledAt,
