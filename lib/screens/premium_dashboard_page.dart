@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
-import '../data/walk_status_engine.dart';
+import '../data/app_repository.dart';
 import '../utils/time_format.dart';
 import 'app_pages.dart';
 import 'walk_details_page.dart';
@@ -21,13 +21,8 @@ class PremiumDashboardPage extends StatelessWidget {
     final today = data.upcoming(daysAhead: 1);
     today.sort((a, b) => a.at.compareTo(b.at));
     final todayDate = DateUtils.dateOnly(DateTime.now());
-    final active = data.customers.where((c) => c.active).length;
-    final completedWalks = data.walks.where((w) =>
-      WalkStatusEngine.isCompleted(
-        finishedAt: w.finishedAt,
-        status: w.status,
-        customerUnavailable: w.customerUnavailable,
-      )).toList();
+    final active = AppRepository.instance.activeCustomers(data).length;
+    final completedWalks = AppRepository.instance.completedWalks(data);
     final completedToday = completedWalks.where((w) => DateUtils.isSameDay(w.finishedAt, todayDate)).length;
     final missedToday = data.walks.where((w) =>
       WalkStatusEngine.isMissed(w.status) && DateUtils.isSameDay(w.scheduledAt, todayDate)).length;
