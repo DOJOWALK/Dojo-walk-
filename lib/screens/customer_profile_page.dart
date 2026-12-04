@@ -1074,12 +1074,16 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             ] else ...[
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(hi ? 'सुबह / पहला समय' : 'Morning / first walk'),
+                title: Text(
+                  booking.walkSession == 'evening'
+                      ? (hi ? 'शाम का समय' : 'Evening time')
+                      : (hi ? 'सुबह / पहला समय' : 'Morning / first walk'),
+                ),
                 subtitle: Text(morning),
                 trailing: const Icon(Icons.access_time),
                 onTap: () async { final v = await pickTime(morning); if (v != null) refresh(() => morning = v); },
               ),
-              if (booking.walkSession == 'both' || booking.walkSession == 'evening')
+              if (booking.walkSession == 'both')
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(hi ? 'शाम का समय' : 'Evening time'),
@@ -1145,7 +1149,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
     final timeIssue = CustomerBookingEngine.bookingTimeIssue(
       time: morning,
       eveningTime: evening,
-      walkSession: booking.walkSession == 'evening' ? 'both' : booking.walkSession,
+      walkSession: booking.walkSession,
       customTimes: customTimes,
     );
     if (timeIssue != null) {
