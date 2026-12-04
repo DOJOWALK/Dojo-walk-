@@ -52,6 +52,21 @@ class AppRepository {
 
   static final AppRepository instance = AppRepository._();
 
+  void _validatePaymentMap(Map<String, dynamic> payment) {
+    final rawAmount = payment['amount'];
+    if (rawAmount is! num) {
+      throw ArgumentError('Finance amount must be a number.');
+    }
+    BillingEngine.validateFinanceEntry(
+      id: payment['id']?.toString() ?? '',
+      title: payment['title']?.toString() ?? '',
+      amount: rawAmount.toInt(),
+      isPayment: true,
+      paymentMethod: payment['paymentMethod']?.toString() ?? 'cash',
+      paymentStatus: payment['paymentStatus']?.toString() ?? 'advance',
+    );
+  }
+
   // Customer and booking writes remain implemented by AppData so existing
   // validation, reconciliation, notifications, and Cloud queues stay intact.
   Future<void> saveCustomer(AppData store, WalkCustomer customer) =>
@@ -63,6 +78,7 @@ class AppRepository {
     WalkBooking? booking,
     Map<String, dynamic>? payment,
   }) async {
+    if (payment != null) _validatePaymentMap(payment);
     await store.saveCustomerBundle(customer, booking: booking, payment: payment);
     if (payment != null) FinanceData.notifyExternalCloudWrite();
   }
@@ -75,6 +91,7 @@ class AppRepository {
     WalkBooking booking, {
     Map<String, dynamic>? payment,
   }) async {
+    if (payment != null) _validatePaymentMap(payment);
     await store.saveBookingBundle(booking, payment: payment);
     if (payment != null) FinanceData.notifyExternalCloudWrite();
   }
