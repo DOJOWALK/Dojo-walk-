@@ -99,6 +99,16 @@ class AppRepository {
     customer: customer, sourceAt: sourceAt, targetAt: targetAt,
   );
 
+  Future<void> changeScheduledWalkTime(
+    AppData store, {
+    required WalkCustomer customer,
+    required DateTime scheduledAt,
+    required DateTime newAt,
+    required String reason,
+  }) => store.changeScheduledWalkTime(
+    customer: customer, scheduledAt: scheduledAt, newAt: newAt, reason: reason,
+  );
+
   Future<void> markWalkMissed(
     AppData store, WalkCustomer customer, DateTime scheduledAt,
   ) => store.markWalkMissed(customer, scheduledAt);
