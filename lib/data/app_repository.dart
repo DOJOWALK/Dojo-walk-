@@ -288,6 +288,21 @@ class AppRepository {
   List<WalkCustomer> activeCustomers(AppData store) =>
       store.customers.where((customer) => customer.active).toList();
 
+  /// Sorted unique pet-name suggestions shared by customer/booking forms.
+  List<String> petNameSuggestions(
+    AppData store, {
+    String include = '',
+  }) {
+    final names = store.customers
+        .expand((customer) => customer.customerPets.map((pet) => pet.name.trim()))
+        .where((name) => name.isNotEmpty)
+        .toSet();
+    final current = include.trim();
+    if (current.isNotEmpty) names.add(current);
+    final result = names.toList()..sort();
+    return result;
+  }
+
   List<WalkCustomer> customersMatchingQuery(
     AppData store, {bool? active, String query = ''}
   ) {
