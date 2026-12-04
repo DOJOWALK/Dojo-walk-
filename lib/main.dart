@@ -19,12 +19,14 @@ import 'screens/premium_dashboard_page.dart';
 import 'screens/walk_history_page.dart';
 import 'screens/finance_page.dart';
 import 'services/device_lock_service.dart';
+import 'utils/business_time.dart';
 
 const brandOrange = Color(0xFFF47B20);
 const brandSlate = Color(0xFF475569);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  BusinessTime.initialize();
   final controller = AppController();
   final data = AppData();
   await controller.load();
