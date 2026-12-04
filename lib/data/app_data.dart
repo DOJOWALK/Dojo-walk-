@@ -1495,8 +1495,8 @@ class AppData extends ChangeNotifier {
           for (final slot in customer.scheduleTimesFor(day)) {
             final at = _scheduledTime(day, slot);
             if (at == null) continue;
-            final cutoff = at.add(walkStartGracePeriod);
-            if (now.isBefore(cutoff)) continue;
+            final cutoff = WalkStatusEngine.startDeadlineAt(at);
+            if (!now.isAfter(cutoff)) continue;
             final alreadyHandled = walks.any((walk) =>
               _sameBookingWalk(walk, customer) &&
               walk.scheduledAt.year == at.year &&
@@ -1573,8 +1573,8 @@ class AppData extends ChangeNotifier {
       if (now.isBefore(walkStartAvailableAt(scheduledAt))) {
         throw StateError('This walk can be started from ' + walkStartAvailableAt(scheduledAt).toLocal().toString() + ' only.');
       }
-      final cutoff = scheduledAt.add(walkStartGracePeriod);
-      if (!now.isBefore(cutoff)) {
+      final cutoff = WalkStatusEngine.startDeadlineAt(scheduledAt);
+      if (now.isAfter(cutoff)) {
         final missed = WalkRecord(
           id: _nextWalkId(),
           customerId: customer.id, customerName: customer.name,
@@ -1591,7 +1591,7 @@ class AppData extends ChangeNotifier {
           notifyListeners();
           rethrow;
         }
-        throw StateError('The four-hour start window has ended. This walk is now Missed.');
+        throw StateError('इस वॉक की अंतिम Start Deadline निकल चुकी है। यह अब Missed है।');
       }
       await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
       final record = pending ?? WalkRecord(
