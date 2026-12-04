@@ -1035,6 +1035,17 @@ class AppData extends ChangeNotifier {
       ) != null) {
         throw StateError('Active booking not found.');
       }
+      final sourceBooking = bookings[oldIndex];
+      final identityIssue = BookingLifecycleEngine.replacementIdentityIssue(
+        sourceBookingId: oldBookingId,
+        replacementBookingId: savedReplacement.id,
+        sameCustomer: sourceBooking.customerId == savedReplacement.customerId,
+        replacementIdAlreadyExists: bookings.any((item) =>
+          item.id == savedReplacement.id && item.id != oldBookingId),
+      );
+      if (identityIssue != null) {
+        throw StateError('Replacement booking identity is invalid: $identityIssue');
+      }
       final upgradeIssue = BookingLifecycleEngine.upgradePlanIssue(
         currentPlan: bookings[oldIndex].billingPlan,
         selectedPlan: replacement.billingPlan,
