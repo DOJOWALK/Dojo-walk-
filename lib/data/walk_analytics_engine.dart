@@ -1,4 +1,5 @@
 import 'app_data.dart';
+import '../utils/business_time.dart';
 
 /// Shared walk-history filtering and aggregation used by reports and profiles.
 abstract final class WalkAnalyticsEngine {
@@ -55,14 +56,11 @@ abstract final class WalkAnalyticsEngine {
 
   static int countOnDay(Iterable<WalkRecord> walks, DateTime day) =>
       completedWalks(walks).where((walk) =>
-        walk.startedAt.year == day.year &&
-        walk.startedAt.month == day.month &&
-        walk.startedAt.day == day.day).length;
+        BusinessTime.isSameDay(walk.startedAt, day)).length;
 
   static int countInMonth(Iterable<WalkRecord> walks, DateTime month) =>
       completedWalks(walks).where((walk) =>
-        walk.startedAt.year == month.year &&
-        walk.startedAt.month == month.month).length;
+        BusinessTime.isSameMonth(walk.startedAt, month)).length;
 }
 
 class WalkAnalyticsSummary {
