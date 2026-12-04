@@ -1,3 +1,5 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../services/cloud_sync_service.dart';
 import 'app_data.dart';
 import 'billing_engine.dart';
@@ -5,8 +7,6 @@ import 'walk_analytics_engine.dart';
 import 'walk_status_engine.dart';
 import 'finance_data.dart';
 import '../utils/business_time.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 /// Application data gateway.
 ///
 /// Screens and app lifecycle code should use this facade for coordinated
