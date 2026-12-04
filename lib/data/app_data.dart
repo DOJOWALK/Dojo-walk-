@@ -1533,7 +1533,7 @@ class AppData extends ChangeNotifier {
       for (final booking in bookings) {
         for (final item in booking.makeUpWalks) {
           final existingAt = BusinessTime.tryParse(item['scheduledAt']?.toString());
-          if (existingAt == null || WalkStatusEngine.sameScheduledSlot(existingAt, targetAt)) continue;
+          if (existingAt == null || item['sourceWalkId'] == sourceWalkId) continue;
           final existingEnd = existingAt.add(Duration(minutes: booking.durationMinutes));
           if (WalkStatusEngine.intervalsOverlap(
             firstStart: targetAt, firstEnd: targetEnd,
