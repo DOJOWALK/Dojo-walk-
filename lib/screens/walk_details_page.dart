@@ -523,7 +523,7 @@ class WalkDetailsPage extends StatelessWidget {
                     label: Text(canStart
                       ? (hi ? 'वॉक शुरू करें' : 'Start Walk')
                       : now.isBefore(walkStartAvailableAt(when))
-                        ? (hi ? '12:00 PM से उपलब्ध होगा' : 'Available from ' + formatClock(walkStartAvailableAt(when)))
+                        ? (hi ? formatClock(walkStartAvailableAt(when)) + ' से उपलब्ध होगा' : 'Available from ' + formatClock(walkStartAvailableAt(when)))
                         : (hi ? 'शुरू करने की समय-सीमा खत्म' : 'Start window ended')),
                   ),
                 ),
