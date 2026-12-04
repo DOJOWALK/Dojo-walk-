@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -974,174 +975,213 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
     final clock = d.inHours.toString().padLeft(2, '0') + ':' +
       (d.inMinutes % 60).toString().padLeft(2, '0') + ':' + (d.inSeconds % 60).toString().padLeft(2, '0');
     return Scaffold(
+      extendBody: true,
       appBar: AppBar(
-        title: Text(hi ? 'वॉक की जानकारी • लाइव' : 'Walk Details • Live'),
+        title: Text(hi ? 'लाइव वॉक' : 'Live Walk'),
         backgroundColor: Colors.transparent,
         elevation: 0,
+        surfaceTintColor: Colors.transparent,
       ),
-      extendBodyBehindAppBar: true,
       body: Stack(
         children: [
           Positioned.fill(child: _LiveWalkMap(points: w.route, hi: hi, expanded: true)),
+          Positioned(
+            top: MediaQuery.of(context).padding.top + kToolbarHeight + 8,
+            left: 16,
+            child: ValueListenableBuilder<String>(
+              valueListenable: WalkGpsTracker.instance.status,
+              builder: (context, status, _) {
+                final active = status == 'tracking';
+                return ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surface.withOpacity(.82),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: Colors.white.withOpacity(.55)),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.circle, size: 9, color: active ? Colors.green : Colors.orange),
+                        const SizedBox(width: 7),
+                        Text(active ? (hi ? 'GPS LIVE' : 'GPS LIVE') : (hi ? 'GPS जाँचें' : 'GPS CHECK'),
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                      ]),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
           DraggableScrollableSheet(
-            initialChildSize: 0.30,
-            minChildSize: 0.16,
-            maxChildSize: 0.88,
+            initialChildSize: 0.29,
+            minChildSize: 0.19,
+            maxChildSize: 0.78,
             snap: true,
-            snapSizes: const [0.30, 0.58, 0.88],
-            builder: (context, scrollController) => Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).scaffoldBackgroundColor,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 14, offset: Offset(0, -3))],
-              ),
-              child: ListView(
-                controller: scrollController,
-                padding: EdgeInsets.fromLTRB(18, 10, 18, 28 + MediaQuery.of(context).padding.bottom),
-                children: [
-                  Center(child: Container(
-                    width: 42, height: 5,
-                    decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(8)),
-                  )),
-                  const SizedBox(height: 14),
-                  Row(children: [
-                    const CircleAvatar(backgroundColor: appOrange, child: Icon(Icons.pets, color: Colors.white)),
-                    const SizedBox(width: 12),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(w.petName, style: Theme.of(context).textTheme.titleLarge),
-                      Text(w.customerName, style: const TextStyle(color: Colors.grey)),
-                    ])),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(color: Colors.green.shade50, borderRadius: BorderRadius.circular(20)),
-                      child: Text(hi ? '● LIVE' : '● LIVE', style: const TextStyle(color: Colors.green, fontWeight: FontWeight.w800)),
-                    ),
-                  ]),
-                  const SizedBox(height: 14),
-                  WalkProgressFlow(stage: 1, hi: hi),
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    const Icon(Icons.schedule, color: appOrange, size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(
-                      (hi ? 'निर्धारित समय: ' : 'Scheduled: ') + formatDateTime(w.scheduledAt),
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    )),
-                  ]),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(color: appOrange, borderRadius: BorderRadius.circular(18)),
-                    child: Column(children: [
-                      Text(hi ? 'चल रहा समय' : 'ELAPSED TIME', style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 4),
-                      Text(clock, style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w800)),
-                    ]),
+            snapSizes: const [0.29, 0.52, 0.78],
+            builder: (context, scrollController) => ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface.withOpacity(.91),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+                    border: Border.all(color: Colors.white.withOpacity(.5)),
+                    boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 18, offset: Offset(0, -4))],
                   ),
-                  const SizedBox(height: 14),
-                  Row(children: [
-                    Expanded(child: _liveMetric(hi ? 'दूरी' : 'Distance', (w.distanceMeters / 1000).toStringAsFixed(2) + ' km', Icons.route)),
-                    const SizedBox(width: 10),
-                    Expanded(child: _liveMetric(hi ? 'GPS पॉइंट' : 'GPS points', w.route.length.toString(), Icons.location_on_outlined)),
-                  ]),
-                  const SizedBox(height: 14),
-                  Card(child: Padding(padding: const EdgeInsets.all(14), child: ValueListenableBuilder<String>(
-                    valueListenable: WalkGpsTracker.instance.status,
-                    builder: (context, status, _) {
-                      final message = status == 'tracking'
-                          ? (hi ? 'GPS ट्रैकिंग चालू है। Android की स्थायी notification दिखनी चाहिए।' : 'GPS tracking is active. The Android ongoing notification should be visible.')
-                          : status == 'location_disabled'
-                              ? (hi ? 'फोन की Location बंद है। Location चालू करके दोबारा कोशिश करें।' : 'Phone Location is turned off. Enable Location and retry.')
-                              : status == 'permission_denied'
-                                  ? (hi ? 'Location permission नहीं मिली। अनुमति देकर दोबारा कोशिश करें।' : 'Location permission was denied. Grant permission and retry.')
-                                  : status == 'permission_denied_forever'
-                                      ? (hi ? 'Location permission स्थायी रूप से बंद है। Android App Settings में अनुमति दें।' : 'Location permission is blocked. Allow it in Android App Settings.')
-                                      : status == 'stream_error'
-                                          ? (hi ? 'GPS stream में समस्या आई। दोबारा ट्रैकिंग शुरू करें।' : 'The GPS stream failed. Restart tracking.')
+                  child: ListView(
+                    controller: scrollController,
+                    padding: EdgeInsets.fromLTRB(18, 10, 18, 112 + MediaQuery.of(context).padding.bottom),
+                    children: [
+                      Center(child: Container(width: 42, height: 5,
+                        decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(8)))),
+                      const SizedBox(height: 14),
+                      Row(children: [
+                        const CircleAvatar(backgroundColor: appOrange, child: Icon(Icons.pets, color: Colors.white)),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(w.petName, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                          Text(w.customerName, style: const TextStyle(color: Colors.grey)),
+                        ])),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(color: Colors.green.withOpacity(.12), borderRadius: BorderRadius.circular(20)),
+                          child: const Text('● LIVE', style: TextStyle(color: Colors.green, fontWeight: FontWeight.w800)),
+                        ),
+                      ]),
+                      const SizedBox(height: 12),
+                      WalkProgressFlow(stage: 1, hi: hi),
+                      const SizedBox(height: 12),
+                      Row(children: [
+                        const Icon(Icons.schedule, color: appOrange, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text((hi ? 'निर्धारित समय: ' : 'Scheduled: ') + formatDateTime(w.scheduledAt),
+                          style: const TextStyle(fontWeight: FontWeight.w600))),
+                      ]),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(17),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(colors: [Color(0xFFF47B20), Color(0xFFFF9B45)]),
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [BoxShadow(color: appOrange.withOpacity(.22), blurRadius: 14, offset: const Offset(0, 5))],
+                        ),
+                        child: Column(children: [
+                          Text(hi ? 'चल रहा समय' : 'ELAPSED TIME',
+                            style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 3),
+                          Text(clock, style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w900)),
+                        ]),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(children: [
+                        Expanded(child: _liveMetric(hi ? 'दूरी' : 'Distance',
+                          (w.distanceMeters / 1000).toStringAsFixed(2) + ' km', Icons.route)),
+                        const SizedBox(width: 10),
+                        Expanded(child: _liveMetric(hi ? 'GPS पॉइंट' : 'GPS points',
+                          w.route.length.toString(), Icons.location_on_outlined)),
+                      ]),
+                      const SizedBox(height: 12),
+                      Card(child: Padding(padding: const EdgeInsets.all(14), child: ValueListenableBuilder<String>(
+                        valueListenable: WalkGpsTracker.instance.status,
+                        builder: (context, status, _) {
+                          final message = status == 'tracking'
+                              ? (hi ? 'GPS ट्रैकिंग चालू है।' : 'GPS tracking is active.')
+                              : status == 'location_disabled'
+                                  ? (hi ? 'फोन की Location बंद है।' : 'Phone Location is turned off.')
+                                  : status == 'permission_denied'
+                                      ? (hi ? 'Location अनुमति नहीं मिली।' : 'Location permission was denied.')
+                                      : status == 'permission_denied_forever'
+                                          ? (hi ? 'App Settings में Location अनुमति दें।' : 'Allow Location in App Settings.')
                                           : status == 'save_error'
-                                              ? (hi ? 'GPS पॉइंट सेव नहीं हो पाया। अगला पॉइंट आने पर फिर कोशिश होगी।' : 'A GPS point could not be saved. The next point will retry.')
-                                              : status == 'start_error'
-                                                  ? (hi ? 'GPS शुरू नहीं हो पाया। Location और permission जाँचें।' : 'GPS could not start. Check Location and permissions.')
-                                                  : status == 'starting'
-                                                      ? (hi ? 'GPS सिग्नल का इंतज़ार है…' : 'Waiting for the first GPS fix…')
-                                                      : (hi ? 'GPS शुरू किया जा रहा है…' : 'Starting GPS…');
-                      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(hi ? 'GPS ट्रैकिंग स्थिति' : 'GPS tracking status', style: const TextStyle(fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 6),
-                        Text(message),
-                        if (status != 'tracking')
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              onPressed: () async {
-                                if (status == 'location_disabled') {
-                                  await Geolocator.openLocationSettings();
-                                } else if (status == 'permission_denied_forever') {
-                                  await Geolocator.openAppSettings();
-                                } else {
-                                  await _startGps();
-                                }
-                              },
-                              icon: Icon(status == 'location_disabled' || status == 'permission_denied_forever'
-                                  ? Icons.settings : Icons.gps_fixed),
-                              label: Text(status == 'location_disabled'
-                                  ? (hi ? 'Location Settings खोलें' : 'Open Location settings')
-                                  : status == 'permission_denied_forever'
-                                      ? (hi ? 'App Settings खोलें' : 'Open App settings')
-                                      : (hi ? 'GPS दोबारा शुरू करें' : 'Retry GPS tracking')),
-                            ),
-                          ),
-                      ]);
-                    },
-                  ))),
-                  TextField(
-                    controller: notes,
-                    maxLines: 3,
-                    onChanged: (value) => unawaited(AppRepository.instance.updateActiveWalkNotes(widget.data, value)),
-                    decoration: InputDecoration(
-                      labelText: hi ? 'वॉक नोट्स' : 'Walk notes',
-                      helperText: hi ? 'नोट्स अपने आप सेव होते हैं।' : 'Notes are saved automatically.',
-                      border: const OutlineInputBorder(),
-                    ),
+                                              ? (hi ? 'GPS point Cloud में सेव नहीं हुआ।' : 'GPS point could not be saved to Cloud.')
+                                              : status == 'stream_error'
+                                                  ? (hi ? 'GPS stream में समस्या आई।' : 'GPS stream error.')
+                                                  : (hi ? 'GPS signal का इंतज़ार है…' : 'Waiting for GPS signal…');
+                          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(hi ? 'GPS स्थिति' : 'GPS status', style: const TextStyle(fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 5),
+                            Text(message),
+                            if (status != 'tracking')
+                              Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+                                onPressed: () async {
+                                  if (status == 'location_disabled') {
+                                    await Geolocator.openLocationSettings();
+                                  } else if (status == 'permission_denied_forever') {
+                                    await Geolocator.openAppSettings();
+                                  } else {
+                                    await _startGps();
+                                  }
+                                },
+                                icon: const Icon(Icons.gps_fixed),
+                                label: Text(hi ? 'GPS Retry' : 'Retry GPS'),
+                              )),
+                          ]);
+                        },
+                      ))),
+                      TextField(
+                        controller: notes,
+                        maxLines: 3,
+                        onChanged: (value) => unawaited(AppRepository.instance.updateActiveWalkNotes(widget.data, value)),
+                        decoration: InputDecoration(
+                          labelText: hi ? 'वॉक नोट्स' : 'Walk notes',
+                          helperText: hi ? 'नोट्स अपने आप सेव होते हैं।' : 'Notes save automatically.',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(hi ? 'पेशाब और पॉटी' : 'Pee & Poop',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Expanded(child: _reliefCounter(
+                          label: hi ? 'पेशाब (Pee)' : 'Pee', count: w.peeCount, icon: Icons.water_drop_outlined,
+                          onMinus: () => _changeReliefCount(pee: true, delta: -1),
+                          onPlus: () => _changeReliefCount(pee: true, delta: 1))),
+                        const SizedBox(width: 10),
+                        Expanded(child: _reliefCounter(
+                          label: hi ? 'पॉटी (Poop)' : 'Poop', count: w.poopCount, icon: Icons.pets,
+                          onMinus: () => _changeReliefCount(pee: false, delta: -1),
+                          onPlus: () => _changeReliefCount(pee: false, delta: 1))),
+                      ]),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                  Text(hi ? 'पेशाब और पॉटी' : 'Pee & Poop',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    Expanded(child: _reliefCounter(
-                      label: hi ? 'पेशाब (Pee)' : 'Pee',
-                      count: w.peeCount,
-                      icon: Icons.water_drop_outlined,
-                      onMinus: () => _changeReliefCount(pee: true, delta: -1),
-                      onPlus: () => _changeReliefCount(pee: true, delta: 1),
-                    )),
-                    const SizedBox(width: 10),
-                    Expanded(child: _reliefCounter(
-                      label: hi ? 'पॉटी (Poop)' : 'Poop',
-                      count: w.poopCount,
-                      icon: Icons.pets,
-                      onMinus: () => _changeReliefCount(pee: false, delta: -1),
-                      onPlus: () => _changeReliefCount(pee: false, delta: 1),
-                    )),
-                  ]),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: Colors.green, padding: const EdgeInsets.all(16)),
-                      onPressed: _finishing ? null : _confirmFinish,
-                      icon: _finishing
-                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : const Icon(Icons.check_circle),
-                      label: Text(_finishing ? (hi ? 'सेव हो रहा है…' : 'Saving…') : (hi ? 'वॉक पूरी करें' : 'Finish walk')),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
         ],
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface.withOpacity(.88),
+                border: Border(top: BorderSide(color: Colors.white.withOpacity(.55))),
+              ),
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.green.shade700,
+                  minimumSize: const Size.fromHeight(54),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
+                ),
+                onPressed: _finishing ? null : _confirmFinish,
+                icon: _finishing
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.check_circle),
+                label: Text(_finishing ? (hi ? 'सेव हो रहा है…' : 'Saving…') : (hi ? 'वॉक पूरी करें' : 'Finish walk')),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1249,7 +1289,6 @@ class _LiveWalkMap extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
         child: FlutterMap(
-          key: ValueKey(points.length),
           options: hasRouteExtent
               ? MapOptions(
                   initialCenter: center,
