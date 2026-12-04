@@ -9,6 +9,36 @@ import 'finance_data.dart';
 /// Screens and app lifecycle code should use this facade for coordinated
 /// business-data loading, restore, sync, and status operations. Domain stores
 /// remain responsible for their existing mutation rules and Cloud write queues.
+class CustomerFinanceBalance {
+  const CustomerFinanceBalance({
+    required this.customer,
+    required this.charge,
+    required this.received,
+    required this.due,
+  });
+
+  final WalkCustomer customer;
+  final int charge;
+  final int received;
+  final int due;
+}
+
+class CustomerFinanceSummary {
+  const CustomerFinanceSummary({
+    required this.rows,
+    required this.totalCharge,
+    required this.totalReceived,
+    required this.totalDue,
+    required this.totalCredit,
+  });
+
+  final List<CustomerFinanceBalance> rows;
+  final int totalCharge;
+  final int totalReceived;
+  final int totalDue;
+  final int totalCredit;
+}
+
 class AppRepository {
   AppRepository._();
 
@@ -245,6 +275,41 @@ class AppRepository {
 
   int completedWalksInMonth(AppData store, DateTime month) =>
       WalkAnalyticsEngine.countInMonth(store.walks, month);
+
+  CustomerFinanceSummary customerFinanceSummary(
+    AppData store,
+    FinanceData finance, {
+    DateTime? month,
+  }) {
+    final rows = store.customers.map((customer) {
+      final charge = customerCharge(store, customer, month: month);
+      final received = customerPaymentsReceived(
+        store, finance, customer.id, month: month,
+      );
+      return CustomerFinanceBalance(
+        customer: customer,
+        charge: charge,
+        received: received,
+        due: charge - received,
+      );
+    }).where((row) => row.charge != 0 || row.received != 0).toList()
+      ..sort((a, b) => b.due.compareTo(a.due));
+
+    return CustomerFinanceSummary(
+      rows: rows,
+      totalCharge: rows.fold<int>(0, (sum, row) => sum + row.charge),
+      totalReceived: rows.fold<int>(0, (sum, row) => sum + row.received),
+      totalDue: rows.fold<int>(
+        0, (sum, row) => sum + (row.due > 0 ? row.due : 0),
+      ),
+      totalCredit: rows.fold<int>(
+        0, (sum, row) => sum + (row.due < 0 ? -row.due : 0),
+      ),
+    );
+  }
+
+  int paymentsTotal(Iterable<FinanceEntry> entries) =>
+      entries.fold<int>(0, (sum, entry) => sum + entry.amount);
 
   /// Refresh the Cloud-backed customer, booking, and walk store.
   Future<void> loadAppData(AppData store) => store.load();
