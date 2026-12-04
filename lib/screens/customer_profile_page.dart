@@ -630,7 +630,6 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       booking.id,
     );
     final received = AppRepository.instance.paymentsTotal(payments);
-    final makeUpBookings = const <WalkBooking>[];
     final makeUpIds = <String>{};
     final relatedWalks = AppRepository.instance.walksForBookingAndMakeUps(
       widget.data, customerId: customer.id, bookingId: booking.id,
@@ -754,21 +753,13 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
               hi ? 'Make-up Walks' : 'Make-up Walks',
               Icons.event_repeat_outlined,
               [
-                if (makeUpBookings.isEmpty)
+                if (booking.makeUpWalks.isEmpty)
                   Text(hi ? 'अभी कोई Make-up Walk नहीं है' : 'No make-up walks yet',
                     style: const TextStyle(color: Color(0xFF64748B))),
-                ...makeUpBookings.map((item) {
-                  final timeParts = item.time.split(':');
-                  final targetHour = timeParts.isNotEmpty ? int.tryParse(timeParts[0]) ?? 0 : 0;
-                  final targetMinute = timeParts.length > 1 ? int.tryParse(timeParts[1]) ?? 0 : 0;
-                  final targetAt = DateTime(item.startDate.year, item.startDate.month,
-                    item.startDate.day, targetHour, targetMinute);
-                  final originalWalk = AppRepository.instance.originalRescheduledWalkForMakeUp(
-                    widget.data,
-                    customerId: customer.id,
-                    bookingId: booking.id,
-                    makeUpAt: targetAt,
-                  );
+                ...booking.makeUpWalks.map((item) {
+                  final target = DateTime.tryParse(item['scheduledAt']?.toString() ?? '');
+                  final source = DateTime.tryParse(item['sourceAt']?.toString() ?? '');
+                  if (target == null) return const SizedBox.shrink();
                   String dateTime(DateTime value) =>
                     '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year} • ${TimeOfDay.fromDateTime(value).format(context)}';
                   return Padding(
@@ -783,22 +774,18 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                         Text(hi ? 'जिस वॉक की भरपाई हो रही है' : 'Original walk being covered',
                           style: const TextStyle(fontWeight: FontWeight.w800, color: BookingWalkDesign.secondary)),
                         const SizedBox(height: 5),
-                        if (originalWalk != null) ...[
-                          _detail(hi ? 'पुरानी तारीख और समय' : 'Original date & time', dateTime(originalWalk.scheduledAt)),
-                          _detail('Original Walk ID', originalWalk.id),
-                        ] else
-                          _detail(hi ? 'पुरानी वॉक' : 'Original walk', hi
-                            ? 'पुरानी वॉक का रिकॉर्ड उपलब्ध नहीं है'
-                            : 'Original walk record is unavailable'),
+                        if (source != null)
+                          _detail(hi ? 'पुरानी तारीख और समय' : 'Original date & time', dateTime(source))
+                        else
+                          _detail(hi ? 'पुरानी वॉक' : 'Original walk', hi ? 'रिकॉर्ड उपलब्ध नहीं है' : 'Original walk record is unavailable'),
                         const Divider(height: 18),
-                        Text(hi ? 'Make-up वॉक का नया समय' : 'Make-up walk schedule',
+                        Text(hi ? 'Make-up वॉक का समय' : 'Make-up walk schedule',
                           style: const TextStyle(fontWeight: FontWeight.w800, color: BookingWalkDesign.secondary)),
                         const SizedBox(height: 5),
-                        _detail(hi ? 'नई तारीख और समय' : 'New date & time', dateTime(targetAt)),
-                        Text(hi ? 'एक बार की कवर वॉक • ₹0 अतिरिक्त मासिक शुल्क' : 'One-time cover walk • No additional monthly fee',
+                        _detail(hi ? 'नई तारीख और समय' : 'New date & time', dateTime(target)),
+                        _detail('Booking ID', booking.id),
+                        Text(hi ? 'अतिरिक्त शुल्क नहीं' : 'No additional charge',
                           style: const TextStyle(fontSize: 12, color: BookingWalkDesign.secondary)),
-                        _detail('Make-up Booking ID', item.id),
-                        _detail('Main Booking ID', item.parentBookingId),
                       ]),
                     ),
                   );
@@ -824,23 +811,6 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
               hi ? 'वॉक रिकॉर्ड और Walk IDs' : 'Walk records & Walk IDs',
               Icons.directions_walk_rounded,
               [
-                if (booking.makeUpWalks.isNotEmpty) ...[
-                  Text(hi ? 'Make-up Walks (इसी Booking ID में)' : 'Make-up Walks (same Booking ID)',
-                    style: const TextStyle(fontWeight: FontWeight.w800, color: BookingWalkDesign.primary)),
-                  ...booking.makeUpWalks.map((item) {
-                    final target = DateTime.tryParse(item['scheduledAt']?.toString() ?? '');
-                    final source = DateTime.tryParse(item['sourceAt']?.toString() ?? '');
-                    if (target == null) return const SizedBox.shrink();
-                    String date(DateTime value) => '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text('Make-up Walk: ${date(target)} • ${TimeOfDay.fromDateTime(target).format(context)}'
-                        '${source == null ? '' : '\n${hi ? 'किस वॉक के बदले' : 'For missed walk'}: ${date(source)}'}',
-                        style: const TextStyle(color: BookingWalkDesign.secondary, fontWeight: FontWeight.w600)),
-                    );
-                  }),
-                  const Divider(),
-                ],
                 if (relatedWalks.isEmpty)
                   Text(hi ? 'अभी इस बुकिंग की कोई वॉक एंट्री नहीं है' : 'No walk entries for this booking yet',
                     style: const TextStyle(color: Color(0xFF64748B))),
