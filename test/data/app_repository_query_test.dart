@@ -68,6 +68,8 @@ void main() {
         AppRepository.instance.petNameSuggestions(data, include: ' Legacy '),
         ['Bruno', 'Legacy', 'Milo', 'Zara'],
       );
+      expect(AppRepository.instance.customerIds(data), ['c1', 'c2']);
+      expect(AppRepository.instance.petIds(data), ['p1', 'p2', 'p3']);
     });
   });
 
