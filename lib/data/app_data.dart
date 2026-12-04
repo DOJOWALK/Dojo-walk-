@@ -1462,6 +1462,10 @@ class AppData extends ChangeNotifier {
         scheduledAt.day != newAt.day) {
       throw StateError('One-off time changes must stay on the same date.');
     }
+    if (reason.trim().isEmpty) throw StateError('Please enter a reason for the time change.');
+    if (scheduledAt.hour == newAt.hour && scheduledAt.minute == newAt.minute) {
+      throw StateError('Choose a different time.');
+    }
     final now = BusinessTime.now();
     if (newAt.isBefore(now)) throw StateError('Choose a future time.');
     final deadline = WalkStatusEngine.startDeadlineAt(newAt);
@@ -1492,6 +1496,23 @@ class AppData extends ChangeNotifier {
         throw StateError('This walk is already Missed and cannot be changed.');
       }
       final booking = bookings[bookingIndex];
+      final targetEnd = newAt.add(Duration(minutes: booking.durationMinutes));
+      final day = BusinessTime.at(newAt.year, newAt.month, newAt.day);
+      for (final entry in _scheduledCustomers()) {
+        final other = entry.customer;
+        if (other.bookingId == customer.bookingId ||
+            day.isBefore(BusinessTime.at(entry.startDate.year, entry.startDate.month, entry.startDate.day)) ||
+            (entry.endDate != null && day.isAfter(BusinessTime.at(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) ||
+            !other.days.contains(day.weekday)) continue;
+        for (final slot in other.scheduleTimesFor(day)) {
+          final otherAt = _scheduledTime(day, slot);
+          if (otherAt == null) continue;
+          final otherEnd = otherAt.add(Duration(minutes: other.durationMinutes));
+          if (newAt.isBefore(otherEnd) && otherAt.isBefore(targetEnd)) {
+            throw StateError('This time overlaps another scheduled walk for ${other.petName.isEmpty ? other.name : other.petName}.');
+          }
+        }
+      }
       final overrides = booking.scheduleOverrides.map((item) => Map<String, dynamic>.from(item)).toList();
       DateTime originalAt = scheduledAt;
       final existingIndex = overrides.indexWhere((item) {
