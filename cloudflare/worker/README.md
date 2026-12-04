@@ -69,3 +69,13 @@ The login endpoint uses durable D1-backed throttling. Failed login requests are 
 ## Deletion propagation (migration 0006)
 
 The Worker source supports account-scoped deletion tombstones for customers, bookings, walks, payments and expenses. Apply migration `0006_cloud_deletions.sql` to the live D1 database before deploying this Worker revision. Tombstones are included in paginated downloads. The Android client consumes tombstones during Cloud loads and merge restores. Finance deletion actions send tombstones for payments and expenses. Customer, booking and walk deletion actions are not currently exposed. Device recovery and cross-device behavior still require physical-device tests.
+
+## Worker validation tests
+
+The finance-record validator is shared by the Worker and its Node.js regression tests. From the repository root, run:
+
+```sh
+node --test cloudflare/worker/test/finance-validation.test.mjs
+```
+
+These tests cover required identifiers and titles, positive safe-integer amounts, payment methods and statuses, default payment values, and expense-specific validation. They are source-level unit tests; they do not contact D1 or deploy the Worker.
