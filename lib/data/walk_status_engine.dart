@@ -59,6 +59,13 @@ abstract final class WalkStatusEngine {
     required DateTime secondEnd,
   }) => firstStart.isBefore(secondEnd) && secondStart.isBefore(firstEnd);
 
+  /// A missed transition is idempotent once a record exists for its slot.
+  static String? missedTransitionIssue({required bool slotAlreadyHandled}) =>
+      slotAlreadyHandled ? 'walk_already_recorded' : null;
+
+  /// Keep unavailable-reason normalization consistent across entry points.
+  static String normalizeUnavailableReason(String reason) => reason.trim();
+
   /// Duration persisted for a completed walk, in whole seconds.
   static int completedDurationSeconds(DateTime startedAt, DateTime finishedAt) =>
       finishedAt.difference(startedAt).inSeconds;
