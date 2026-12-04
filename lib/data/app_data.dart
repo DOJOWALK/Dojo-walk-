@@ -1477,9 +1477,38 @@ class AppData extends ChangeNotifier {
     }
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
-      final bookingIndex = bookings.indexWhere((item) =>
+      var bookingIndex = bookings.indexWhere((item) =>
         item.id == customer.bookingId && item.customerId == customer.id && item.isOpen);
-      if (bookingIndex < 0) throw StateError('The active booking could not be found.');
+      var isNewLegacyBooking = false;
+      late final WalkBooking booking;
+      if (bookingIndex >= 0) {
+        booking = bookings[bookingIndex];
+      } else if (customer.bookingId.isEmpty &&
+          !bookings.any((item) => item.customerId == customer.id)) {
+        // Older customer-only records have no WalkBooking yet. Promote the
+        // existing recurring schedule into its stable legacy booking so a
+        // one-date override can be persisted without changing the customer.
+        booking = WalkBooking(
+          id: 'legacy-${customer.id}',
+          customerId: customer.id,
+          billingPlan: customer.billingPlan,
+          startDate: BusinessTime.at(2000),
+          fee: customer.fee,
+          days: customer.days,
+          time: customer.time,
+          eveningTime: customer.eveningTime,
+          walkSession: customer.walkSession,
+          sundaySession: customer.sundaySession,
+          durationMinutes: customer.durationMinutes,
+          customTimes: customer.customTimes,
+          scheduleOverrides: customer.scheduleOverrides,
+          petId: customer.customerPets.first.id,
+          petName: customer.petName.isNotEmpty ? customer.petName : customer.customerPets.first.name,
+        );
+        isNewLegacyBooking = true;
+      } else {
+        throw StateError('The active booking could not be found.');
+      }
       final handled = walks.any((walk) =>
         _sameBookingWalk(walk, customer) &&
         walk.scheduledAt.year == scheduledAt.year &&
@@ -1498,7 +1527,6 @@ class AppData extends ChangeNotifier {
       if (now.isAfter(WalkStatusEngine.startDeadlineAt(scheduledAt))) {
         throw StateError('This walk is already Missed and cannot be changed.');
       }
-      final booking = bookings[bookingIndex];
       final targetEnd = newAt.add(Duration(minutes: booking.durationMinutes));
       final day = BusinessTime.at(newAt.year, newAt.month, newAt.day);
       for (final entry in _scheduledCustomers()) {
@@ -1541,7 +1569,13 @@ class AppData extends ChangeNotifier {
       });
       final updated = booking.copyWith(scheduleOverrides: overrides, updatedAt: now);
       final previous = bookings;
-      bookings = [...bookings]..[bookingIndex] = updated;
+      final nextBookings = [...bookings];
+      if (isNewLegacyBooking) {
+        nextBookings.add(updated);
+      } else {
+        nextBookings[bookingIndex] = updated;
+      }
+      bookings = nextBookings;
       try {
         await _saveUnlocked();
       } catch (_) {
