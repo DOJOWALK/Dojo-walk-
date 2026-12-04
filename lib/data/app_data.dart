@@ -1465,8 +1465,8 @@ class AppData extends ChangeNotifier {
     });
   }
 
-  /// Any untouched scheduled walk becomes Missed after a four-hour grace period.
-  /// The timestamp is the exact scheduled time plus four hours, even if the
+  /// Any untouched scheduled walk becomes Missed after its session deadline.
+  /// The timestamp is the exact session deadline, even if the
   /// app was closed and this fallback runs later.
   /// Backfill untouched scheduled walks as Missed after their four-hour
   /// start window. Scan a bounded 370-day history so missed days are recovered
