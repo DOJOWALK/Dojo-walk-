@@ -2334,9 +2334,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
     final savedMorning = selectedSession == 'evening' ? eveningTime.text.trim() : time.text.trim();
     final savedEvening = selectedSession == 'both' ? eveningTime.text.trim() : '';
     final savedCustomerId = old?.id ?? nextNumericId(NumericIdCategory.customer, data.customers.map((item) => item.id));
-    final previousBookings = old == null ? <WalkBooking>[] : data.bookings
-        .where((booking) => booking.customerId == savedCustomerId).toList()
-      ..sort((a, b) => b.startDate.compareTo(a.startDate));
+    final previousBookings = old == null
+        ? <WalkBooking>[]
+        : AppRepository.instance.bookingsForCustomer(data, savedCustomerId);
     final initialBookingId = old?.bookingId.isNotEmpty == true
         ? old!.bookingId
         : previousBookings.isNotEmpty ? previousBookings.first.id : nextNumericId(NumericIdCategory.booking, data.bookings.map((item) => item.id));
