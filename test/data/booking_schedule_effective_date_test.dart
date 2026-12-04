@@ -25,6 +25,32 @@ void main() {
         'customTimes': ['07:15', '18:15'],
         'scheduleOverrides': <Map<String, dynamic>>[],
       },
+      scheduleHistory: [
+        {
+          'effectiveFrom': '2026-12-05T00:00:00',
+          'schedule': {
+            'days': [2, 4],
+            'time': '07:15',
+            'eveningTime': '18:15',
+            'walkSession': 'both',
+            'sundaySession': 'off',
+            'customTimes': ['07:15', '18:15'],
+            'scheduleOverrides': <Map<String, dynamic>>[],
+          },
+        },
+        {
+          'effectiveFrom': '2026-12-10T00:00:00',
+          'schedule': {
+            'days': [1, 3, 5],
+            'time': '07:30',
+            'eveningTime': '18:30',
+            'walkSession': 'both',
+            'sundaySession': 'off',
+            'customTimes': ['07:30', '18:30'],
+            'scheduleOverrides': <Map<String, dynamic>>[],
+          },
+        },
+      ],
     );
 
     final restored = WalkBooking.fromJson(booking.toJson());
