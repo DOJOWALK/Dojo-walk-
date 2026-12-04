@@ -42,6 +42,13 @@ abstract final class BusinessTime {
       parsed.minute, parsed.second, parsed.millisecond, parsed.microsecond);
   }
 
+  /// Serialize a user-selected calendar date/time as IST wall-clock time.
+  static String serializeWall(DateTime value) => at(
+    value.year, value.month, value.day, value.hour, value.minute,
+    value.second, value.millisecond, value.microsecond,
+  ).toIso8601String();
+
+  /// Serialize an actual event timestamp while preserving its instant.
   static String serialize(DateTime value) =>
       tz.TZDateTime.from(value, location).toIso8601String();
 }
