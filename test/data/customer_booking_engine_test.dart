@@ -137,6 +137,41 @@ void main() {
       expect(CustomerBookingEngine.bookingDaysIssue([1, 7]), isNull);
     });
 
+    test('shares booking time validation with the save boundary', () {
+      expect(
+        CustomerBookingEngine.bookingTimeIssue(
+          time: '07:00', eveningTime: '18:00', walkSession: 'both',
+        ),
+        isNull,
+      );
+      expect(
+        CustomerBookingEngine.bookingTimeIssue(
+          time: '25:00', eveningTime: '18:00', walkSession: 'both',
+        ),
+        'booking_time_invalid',
+      );
+      expect(
+        CustomerBookingEngine.bookingTimeIssue(
+          time: '07:00', eveningTime: '18:99', walkSession: 'both',
+        ),
+        'booking_time_invalid',
+      );
+      expect(
+        CustomerBookingEngine.bookingTimeIssue(
+          time: 'invalid', eveningTime: 'invalid', walkSession: 'morning',
+          customTimes: ['06:30', '18:30'],
+        ),
+        isNull,
+      );
+      expect(
+        CustomerBookingEngine.bookingTimeIssue(
+          time: '07:00', eveningTime: '18:00', walkSession: 'morning',
+          customTimes: ['25:00'],
+        ),
+        'booking_time_invalid',
+      );
+    });
+
     test('returns stable booking form issue codes', () {
       String? issue({
         String fee = '500',
