@@ -222,10 +222,10 @@ class WalkBooking {
     required this.id, required this.customerId, required this.billingPlan,
     required this.startDate, required this.fee, required this.days,
     required this.time, this.eveningTime = '', this.walkSession = 'morning',
-    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.closedAt, this.closeReason = '', this.endDate, this.nextPaymentDate, this.petId = '', this.petName = '', this.parentBookingId = '',
+    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.closedAt, this.closeReason = '', this.endDate, this.nextPaymentDate, this.petId = '', this.petName = '', this.parentBookingId = '', this.sourceWalkId = '',
   });
 
-  final String id, customerId, billingPlan, time, eveningTime, walkSession, sundaySession, parentBookingId;
+  final String id, customerId, billingPlan, time, eveningTime, walkSession, sundaySession, parentBookingId, sourceWalkId;
   final DateTime startDate;
   final DateTime? closedAt, endDate, nextPaymentDate;
   final String closeReason, petId, petName;
@@ -258,7 +258,7 @@ class WalkBooking {
     startDate: startDate, fee: fee, days: days, time: time,
     eveningTime: eveningTime, walkSession: walkSession,
     sundaySession: sundaySession, durationMinutes: durationMinutes, customTimes: customTimes,
-    petId: petId, petName: petName, parentBookingId: parentBookingId,
+    petId: petId, petName: petName, parentBookingId: parentBookingId, sourceWalkId: sourceWalkId,
     closedAt: at, closeReason: reason.trim(), endDate: endDate,
     nextPaymentDate: nextPaymentDate,
   );
@@ -269,7 +269,7 @@ class WalkBooking {
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
     'walkSession': walkSession, 'sundaySession': sundaySession,
     'customTimes': customTimes, 'durationMinutes': durationMinutes,
-    'petId': petId, 'petName': petName, 'parentBookingId': parentBookingId,
+    'petId': petId, 'petName': petName, 'parentBookingId': parentBookingId, 'sourceWalkId': sourceWalkId,
     'nextPaymentDate': nextPaymentDate?.toIso8601String(),
   };
 
@@ -288,7 +288,7 @@ class WalkBooking {
     customTimes: (j['customTimes'] as List? ?? const []).map((e) => e.toString()).toList(),
     durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
     petId: j['petId'] as String? ?? '', petName: j['petName'] as String? ?? '',
-    parentBookingId: j['parentBookingId'] as String? ?? '',
+    parentBookingId: j['parentBookingId'] as String? ?? '', sourceWalkId: j['sourceWalkId'] as String? ?? '',
     closeReason: j['closeReason'] as String? ?? '',
     nextPaymentDate: j['nextPaymentDate'] == null ? null : DateTime.tryParse(j['nextPaymentDate'] as String),
   );
@@ -1162,12 +1162,15 @@ class AppData extends ChangeNotifier {
       // including when one customer has more than one booking over time.
       final sourceBookingId = sourceBooking?.id ??
           (customer.bookingId.isNotEmpty ? customer.bookingId : 'legacy-${customer.id}');
-      final encodedBookingId = base64Url.encode(utf8.encode(sourceBookingId)).replaceAll('=', '');
-      final sourcePrefix = 'makeup-${customer.id}-${encodedBookingId}-${sourceAt.microsecondsSinceEpoch}-';
-      final bookingId = '$sourcePrefix${targetAt.microsecondsSinceEpoch}';
+      final sourceWalk = walks.where((walk) => walk.customerId == customer.id &&
+        walk.bookingId == sourceBookingId && walk.scheduledAt == sourceAt).toList();
+      final sourceWalkId = sourceWalk.isEmpty
+        ? '${customer.id}_${sourceBookingId}_${sourceAt.microsecondsSinceEpoch}'
+        : sourceWalk.first.id;
+      final bookingId = nextNumericId(5, bookings.map((item) => item.id));
 
       final sameSourceMakeup = bookings.where((item) =>
-        item.id.startsWith(sourcePrefix) && item.id != bookingId).toList();
+        item.sourceWalkId == sourceWalkId && item.id != bookingId).toList();
       if (sameSourceMakeup.isNotEmpty) {
         final existing = sameSourceMakeup.first;
         throw StateError('इस पुरानी वॉक को पहले ही ${existing.startDate.day.toString().padLeft(2, '0')}/${existing.startDate.month.toString().padLeft(2, '0')}/${existing.startDate.year} पर Make-up Walk पहले से बनाई जा चुकी है।');
@@ -1278,6 +1281,7 @@ class AppData extends ChangeNotifier {
         durationMinutes: duration,
         customTimes: [time],
         parentBookingId: sourceBookingId,
+        sourceWalkId: sourceWalkId,
       );
 
       final previous = bookings;
