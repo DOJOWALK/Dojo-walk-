@@ -161,19 +161,12 @@ class AppRepository {
     FinanceData finance,
     WalkBooking booking, {
     DateTime? month,
-  }) {
-    final period = month ?? BusinessTime.now();
-    final customerBookings = store.bookings
-        .where((item) => item.customerId == booking.customerId)
-        .toList();
-    return finance.payments.where((entry) =>
-        BusinessTime.isSameMonth(entry.date, period) &&
-        (entry.bookingId == booking.id ||
-         (customerBookings.length == 1 &&
-          entry.bookingId == null &&
-          entry.customerId == booking.customerId)))
-        .fold<int>(0, (sum, entry) => sum + entry.amount);
-  }
+  }) => BillingEngine.bookingPaymentsReceived(
+        booking: booking,
+        bookings: store.bookings,
+        payments: finance.payments,
+        month: month ?? BusinessTime.now(),
+      );
 
   int bookingDue(
     AppData store,
@@ -194,31 +187,13 @@ class AppRepository {
     FinanceData finance,
     String customerId, {
     DateTime? month,
-  }) {
-    final period = month ?? BusinessTime.now();
-    final customerMatches = store.customers
-        .where((item) => item.id == customerId)
-        .toList();
-    final customer = customerMatches.isEmpty ? null : customerMatches.first;
-    final customerBookings = store.bookings.where((booking) =>
-      booking.customerId == customerId &&
-      booking.startDate.isBefore(BusinessTime.startOfNextMonth(period)) &&
-      (booking.closedAt == null ||
-       booking.closedAt!.isAfter(BusinessTime.startOfMonth(period)))).toList();
-    final bookingIds = customerBookings.map((booking) => booking.id).toSet();
-    return finance.payments.where((entry) {
-      if (!BusinessTime.isSameMonth(entry.date, period)) {
-        return false;
-      }
-      if (customerBookings.isNotEmpty) {
-        return (entry.bookingId != null && bookingIds.contains(entry.bookingId)) ||
-          (entry.bookingId == null && entry.customerId == customerId);
-      }
-      return entry.customerId == customerId ||
-        (entry.customerId == null && customer != null &&
-         entry.title.trim().toLowerCase() == customer.name.trim().toLowerCase());
-    }).fold<int>(0, (sum, entry) => sum + entry.amount);
-  }
+  }) => BillingEngine.customerPaymentsReceived(
+        customerId: customerId,
+        customer: customerById(store, customerId),
+        bookings: store.bookings,
+        payments: finance.payments,
+        month: month ?? BusinessTime.now(),
+      );
 
   int allPaymentsReceived(FinanceData finance) =>
       finance.payments.fold<int>(0, (sum, entry) => sum + entry.amount);
@@ -513,11 +488,30 @@ class AppRepository {
 
   // Finance mutations are routed through this facade while FinanceData
   // continues to own its persistence and reconciliation implementation.
-  Future<void> addPayment(FinanceData store, FinanceEntry entry) =>
-      store.addPayment(entry);
+  Future<void> addPayment(FinanceData store, FinanceEntry entry) {
+    BillingEngine.validateFinanceEntry(
+      id: entry.id, title: entry.title, amount: entry.amount,
+      date: entry.date, isPayment: true,
+      paymentMethod: entry.paymentMethod, paymentStatus: entry.paymentStatus,
+    );
+    return store.addPayment(entry);
+  }
 
-  Future<void> addExpense(FinanceData store, FinanceEntry entry) =>
-      store.addExpense(entry);
+  Future<void> addExpense(FinanceData store, FinanceEntry entry) {
+    BillingEngine.validateFinanceEntry(
+      id: entry.id, title: entry.title, amount: entry.amount,
+      date: entry.date, isPayment: false,
+    );
+    return store.addExpense(entry);
+  }
+
+  bool isValidBookingPayment({
+    required int amount,
+    required int due,
+    required String paymentStatus,
+  }) => BillingEngine.isValidBookingPayment(
+        amount: amount, due: due, paymentStatus: paymentStatus,
+      );
 
   Future<void> deletePayment(FinanceData store, String id) =>
       store.deletePayment(id);
