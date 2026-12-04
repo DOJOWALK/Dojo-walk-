@@ -7,7 +7,6 @@ import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
 import '../data/app_repository.dart';
 import '../data/finance_data.dart';
-import '../data/billing_engine.dart';
 import 'customer_profile_edit_pages.dart';
 import '../utils/time_format.dart';
 import '../utils/booking_walk_design.dart';
@@ -29,11 +28,7 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
     return;
   }
   final now = DateTime.now();
-  final charge = BillingEngine.bookingCharge(
-    booking: booking,
-    walks: appData.walks,
-    month: now,
-  );
+  final charge = AppRepository.instance.bookingCharge(appData, booking, month: now);
   final customerBookings = appData.bookings.where((item) => item.customerId == customer.id).toList();
   final received = finance.payments.where((entry) =>
       entry.date.year == now.year && entry.date.month == now.month &&
