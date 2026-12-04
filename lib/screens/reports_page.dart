@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/app_data.dart';
 import '../data/finance_data.dart';
 import '../data/app_repository.dart';
+import '../utils/business_time.dart';
 
 class ReportsPage extends StatefulWidget {
   const ReportsPage({super.key, required this.data});
@@ -34,7 +35,7 @@ class _ReportsPageState extends State<ReportsPage> {
       animation: Listenable.merge([widget.data, finance]),
       builder: (context, _) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DateUtils.dateOnly(BusinessTime.now());
     final walkSummary = AppRepository.instance.walkAnalyticsSummary(widget.data.walks);
     final todayWalks = AppRepository.instance.completedWalksOnDay(widget.data, today);
     final monthWalks = AppRepository.instance.completedWalksInMonth(widget.data, today);
