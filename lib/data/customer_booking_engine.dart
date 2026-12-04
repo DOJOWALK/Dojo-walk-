@@ -72,13 +72,14 @@ abstract final class CustomerBookingEngine {
   }
 
   static void ensureNoActiveBookingForPet({
-    required Iterable<({String customerId, String petId, bool isOpen})> existing,
+    required Iterable<({String bookingId, String customerId, String petId, bool isOpen})> existing,
     required String customerId,
     required String petId,
     required String candidateBookingId,
   }) {
     final conflict = existing.any((item) =>
         item.customerId == customerId &&
+        item.bookingId != candidateBookingId &&
         item.isOpen &&
         item.petId == petId &&
         item.customerId.isNotEmpty &&
