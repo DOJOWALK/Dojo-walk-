@@ -1,9 +1,88 @@
 import '../data/app_data.dart';
 import '../utils/business_time.dart';
+import 'finance_data.dart';
 
 /// The single source of truth for booking and customer charges.
 abstract final class BillingEngine {
   static DateTime _monthStart(DateTime month) => BusinessTime.startOfMonth(month);
+
+  /// Validates newly-created finance records without rewriting legacy records.
+  static void validateFinanceEntry({
+    required String id,
+    required String title,
+    required int amount,
+    required DateTime date,
+    required bool isPayment,
+    String paymentMethod = 'cash',
+    String paymentStatus = 'advance',
+  }) {
+    if (id.trim().isEmpty) throw ArgumentError('Finance entry ID is required.');
+    if (title.trim().isEmpty) throw ArgumentError('Finance entry title is required.');
+    if (amount <= 0) throw ArgumentError('Finance amount must be greater than zero.');
+    if (isPayment) {
+      if (!const {'cash', 'upi'}.contains(paymentMethod)) {
+        throw ArgumentError('Unsupported payment method.');
+      }
+      if (!const {'advance', 'paid'}.contains(paymentStatus)) {
+        throw ArgumentError('Unsupported payment status.');
+      }
+    }
+  }
+
+  /// Keeps the existing booking payment rule in the domain layer.
+  static bool isValidBookingPayment({
+    required int amount,
+    required int due,
+    required String paymentStatus,
+  }) {
+    if (due <= 0 || amount <= 0 || amount > due) return false;
+    if (paymentStatus == 'advance') return amount < due;
+    if (paymentStatus == 'paid') return amount == due;
+    return false;
+  }
+
+  static int bookingPaymentsReceived({
+    required WalkBooking booking,
+    required List<WalkBooking> bookings,
+    required List<FinanceEntry> payments,
+    required DateTime month,
+  }) {
+    final customerBookings = bookings
+        .where((item) => item.customerId == booking.customerId)
+        .toList();
+    return payments.where((entry) =>
+        BusinessTime.isSameMonth(entry.date, month) &&
+        (entry.bookingId == booking.id ||
+         (customerBookings.length == 1 &&
+          entry.bookingId == null &&
+          entry.customerId == booking.customerId)))
+        .fold<int>(0, (sum, entry) => sum + entry.amount);
+  }
+
+  static int customerPaymentsReceived({
+    required String customerId,
+    required WalkCustomer? customer,
+    required List<WalkBooking> bookings,
+    required List<FinanceEntry> payments,
+    required DateTime month,
+  }) {
+    final customerBookings = bookings.where((booking) =>
+      booking.customerId == customerId &&
+      booking.startDate.isBefore(BusinessTime.startOfNextMonth(month)) &&
+      (booking.closedAt == null ||
+       booking.closedAt!.isAfter(BusinessTime.startOfMonth(month)))).toList();
+    final bookingIds = customerBookings.map((booking) => booking.id).toSet();
+    return payments.where((entry) {
+      if (!BusinessTime.isSameMonth(entry.date, month)) return false;
+      if (customerBookings.isNotEmpty) {
+        return (entry.bookingId != null && bookingIds.contains(entry.bookingId)) ||
+          (entry.bookingId == null && entry.customerId == customerId);
+      }
+      return entry.customerId == customerId ||
+        (entry.customerId == null && customer != null &&
+         entry.title.trim().toLowerCase() == customer.name.trim().toLowerCase());
+    }).fold<int>(0, (sum, entry) => sum + entry.amount);
+  }
 
   static bool bookingAppliesInMonth(WalkBooking booking, DateTime month) {
     final start = _monthStart(month);
