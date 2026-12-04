@@ -16,7 +16,7 @@ class FinanceEntry {
   final String paymentMethod;
   final String paymentStatus;
 
-  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'amount': amount, 'date': BusinessTime.serialize(date), 'note': note, 'customerId': customerId, 'bookingId': bookingId, 'paymentMethod': paymentMethod, 'paymentStatus': paymentStatus};
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'amount': amount, 'date': BusinessTime.serializeWall(date), 'note': note, 'customerId': customerId, 'bookingId': bookingId, 'paymentMethod': paymentMethod, 'paymentStatus': paymentStatus};
   factory FinanceEntry.fromJson(Map<String, dynamic> json) => FinanceEntry(
     id: json['id'] as String,
     title: json['title'] as String? ?? '',
