@@ -171,7 +171,7 @@ class _WalkHistoryPageState extends State<WalkHistoryPage> {
                   size: 18, color: color)),
               title: Text(w.petName.isEmpty ? w.customerName : w.petName),
               subtitle: Text(
-                missed || unavailable || rescheduled
+                missed || unavailable || rescheduled || w.isMakeUp
                   ? 'Walk ID: ${w.id} • Booking ID: ${w.bookingId.isEmpty ? '-' : w.bookingId}\nCustomer ID: ${w.customerId}\n${w.scheduledAt.day.toString().padLeft(2, '0')}/${w.scheduledAt.month.toString().padLeft(2, '0')}/${w.scheduledAt.year} • ${formatClock(w.scheduledAt)} • ${status}$rescheduleInfo$makeupInfo'
                   : 'Walk ID: ${w.id} • Booking ID: ${w.bookingId.isEmpty ? '-' : w.bookingId}\nCustomer ID: ${w.customerId}\n${w.scheduledAt.day.toString().padLeft(2, '0')}/${w.scheduledAt.month.toString().padLeft(2, '0')}/${w.scheduledAt.year} • ${formatClock(w.scheduledAt)} • ${duration}\n${hi ? 'शुरू' : 'Started'}: ${formatClock(w.startedAt)} – ${formatClock(w.finishedAt ?? w.startedAt)} • ${status}'
               ),
