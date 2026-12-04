@@ -3,6 +3,7 @@ import 'package:share_plus/share_plus.dart';
 import '../data/finance_data.dart';
 import '../data/app_data.dart';
 import '../data/app_repository.dart';
+import '../data/billing_engine.dart';
 import '../utils/numeric_ids.dart';
 import '../utils/business_time.dart';
 
@@ -187,22 +188,28 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(hi ? 'रद्द करें' : 'Cancel')),
           FilledButton(onPressed: () {
+            final formIssue = BillingEngine.financeFormIssue(
+              title: title.text, amount: amount.text,
+            );
             final entered = int.tryParse(amount.text.trim());
-            if (title.text.trim().isEmpty) {
+            if (formIssue == 'finance_title_required') {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                 content: Text(payment
                   ? (hi ? 'ग्राहक का नाम दर्ज करें।' : 'Enter the customer name.')
                   : (hi ? 'खर्च का नाम दर्ज करें।' : 'Enter an expense title.'))));
               return;
             }
-            if (entered == null || entered <= 0) {
+            if (formIssue == 'finance_amount_invalid') {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                 content: Text(hi ? 'रकम ₹1 या उससे अधिक दर्ज करें।' : 'Enter an amount of ₹1 or more.')));
               return;
             }
             final hasActiveBooking = payment && selectedCustomerId.isNotEmpty &&
                 AppRepository.instance.hasOpenBookingForCustomer(appData, selectedCustomerId);
-            if (hasActiveBooking && selectedBookingId.isEmpty) {
+            if (BillingEngine.bookingSelectionIssue(
+                  hasActiveBooking: hasActiveBooking,
+                  selectedBookingId: selectedBookingId,
+                ) != null) {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                 content: Text(hi ? 'चालू Booking चुनना जरूरी है।' : 'Select an active booking to record this payment.')));
               return;
@@ -211,10 +218,10 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
               final booking = AppRepository.instance.bookingById(appData, selectedBookingId);
               if (booking != null) {
                 final due = _bookingDueThisMonth(booking);
-                final invalid = !AppRepository.instance.isValidBookingPayment(
-                  amount: entered, due: due, paymentStatus: selectedPaymentStatus,
+                final paymentIssue = BillingEngine.bookingPaymentFormIssue(
+                  amount: amount.text, due: due, paymentStatus: selectedPaymentStatus,
                 );
-                if (invalid) {
+                if (paymentIssue != null) {
                   final message = due <= 0
                       ? (hi ? 'इस Booking में इस महीने कोई बाकी रकम नहीं है।' : 'No amount is due for this booking this month.')
                       : selectedPaymentStatus == 'paid'
