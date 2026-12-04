@@ -355,6 +355,21 @@ class AppRepository {
   List<String> bookingIds(AppData store) =>
       store.bookings.map((booking) => booking.id).toList();
 
+  List<WalkRecord> walkRecordsScheduledBetween(
+    AppData store, {
+    required DateTime startInclusive,
+    required DateTime endExclusive,
+    bool finishedOnly = false,
+  }) {
+    final result = store.walks.where((walk) =>
+      !walk.scheduledAt.isBefore(startInclusive) &&
+      walk.scheduledAt.isBefore(endExclusive) &&
+      (!finishedOnly || walk.finishedAt != null)
+    ).toList();
+    result.sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+    return result;
+  }
+
   // Walk history filtering and analytics have one shared implementation.
   List<WalkRecord> completedWalks(AppData store) =>
       WalkAnalyticsEngine.completedWalks(store.walks);
