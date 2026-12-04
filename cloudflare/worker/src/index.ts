@@ -1,4 +1,5 @@
 import { validateFinanceRecord } from "./finance-validation.mjs";
+import { readSyncCollections } from "./sync-validation.mjs";
 const json = (value, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: {
     "content-type": "application/json; charset=utf-8", "cache-control": "no-store",
@@ -62,12 +63,7 @@ async function syncData(request, env, userId) {
     if (new TextEncoder().encode(raw).byteLength > 256 * 1024) return json({ error: "Payload too large" }, 413);
     const body = JSON.parse(raw);
     if (!isRecord(body)) return json({ error: "Invalid payload" }, 400);
-    const customers = Array.isArray(body.customers) ? body.customers : [];
-    const bookings = Array.isArray(body.bookings) ? body.bookings : [];
-    const walks = Array.isArray(body.walks) ? body.walks : [];
-    const payments = Array.isArray(body.payments) ? body.payments : [];
-    const expenses = Array.isArray(body.expenses) ? body.expenses : [];
-    const deletions = Array.isArray(body.deletions) ? body.deletions : [];
+    const { customers, bookings, walks, payments, expenses, deletions } = readSyncCollections(body);
     if (customers.length > 200 || bookings.length > 200 || walks.length > 200 || payments.length > 500 || expenses.length > 500 || deletions.length > 500) return json({ error: "Too many records in one sync batch" }, 413);
     const now = new Date().toISOString();
     const statements = [];
