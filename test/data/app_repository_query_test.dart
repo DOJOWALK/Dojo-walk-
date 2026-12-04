@@ -42,6 +42,35 @@ void main() {
     });
   });
 
+  group('AppRepository pet name suggestions', () {
+    test('returns sorted unique names and preserves the current legacy pet name', () {
+      final data = AppData();
+      addTearDown(data.dispose);
+      data.customers = [
+        WalkCustomer(
+          id: 'c1', name: 'One', phone: '9876543210', address: '',
+          petName: 'Milo', breed: '', age: 2, notes: '', fee: 0,
+          days: [1], time: '07:00', durationMinutes: 30, active: true,
+          pets: const [
+            CustomerPet(id: 'p1', name: 'Zara'),
+            CustomerPet(id: 'p2', name: 'Milo'),
+          ],
+        ),
+        WalkCustomer(
+          id: 'c2', name: 'Two', phone: '9876543211', address: '',
+          petName: 'Bruno', breed: '', age: 1, notes: '', fee: 0,
+          days: [2], time: '08:00', durationMinutes: 30, active: true,
+          pets: const [CustomerPet(id: 'p3', name: 'Bruno')],
+        ),
+      ];
+
+      expect(
+        AppRepository.instance.petNameSuggestions(data, include: ' Legacy '),
+        ['Bruno', 'Legacy', 'Milo', 'Zara'],
+      );
+    });
+  });
+
   group('AppRepository walk history queries', () {
     test('filters completed, missed, unavailable and upcoming consistently', () {
       final completed = record(
