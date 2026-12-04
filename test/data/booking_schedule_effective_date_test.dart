@@ -32,10 +32,9 @@ void main() {
     expect(restored.scheduleEffectiveFrom, effectiveFrom);
     expect(restored.customTimes, booking.customTimes);
     expect(restored.previousSchedule, booking.previousSchedule);
-    expect(
-      booking.copyWith(fee: 3200).scheduleEffectiveFrom,
-      effectiveFrom,
-    );
+    final copied = booking.copyWith(fee: 3200);
+    expect(copied.scheduleEffectiveFrom, effectiveFrom);
+    expect(copied.previousSchedule, booking.previousSchedule);
   });
 
   test('legacy booking without schedule effective date remains unchanged', () {
