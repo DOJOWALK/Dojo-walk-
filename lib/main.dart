@@ -16,7 +16,7 @@ import 'services/walk_notification_service.dart';
 import 'services/auth_service.dart';
 import 'screens/login_page.dart';
 import 'screens/premium_dashboard_page.dart';
-import 'screens/dog_walk_history_page.dart';
+import 'screens/walk_history_page.dart';
 import 'screens/finance_page.dart';
 import 'services/device_lock_service.dart';
 
@@ -448,7 +448,7 @@ class _HomeShellState extends State<HomeShell> {
           PremiumDashboardPage(data: widget.data, start: _start),
           CustomersPage(data: widget.data),
           null,
-          DogWalkHistoryPage(data: widget.data, start: _start),
+          WalkHistoryPage(data: widget.data, start: _start),
           _buildManagePage(context),
         ];
         final active = widget.data.activeWalk;
