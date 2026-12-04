@@ -24,8 +24,7 @@ class PremiumDashboardPage extends StatelessWidget {
     final active = AppRepository.instance.activeCustomers(data).length;
     final completedWalks = AppRepository.instance.completedWalks(data);
     final completedToday = completedWalks.where((w) => DateUtils.isSameDay(w.finishedAt, todayDate)).length;
-    final missedToday = data.walks.where((w) =>
-      WalkStatusEngine.isMissed(w.status) && DateUtils.isSameDay(w.scheduledAt, todayDate)).length;
+    final missedToday = AppRepository.instance.missedWalksOnDay(data, todayDate).length;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
