@@ -1573,7 +1573,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
             setState(() => saving = true);
             final effectiveSession = once ? session : temporary ? c.walkSession : 'both';
             final booking = WalkBooking(
-              id: nextNumericId(1, widget.data.bookings.map((item) => item.id)),
+              id: nextNumericId(NumericIdCategory.booking, widget.data.bookings.map((item) => item.id)),
               customerId: c.id, billingPlan: plan, startDate: startDate, fee: fee,
               petId: selectedPet.id, petName: selectedPet.name,
               days: days,
@@ -1584,7 +1584,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
               durationMinutes: once || plan == 'monthly_both' ? 30 : c.durationMinutes,
             );
             final payment = received > 0 ? FinanceEntry(
-              id: nextNumericId(6, const []), title: c.name,
+              id: nextNumericId(NumericIdCategory.finance, const []), title: c.name,
               amount: received, date: DateTime.now(), note: 'Booking payment',
               customerId: c.id, bookingId: booking.id,
               paymentMethod: bookingPaymentMethod,
@@ -2333,22 +2333,42 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   if (result == true) {
     final savedMorning = selectedSession == 'evening' ? eveningTime.text.trim() : time.text.trim();
     final savedEvening = selectedSession == 'both' ? eveningTime.text.trim() : '';
-    final savedCustomerId = old?.id ?? nextNumericId(2, data.customers.map((item) => item.id));
+    final savedCustomerId = old?.id ?? nextNumericId(NumericIdCategory.customer, data.customers.map((item) => item.id));
     final previousBookings = old == null ? <WalkBooking>[] : data.bookings
         .where((booking) => booking.customerId == savedCustomerId).toList()
       ..sort((a, b) => b.startDate.compareTo(a.startDate));
     final initialBookingId = old?.bookingId.isNotEmpty == true
         ? old!.bookingId
-        : previousBookings.isNotEmpty ? previousBookings.first.id : nextNumericId(1, data.bookings.map((item) => item.id));
+        : previousBookings.isNotEmpty ? previousBookings.first.id : nextNumericId(NumericIdCategory.booking, data.bookings.map((item) => item.id));
+    final existingPetIds = data.customers
+        .expand((item) => item.customerPets)
+        .map((pet) => pet.id)
+        .toList();
+    final savedPets = <CustomerPet>[
+      CustomerPet(
+        id: old?.customerPets.first.id ??
+            nextNumericId(NumericIdCategory.pet, existingPetIds),
+        name: selectedPet == newPetValue ? pet.text.trim() : selectedPet,
+        breed: selectedBreed == 'Other' ? breed.text.trim() : selectedBreed,
+        age: int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim()) ?? 0,
+        notes: notes.text.trim(),
+      ),
+    ];
+    for (final extraPet in extraPetNames.where((item) => item.text.trim().isNotEmpty)) {
+      savedPets.add(CustomerPet(
+        id: nextNumericId(
+          NumericIdCategory.pet,
+          [...existingPetIds, ...savedPets.map((item) => item.id)],
+        ),
+        name: extraPet.text.trim(),
+      ));
+    }
     final savedCustomer = WalkCustomer(
       id: savedCustomerId,
       name: name.text.trim(), phone: phone.text.trim(),
       address: [addressFlat.text.trim(), addressSociety.text.trim(), addressArea ?? '', addressCity.text.trim(), addressPin.text.trim()].where((v) => v.isNotEmpty).join(', '),
       addressFlat: addressFlat.text.trim(), addressSociety: addressSociety.text.trim(), addressArea: addressArea ?? '', addressCity: addressCity.text.trim(), addressPin: addressPin.text.trim(),
-      pets: [
-        CustomerPet(id: old?.customerPets.first.id ?? nextNumericId(3, data.customers.expand((item) => item.customerPets).map((pet) => pet.id)), name: selectedPet == newPetValue ? pet.text.trim() : selectedPet, breed: selectedBreed == 'Other' ? breed.text.trim() : selectedBreed, age: int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim()) ?? 0, notes: notes.text.trim()),
-        ...extraPetNames.where((e) => e.text.trim().isNotEmpty).map((e) => CustomerPet(id: (int.parse(nextNumericId(3, data.customers.expand((item) => item.customerPets).map((pet) => pet.id))) + extraPetNames.indexOf(e)).toString().padLeft(10, '0'), name: e.text.trim())),
-      ],
+      pets: savedPets,
       petName: selectedPet == newPetValue ? pet.text.trim() : selectedPet,
       breed: selectedBreed == 'Other' ? breed.text.trim() : selectedBreed,
       age: int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim()) ?? 0,
@@ -2386,7 +2406,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
           : (int.tryParse(initialPaidAmount.text.trim()) ?? 0);
       final initialPayment = received > 0
           ? FinanceEntry(
-              id: nextNumericId(6, const []),
+              id: nextNumericId(NumericIdCategory.finance, const []),
               title: savedCustomer.name,
               amount: received,
               date: DateTime.now(),
