@@ -370,6 +370,15 @@ class AppRepository {
     return null;
   }
 
+  List<Map<String, dynamic>> makeUpWalksForBooking(
+    AppData store, {required String customerId, required String bookingId}
+  ) {
+    final booking = store.bookings.where((item) =>
+      item.id == bookingId && item.customerId == customerId
+    ).toList();
+    return booking.isEmpty ? const [] : booking.first.makeUpWalks;
+  }
+
   List<WalkBooking> makeUpBookingsFor(
     AppData store, {required String customerId, required String parentBookingId}
   ) {
