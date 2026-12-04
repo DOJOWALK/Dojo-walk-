@@ -35,7 +35,7 @@ class CustomerPet {
   final int age;
   Map<String, dynamic> toJson() => {'id': id, 'name': name, 'breed': breed, 'age': age, 'notes': notes};
   factory CustomerPet.fromJson(Map<String, dynamic> json) => CustomerPet(
-    id: json['id']?.toString() ?? 'pet-${DateTime.now().microsecondsSinceEpoch}',
+    id: json['id']?.toString() ?? nextNumericId(3, const []),
     name: json['name']?.toString() ?? '', breed: json['breed']?.toString() ?? '',
     age: (json['age'] as num?)?.toInt() ?? 0, notes: json['notes']?.toString() ?? '',
   );
@@ -1163,7 +1163,9 @@ class AppData extends ChangeNotifier {
       final sourceBookingId = sourceBooking?.id ??
           (customer.bookingId.isNotEmpty ? customer.bookingId : 'legacy-${customer.id}');
       final sourceWalk = walks.where((walk) => walk.customerId == customer.id &&
-        walk.bookingId == sourceBookingId && walk.scheduledAt == sourceAt).toList();
+        (walk.bookingId == sourceBookingId ||
+          (walk.bookingId.isEmpty && sourceBookingId.startsWith('legacy-'))) &&
+        walk.scheduledAt == sourceAt).toList();
       final sourceWalkId = sourceWalk.isEmpty
         ? '${customer.id}_${sourceBookingId}_${sourceAt.microsecondsSinceEpoch}'
         : sourceWalk.first.id;
