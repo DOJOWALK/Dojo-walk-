@@ -86,9 +86,9 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
           FilledButton(
             onPressed: () {
               final value = int.tryParse(amount.text.trim());
-              if (due <= 0 || value == null || value <= 0 || value > due ||
-                  (status == 'advance' && value >= due) ||
-                  (status == 'paid' && value != due)) {
+              if (value == null || !AppRepository.instance.isValidBookingPayment(
+                amount: value, due: due, paymentStatus: status,
+              )) {
                 final message = due <= 0
                     ? (hi ? 'इस महीने कोई बाकी रकम नहीं है।' : 'There is no outstanding amount this month.')
                     : status == 'paid'
