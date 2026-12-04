@@ -55,6 +55,8 @@ The `route` array is stored in the normalized `cloud_route_points` table, not du
 
 The API returns `ok: true`, accepted record counts (including `bookings`), and `syncedAt`. Sync status reports stored booking totals alongside customers, walks, GPS points, payments and expenses. The client must compare accepted counts to the submitted counts before marking its local records as synced.
 
+New finance records submitted through sync are validated before D1 writes. Payments and expenses require a non-empty ID and title and a positive safe-integer amount. Payments additionally accept only `cash` or `upi` methods and `advance` or `paid` statuses (omitted metadata uses the Flutter defaults `cash` and `advance`). These checks apply to incoming writes; existing D1 records are not migrated or rewritten.
+
 ## Important limitations before production
 - The Worker source and D1 migration are maintained in this repository; deploying the Worker and applying pending migrations are separate manual steps.
 - The Worker issues a 30-day bearer session and enforces the maximum age from session creation. Keep the session token in secure device storage; never embed a shared permanent API token in the APK. Keep the session token in secure device storage; never embed a shared permanent API token in the APK.
