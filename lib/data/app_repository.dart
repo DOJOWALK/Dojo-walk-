@@ -427,6 +427,20 @@ class AppRepository {
     return null;
   }
 
+  /// Scheduled notification candidates share the same schedule source as app queries.
+  List<({WalkCustomer customer, DateTime at})> notificationCandidates(
+    AppData store, {int daysAhead = 7}
+  ) => store.notificationCandidates(daysAhead: daysAhead);
+
+  /// Missed notification records use the canonical persisted status semantics.
+  List<WalkRecord> missedWalkRecords(AppData store) {
+    final result = store.walks.where((walk) =>
+      WalkStatusEngine.isMissed(walk.status)
+    ).toList();
+    result.sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
+    return result;
+  }
+
   List<WalkRecord> importantWalkAlerts(AppData store) {
     final result = store.walks.where((walk) =>
       walk.status == WalkStatusEngine.missedStatus ||
