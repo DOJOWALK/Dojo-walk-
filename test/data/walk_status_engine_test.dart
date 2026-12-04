@@ -40,19 +40,26 @@ void main() {
     expect(WalkStatusEngine.canStart(scheduled, DateTime(2026, 12, 4, 22, 1)), isFalse);
   });
 
+  test('persisted walk status tokens remain stable for cloud records', () {
+    expect(WalkStatusEngine.completedStatus, 'completed');
+    expect(WalkStatusEngine.missedStatus, 'missed');
+    expect(WalkStatusEngine.unavailableStatus, 'owner_unavailable');
+    expect(WalkStatusEngine.rescheduledStatus, 'rescheduled');
+  });
+
   test('walk outcome predicates use canonical status values', () {
-    expect(WalkStatusEngine.isMissed('missed'), isTrue);
-    expect(WalkStatusEngine.isUnavailable(false, 'owner_unavailable'), isTrue);
-    expect(WalkStatusEngine.isUnavailable(true, 'completed'), isTrue);
-    expect(WalkStatusEngine.isRescheduled('rescheduled'), isTrue);
+    expect(WalkStatusEngine.isMissed(WalkStatusEngine.missedStatus), isTrue);
+    expect(WalkStatusEngine.isUnavailable(false, WalkStatusEngine.unavailableStatus), isTrue);
+    expect(WalkStatusEngine.isUnavailable(true, WalkStatusEngine.completedStatus), isTrue);
+    expect(WalkStatusEngine.isRescheduled(WalkStatusEngine.rescheduledStatus), isTrue);
     expect(WalkStatusEngine.isCompleted(
       finishedAt: DateTime(2026, 12, 4, 8),
-      status: 'completed',
+      status: WalkStatusEngine.completedStatus,
       customerUnavailable: false,
     ), isTrue);
     expect(WalkStatusEngine.isCompleted(
       finishedAt: DateTime(2026, 12, 4, 8),
-      status: 'rescheduled',
+      status: WalkStatusEngine.rescheduledStatus,
       customerUnavailable: false,
     ), isFalse);
   });
