@@ -609,14 +609,8 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       animation: Listenable.merge([widget.data, _finance]),
       builder: (context, _) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
-    final booking = widget.data.bookings.firstWhere(
-      (item) => item.id == widget.booking.id,
-      orElse: () => widget.booking,
-    );
-    final customer = widget.data.customers.firstWhere(
-      (item) => item.id == widget.customer.id,
-      orElse: () => widget.customer,
-    );
+    final booking = AppRepository.instance.bookingById(widget.data, widget.booking.id) ?? widget.booking;
+    final customer = AppRepository.instance.customerById(widget.data, widget.customer.id) ?? widget.customer;
     final payments = AppRepository.instance.paymentsForBooking(
       _finance,
       booking.id,
@@ -626,10 +620,12 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       widget.data, customerId: customer.id, parentBookingId: booking.id,
     );
     final makeUpIds = makeUpBookings.map((item) => item.id).toSet();
-    final relatedWalks = widget.data.walks.where((walk) =>
-      walk.customerId == customer.id &&
-      (walk.bookingId == booking.id || makeUpIds.contains(walk.bookingId))).toList()
-      ..sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
+    final relatedWalks = AppRepository.instance.walksForBookingAndMakeUps(
+      widget.data,
+      customerId: customer.id,
+      bookingId: booking.id,
+      makeUpBookingIds: makeUpIds,
+    );
     final days = booking.days.map((day) => hi
       ? ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'][day - 1]
       : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][day - 1]).join(', ');
@@ -757,17 +753,12 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                   final targetMinute = timeParts.length > 1 ? int.tryParse(timeParts[1]) ?? 0 : 0;
                   final targetAt = DateTime(item.startDate.year, item.startDate.month,
                     item.startDate.day, targetHour, targetMinute);
-                  final originalWalks = widget.data.walks.where((walk) =>
-                    walk.customerId == customer.id &&
-                    walk.bookingId == booking.id &&
-                    walk.status == 'rescheduled' &&
-                    walk.rescheduledFor != null &&
-                    walk.rescheduledFor!.year == targetAt.year &&
-                    walk.rescheduledFor!.month == targetAt.month &&
-                    walk.rescheduledFor!.day == targetAt.day &&
-                    walk.rescheduledFor!.hour == targetAt.hour &&
-                    walk.rescheduledFor!.minute == targetAt.minute).toList();
-                  final originalWalk = originalWalks.isNotEmpty ? originalWalks.first : null;
+                  final originalWalk = AppRepository.instance.originalRescheduledWalkForMakeUp(
+                    widget.data,
+                    customerId: customer.id,
+                    bookingId: booking.id,
+                    makeUpAt: targetAt,
+                  );
                   String dateTime(DateTime value) =>
                     '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year} • ${TimeOfDay.fromDateTime(value).format(context)}';
                   return Padding(
@@ -1131,7 +1122,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
         ? (booking.walkSession == 'evening' ? 'evening' : 'morning')
         : booking.walkSession;
     final upgraded = WalkBooking(
-      id: nextNumericId(NumericIdCategory.booking, data.bookings.map((item) => item.id)),
+      id: nextNumericId(NumericIdCategory.booking, AppRepository.instance.bookingIds(data)),
       customerId: booking.customerId, billingPlan: selected,
       startDate: DateTime.now(), fee: selected == 'monthly_both' ? 2999 : selected == 'monthly_once' ? 1999 : 75,
       days: booking.days, time: booking.time, eveningTime: booking.eveningTime,
