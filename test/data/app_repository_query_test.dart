@@ -73,6 +73,36 @@ void main() {
     });
   });
 
+  group('AppRepository notification queries', () {
+    test('returns missed walk alerts in newest scheduled order', () {
+      final data = AppData();
+      addTearDown(data.dispose);
+      final day = BusinessTime.at(2026, 12, 4);
+      data.walks = [
+        record(
+          id: 'missed-early',
+          scheduledAt: day.add(const Duration(hours: 8)),
+          status: WalkStatusEngine.missedStatus,
+        ),
+        record(
+          id: 'completed',
+          scheduledAt: day.add(const Duration(hours: 9)),
+          finishedAt: day.add(const Duration(hours: 9, minutes: 30)),
+        ),
+        record(
+          id: 'missed-late',
+          scheduledAt: day.add(const Duration(hours: 10)),
+          status: WalkStatusEngine.missedStatus,
+        ),
+      ];
+
+      expect(
+        AppRepository.instance.missedWalkRecords(data).map((item) => item.id),
+        ['missed-late', 'missed-early'],
+      );
+    });
+  });
+
   group('AppRepository walk history queries', () {
     test('filters completed, missed, unavailable and upcoming consistently', () {
       final completed = record(
