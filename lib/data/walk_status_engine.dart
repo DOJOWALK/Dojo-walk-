@@ -3,6 +3,13 @@ import '../utils/business_time.dart';
 /// Canonical walk timing and outcome rules shared by app screens and history
 /// backfill. Session deadlines are fixed in the Asia/Kolkata business timezone.
 abstract final class WalkStatusEngine {
+  // Persisted walk outcome values. Keep these tokens stable for Cloudflare/D1
+  // records and legacy history.
+  static const String completedStatus = 'completed';
+  static const String missedStatus = 'missed';
+  static const String unavailableStatus = 'owner_unavailable';
+  static const String rescheduledStatus = 'rescheduled';
+
   static const Duration lateThreshold = Duration(minutes: 5);
   static const Duration earlyStartWindow = Duration(minutes: 30);
 
@@ -36,12 +43,12 @@ abstract final class WalkStatusEngine {
       !now.isBefore(startAvailableAt(scheduledAt)) &&
       !isStartWindowExpired(scheduledAt, now);
 
-  static bool isMissed(String status) => status == 'missed';
+  static bool isMissed(String status) => status == missedStatus;
 
   static bool isUnavailable(bool customerUnavailable, String status) =>
-      customerUnavailable || status == 'owner_unavailable';
+      customerUnavailable || status == unavailableStatus;
 
-  static bool isRescheduled(String status) => status == 'rescheduled';
+  static bool isRescheduled(String status) => status == rescheduledStatus;
 
   static bool isCompleted({
     required DateTime? finishedAt,
@@ -49,7 +56,7 @@ abstract final class WalkStatusEngine {
     required bool customerUnavailable,
   }) =>
       finishedAt != null &&
-      status == 'completed' &&
+      status == completedStatus &&
       !isMissed(status) &&
       !isUnavailable(customerUnavailable, status);
 }
