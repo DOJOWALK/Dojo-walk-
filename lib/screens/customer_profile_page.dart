@@ -1003,22 +1003,52 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
     ]),
   );
 
-  Map<String, dynamic> _bookingScheduleSnapshot(WalkBooking booking) {
+  Map<String, dynamic> _bookingScheduleSnapshot(WalkBooking booking) => {
+    'days': booking.days,
+    'time': booking.time,
+    'eveningTime': booking.eveningTime,
+    'walkSession': booking.walkSession,
+    'sundaySession': booking.sundaySession,
+    'customTimes': booking.customTimes,
+    'scheduleOverrides': booking.scheduleOverrides,
+  };
+
+  List<Map<String, dynamic>> _bookingScheduleHistory(
+    WalkBooking booking,
+    DateTime effectiveFrom,
+  ) {
     final now = BusinessTime.now();
     final today = BusinessTime.at(now.year, now.month, now.day);
-    final pendingFrom = booking.scheduleEffectiveFrom;
-    if (pendingFrom != null && pendingFrom.isAfter(today) && booking.previousSchedule != null) {
-      return booking.previousSchedule!;
+    final history = booking.scheduleHistory.isNotEmpty
+        ? booking.scheduleHistory.map((entry) => Map<String, dynamic>.from(entry)).toList()
+        : <Map<String, dynamic>>[];
+    if (history.isEmpty && booking.scheduleEffectiveFrom != null &&
+        booking.previousSchedule != null) {
+      history.add({
+        'effectiveFrom': BusinessTime.serializeWall(booking.scheduleEffectiveFrom!),
+        'schedule': booking.previousSchedule,
+      });
     }
-    return {
-      'days': booking.days,
-      'time': booking.time,
-      'eveningTime': booking.eveningTime,
-      'walkSession': booking.walkSession,
-      'sundaySession': booking.sundaySession,
-      'customTimes': booking.customTimes,
-      'scheduleOverrides': booking.scheduleOverrides,
-    };
+    if (booking.scheduleEffectiveFrom != null &&
+        booking.scheduleEffectiveFrom!.isAfter(today) && history.isNotEmpty) {
+      history.removeWhere((entry) {
+        final at = BusinessTime.tryParse(entry['effectiveFrom'] as String?);
+        return at != null && at.isAtSameMomentAs(BusinessTime.at(
+          booking.scheduleEffectiveFrom!.year,
+          booking.scheduleEffectiveFrom!.month,
+          booking.scheduleEffectiveFrom!.day,
+        ));
+      });
+    }
+    history.add({
+      'effectiveFrom': BusinessTime.serializeWall(effectiveFrom),
+      'schedule': booking.scheduleEffectiveFrom != null &&
+          booking.scheduleEffectiveFrom!.isAfter(today) &&
+          booking.previousSchedule != null
+          ? booking.previousSchedule
+          : _bookingScheduleSnapshot(booking),
+    });
+    return history;
   }
 
   bool _bookingScheduleChanged(
@@ -1197,7 +1227,10 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       customTimes: customTimes,
       scheduleOverrides: booking.scheduleOverrides,
       scheduleEffectiveFrom: scheduleChanged ? _tomorrowBusinessDate() : booking.scheduleEffectiveFrom,
-      previousSchedule: scheduleChanged ? _bookingScheduleSnapshot(booking) : booking.previousSchedule,
+      previousSchedule: scheduleChanged ? null : booking.previousSchedule,
+      scheduleHistory: scheduleChanged
+          ? _bookingScheduleHistory(booking, _tomorrowBusinessDate())
+          : booking.scheduleHistory,
       petId: booking.petId,
       petName: booking.petName,
       parentBookingId: booking.parentBookingId,
