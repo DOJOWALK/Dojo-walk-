@@ -4,6 +4,7 @@ import '../utils/time_format.dart';
 import 'walk_details_page.dart';
 import '../utils/booking_walk_design.dart';
 import '../utils/business_time.dart';
+import '../data/app_repository.dart';
 
 class TodaySchedulePage extends StatelessWidget {
   const TodaySchedulePage({super.key, required this.data, required this.start});
@@ -16,10 +17,9 @@ class TodaySchedulePage extends StatelessWidget {
     builder: (context, _) {
       final hi = Localizations.localeOf(context).languageCode == 'hi';
       final now = BusinessTime.now();
-      final today = data.upcoming(daysAhead: 1, includePreviousDayStartWindow: true)
-        .where((e) => !isWalkStartWindowExpired(e.at, now))
-        .toList()
-        ..sort((a,b) => a.at.compareTo(b.at));
+      final today = AppRepository.instance.scheduledWalks(
+        data, daysAhead: 1, includePreviousDayStartWindow: true, now: now,
+      );
       return Scaffold(
         appBar: AppBar(title: Text(hi ? 'आज का शेड्यूल' : "Today's Schedule")),
         body: today.isEmpty
