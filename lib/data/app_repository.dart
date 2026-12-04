@@ -83,6 +83,10 @@ class AppRepository {
     AppData store, {required bool pee, required int delta}
   ) => store.updateActiveWalkReliefCount(pee: pee, delta: delta);
 
+  // Finance reads and mutations are routed through this facade while
+  // FinanceData continues to own its observable state and Cloud persistence.
+  Future<void> loadFinance(FinanceData store) => store.load();
+
   // Finance mutations are routed through this facade while FinanceData
   // continues to own its persistence and reconciliation implementation.
   Future<void> addPayment(FinanceData store, FinanceEntry entry) =>
