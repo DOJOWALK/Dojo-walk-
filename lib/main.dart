@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'app/app_controller.dart';
 import 'app/app_localizations.dart';
 import 'data/app_data.dart';
+import 'data/app_repository.dart';
 import 'screens/app_pages.dart';
 import 'screens/reports_page.dart';
 import 'screens/settings_page.dart';
@@ -17,8 +18,6 @@ import 'screens/login_page.dart';
 import 'screens/premium_dashboard_page.dart';
 import 'screens/dog_walk_history_page.dart';
 import 'screens/finance_page.dart';
-import 'data/finance_data.dart';
-import 'services/cloud_sync_service.dart';
 import 'services/device_lock_service.dart';
 
 const brandOrange = Color(0xFFF47B20);
@@ -557,9 +556,8 @@ class _CloudBootstrapState extends State<CloudBootstrap> {
     _load = _loadCloud();
   }
   Future<Map<String, int>> _loadCloud() async {
-    final finance = FinanceData();
     try {
-      final result = await CloudSyncService.instance.loadCloudOnly(widget.data, finance);
+      final result = await AppRepository.instance.loadCloudOnly(widget.data);
       if (widget.data.activeWalk != null) {
         await WalkGpsTracker.instance.start(widget.data, requestPermission: false);
       }
@@ -570,8 +568,6 @@ class _CloudBootstrapState extends State<CloudBootstrap> {
         throw const NoInternetException();
       }
       rethrow;
-    } finally {
-      finance.dispose();
     }
   }
   @override
@@ -703,9 +699,8 @@ class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBinding
   Future<void> _afterLogin() async {
     if (_reloading) return;
     setState(() => _reloading = true);
-    final finance = FinanceData();
     try {
-      await CloudSyncService.instance.loadCloudOnly(widget.data, finance);
+      await AppRepository.instance.loadCloudOnly(widget.data);
       if (widget.data.activeWalk != null) {
         await WalkGpsTracker.instance.start(widget.data, requestPermission: false);
       }
@@ -718,7 +713,6 @@ class _CloudAccessGuardState extends State<CloudAccessGuard> with WidgetsBinding
         }
       }
     } finally {
-      finance.dispose();
       if (mounted) setState(() => _reloading = false);
     }
   }
