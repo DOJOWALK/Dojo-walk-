@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
+import '../utils/numeric_ids.dart';
 
 Future<bool> _confirmChange(
   BuildContext context, String title, String before, String after, bool hi,
@@ -229,7 +230,7 @@ class _AddCustomerPetPageState extends State<AddCustomerPetPage> {
         const SizedBox(height: 18),
         FilledButton(onPressed: () async {
           if (name.text.trim().isEmpty) return;
-          final pet = CustomerPet(id: 'pet-${DateTime.now().microsecondsSinceEpoch}', name: name.text.trim(),
+          final pet = CustomerPet(id: nextNumericId(3, widget.data.customers.expand((item) => item.customerPets).map((pet) => pet.id)), name: name.text.trim(),
             breed: breed.text.trim(), age: int.tryParse(age.text.trim()) ?? 0, notes: notes.text.trim());
           if (!await _confirmChange(context, hi ? 'नया पेट जोड़ने की पुष्टि करें' : 'Confirm new pet', '-', '${pet.name} • ${pet.breed}', hi)) return;
           final pets = [...widget.customer.customerPets, pet];
