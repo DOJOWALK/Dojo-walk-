@@ -16,6 +16,7 @@ import '../utils/numeric_ids.dart';
 
 import 'customer_profile_page.dart';
 import 'walk_details_page.dart';const appOrange = BookingWalkDesign.primary;
+import '../utils/business_time.dart';
 
 /// Encodes a full 10-digit Open Location Code (Plus Code).
 String _fullPlusCode(double latitude, double longitude) {
@@ -982,7 +983,7 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final w = widget.data.activeWalk;
     if (w == null) return Scaffold(body: Center(child: Text(hi ? 'कोई सक्रिय वॉक नहीं' : 'No active walk')));
-    final d = DateTime.now().difference(w.startedAt);
+    final d = BusinessTime.now().difference(w.startedAt);
     final clock = d.inHours.toString().padLeft(2, '0') + ':' +
       (d.inMinutes % 60).toString().padLeft(2, '0') + ':' + (d.inSeconds % 60).toString().padLeft(2, '0');
     return Scaffold(
@@ -1335,9 +1336,9 @@ class _WalkTileState extends State<_WalkTile> {
   Widget build(BuildContext context) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
     final c = widget.item.customer; final at = widget.item.at;
-    final date = DateUtils.isSameDay(at, DateTime.now()) ? (hi ? 'आज' : 'Today') : at.day.toString() + '/' + at.month.toString();
+    final date = DateUtils.isSameDay(at, BusinessTime.now()) ? (hi ? 'आज' : 'Today') : at.day.toString() + '/' + at.month.toString();
     final clock = formatClock(at);
-    final late = isWalkLate(at, DateTime.now());
+    final late = isWalkLate(at, BusinessTime.now());
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
@@ -1443,7 +1444,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
   String selectedPetId = '';
   String plan = 'monthly_both';
   String session = 'morning';
-  DateTime startDate = DateTime.now();
+  DateTime startDate = BusinessTime.now();
   bool sundayEnabled = false;
   String sundaySession = 'morning';
   String bookingPaymentStatus = 'pay_later';
@@ -1579,7 +1580,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
             );
             final payment = received > 0 ? FinanceEntry(
               id: nextNumericId(NumericIdCategory.finance, const []), title: c.name,
-              amount: received, date: DateTime.now(), note: 'Booking payment',
+              amount: received, date: BusinessTime.now(), note: 'Booking payment',
               customerId: c.id, bookingId: booking.id,
               paymentMethod: bookingPaymentMethod,
               paymentStatus: bookingPaymentStatus == 'paid' ? 'paid' : 'advance',
@@ -2375,7 +2376,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               id: initialBookingId,
               customerId: savedCustomer.id,
               billingPlan: savedCustomer.billingPlan,
-              startDate: DateTime.now(),
+              startDate: BusinessTime.now(),
               fee: savedCustomer.fee,
               days: savedCustomer.days,
               time: savedCustomer.time,
@@ -2395,7 +2396,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               id: nextNumericId(NumericIdCategory.finance, const []),
               title: savedCustomer.name,
               amount: received,
-              date: DateTime.now(),
+              date: BusinessTime.now(),
               note: 'Initial booking payment',
               customerId: savedCustomer.id,
               bookingId: initialBookingId,
