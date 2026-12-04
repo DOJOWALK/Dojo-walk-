@@ -885,6 +885,8 @@ class AppData extends ChangeNotifier {
             walkSession: legacy.walkSession,
             sundaySession: legacy.sundaySession,
             durationMinutes: legacy.durationMinutes,
+            customTimes: legacy.customTimes,
+            scheduleOverrides: legacy.scheduleOverrides,
             petId: legacy.customerPets.first.id,
             petName: legacy.customerPets.first.name,
           ));
@@ -944,6 +946,7 @@ class AppData extends ChangeNotifier {
             fee: legacy.fee, days: legacy.days, time: legacy.time,
             eveningTime: legacy.eveningTime, walkSession: legacy.walkSession,
             sundaySession: legacy.sundaySession, durationMinutes: legacy.durationMinutes,
+            customTimes: legacy.customTimes, scheduleOverrides: legacy.scheduleOverrides,
             petId: legacy.customerPets.first.id, petName: legacy.customerPets.first.name,
           )];
         }
@@ -1394,6 +1397,7 @@ class AppData extends ChangeNotifier {
           sundaySession: sourceCustomer.sundaySession,
           durationMinutes: sourceCustomer.durationMinutes,
           customTimes: sourceCustomer.customTimes,
+          scheduleOverrides: sourceCustomer.scheduleOverrides,
           petId: sourceCustomer.customerPets.first.id,
           petName: sourceCustomer.customerPets.first.name,
         ));
