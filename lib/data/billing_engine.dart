@@ -153,7 +153,8 @@ abstract final class BillingEngine {
 
     final start = _monthStart(month);
     final next = BusinessTime.at(start.year, start.month + 1);
-    if (BookingLifecycleEngine.upgradePlans.contains(booking.billingPlan)) {
+    if (booking.billingPlan == 'monthly_both' ||
+        booking.billingPlan == 'monthly_once') {
       return BookingLifecycleEngine.upgradePlanMonthlyCharge(booking.billingPlan);
     }
     if (booking.billingPlan == 'temporary') {
@@ -163,7 +164,8 @@ abstract final class BillingEngine {
           !walk.customerUnavailable &&
           walk.status != 'missed' &&
           !walk.startedAt.isBefore(start) &&
-          walk.startedAt.isBefore(next)).length * 75;
+          walk.startedAt.isBefore(next)).length *
+          BookingLifecycleEngine.upgradePlanFee('temporary');
     }
     return booking.fee;
   }
