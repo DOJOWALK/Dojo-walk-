@@ -394,7 +394,7 @@ class AppRepository {
       final target = walk.rescheduledFor;
       if (walk.customerId == customerId &&
           walk.bookingId == bookingId &&
-          walk.status == 'rescheduled' &&
+          walk.status == WalkStatusEngine.rescheduledStatus &&
           target != null &&
           BusinessTime.isSameDay(target, makeUpAt) &&
           target.hour == makeUpAt.hour &&
@@ -407,8 +407,8 @@ class AppRepository {
 
   List<WalkRecord> importantWalkAlerts(AppData store) {
     final result = store.walks.where((walk) =>
-      walk.status == 'missed' ||
-      (walk.status == 'completed' &&
+      walk.status == WalkStatusEngine.missedStatus ||
+      (walk.status == WalkStatusEngine.completedStatus &&
        WalkStatusEngine.isLate(walk.scheduledAt, walk.startedAt))
     ).toList();
     result.sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
