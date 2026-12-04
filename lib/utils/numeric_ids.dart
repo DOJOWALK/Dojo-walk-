@@ -1,11 +1,25 @@
+/// Numeric ID categories used across DOJO WALK records.
+enum NumericIdCategory {
+  booking(1),
+  customer(2),
+  pet(3),
+  walk(4),
+  makeupWalk(5),
+  finance(6);
+
+  const NumericIdCategory(this.digit);
+  final int digit;
+}
+
 /// Generates a readable 10-digit numeric ID for a record category.
 /// The first digit identifies the category; the remaining digits are numeric.
 final Map<int, int> _lastIssuedNumericId = <int, int>{};
 
-String nextNumericId(int categoryDigit, Iterable<String> existingIds) {
-  if (categoryDigit < 1 || categoryDigit > 9) {
-    throw ArgumentError.value(categoryDigit, 'categoryDigit');
-  }
+String nextNumericId(
+  NumericIdCategory category,
+  Iterable<String> existingIds,
+) {
+  final categoryDigit = category.digit;
   var highest = 0;
   for (final id in existingIds) {
     if (id.length != 10 || id.codeUnitAt(0) != 48 + categoryDigit) continue;
@@ -17,8 +31,10 @@ String nextNumericId(int categoryDigit, Iterable<String> existingIds) {
   if (candidate <= highest) candidate = highest + 1;
   if (candidate <= lastIssued) candidate = lastIssued + 1;
   if (candidate > 999999999) {
-    throw StateError('Numeric ID range exhausted for category ' + categoryDigit.toString() + '.');
+    throw StateError(
+      'Numeric ID range exhausted for category $categoryDigit.',
+    );
   }
   _lastIssuedNumericId[categoryDigit] = candidate;
-  return categoryDigit.toString() + candidate.toString().padLeft(9, '0');
+  return '$categoryDigit${candidate.toString().padLeft(9, '0')}';
 }
