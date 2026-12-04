@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
 import '../data/app_repository.dart';
+import '../data/booking_lifecycle_engine.dart';
 import '../data/finance_data.dart';
 import 'customer_profile_edit_pages.dart';
 import '../utils/time_format.dart';
@@ -1227,16 +1228,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
   }
 
   Future<void> _cancelBooking(WalkBooking booking, bool hi) async {
-    const reasons = <String>[
-      'Time issue',
-      'Customer unavailable',
-      'Misbehaviour',
-      'Price / budget issue',
-      'Service no longer required',
-      'Pet health issue',
-      'Relocation',
-      'Other',
-    ];
+    const reasons = BookingLifecycleEngine.cancellationReasons;
     final detailsController = TextEditingController();
     String? selectedReason;
     final reason = await showDialog<String>(
