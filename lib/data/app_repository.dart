@@ -249,6 +249,57 @@ class AppRepository {
     return entries;
   }
 
+
+  // Customer and booking queries are centralized here so screens do not
+  // reimplement filtering and ordering rules.
+  WalkCustomer? customerById(AppData store, String customerId) {
+    for (final customer in store.customers) {
+      if (customer.id == customerId) return customer;
+    }
+    return null;
+  }
+
+  List<WalkCustomer> activeCustomers(AppData store) =>
+      store.customers.where((customer) => customer.active).toList();
+
+  List<WalkBooking> bookingsForCustomer(
+    AppData store, String customerId, {bool openOnly = false}
+  ) {
+    final result = store.bookings.where((booking) =>
+      booking.customerId == customerId && (!openOnly || booking.isOpen)
+    ).toList();
+    result.sort((a, b) => b.startDate.compareTo(a.startDate));
+    return result;
+  }
+
+  WalkBooking? bookingById(AppData store, String bookingId) {
+    for (final booking in store.bookings) {
+      if (booking.id == bookingId) return booking;
+    }
+    return null;
+  }
+
+  List<WalkBooking> makeUpBookingsFor(
+    AppData store, {required String customerId, required String parentBookingId}
+  ) {
+    final result = store.bookings.where((booking) =>
+      booking.customerId == customerId &&
+      booking.parentBookingId == parentBookingId
+    ).toList();
+    result.sort((a, b) => b.startDate.compareTo(a.startDate));
+    return result;
+  }
+
+  List<WalkRecord> walkHistoryForCustomer(
+    AppData store, String customerId, {bool ascending = false}
+  ) {
+    final result = store.walks.where((walk) => walk.customerId == customerId).toList();
+    result.sort((a, b) => ascending
+      ? a.startedAt.compareTo(b.startedAt)
+      : b.startedAt.compareTo(a.startedAt));
+    return result;
+  }
+
   // Walk history filtering and analytics have one shared implementation.
   List<WalkRecord> completedWalks(AppData store) =>
       WalkAnalyticsEngine.completedWalks(store.walks);
