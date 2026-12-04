@@ -1245,7 +1245,8 @@ class AppData extends ChangeNotifier {
         customerName: customer.name, petName: customer.petName,
         bookingId: customer.bookingId, scheduledAt: scheduledAt,
         startedAt: scheduledAt, finishedAt: now, customerUnavailable: true,
-        unavailableReason: reason.trim(), status: WalkStatusEngine.unavailableStatus,
+        unavailableReason: WalkStatusEngine.normalizeUnavailableReason(reason),
+        status: WalkStatusEngine.unavailableStatus,
       );
       final previous = walks;
       walks = [record, ...walks.where((walk) => walk.id != record.id)];
@@ -1650,10 +1651,10 @@ class AppData extends ChangeNotifier {
   Future<void> markWalkMissed(WalkCustomer customer, DateTime scheduledAt) async {
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
-      final existing = walks.where((walk) =>
+      final existing = walks.any((walk) =>
         _sameBookingWalk(walk, customer) &&
-        WalkStatusEngine.sameScheduledSlot(walk.scheduledAt, scheduledAt)).toList();
-      if (existing.isNotEmpty) return;
+        WalkStatusEngine.sameScheduledSlot(walk.scheduledAt, scheduledAt));
+      if (WalkStatusEngine.missedTransitionIssue(slotAlreadyHandled: existing) != null) return;
       final now = BusinessTime.now();
       final record = WalkRecord(
         id: _nextWalkId(),
