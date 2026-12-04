@@ -835,7 +835,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Text('Make-up Walk: ${date(target)} • ${TimeOfDay.fromDateTime(target).format(context)}'
-                        '${source == null ? '' : '\\n${hi ? 'किस वॉक के बदले' : 'For missed walk'}: ${date(source)}'}',
+                        '${source == null ? '' : '\n${hi ? 'किस वॉक के बदले' : 'For missed walk'}: ${date(source)}'}',
                         style: const TextStyle(color: BookingWalkDesign.secondary, fontWeight: FontWeight.w600)),
                     );
                   }),
