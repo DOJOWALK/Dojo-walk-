@@ -19,12 +19,10 @@ class PremiumDashboardPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
-    final today = data.upcoming(daysAhead: 1);
-    today.sort((a, b) => a.at.compareTo(b.at));
+    final today = AppRepository.instance.scheduledWalks(data, daysAhead: 1);
     final todayDate = DateUtils.dateOnly(BusinessTime.now());
     final active = AppRepository.instance.activeCustomers(data).length;
-    final completedWalks = AppRepository.instance.completedWalks(data);
-    final completedToday = completedWalks.where((w) => DateUtils.isSameDay(w.finishedAt, todayDate)).length;
+    final completedToday = AppRepository.instance.completedWalksFinishedOnDay(data, todayDate);
     final missedToday = AppRepository.instance.missedWalksOnDay(data, todayDate).length;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
