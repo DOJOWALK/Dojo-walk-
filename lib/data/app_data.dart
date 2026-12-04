@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import '../services/walk_notification_service.dart';
-import '../services/auth_service.dart';
+import '../services/cloud_data_gateway.dart';
 import '../utils/numeric_ids.dart';
 import 'walk_status_engine.dart';
 
@@ -379,7 +379,7 @@ class AppData extends ChangeNotifier {
 
   /// Load business records only from the authenticated Cloud account.
   Future<void> load() async {
-    final cloud = await AuthService.instance.downloadAll();
+    final cloud = await CloudDataGateway.instance.downloadAll();
     await replaceWithCloudData(cloud);
     await markOverdueMorningWalksMissed();
   }
@@ -388,7 +388,7 @@ class AppData extends ChangeNotifier {
     if (!_needsCloudReconciliation) return;
     // Resolve a write whose response may have been lost before accepting
     // another mutation. The Cloud snapshot is the source of truth.
-    final cloud = await AuthService.instance.downloadAll();
+    final cloud = await CloudDataGateway.instance.downloadAll();
     await replaceWithCloudData(cloud);
   }
 
@@ -414,7 +414,7 @@ class AppData extends ChangeNotifier {
   Future<void> _save() => _serializeCloudWrite(_saveUnlocked);
 
   Future<void> _saveUnlocked() async {
-    if (!AuthService.instance.isConfigured) {
+    if (!CloudDataGateway.instance.isConfigured) {
       throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
     }
     final customerRecords = customers.map((e) => e.toJson())
@@ -466,7 +466,7 @@ class AppData extends ChangeNotifier {
       final batch = batches[i];
       Map<String, dynamic> response;
       try {
-        response = await AuthService.instance.syncBatch({
+        response = await CloudDataGateway.instance.syncBatch({
           ...batch,
           'complete': i == batches.length - 1,
         });
@@ -686,14 +686,14 @@ class AppData extends ChangeNotifier {
     WalkBooking? booking,
     Map<String, dynamic>? payment,
   }) async {
-    if (!AuthService.instance.isConfigured) {
+    if (!CloudDataGateway.instance.isConfigured) {
       throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
     }
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
       Map<String, dynamic> response;
       try {
-        response = await AuthService.instance.syncBatch({
+        response = await CloudDataGateway.instance.syncBatch({
         'customers': [customer.toJson()],
         if (booking != null) 'bookings': [booking.toJson()],
         if (payment != null) 'payments': [payment],
@@ -761,7 +761,7 @@ class AppData extends ChangeNotifier {
     WalkBooking booking, {
     Map<String, dynamic>? payment,
   }) async {
-    if (!AuthService.instance.isConfigured) {
+    if (!CloudDataGateway.instance.isConfigured) {
       throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
     }
     await _serializeCloudWrite(() async {
@@ -808,7 +808,7 @@ class AppData extends ChangeNotifier {
       records.add(booking);
       Map<String, dynamic> response;
       try {
-        response = await AuthService.instance.syncBatch({
+        response = await CloudDataGateway.instance.syncBatch({
         'bookings': records.map((item) => item.toJson()).toList(),
         if (payment != null) 'payments': [payment],
           'complete': true,
@@ -883,7 +883,7 @@ class AppData extends ChangeNotifier {
     WalkBooking replacement, {
     Map<String, dynamic>? payment,
   }) async {
-    if (!AuthService.instance.isConfigured) {
+    if (!CloudDataGateway.instance.isConfigured) {
       throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
     }
     await _serializeCloudWrite(() async {
@@ -899,7 +899,7 @@ class AppData extends ChangeNotifier {
         next[replacementIndex] = replacement;
       }
       try {
-        final response = await AuthService.instance.syncBatch({
+        final response = await CloudDataGateway.instance.syncBatch({
           'bookings': [closedOld.toJson(), replacement.toJson()],
           if (payment != null) 'payments': [payment],
           'complete': true,
