@@ -431,7 +431,7 @@ class _BookingsPageState extends State<BookingsPage> {
                       const SizedBox(width: 10),
                       Expanded(child: _bookingSummary(
                         icon: Icons.event_busy_rounded,
-                        label: hi ? 'बंद' : 'Closed',
+                        label: hi ? 'Cancelled' : 'Cancelled',
                         count: closedCount,
                         color: _secondary,
                       )),
@@ -482,7 +482,7 @@ class _BookingsPageState extends State<BookingsPage> {
                       const SizedBox(width: 8),
                       _bookingFilterChip('active', hi ? 'चालू' : 'Active', openCount),
                       const SizedBox(width: 8),
-                      _bookingFilterChip('closed', hi ? 'बंद' : 'Closed', closedCount),
+                      _bookingFilterChip('closed', 'Cancelled', closedCount),
                     ],
                   ),
                 ],
@@ -624,7 +624,7 @@ class _BookingsPageState extends State<BookingsPage> {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      isOpen ? (hi ? 'चालू' : 'ACTIVE') : (hi ? 'बंद' : 'CLOSED'),
+                      isOpen ? (hi ? 'चालू' : 'ACTIVE') : 'CANCELLED',
                       style: TextStyle(color: statusColor, fontSize: 9,
                           fontWeight: FontWeight.w800, letterSpacing: .4),
                     ),
