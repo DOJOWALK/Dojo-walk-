@@ -211,10 +211,9 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
               final booking = AppRepository.instance.bookingById(appData, selectedBookingId);
               if (booking != null) {
                 final due = _bookingDueThisMonth(booking);
-                final invalid = due <= 0 || entered <= 0 ||
-                    entered > due ||
-                    (selectedPaymentStatus == 'advance' && entered >= due) ||
-                    (selectedPaymentStatus == 'paid' && entered != due);
+                final invalid = !AppRepository.instance.isValidBookingPayment(
+                  amount: entered, due: due, paymentStatus: selectedPaymentStatus,
+                );
                 if (invalid) {
                   final message = due <= 0
                       ? (hi ? 'इस Booking में इस महीने कोई बाकी रकम नहीं है।' : 'No amount is due for this booking this month.')
