@@ -1,8 +1,8 @@
 /// Pure validation and lifecycle guards for customer and booking writes.
 abstract final class CustomerBookingEngine {
-  static final RegExp _phone = RegExp(r'^\\d{10}$');
-  static final RegExp _pin = RegExp(r'^\\d{6}$');
-  static final RegExp _time = RegExp(r'^(\\d{2}):(\\d{2})$');
+  static final RegExp _phone = RegExp(r'^\d{10}$');
+  static final RegExp _pin = RegExp(r'^\d{6}$');
+  static final RegExp _time = RegExp(r'^(\d{2}):(\d{2})$');
 
   static void validateCustomer({
     required String name,
