@@ -2053,11 +2053,11 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               ],
               onChanged: (value) => refresh(() {
                 selectedBillingPlan = value ?? 'monthly_both';
-                if (selectedBillingPlan == 'monthly_both') { selectedSession = 'both'; fee.text = '2999'; selectedDuration = 30; duration.text = '30'; }
-                if (selectedBillingPlan == 'monthly_once') { selectedSession = 'morning'; fee.text = '1999'; selectedDuration = 30; duration.text = '30'; }
-                if (selectedBillingPlan == 'temporary') { fee.text = '75'; days.add(7); if (selectedSundaySession == 'off') selectedSundaySession = selectedSession; }
+                if (selectedBillingPlan == 'monthly_both') { selectedSession = 'both'; fee.text = BookingLifecycleEngine.upgradePlanFee(selectedBillingPlan).toString(); selectedDuration = 30; duration.text = '30'; }
+                if (selectedBillingPlan == 'monthly_once') { selectedSession = 'morning'; fee.text = BookingLifecycleEngine.upgradePlanFee(selectedBillingPlan).toString(); selectedDuration = 30; duration.text = '30'; }
+                if (selectedBillingPlan == 'temporary') { fee.text = BookingLifecycleEngine.upgradePlanFee(selectedBillingPlan).toString(); days.add(7); if (selectedSundaySession == 'off') selectedSundaySession = selectedSession; }
                 if (initialPaymentStatus == 'paid') {
-                  initialPaidAmount.text = selectedBillingPlan == 'monthly_both' ? '2999' : selectedBillingPlan == 'monthly_once' ? '1999' : selectedBillingPlan == 'temporary' ? '75' : fee.text;
+                  initialPaidAmount.text = BookingLifecycleEngine.upgradePlanFee(selectedBillingPlan).toString();
                 } else if (initialPaymentStatus == 'advance') { initialPaidAmount.clear(); }
                 error = null;
               }),
@@ -2101,9 +2101,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                       initialPaymentStatus = v ?? 'pay_later';
                       manualPaymentAmount = false;
                       if (initialPaymentStatus == 'paid') {
-                        initialPaidAmount.text = selectedBillingPlan == 'monthly_both' ? '2999'
-                          : selectedBillingPlan == 'monthly_once' ? '1999'
-                          : selectedBillingPlan == 'temporary' ? '75' : fee.text;
+                        initialPaidAmount.text = BookingLifecycleEngine.upgradePlanFee(selectedBillingPlan).toString();
                       } else {
                         initialPaidAmount.clear();
                       }
