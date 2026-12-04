@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import '../data/finance_data.dart';
 import '../data/app_data.dart';
+import '../data/billing_engine.dart';
 import '../utils/numeric_ids.dart';
 
 class FinancePage extends StatefulWidget {
@@ -56,20 +57,15 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
   }
 
   int _bookingDueThisMonth(WalkBooking booking) {
+    final charge = BillingEngine.bookingCharge(
+      booking: booking,
+      walks: appData.walks,
+      month: DateTime.now(),
+    );
+    final customerBookings = appData.bookings
+        .where((item) => item.customerId == booking.customerId)
+        .toList();
     final now = DateTime.now();
-    final monthStart = DateTime(now.year, now.month);
-    final nextMonth = DateTime(now.year, now.month + 1);
-    if (!booking.startDate.isBefore(nextMonth) ||
-        (booking.closedAt != null && !booking.closedAt!.isAfter(monthStart))) return 0;
-    final charge = booking.billingPlan == 'makeup' ? 0
-        : booking.billingPlan == 'monthly_both' ? 2999
-        : booking.billingPlan == 'monthly_once' ? 1999
-        : booking.billingPlan == 'temporary'
-            ? appData.walks.where((walk) => walk.bookingId == booking.id &&
-                walk.finishedAt != null && !walk.customerUnavailable && walk.status != 'missed' && !walk.startedAt.isBefore(monthStart) &&
-                walk.startedAt.isBefore(nextMonth)).length * 75
-            : booking.fee;
-    final customerBookings = appData.bookings.where((item) => item.customerId == booking.customerId).toList();
     final received = data.payments.where((entry) =>
         entry.date.year == now.year && entry.date.month == now.month &&
         (entry.bookingId == booking.id ||
@@ -79,40 +75,13 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     return (charge - received).clamp(0, 1 << 31);
   }
 
-  int _customerChargeThisMonth(WalkCustomer customer) {
-    final now = DateTime.now();
-    final monthStart = DateTime(now.year, now.month);
-    final nextMonth = DateTime(now.year, now.month + 1);
-    final customerBookings = appData.bookings.where((b) => b.customerId == customer.id).toList();
-    if (customerBookings.isEmpty) {
-      if (!customer.active) return 0;
-      if (customer.billingPlan == 'monthly_both') return 2999;
-      if (customer.billingPlan == 'monthly_once') return 1999;
-      if (customer.billingPlan == 'temporary') {
-        return appData.walks.where((w) => w.customerId == customer.id &&
-          w.finishedAt != null && !w.customerUnavailable && w.status != 'missed' && !w.startedAt.isBefore(monthStart) &&
-          w.startedAt.isBefore(nextMonth)).length * 75;
-      }
-      return customer.fee;
-    }
-    var total = 0;
-    for (final booking in customerBookings) {
-      final beganBeforeMonthEnd = booking.startDate.isBefore(nextMonth);
-      final notClosedBeforeMonth = booking.closedAt == null || booking.closedAt!.isAfter(monthStart);
-      if (!beganBeforeMonthEnd || !notClosedBeforeMonth) continue;
-      if (booking.billingPlan == 'makeup') continue;
-      if (booking.billingPlan == 'monthly_both') total += 2999;
-      else if (booking.billingPlan == 'monthly_once') total += 1999;
-      else if (booking.billingPlan == 'temporary') {
-        total += appData.walks.where((w) => w.customerId == customer.id &&
-          w.bookingId == booking.id && w.finishedAt != null &&
-          !w.startedAt.isBefore(monthStart) && w.startedAt.isBefore(nextMonth)).length * 75;
-      } else {
-        total += booking.fee;
-      }
-    }
-    return total;
-  }
+  int _customerChargeThisMonth(WalkCustomer customer) =>
+      BillingEngine.customerCharge(
+        customer: customer,
+        bookings: appData.bookings,
+        walks: appData.walks,
+        month: DateTime.now(),
+      );
 
   int _customerPaymentsThisMonth(String customerId) {
     final now = DateTime.now();
