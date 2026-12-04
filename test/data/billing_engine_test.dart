@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:walk_manager_pro/data/app_data.dart';
 import 'package:walk_manager_pro/data/billing_engine.dart';
+import 'package:walk_manager_pro/data/finance_data.dart';
 
 void main() {
   final month = DateTime(2026, 12, 10);
@@ -38,6 +39,90 @@ void main() {
         days: const [1, 2, 3],
         time: '07:00',
       );
+
+  test('validates new finance entries and supported payment metadata', () {
+    expect(() => BillingEngine.validateFinanceEntry(
+      id: 'p1', title: 'Buddy', amount: 500, isPayment: true,
+      paymentMethod: 'upi', paymentStatus: 'advance',
+    ), returnsNormally);
+    expect(() => BillingEngine.validateFinanceEntry(
+      id: '', title: 'Buddy', amount: 500, isPayment: true,
+    ), throwsArgumentError);
+    expect(() => BillingEngine.validateFinanceEntry(
+      id: 'p2', title: ' ', amount: 500, isPayment: true,
+    ), throwsArgumentError);
+    expect(() => BillingEngine.validateFinanceEntry(
+      id: 'p3', title: 'Buddy', amount: 0, isPayment: true,
+    ), throwsArgumentError);
+    expect(() => BillingEngine.validateFinanceEntry(
+      id: 'p4', title: 'Buddy', amount: 500, isPayment: true,
+      paymentMethod: 'card',
+    ), throwsArgumentError);
+    expect(() => BillingEngine.validateFinanceEntry(
+      id: 'p5', title: 'Buddy', amount: 500, isPayment: true,
+      paymentStatus: 'settled',
+    ), throwsArgumentError);
+  });
+
+  test('booking payment validation preserves advance and paid rules', () {
+    expect(BillingEngine.isValidBookingPayment(
+      amount: 999, due: 1000, paymentStatus: 'advance',
+    ), isTrue);
+    expect(BillingEngine.isValidBookingPayment(
+      amount: 1000, due: 1000, paymentStatus: 'advance',
+    ), isFalse);
+    expect(BillingEngine.isValidBookingPayment(
+      amount: 1000, due: 1000, paymentStatus: 'paid',
+    ), isTrue);
+    expect(BillingEngine.isValidBookingPayment(
+      amount: 999, due: 1000, paymentStatus: 'paid',
+    ), isFalse);
+    expect(BillingEngine.isValidBookingPayment(
+      amount: 0, due: 1000, paymentStatus: 'paid',
+    ), isFalse);
+    expect(BillingEngine.isValidBookingPayment(
+      amount: 100, due: 0, paymentStatus: 'advance',
+    ), isFalse);
+  });
+
+  test('booking payment totals preserve legacy single-booking matching', () {
+    final one = booking(
+      id: 'booking-1', plan: 'monthly_once', start: DateTime(2026, 12, 1),
+    );
+    final two = booking(
+      id: 'booking-2', plan: 'monthly_once', start: DateTime(2026, 12, 2),
+    );
+    FinanceEntry payment({
+      required String id,
+      required int amount,
+      String? bookingId,
+      String? customerId,
+    }) => FinanceEntry(
+      id: id, title: 'Buddy', amount: amount,
+      date: DateTime(2026, 12, 5),
+      bookingId: bookingId, customerId: customerId,
+    );
+
+    expect(BillingEngine.bookingPaymentsReceived(
+      booking: one,
+      bookings: [one],
+      payments: [
+        payment(id: 'linked', amount: 300, bookingId: one.id),
+        payment(id: 'legacy', amount: 200, customerId: 'customer-1'),
+      ],
+      month: month,
+    ), 500);
+
+    expect(BillingEngine.bookingPaymentsReceived(
+      booking: one,
+      bookings: [one, two],
+      payments: [
+        payment(id: 'linked', amount: 300, bookingId: one.id),
+        payment(id: 'legacy', amount: 200, customerId: 'customer-1'),
+      ],
+      month: month,
+    ), 300);
+  });
 
   test('charges both old and new bookings that overlap the same month', () {
     final oldBooking = booking(
