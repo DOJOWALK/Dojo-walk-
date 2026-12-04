@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
 import '../data/finance_data.dart';
+import '../data/app_repository.dart';
 
 class ReportsPage extends StatefulWidget {
   const ReportsPage({super.key, required this.data});
@@ -16,7 +17,7 @@ class _ReportsPageState extends State<ReportsPage> {
   @override
   void initState() {
     super.initState();
-    finance.load().then((_) {
+    AppRepository.instance.loadFinance(finance).then((_) {
       if (mounted) setState(() => financeLoading = false);
     });
   }
@@ -39,8 +40,8 @@ class _ReportsPageState extends State<ReportsPage> {
     final today = DateUtils.dateOnly(DateTime.now());
     final todayWalks = completed.where((w) => DateUtils.isSameDay(w.startedAt, today)).length;
     final monthWalks = completed.where((w) => w.startedAt.year == today.year && w.startedAt.month == today.month).length;
-    final monthPayments = finance.payments.where((e) => e.date.year == today.year && e.date.month == today.month).fold<int>(0, (s, e) => s + e.amount);
-    final monthExpenses = finance.expenses.where((e) => e.date.year == today.year && e.date.month == today.month).fold<int>(0, (s, e) => s + e.amount);
+    final monthPayments = AppRepository.instance.paymentsReceivedForMonth(finance, month: today);
+    final monthExpenses = AppRepository.instance.expensesForMonth(finance, month: today);
     final hours = totalSeconds ~/ 3600;
     final minutes = (totalSeconds % 3600) ~/ 60;
     return Scaffold(
