@@ -13,7 +13,7 @@ String nextNumericId(int categoryDigit, Iterable<String> existingIds) {
     if (suffix != null && suffix > highest) highest = suffix;
   }
   final lastIssued = _lastIssuedNumericId[categoryDigit] ?? 0;
-  var candidate = DateTime.now().microsecondsSinceEpoch % 999999999;
+  var candidate = DateTime.now().millisecondsSinceEpoch % 999999999;
   if (candidate <= highest) candidate = highest + 1;
   if (candidate <= lastIssued) candidate = lastIssued + 1;
   if (candidate > 999999999) {
