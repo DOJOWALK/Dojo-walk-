@@ -1451,7 +1451,7 @@ class AppData extends ChangeNotifier {
   }
 
 
-  /// Create a one-time, zero-monthly-fee Make-up Walk linked to its main booking.
+  /// Add a one-time Make-up Walk to its original booking without changing billing.
   /// The original scheduled walk / Missed record is intentionally preserved.
   /// Sunday limits are counted independently for each source booking.
   Future<DateTime> rescheduleWalk({
@@ -1525,6 +1525,21 @@ class AppData extends ChangeNotifier {
             secondStart: scheduledAt, secondEnd: otherEnd,
           )) {
             conflicts.add((name: entry.customer.name, at: scheduledAt, duration: entry.customer.durationMinutes));
+          }
+        }
+      }
+
+      // One-off make-up slots also occupy time, even when their day is normally off.
+      for (final booking in bookings) {
+        for (final item in booking.makeUpWalks) {
+          final existingAt = BusinessTime.tryParse(item['scheduledAt']?.toString());
+          if (existingAt == null || WalkStatusEngine.sameScheduledSlot(existingAt, targetAt)) continue;
+          final existingEnd = existingAt.add(Duration(minutes: booking.durationMinutes));
+          if (WalkStatusEngine.intervalsOverlap(
+            firstStart: targetAt, firstEnd: targetEnd,
+            secondStart: existingAt, secondEnd: existingEnd,
+          )) {
+            conflicts.add((name: customer.name, at: existingAt, duration: booking.durationMinutes));
           }
         }
       }
