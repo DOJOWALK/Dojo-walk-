@@ -3,7 +3,7 @@ import 'package:walk_manager_pro/data/app_data.dart';
 
 void main() {
   test('booking schedule effective date survives cloud JSON round-trip', () {
-    final effectiveFrom = DateTime(2026, 12, 5);
+    final effectiveFrom = DateTime(2026, 12, 15);
     final booking = WalkBooking(
       id: 'b1',
       customerId: 'c1',
