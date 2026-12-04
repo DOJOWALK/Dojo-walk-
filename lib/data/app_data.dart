@@ -1503,13 +1503,14 @@ class AppData extends ChangeNotifier {
       final day = BusinessTime.at(newAt.year, newAt.month, newAt.day);
       for (final entry in _scheduledCustomers()) {
         final other = entry.customer;
-        if (other.bookingId == customer.bookingId ||
-            day.isBefore(BusinessTime.at(entry.startDate.year, entry.startDate.month, entry.startDate.day)) ||
+        if (day.isBefore(BusinessTime.at(entry.startDate.year, entry.startDate.month, entry.startDate.day)) ||
             (entry.endDate != null && day.isAfter(BusinessTime.at(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) ||
             !other.days.contains(day.weekday)) continue;
         for (final slot in other.scheduleTimesFor(day)) {
           final otherAt = _scheduledTime(day, slot);
           if (otherAt == null) continue;
+          if (other.bookingId == customer.bookingId &&
+              otherAt.hour == scheduledAt.hour && otherAt.minute == scheduledAt.minute) continue;
           final otherEnd = otherAt.add(Duration(minutes: other.durationMinutes));
           if (newAt.isBefore(otherEnd) && otherAt.isBefore(targetEnd)) {
             throw StateError('This time overlaps another scheduled walk for ${other.petName.isEmpty ? other.name : other.petName}.');
