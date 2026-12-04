@@ -1849,6 +1849,11 @@ class AppData extends ChangeNotifier {
     double accuracy, {
     DateTime? recordedAt,
   }) async {
+    if (!latitude.isFinite || latitude.abs() > 90 ||
+        !longitude.isFinite || longitude.abs() > 180 ||
+        !accuracy.isFinite || accuracy < 0 || accuracy > 25) {
+      throw ArgumentError('Invalid GPS route point.');
+    }
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
       final current = activeWalk;
