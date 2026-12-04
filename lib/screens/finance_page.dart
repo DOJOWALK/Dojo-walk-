@@ -116,11 +116,12 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
             onChanged: (value) {
               refreshDialog(() {
                 selectedCustomerId = value ?? '';
-                final match = appData.customers.where((item) => item.id == selectedCustomerId);
-                if (match.isNotEmpty) {
-                  title.text = match.first.name;
-                  final open = appData.bookings.where((b) => b.customerId == selectedCustomerId && b.isOpen).toList()
-                    ..sort((a, b) => b.startDate.compareTo(a.startDate));
+                final match = AppRepository.instance.customerById(appData, selectedCustomerId);
+                if (match != null) {
+                  title.text = match.name;
+                  final open = AppRepository.instance.bookingsForCustomer(
+                    appData, selectedCustomerId, openOnly: true,
+                  );
                   selectedBookingId = open.isEmpty ? '' : open.first.id;
                 } else {
                   selectedBookingId = '';
@@ -133,9 +134,9 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
             isExpanded: true,
             decoration: InputDecoration(labelText: hi ? 'Booking चुनें' : 'Select booking'),
             items: [
-              if (!appData.bookings.any((b) => b.customerId == selectedCustomerId && b.isOpen))
+              if (!AppRepository.instance.hasOpenBookingForCustomer(appData, selectedCustomerId))
                 DropdownMenuItem(value: '', child: Text(hi ? 'चालू Booking नहीं है — ग्राहक से लिंक करें' : 'No active booking — link to customer')),
-              ...appData.bookings.where((b) => b.customerId == selectedCustomerId && b.isOpen).map((booking) => DropdownMenuItem(
+              ...AppRepository.instance.bookingsForCustomer(appData, selectedCustomerId, openOnly: true).map((booking) => DropdownMenuItem(
                 value: booking.id,
                 child: Text('${booking.billingPlan} • ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'),
               )),
@@ -144,7 +145,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
           ),
           if (payment && selectedBookingId.isNotEmpty)
             Builder(builder: (context) {
-              final booking = appData.bookings.firstWhere((item) => item.id == selectedBookingId);
+              final booking = AppRepository.instance.bookingById(appData, selectedBookingId)!;
               final due = _bookingDueThisMonth(booking);
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
@@ -199,16 +200,16 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
               return;
             }
             final hasActiveBooking = payment && selectedCustomerId.isNotEmpty &&
-                appData.bookings.any((item) => item.customerId == selectedCustomerId && item.isOpen);
+                AppRepository.instance.hasOpenBookingForCustomer(appData, selectedCustomerId);
             if (hasActiveBooking && selectedBookingId.isEmpty) {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                 content: Text(hi ? 'चालू Booking चुनना जरूरी है।' : 'Select an active booking to record this payment.')));
               return;
             }
             if (payment && selectedBookingId.isNotEmpty) {
-              final matches = appData.bookings.where((item) => item.id == selectedBookingId);
-              if (matches.isNotEmpty) {
-                final due = _bookingDueThisMonth(matches.first);
+              final booking = AppRepository.instance.bookingById(appData, selectedBookingId);
+              if (booking != null) {
+                final due = _bookingDueThisMonth(booking);
                 final invalid = due <= 0 || entered <= 0 ||
                     entered > due ||
                     (selectedPaymentStatus == 'advance' && entered >= due) ||
