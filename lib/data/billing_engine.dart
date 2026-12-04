@@ -1,12 +1,13 @@
 import '../data/app_data.dart';
+import '../utils/business_time.dart';
 
 /// The single source of truth for booking and customer charges.
 abstract final class BillingEngine {
-  static DateTime _monthStart(DateTime month) => DateTime(month.year, month.month);
+  static DateTime _monthStart(DateTime month) => BusinessTime.at(month.year, month.month);
 
   static bool bookingAppliesInMonth(WalkBooking booking, DateTime month) {
     final start = _monthStart(month);
-    final next = DateTime(start.year, start.month + 1);
+    final next = BusinessTime.at(start.year, start.month + 1);
     return booking.startDate.isBefore(next) &&
         (booking.closedAt == null || booking.closedAt!.isAfter(start));
   }
