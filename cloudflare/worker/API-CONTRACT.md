@@ -75,3 +75,8 @@ Authenticated `GET /v1/sync/download` returns the account's customers, bookings,
 ## Deletion tombstones (migration 0006)
 
 The `cloud_deletions` table is present in the live D1 database. For a fresh database, apply `cloudflare/d1/migrations/0006_cloud_deletions.sql` before deploying this Worker revision. A sync batch may include up to 500 deletion records in `deletions`, each with an `entityType` of `customer`, `booking`, `walk`, `payment`, or `expense` and its record `id`. The Worker deletes only within the authenticated account and records a tenant-scoped tombstone. Walk deletion cascades to its GPS points. Re-uploading a record clears its matching tombstone. Downloads include a paginated `deletions` array and a `deletions` cursor; The Flutter client applies tombstones when loading Cloud snapshots and merge restores. Payment and expense delete actions send tombstones; customer, booking and walk delete actions are not currently exposed. Test cross-device restore before relying on deletion propagation.
+
+
+## GPS route point validation
+
+The Worker rejects route points with non-finite or out-of-range latitude/longitude values. When an accuracy value is supplied, it must be a finite number from 0 through 100 metres. Accuracy remains optional for legacy clients. The Flutter tracker now accepts fresh fixes with accuracy up to 25 metres and rejects non-monotonic timestamps and implausible location jumps before adding points to a walk.
