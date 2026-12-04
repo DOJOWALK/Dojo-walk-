@@ -6,6 +6,7 @@ import '../services/walk_notification_service.dart';
 import '../services/cloud_data_gateway.dart';
 import '../utils/numeric_ids.dart';
 import 'walk_status_engine.dart';
+import 'schedule_engine.dart';
 
 const Duration walkLateThreshold = WalkStatusEngine.lateThreshold;
 const Duration walkStartGracePeriod = WalkStatusEngine.startGracePeriod;
@@ -75,22 +76,14 @@ class WalkCustomer {
   List<String> get scheduleTimes => customTimes.isNotEmpty ? customTimes : walkSession == 'both'
       ? [time, eveningTime]
       : walkSession == 'evening' ? [time] : [time];
-  List<String> scheduleTimesFor(DateTime day) {
-    if (day.weekday == DateTime.sunday && sundaySession != 'off') {
-      if (customTimes.isNotEmpty) {
-        final split = (customTimes.length + 1) ~/ 2;
-        final morning = customTimes.take(split).toList();
-        final evening = customTimes.skip(split).toList();
-        if (sundaySession == 'both') return customTimes;
-        if (sundaySession == 'evening') return evening.isNotEmpty ? evening : [customTimes.last];
-        return morning;
-      }
-      if (sundaySession == 'both') return walkSession == 'both' ? [time, eveningTime] : [time];
-      if (sundaySession == 'evening') return walkSession == 'both' ? [eveningTime] : [time];
-      return [time];
-    }
-    return scheduleTimes;
-  }
+  List<String> scheduleTimesFor(DateTime day) => ScheduleEngine.scheduleTimesFor(
+    day: day,
+    customTimes: customTimes,
+    sundaySession: sundaySession,
+    walkSession: walkSession,
+    time: time,
+    eveningTime: eveningTime,
+  );
   final int age, fee, durationMinutes;
   final List<int> days;
   final bool active;
@@ -233,24 +226,14 @@ class WalkBooking {
   final List<String> customTimes;
 
   bool get isOpen => closedAt == null;
-  List<String> scheduleTimesFor(DateTime day) {
-    if (customTimes.isNotEmpty) {
-      if (day.weekday == DateTime.sunday && sundaySession != 'off') {
-        final split = (customTimes.length + 1) ~/ 2;
-        final morning = customTimes.take(split).toList();
-        final evening = customTimes.skip(split).toList();
-        if (sundaySession == 'both') return customTimes;
-        if (sundaySession == 'evening') return evening.isNotEmpty ? evening : [customTimes.last];
-        return morning;
-      }
-      return customTimes;
-    }
-    if (day.weekday == DateTime.sunday && sundaySession != 'off') {
-      return sundaySession == 'both' ? [time, eveningTime]
-          : sundaySession == 'evening' ? [eveningTime] : [time];
-    }
-    return walkSession == 'both' ? [time, eveningTime] : [time];
-  }
+  List<String> scheduleTimesFor(DateTime day) => ScheduleEngine.scheduleTimesFor(
+    day: day,
+    customTimes: customTimes,
+    sundaySession: sundaySession,
+    walkSession: walkSession,
+    time: time,
+    eveningTime: eveningTime,
+  );
 
   WalkBooking close(DateTime at, String reason) => WalkBooking(
     id: id, customerId: customerId, billingPlan: billingPlan,
