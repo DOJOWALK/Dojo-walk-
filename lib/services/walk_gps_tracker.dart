@@ -11,6 +11,28 @@ class WalkGpsTracker {
   final List<Position> _pendingPositions = <Position>[];
   AppData? _appData;
   Future<void>? _flushFuture;
+  Position? _lastAcceptedPosition;
+
+  // Navigation-grade filtering: reject weak fixes and implausible jumps while
+  // retaining genuine walking turns and route geometry.
+  bool _acceptPosition(Position position) {
+    final accuracy = position.accuracy;
+    if (!accuracy.isFinite || accuracy < 0 || accuracy > 25) return false;
+    final previous = _lastAcceptedPosition;
+    if (previous != null) {
+      final elapsed = position.timestamp.difference(previous.timestamp).inMilliseconds / 1000;
+      if (elapsed <= 0) return false;
+      final meters = Geolocator.distanceBetween(
+        previous.latitude, previous.longitude,
+        position.latitude, position.longitude,
+      );
+      final allowedMeters = (elapsed * 4.0 + (accuracy + previous.accuracy) * 1.5)
+          .clamp(25.0, 65.0);
+      if (!meters.isFinite || meters > allowedMeters) return false;
+    }
+    _lastAcceptedPosition = position;
+    return true;
+  }
 
   /// Values: idle, starting, tracking, location_disabled, permission_denied,
   /// permission_denied_forever, stream_error, save_error, start_error.
@@ -96,7 +118,7 @@ class WalkGpsTracker {
       status.value = 'starting';
       _subscription = Geolocator.getPositionStream(locationSettings: settings).listen(
         (position) {
-          if (position.accuracy <= 50) {
+          if (_acceptPosition(position)) {
             status.value = 'tracking';
             _queuePoint(data, position);
           }
