@@ -2,11 +2,6 @@ import '../utils/business_time.dart';
 
 /// Shared schedule-time selection rules for customers and bookings.
 abstract final class ScheduleEngine {
-  /// Returns the configured walk times for [day], including Sunday overrides.
-  ///
-  /// Custom times are split into morning/evening halves on Sundays. When an
-  /// evening-only Sunday has no evening custom time, the final custom time is
-  /// retained as the fallback, matching the legacy schedule behavior.
   /// Applies date-specific one-off changes without mutating recurring slots.
   /// Invalid or unrelated audit entries are ignored safely.
   static List<String> applyDateOverrides({
@@ -34,6 +29,11 @@ abstract final class ScheduleEngine {
     return slot;
   }).toList();
 
+  /// Returns configured walk times for [day], including Sunday overrides.
+  ///
+  /// Custom times are split into morning/evening halves on Sundays. When an
+  /// evening-only Sunday has no evening custom time, the final custom time is
+  /// retained as the fallback, matching the legacy schedule behavior.
   static List<String> scheduleTimesFor({
     required DateTime day,
     required List<String> customTimes,
