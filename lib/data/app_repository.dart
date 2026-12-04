@@ -540,6 +540,16 @@ class AppRepository {
   List<String> bookingIds(AppData store) =>
       store.bookings.map((booking) => booking.id).toList();
 
+  List<String> customerIds(AppData store) =>
+      store.customers.map((customer) => customer.id).toList();
+
+  List<String> petIds(AppData store) => store.customers
+      .expand((customer) => customer.customerPets.map((pet) => pet.id))
+      .toList();
+
+  bool hasBooking(AppData store, String bookingId) =>
+      store.bookings.any((booking) => booking.id == bookingId);
+
   List<WalkRecord> walkRecordsScheduledBetween(
     AppData store, {
     required DateTime startInclusive,
