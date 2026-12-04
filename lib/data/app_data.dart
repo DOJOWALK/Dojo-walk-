@@ -1016,7 +1016,11 @@ class AppData extends ChangeNotifier {
       final savedReplacement = _withBookingAudit(replacement);
       final savedPayment = payment == null ? null : _withFinanceAudit(payment);
       final oldIndex = bookings.indexWhere((item) => item.id == oldBookingId && item.isOpen);
-      if (oldIndex < 0) throw StateError('Active booking not found.');
+      if (oldIndex < 0 || BookingLifecycleEngine.replacementIssue(
+        sourceBookingIsOpen: oldIndex >= 0 && bookings[oldIndex].isOpen,
+      ) != null) {
+        throw StateError('Active booking not found.');
+      }
       final closedOld = bookings[oldIndex].close(BusinessTime.now(), 'Upgraded booking');
       final next = [...bookings]..[oldIndex] = closedOld;
       final replacementIndex = next.indexWhere((item) => item.id == savedReplacement.id);
@@ -1057,7 +1061,7 @@ class AppData extends ChangeNotifier {
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
       final index = bookings.indexWhere((item) => item.id == bookingId);
-      if (index < 0 || !bookings[index].isOpen) return;
+      if (index < 0 || !BookingLifecycleEngine.canCancel(isOpen: bookings[index].isOpen)) return;
       final previous = bookings;
       bookings = [...bookings]..[index] = bookings[index].close(BusinessTime.now(), normalizedReason);
       try {
@@ -1558,11 +1562,7 @@ class AppData extends ChangeNotifier {
       }
       final handled = walks.any((walk) =>
         _sameBookingWalk(walk, customer) &&
-        walk.scheduledAt.year == scheduledAt.year &&
-        walk.scheduledAt.month == scheduledAt.month &&
-        walk.scheduledAt.day == scheduledAt.day &&
-        walk.scheduledAt.hour == scheduledAt.hour &&
-        walk.scheduledAt.minute == scheduledAt.minute);
+        WalkStatusEngine.sameScheduledSlot(walk.scheduledAt, scheduledAt));
       final active = activeWalk != null &&
         _sameBookingWalk(activeWalk!, customer) &&
         activeWalk!.scheduledAt.year == scheduledAt.year &&
@@ -1773,11 +1773,11 @@ class AppData extends ChangeNotifier {
           ? 'This walk is Missed because its session start deadline has passed.'
           : 'A record already exists for this scheduled walk.');
       }
-      if (now.isBefore(WalkStatusEngine.startAvailableAt(scheduledAt))) {
+      if (WalkStatusEngine.startWindowIssue(scheduledAt, now) == 'too_early') {
         throw StateError('This walk can be started from ' + walkStartAvailableAt(scheduledAt).toLocal().toString() + ' only.');
       }
       final cutoff = WalkStatusEngine.startDeadlineAt(scheduledAt);
-      if (WalkStatusEngine.isStartWindowExpired(scheduledAt, now)) {
+      if (WalkStatusEngine.startWindowIssue(scheduledAt, now) == 'deadline_passed') {
         final missed = WalkRecord(
           id: _nextWalkId(),
           customerId: customer.id, customerName: customer.name,
