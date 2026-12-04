@@ -99,6 +99,20 @@ abstract final class BookingLifecycleEngine {
   static String? replacementIssue({required bool sourceBookingIsOpen}) =>
       sourceBookingIsOpen ? null : 'active_booking_not_found';
 
+  /// Ensures a replacement is a distinct, unused booking for the same customer.
+  static String? replacementIdentityIssue({
+    required String sourceBookingId,
+    required String replacementBookingId,
+    required bool sameCustomer,
+    required bool replacementIdAlreadyExists,
+  }) {
+    if (replacementBookingId.trim().isEmpty) return 'replacement_booking_id_required';
+    if (sourceBookingId == replacementBookingId) return 'replacement_booking_id_must_change';
+    if (!sameCustomer) return 'replacement_booking_customer_mismatch';
+    if (replacementIdAlreadyExists) return 'replacement_booking_id_already_exists';
+    return null;
+  }
+
   /// Returns a canonical reason or throws when the reason is invalid.
   static String validateCancellationReason(String value) {
     final reason = value.trim();
