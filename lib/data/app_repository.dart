@@ -103,6 +103,71 @@ class AppRepository {
         month: month ?? DateTime.now(),
       );
 
+  int bookingPaymentsReceived(
+    AppData store,
+    FinanceData finance,
+    WalkBooking booking, {
+    DateTime? month,
+  }) {
+    final period = month ?? DateTime.now();
+    final customerBookings = store.bookings
+        .where((item) => item.customerId == booking.customerId)
+        .toList();
+    return finance.payments.where((entry) =>
+        entry.date.year == period.year &&
+        entry.date.month == period.month &&
+        (entry.bookingId == booking.id ||
+         (customerBookings.length == 1 &&
+          entry.bookingId == null &&
+          entry.customerId == booking.customerId)))
+        .fold<int>(0, (sum, entry) => sum + entry.amount);
+  }
+
+  int bookingDue(
+    AppData store,
+    FinanceData finance,
+    WalkBooking booking, {
+    DateTime? month,
+  }) {
+    final period = month ?? DateTime.now();
+    final charge = bookingCharge(store, booking, month: period);
+    final received = bookingPaymentsReceived(
+      store, finance, booking, month: period,
+    );
+    return (charge - received).clamp(0, 1 << 31);
+  }
+
+  int customerPaymentsReceived(
+    AppData store,
+    FinanceData finance,
+    String customerId, {
+    DateTime? month,
+  }) {
+    final period = month ?? DateTime.now();
+    final customerMatches = store.customers
+        .where((item) => item.id == customerId)
+        .toList();
+    final customer = customerMatches.isEmpty ? null : customerMatches.first;
+    final customerBookings = store.bookings.where((booking) =>
+      booking.customerId == customerId &&
+      booking.startDate.isBefore(DateTime(period.year, period.month + 1)) &&
+      (booking.closedAt == null ||
+       booking.closedAt!.isAfter(DateTime(period.year, period.month)))).toList();
+    final bookingIds = customerBookings.map((booking) => booking.id).toSet();
+    return finance.payments.where((entry) {
+      if (entry.date.year != period.year || entry.date.month != period.month) {
+        return false;
+      }
+      if (customerBookings.isNotEmpty) {
+        return (entry.bookingId != null && bookingIds.contains(entry.bookingId)) ||
+          (entry.bookingId == null && entry.customerId == customerId);
+      }
+      return entry.customerId == customerId ||
+        (entry.customerId == null && customer != null &&
+         entry.title.trim().toLowerCase() == customer.name.trim().toLowerCase());
+    }).fold<int>(0, (sum, entry) => sum + entry.amount);
+  }
+
   // Finance reads and mutations are routed through this facade while
   // FinanceData continues to own its observable state and Cloud persistence.
   Future<void> loadFinance(FinanceData store) => store.load();
