@@ -13,6 +13,50 @@ void main() {
       expect(BookingLifecycleEngine.replacementIssue(sourceBookingIsOpen: false), 'active_booking_not_found');
     });
 
+    test('validates cancellation form selection and Other details', () {
+      expect(
+        BookingLifecycleEngine.cancellationFormIssue(),
+        'cancellation_reason_required',
+      );
+      expect(
+        BookingLifecycleEngine.cancellationFormIssue(selectedReason: 'Other'),
+        'cancellation_other_details_required',
+      );
+      expect(
+        BookingLifecycleEngine.cancellationFormIssue(
+          selectedReason: 'Other',
+          otherDetails: '  ',
+        ),
+        'cancellation_other_details_required',
+      );
+      expect(
+        BookingLifecycleEngine.cancellationFormIssue(
+          selectedReason: 'Other',
+          otherDetails: 'Family moved',
+        ),
+        isNull,
+      );
+      expect(
+        BookingLifecycleEngine.cancellationFormIssue(selectedReason: 'Time issue'),
+        isNull,
+      );
+      expect(
+        BookingLifecycleEngine.cancellationFormValue(
+          selectedReason: 'Other',
+          otherDetails: ' Family moved ',
+        ),
+        'Other: Family moved',
+      );
+      expect(
+        BookingLifecycleEngine.cancellationFormValue(selectedReason: 'Time issue'),
+        'Time issue',
+      );
+      expect(
+        () => BookingLifecycleEngine.cancellationFormValue(selectedReason: 'Other'),
+        throwsArgumentError,
+      );
+    });
+
     test('accepts a predefined cancellation reason', () {
       expect(
         BookingLifecycleEngine.validateCancellationReason('Time issue'),
