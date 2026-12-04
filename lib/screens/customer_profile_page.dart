@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
 import '../data/app_repository.dart';
 import '../data/billing_engine.dart';
+import '../data/customer_booking_engine.dart';
 import '../data/booking_lifecycle_engine.dart';
 import '../data/finance_data.dart';
 import 'customer_profile_edit_pages.dart';
@@ -1009,9 +1010,17 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
     DateTime? nextPaymentDate = booking.nextPaymentDate;
     Future<String?> pickTime(String value) async {
       final parts = value.split(':');
+      final parsedHour = parts.isNotEmpty ? int.tryParse(parts[0]) : null;
+      final parsedMinute = parts.length > 1 ? int.tryParse(parts[1]) : null;
+      final initialTime = TimeOfDay(
+        hour: parsedHour != null && parsedHour >= 0 && parsedHour <= 23
+            ? parsedHour : 7,
+        minute: parsedMinute != null && parsedMinute >= 0 && parsedMinute <= 59
+            ? parsedMinute : 0,
+      );
       final picked = await showTimePicker(
         context: context,
-        initialTime: TimeOfDay(hour: int.tryParse(parts[0]) ?? 7, minute: int.tryParse(parts[1]) ?? 0),
+        initialTime: initialTime,
       );
       if (picked == null) return null;
       return '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
@@ -1082,8 +1091,28 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       )),
     );
     if (saved != true || !mounted) return;
-    if (selectedDays.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one day.')));
+    final selectedDayList = selectedDays.toList()..sort();
+    final daysIssue = CustomerBookingEngine.bookingDaysIssue(selectedDayList);
+    if (daysIssue != null) {
+      final message = daysIssue == 'booking_days_required'
+          ? (hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one day.')
+          : (hi ? 'चुने हुए दिन सही नहीं हैं।' : 'Selected days are invalid.');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    // Validate both the editable time fields and the effective custom schedule
+    // with the same policy used again by AppData.saveBooking.
+    final editedTimeIssue = CustomerBookingEngine.bookingTimeIssue(
+      time: morning, eveningTime: evening, walkSession: booking.walkSession,
+    );
+    final storedTimeIssue = CustomerBookingEngine.bookingTimeIssue(
+      time: morning, eveningTime: evening, walkSession: booking.walkSession,
+      customTimes: booking.customTimes,
+    );
+    if (editedTimeIssue != null || storedTimeIssue != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        hi ? 'हर चुने हुए वॉक सेशन का सही समय सेट करें।' : 'Set a valid time for every selected walk session.',
+      )));
       return;
     }
     final updated = WalkBooking(
@@ -1095,7 +1124,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       closedAt: booking.closedAt,
       closeReason: booking.closeReason,
       fee: booking.fee,
-      days: (selectedDays.toList()..sort()),
+      days: selectedDayList,
       time: morning,
       eveningTime: evening,
       walkSession: booking.walkSession,
