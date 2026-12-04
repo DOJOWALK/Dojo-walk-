@@ -1,7 +1,6 @@
 import 'dart:convert';
 import '../data/app_data.dart';
 import '../data/finance_data.dart';
-import 'auth_service.dart';
 import 'cloud_data_gateway.dart';
 import 'walk_gps_tracker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
