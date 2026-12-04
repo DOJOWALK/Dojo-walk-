@@ -268,6 +268,7 @@ class WalkBooking {
   );
 
   bool get isOpen => closedAt == null;
+  bool get isCancelled => closedAt != null;
   List<String> scheduleTimesFor(DateTime day) => ScheduleEngine.applyDateOverrides(
     times: ScheduleEngine.scheduleTimesFor(
       day: day,
@@ -1009,7 +1010,11 @@ class AppData extends ChangeNotifier {
     });
   }
 
-  Future<void> closeBooking(String bookingId, {String reason = ''}) async {
+  Future<void> cancelBooking(String bookingId, {required String reason}) async {
+    final normalizedReason = reason.trim();
+    if (normalizedReason.isEmpty) {
+      throw ArgumentError('Cancellation reason is required.');
+    }
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
       final index = bookings.indexWhere((item) => item.id == bookingId);
@@ -1026,10 +1031,14 @@ class AppData extends ChangeNotifier {
       try {
         await WalkNotificationService.instance.sync(this);
       } catch (error) {
-        debugPrint('Booking closed; notification refresh failed: $error');
+        debugPrint('Booking cancelled; notification refresh failed: $error');
       }
     });
   }
+
+  // Backward-compatible alias for older callers; new UI uses cancellation terminology.
+  Future<void> closeBooking(String bookingId, {String reason = ''}) =>
+      cancelBooking(bookingId, reason: reason);
 
   Future<void> setCustomerActive(String id, bool active) async {
     await _serializeCloudWrite(() async {
