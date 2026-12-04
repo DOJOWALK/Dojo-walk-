@@ -351,6 +351,16 @@ class WalkDetailsPage extends StatelessWidget {
       animation: store,
       builder: (context, _) {
         final record = _scheduledRecord();
+        Map<String, dynamic>? timeOverride;
+        for (final item in c.scheduleOverrides) {
+          final replacement = BusinessTime.tryParse(item['newAt'] as String?);
+          if (replacement != null && replacement.year == when.year &&
+              replacement.month == when.month && replacement.day == when.day &&
+              replacement.hour == when.hour && replacement.minute == when.minute) {
+            timeOverride = item;
+            break;
+          }
+        }
         final active = store.activeWalk;
         final alreadyActive = active != null;
         final activeForThisWalk = active != null &&
@@ -427,6 +437,7 @@ class WalkDetailsPage extends StatelessWidget {
                               ? 'सिर्फ इस तारीख की वॉक का समय बदल गया। बाकी दिनों का समय वही रहेगा।'
                               : 'Only this date’s walk time changed. The recurring booking remains unchanged.'),
                           ));
+                          Navigator.of(context).pop();
                         }
                         return;
                       } else if (value == 'unavailable') {
@@ -517,6 +528,15 @@ class WalkDetailsPage extends StatelessWidget {
                     if (c.pets.isNotEmpty) _line('Pet ID', c.pets.first.id),
                     if (_scheduledRecord() != null) _line('Walk ID', _scheduledRecord()!.id),
                     _line(hi ? 'तारीख और समय' : 'Date & time', formatDateTime(when)),
+                    if (timeOverride != null) ...[
+                      _line(hi ? 'मूल समय' : 'Original time',
+                        formatDateTime(BusinessTime.parse(timeOverride!['originalAt'] as String))),
+                      _line(hi ? 'नया Session' : 'New session',
+                        (timeOverride!['newSession'] ?? '').toString()),
+                      if ((timeOverride!['reason'] ?? '').toString().trim().isNotEmpty)
+                        _line(hi ? 'समय बदलने का कारण' : 'Change reason',
+                          (timeOverride!['reason'] ?? '').toString()),
+                    ],
                     _line(hi ? 'फोन' : 'Phone', c.phone),
                     _line(hi ? 'कहाँ जाना है' : 'Walk location', c.address.isEmpty ? (hi ? 'पता उपलब्ध नहीं' : 'Address not available') : c.address),
                     _line(hi ? 'अवधि' : 'Duration', '${c.durationMinutes} min'),
