@@ -90,10 +90,13 @@ class WalkCustomer {
       for (final override in scheduleOverrides) {
         final original = BusinessTime.tryParse(override['originalAt'] as String?);
         final replacement = BusinessTime.tryParse(override['newAt'] as String?);
+        final parts = slot.trim().split(':');
+        if (parts.length != 2) continue;
+        final normalizedSlot = '${(int.tryParse(parts[0]) ?? -1).toString().padLeft(2, '0')}:${(int.tryParse(parts[1]) ?? -1).toString().padLeft(2, '0')}';
         if (original == null || replacement == null ||
             original.year != day.year || original.month != day.month ||
             original.day != day.day ||
-            '${original.hour.toString().padLeft(2, '0')}:${original.minute.toString().padLeft(2, '0')}' != slot) continue;
+            '${original.hour.toString().padLeft(2, '0')}:${original.minute.toString().padLeft(2, '0')}' != normalizedSlot) continue;
         return '${replacement.hour.toString().padLeft(2, '0')}:${replacement.minute.toString().padLeft(2, '0')}';
       }
       return slot;
