@@ -34,12 +34,12 @@ class _ReportsPageState extends State<ReportsPage> {
       animation: Listenable.merge([widget.data, finance]),
       builder: (context, _) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
-    final completed = widget.data.walks.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').toList();
-    final totalSeconds = completed.fold<int>(0, (sum, w) => sum + w.durationSeconds);
-    final totalMeters = completed.fold<double>(0, (sum, w) => sum + w.distanceMeters);
     final today = DateUtils.dateOnly(DateTime.now());
-    final todayWalks = completed.where((w) => DateUtils.isSameDay(w.startedAt, today)).length;
-    final monthWalks = completed.where((w) => w.startedAt.year == today.year && w.startedAt.month == today.month).length;
+    final walkSummary = AppRepository.instance.walkAnalyticsSummary(widget.data.walks);
+    final todayWalks = AppRepository.instance.completedWalksOnDay(widget.data, today);
+    final monthWalks = AppRepository.instance.completedWalksInMonth(widget.data, today);
+    final totalSeconds = walkSummary.totalDurationSeconds;
+    final totalMeters = walkSummary.totalDistanceMeters;
     final monthPayments = AppRepository.instance.paymentsReceivedForMonth(finance, month: today);
     final monthExpenses = AppRepository.instance.expensesForMonth(finance, month: today);
     final hours = totalSeconds ~/ 3600;
@@ -53,7 +53,7 @@ class _ReportsPageState extends State<ReportsPage> {
           children: [
             Text(hi ? 'आपकी वॉक का सारांश' : 'Walking summary', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
-            _MetricCard(icon: Icons.check_circle_outline, title: hi ? 'कुल पूरी वॉक' : 'Completed walks', value: completed.length.toString()),
+            _MetricCard(icon: Icons.check_circle_outline, title: hi ? 'कुल पूरी वॉक' : 'Completed walks', value: walkSummary.completedWalks.toString()),
             _MetricCard(icon: Icons.today_outlined, title: hi ? 'आज की वॉक' : "Today's walks", value: todayWalks.toString()),
             _MetricCard(icon: Icons.calendar_month_outlined, title: hi ? 'इस महीने की वॉक' : 'Walks this month', value: monthWalks.toString()),
             _MetricCard(icon: Icons.route_outlined, title: hi ? 'कुल रिकॉर्ड दूरी' : 'Total recorded distance', value: '${(totalMeters / 1000).toStringAsFixed(2)} km'),
