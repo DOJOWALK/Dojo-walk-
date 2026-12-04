@@ -13,6 +13,16 @@ import '../utils/booking_walk_design.dart';
 import '../utils/numeric_ids.dart';
 import '../utils/business_time.dart';
 
+Widget _previewLine(String label, int amount, {String? note, bool bold = false}) =>
+    Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(children: [
+        Expanded(child: Text(note == null ? label : '$label • $note',
+          style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w500))),
+        Text('₹$amount', style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600)),
+      ]),
+    );
+
 Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, WalkCustomer customer, AppData appData, bool hi) async {
   final finance = FinanceData();
   try {
@@ -1108,11 +1118,32 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
 
   Future<void> _upgradeBooking(WalkBooking booking, WalkCustomer customer, bool hi) async {
     var selectedPlan = const ['monthly_both', 'monthly_once', 'temporary'].contains(booking.billingPlan) ? booking.billingPlan : 'monthly_both';
+    final finance = FinanceData();
+    int oldMonthCharge;
+    int oldMonthReceived;
+    try {
+      await AppRepository.instance.loadFinance(finance);
+      oldMonthCharge = AppRepository.instance.bookingCharge(widget.data, booking);
+      oldMonthReceived = AppRepository.instance.bookingPaymentsReceived(widget.data, finance, booking);
+    } catch (_) {
+      finance.dispose();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi
+          ? 'Charge Preview के लिए Cloud Finance डेटा नहीं मिला।'
+          : 'Cloud finance data is unavailable for the charge preview.')));
+      }
+      return;
+    }
+    finance.dispose();
     final selected = await showDialog<String>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(builder: (context, refresh) => AlertDialog(
         title: Text(hi ? 'नया प्लान चुनें' : 'Choose new plan'),
-        content: DropdownButtonFormField<String>(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DropdownButtonFormField<String>(
           value: selectedPlan,
           items: [
             DropdownMenuItem(value: 'monthly_both', child: Text(hi ? 'सुबह + शाम – ₹2,999/माह' : 'Morning + Evening – ₹2,999/month')),
@@ -1120,6 +1151,45 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             DropdownMenuItem(value: 'temporary', child: Text(hi ? 'टेम्पररी – ₹75/पूरी वॉक' : 'Temporary – ₹75/completed walk')),
           ],
           onChanged: (value) => refresh(() => selectedPlan = value ?? booking.billingPlan),
+            ),
+            const SizedBox(height: 14),
+            Builder(builder: (_) {
+              final newCharge = selectedPlan == 'monthly_both' ? 2999
+                : selectedPlan == 'monthly_once' ? 1999 : 0;
+              final combinedCharge = oldMonthCharge + newCharge;
+              final due = (combinedCharge - oldMonthReceived).clamp(0, 1 << 31);
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF0E2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(hi ? 'इस महीने का Charge Preview' : 'Current-month Charge Preview',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 7),
+                    _previewLine(hi ? 'पुरानी Booking' : 'Existing booking', oldMonthCharge),
+                    _previewLine(hi ? 'नई Booking' : 'New booking', newCharge,
+                      note: selectedPlan == 'temporary'
+                        ? (hi ? 'पूरी हुई नई वॉक पर ₹75' : '₹75 per completed new walk')
+                        : null),
+                    const Divider(height: 14),
+                    _previewLine(hi ? 'कुल Charge' : 'Combined charge', combinedCharge, bold: true),
+                    _previewLine(hi ? 'पुरानी Booking में मिला' : 'Received on old booking', oldMonthReceived),
+                    _previewLine(hi ? 'अनुमानित बाकी' : 'Estimated remaining', due, bold: true),
+                    const SizedBox(height: 5),
+                    Text(hi
+                      ? 'पुरानी और नई Booking दोनों का Charge इसी महीने लागू हो सकता है। Payment पुरानी Booking से नई Booking में ट्रांसफर नहीं होगा।'
+                      : 'Both bookings may be chargeable in this month. Payments remain linked to the original booking and are not transferred.',
+                      style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              );
+            }),
+          ],
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(hi ? 'रद्द करें' : 'Cancel')),
