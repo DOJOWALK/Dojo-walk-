@@ -10,37 +10,39 @@ void main() {
       expect(isWalkLate(scheduled, DateTime(2026, 12, 3, 9, 35)), isTrue);
     });
 
-    test('AM walk becomes startable from midnight on its scheduled date', () {
-      expect(canStartWalkAt(scheduled, DateTime(2026, 12, 2, 23, 59, 59)), isFalse);
-      expect(canStartWalkAt(scheduled, DateTime(2026, 12, 3, 0)), isTrue);
-      expect(canStartWalkAt(scheduled, DateTime(2026, 12, 3, 9, 29, 59)), isTrue);
+    test('walk can start 30 minutes before its scheduled time', () {
+      expect(canStartWalkAt(scheduled, DateTime(2026, 12, 3, 8, 59, 59)), isFalse);
+      expect(canStartWalkAt(scheduled, DateTime(2026, 12, 3, 9)), isTrue);
+      expect(canStartWalkAt(scheduled, DateTime(2026, 12, 3, 9, 30)), isTrue);
     });
 
-    test('PM walk becomes startable from noon on its scheduled date', () {
-      final eveningWalk = DateTime(2026, 12, 3, 19);
-      expect(canStartWalkAt(eveningWalk, DateTime(2026, 12, 3, 11, 59, 59)), isFalse);
-      expect(canStartWalkAt(eveningWalk, DateTime(2026, 12, 3, 12)), isTrue);
-      expect(canStartWalkAt(eveningWalk, DateTime(2026, 12, 3, 18, 59)), isTrue);
-      expect(canStartWalkAt(eveningWalk, DateTime(2026, 12, 3, 23)), isFalse);
+    test('Morning walks share the 11 AM final start deadline', () {
+      expect(canStartWalkAt(DateTime(2026, 12, 3, 6), DateTime(2026, 12, 3, 10, 59, 59)), isTrue);
+      expect(canStartWalkAt(DateTime(2026, 12, 3, 8), DateTime(2026, 12, 3, 11)), isTrue);
+      expect(canStartWalkAt(DateTime(2026, 12, 3, 9), DateTime(2026, 12, 3, 11, 0, 1)), isFalse);
+      expect(isWalkStartWindowExpired(DateTime(2026, 12, 3, 9), DateTime(2026, 12, 3, 11)), isFalse);
     });
 
-    test('walk can start during the complete four-hour window', () {
-      expect(canStartWalkAt(scheduled, DateTime(2026, 12, 3, 9, 35)), isTrue);
-      expect(canStartWalkAt(scheduled, DateTime(2026, 12, 3, 13, 29, 59)), isTrue);
-      expect(isWalkStartWindowExpired(scheduled, DateTime(2026, 12, 3, 13, 29, 59)), isFalse);
+    test('Afternoon walks share the 5 PM final start deadline', () {
+      final afternoon = DateTime(2026, 12, 3, 14);
+      expect(canStartWalkAt(afternoon, DateTime(2026, 12, 3, 16, 59, 59)), isTrue);
+      expect(canStartWalkAt(afternoon, DateTime(2026, 12, 3, 17)), isTrue);
+      expect(canStartWalkAt(afternoon, DateTime(2026, 12, 3, 17, 0, 1)), isFalse);
     });
 
-    test('walk expires at exactly four hours', () {
-      expect(canStartWalkAt(scheduled, DateTime(2026, 12, 3, 13, 30)), isFalse);
-      expect(isWalkStartWindowExpired(scheduled, DateTime(2026, 12, 3, 13, 30)), isTrue);
+    test('Evening walks share the 10 PM final start deadline', () {
+      final evening = DateTime(2026, 12, 3, 21, 30);
+      expect(canStartWalkAt(evening, DateTime(2026, 12, 3, 21)), isTrue);
+      expect(canStartWalkAt(evening, DateTime(2026, 12, 3, 22)), isTrue);
+      expect(canStartWalkAt(evening, DateTime(2026, 12, 3, 22, 0, 1)), isFalse);
     });
 
-    test('a late-evening walk remains startable after midnight until its cutoff', () {
-      final eveningWalk = DateTime(2026, 12, 3, 22);
-      expect(canStartWalkAt(eveningWalk, DateTime(2026, 12, 4, 1, 59)), isTrue);
-      expect(isWalkStartWindowExpired(eveningWalk, DateTime(2026, 12, 4, 1, 59)), isFalse);
-      expect(canStartWalkAt(eveningWalk, DateTime(2026, 12, 4, 2)), isFalse);
-      expect(isWalkStartWindowExpired(eveningWalk, DateTime(2026, 12, 4, 2)), isTrue);
+    test('Evening walk can finish after its start deadline', () {
+      final evening = DateTime(2026, 12, 3, 21, 45);
+      expect(canStartWalkAt(evening, DateTime(2026, 12, 3, 21, 59)), isTrue);
+      // Start eligibility is evaluated only before the walk starts; the live
+      // activeWalk is not subject to this predicate or auto-missed processing.
+      expect(isWalkStartWindowExpired(evening, DateTime(2026, 12, 3, 22, 1)), isTrue);
     });
   });
 }
