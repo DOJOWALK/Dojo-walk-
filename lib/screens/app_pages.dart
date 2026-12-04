@@ -1809,20 +1809,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       ? (old?.durationMinutes ?? 30)
       : customDurationValue;
 
-  bool validTime(String value) {
-    final match = RegExp(r'^(\d{2}):(\d{2})$').firstMatch(value);
-    if (match == null) return false;
-    final hour = int.parse(match.group(1)!);
-    final minute = int.parse(match.group(2)!);
-    return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
-  }
-
   String? validate() {
-    final morning = time.text.trim();
-    final evening = eveningTime.text.trim();
-    final ageValue = int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim());
-    final feeValue = int.tryParse(fee.text.trim());
-    final durationValue = int.tryParse(duration.text.trim().isEmpty ? '30' : duration.text.trim());
     final customerIssue = CustomerBookingEngine.customerValidationIssue(
       name: name.text,
       phone: phone.text,
@@ -1851,9 +1838,6 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
     if (selectedBreed == 'Other' && breed.text.trim().isEmpty) {
       return hi ? 'कुत्ते की नस्ल भरें।' : 'Enter the dog breed.';
     }
-    if (fee.text.trim().isEmpty || feeValue == null || feeValue < 0) {
-      return hi ? 'वॉक की फीस भरें (₹0 भी डाल सकते हैं)।' : 'Enter the walk fee (₹0 is allowed).';
-    }
     if (initialPaymentStatus != 'pay_later') {
       final receivedAmount = int.tryParse(initialPaidAmount.text.trim());
       if (receivedAmount == null || receivedAmount <= 0) {
@@ -1872,17 +1856,27 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             : (hi ? 'Advance रकम पूरी फीस से कम होनी चाहिए।' : 'Advance must be less than the full plan fee.');
       }
     }
-    if (days.isEmpty) return hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one walk day.';
-    if ((selectedSession != 'evening' && !validTime(morning)) ||
-        (selectedSession == 'evening' && !validTime(evening)) ||
-        (selectedSession == 'both' && !validTime(evening))) {
-      return hi ? 'चुने गए वॉक समय भरें।' : 'Set the time for each selected walk session.';
-    }
-    if ((selectedAge == customAgeValue && age.text.trim().isEmpty) ||
-        ageValue == null || ageValue < 0 ||
-        durationValue == null || durationValue <= 0) {
-      return hi ? 'कृपया सही उम्र और वॉक अवधि चुनें।'
-          : 'Choose a valid age and walk duration.';
+    final bookingIssue = CustomerBookingEngine.bookingFormValidationIssue(
+      fee: fee.text,
+      days: days.toList(),
+      time: time.text,
+      eveningTime: eveningTime.text,
+      walkSession: selectedSession,
+      age: age.text,
+      customAge: selectedAge == customAgeValue,
+      duration: duration.text,
+    );
+    switch (bookingIssue) {
+      case 'booking_fee_invalid':
+        return hi ? 'वॉक की फीस भरें (₹0 भी डाल सकते हैं)।' : 'Enter the walk fee (₹0 is allowed).';
+      case 'booking_days_required':
+        return hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one walk day.';
+      case 'booking_days_invalid':
+      case 'booking_time_invalid':
+        return hi ? 'चुने गए वॉक समय भरें।' : 'Set the time for each selected walk session.';
+      case 'booking_age_or_duration_invalid':
+        return hi ? 'कृपया सही उम्र और वॉक अवधि चुनें।'
+            : 'Choose a valid age and walk duration.';
     }
     return null;
   }
