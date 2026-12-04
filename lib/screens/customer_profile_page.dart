@@ -1029,24 +1029,35 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
         'schedule': booking.previousSchedule,
       });
     }
+
+    Map<String, dynamic>? pendingSnapshot;
     if (booking.scheduleEffectiveFrom != null &&
-        booking.scheduleEffectiveFrom!.isAfter(today) && history.isNotEmpty) {
+        booking.scheduleEffectiveFrom!.isAfter(today)) {
+      final pendingBoundary = BusinessTime.at(
+        booking.scheduleEffectiveFrom!.year,
+        booking.scheduleEffectiveFrom!.month,
+        booking.scheduleEffectiveFrom!.day,
+      );
+      for (final entry in history) {
+        final at = BusinessTime.tryParse(entry['effectiveFrom'] as String?);
+        if (at != null && BusinessTime.at(at.year, at.month, at.day) == pendingBoundary) {
+          final snapshot = entry['schedule'];
+          if (snapshot is Map) {
+            pendingSnapshot = Map<String, dynamic>.from(snapshot);
+            break;
+          }
+        }
+      }
+      pendingSnapshot ??= booking.previousSchedule;
       history.removeWhere((entry) {
         final at = BusinessTime.tryParse(entry['effectiveFrom'] as String?);
-        return at != null && at.isAtSameMomentAs(BusinessTime.at(
-          booking.scheduleEffectiveFrom!.year,
-          booking.scheduleEffectiveFrom!.month,
-          booking.scheduleEffectiveFrom!.day,
-        ));
+        return at != null && BusinessTime.at(at.year, at.month, at.day) == pendingBoundary;
       });
     }
+
     history.add({
       'effectiveFrom': BusinessTime.serializeWall(effectiveFrom),
-      'schedule': booking.scheduleEffectiveFrom != null &&
-          booking.scheduleEffectiveFrom!.isAfter(today) &&
-          booking.previousSchedule != null
-          ? booking.previousSchedule
-          : _bookingScheduleSnapshot(booking),
+      'schedule': pendingSnapshot ?? _bookingScheduleSnapshot(booking),
     });
     return history;
   }
