@@ -159,25 +159,33 @@ function dojoParseDateTime(value) {
   if (local) return dojoLocalEpoch(Number(local[1]), Number(local[2]), Number(local[3]), Number(local[4]), Number(local[5])) + Number(local[6] ?? 0) * 1000;
   return Date.parse(value);
 }
-function dojoScheduleTimes(config, weekday) {
+function dojoScheduleTimes(config, weekday, local) {
   const custom = Array.isArray(config.customTimes) ? config.customTimes.map(String) : [];
   const sunday = weekday === 7;
   const session = config.sundaySession ?? "off";
+  let slots;
   if (sunday && session !== "off") {
     if (custom.length) {
       const split = Math.ceil(custom.length / 2);
       const morning = custom.slice(0, split), evening = custom.slice(split);
-      if (session === "both") return custom;
-      if (session === "evening") return evening.length ? evening : [custom[custom.length - 1]];
-      return morning;
-    }
-    if (session === "both") return config.walkSession === "both" ? [config.time, config.eveningTime] : [config.time];
-    if (session === "evening") return config.walkSession === "both" ? [config.eveningTime] : [config.time];
-    return [config.time];
-  }
-  if (custom.length) return custom;
-  if (config.walkSession === "both") return [config.time, config.eveningTime].filter(Boolean);
-  return [config.time];
+      if (session === "both") slots = custom;
+      else if (session === "evening") slots = evening.length ? evening : [custom[custom.length - 1]];
+      else slots = morning;
+    } else if (session === "both") slots = config.walkSession === "both" ? [config.time, config.eveningTime] : [config.time];
+    else if (session === "evening") slots = config.walkSession === "both" ? [config.eveningTime] : [config.time];
+    else slots = [config.time];
+  } else if (custom.length) slots = custom;
+  else if (config.walkSession === "both") slots = [config.time, config.eveningTime].filter(Boolean);
+  else slots = [config.time];
+  const dateKey = `${local.year}-${String(local.month).padStart(2, "0")}-${String(local.day).padStart(2, "0")}`;
+  const overrides = Array.isArray(config.scheduleOverrides) ? config.scheduleOverrides : [];
+  return slots.map((slot) => {
+    const override = overrides.find((item) => {
+      const original = String(item.originalAt ?? "");
+      return original.slice(0, 10) === dateKey && original.slice(11, 16) === String(slot).padStart(5, "0");
+    });
+    return override ? String(override.newAt ?? "").slice(11, 16) : slot;
+  });
 }
 async function markScheduledWalksMissed(env, now = new Date(), scheduleDate = now) {
   const local = dojoLocalParts(scheduleDate);
@@ -238,7 +246,7 @@ async function markScheduledWalksMissed(env, now = new Date(), scheduleDate = no
       const end = Date.parse(config.endDate ?? "");
       if (Number.isFinite(end)) { const endLocal = dojoLocalParts(new Date(end)); if (todayEpoch > Date.UTC(endLocal.year, endLocal.month - 1, endLocal.day)) continue; }
       if (!Array.isArray(config.days) || !config.days.map(Number).includes(weekday)) continue;
-      for (const slot of dojoScheduleTimes(config, weekday)) {
+      for (const slot of dojoScheduleTimes(config, weekday, local)) {
         const match = /^(\d{1,2}):(\d{2})$/.exec(String(slot ?? ""));
         if (!match) continue;
         const hour = Number(match[1]), minute = Number(match[2]);
