@@ -1021,6 +1021,13 @@ class AppData extends ChangeNotifier {
       ) != null) {
         throw StateError('Active booking not found.');
       }
+      final upgradeIssue = BookingLifecycleEngine.upgradePlanIssue(
+        currentPlan: bookings[oldIndex].billingPlan,
+        selectedPlan: replacement.billingPlan,
+      );
+      if (upgradeIssue != null) {
+        throw StateError('A different supported booking plan is required for upgrade.');
+      }
       final closedOld = bookings[oldIndex].close(BusinessTime.now(), 'Upgraded booking');
       final next = [...bookings]..[oldIndex] = closedOld;
       final replacementIndex = next.indexWhere((item) => item.id == savedReplacement.id);
