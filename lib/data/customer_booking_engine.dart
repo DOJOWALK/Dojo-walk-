@@ -4,6 +4,46 @@ abstract final class CustomerBookingEngine {
   static final RegExp _pin = RegExp(r'^\d{6}$');
   static final RegExp _time = RegExp(r'^(\d{2}):(\d{2})$');
 
+  static String? customerNameIssue(String name) =>
+      name.trim().isEmpty ? 'customer_name_required' : null;
+
+  static String? customerPhoneChangeIssue({
+    required String first,
+    required String confirmation,
+    required String currentPhone,
+  }) {
+    final value = first.trim();
+    if (!_phone.hasMatch(value) || value != confirmation.trim() ||
+        value == currentPhone.trim()) {
+      return 'customer_phone_change_invalid';
+    }
+    return null;
+  }
+
+  static String? customerAddressIssue({
+    required String flat,
+    required String society,
+    required String area,
+    required String city,
+    required String pin,
+  }) {
+    if (flat.trim().isEmpty || society.trim().isEmpty ||
+        area.trim().isEmpty || city.trim().isEmpty) {
+      return 'customer_address_incomplete';
+    }
+    if (pin.trim().isNotEmpty && !_pin.hasMatch(pin.trim())) {
+      return 'customer_pin_invalid';
+    }
+    return null;
+  }
+
+  static String? petProfileIssue({required String name, required String age}) {
+    if (name.trim().isEmpty) return 'customer_pet_name_required';
+    final value = int.tryParse(age.trim());
+    if (value == null || value < 0) return 'customer_pet_age_invalid';
+    return null;
+  }
+
   static String? customerValidationIssue({
     required String name,
     required String phone,
