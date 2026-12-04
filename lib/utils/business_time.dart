@@ -51,13 +51,27 @@ abstract final class BusinessTime {
     }
   }
 
+  static String _serializeWithOffset(tz.TZDateTime value) {
+    final utcFields = DateTime.utc(
+      value.year, value.month, value.day, value.hour, value.minute,
+      value.second, value.millisecond, value.microsecond,
+    ).toIso8601String();
+    final base = utcFields.substring(0, utcFields.length - 1);
+    final offsetMinutes = value.timeZoneOffset.inMinutes;
+    final sign = offsetMinutes < 0 ? '-' : '+';
+    final absoluteMinutes = offsetMinutes.abs();
+    final hours = (absoluteMinutes ~/ 60).toString().padLeft(2, '0');
+    final minutes = (absoluteMinutes % 60).toString().padLeft(2, '0');
+    return '$base$sign$hours:$minutes';
+  }
+
   /// Serialize a user-selected calendar date/time as IST wall-clock time.
-  static String serializeWall(DateTime value) => at(
+  static String serializeWall(DateTime value) => _serializeWithOffset(at(
     value.year, value.month, value.day, value.hour, value.minute,
     value.second, value.millisecond, value.microsecond,
-  ).toIso8601String();
+  ));
 
   /// Serialize an actual event timestamp while preserving its instant.
   static String serialize(DateTime value) =>
-      tz.TZDateTime.from(value, location).toIso8601String();
+      _serializeWithOffset(tz.TZDateTime.from(value, location));
 }
