@@ -3,6 +3,50 @@ import 'package:walk_manager_pro/data/customer_booking_engine.dart';
 
 void main() {
   group('CustomerBookingEngine', () {
+    test('returns stable customer profile edit validation issue codes', () {
+      expect(CustomerBookingEngine.customerNameIssue('  '), 'customer_name_required');
+      expect(
+        CustomerBookingEngine.customerPhoneChangeIssue(
+          first: '987654321', confirmation: '987654321', currentPhone: '9999999999',
+        ),
+        'customer_phone_change_invalid',
+      );
+      expect(
+        CustomerBookingEngine.customerPhoneChangeIssue(
+          first: '9876543210', confirmation: '9876543210', currentPhone: '9876543210',
+        ),
+        'customer_phone_change_invalid',
+      );
+      expect(
+        CustomerBookingEngine.customerPhoneChangeIssue(
+          first: '9876543210', confirmation: '9876543210', currentPhone: '9999999999',
+        ),
+        isNull,
+      );
+      expect(
+        CustomerBookingEngine.customerAddressIssue(
+          flat: '', society: 'Green Homes', area: 'Sector 1', city: 'Noida', pin: '',
+        ),
+        'customer_address_incomplete',
+      );
+      expect(
+        CustomerBookingEngine.customerAddressIssue(
+          flat: 'A-1', society: 'Green Homes', area: 'Sector 1', city: 'Noida', pin: '123',
+        ),
+        'customer_pin_invalid',
+      );
+      expect(
+        CustomerBookingEngine.customerAddressIssue(
+          flat: 'A-1', society: 'Green Homes', area: 'Sector 1', city: 'Noida', pin: '201301',
+        ),
+        isNull,
+      );
+      expect(CustomerBookingEngine.petProfileIssue(name: '', age: '2'), 'customer_pet_name_required');
+      expect(CustomerBookingEngine.petProfileIssue(name: 'Bruno', age: '-1'), 'customer_pet_age_invalid');
+      expect(CustomerBookingEngine.petProfileIssue(name: 'Bruno', age: 'x'), isNull);
+      expect(CustomerBookingEngine.petProfileIssue(name: 'Bruno', age: '0'), isNull);
+    });
+
     test('returns stable issue codes for customer form validation', () {
       String? issue({
         String name = 'Asha',
