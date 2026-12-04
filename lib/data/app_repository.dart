@@ -271,9 +271,9 @@ class AppRepository {
     final result = store.customers.where((customer) {
       if (active != null && customer.active != active) return false;
       if (normalized.isEmpty) return true;
-      return customer.name.toLowerCase().contains(normalized) ||
+      return customer.name.trim().toLowerCase().contains(normalized) ||
         customer.customerPets.any((pet) =>
-          pet.name.toLowerCase().contains(normalized)) ||
+          pet.name.trim().toLowerCase().contains(normalized)) ||
         (digits.isNotEmpty &&
           customer.phone.replaceAll(RegExp(r'[^0-9]'), '').contains(digits));
     }).toList();
