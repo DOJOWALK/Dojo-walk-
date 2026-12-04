@@ -1,9 +1,8 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
-import 'package:timezone/timezone.dart' as tz;
 
 import '../data/app_data.dart';
+import '../utils/business_time.dart';
 
 class WalkNotificationService {
   WalkNotificationService._();
@@ -14,8 +13,7 @@ class WalkNotificationService {
 
   Future<void> initialize() async {
     if (_ready) return;
-    tzdata.initializeTimeZones();
-    tz.setLocalLocation(tz.getLocation('Asia/Kolkata'));
+    BusinessTime.initialize();
     const settings = InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
     );
@@ -60,7 +58,7 @@ class WalkNotificationService {
     required DateTime scheduledAt,
     required String payload,
   }) async {
-    final when = tz.TZDateTime.from(scheduledAt, tz.local);
+    final when = BusinessTime.parse(BusinessTime.serialize(scheduledAt));
     try {
       await _plugin.zonedSchedule(
         id,
@@ -128,7 +126,7 @@ class WalkNotificationService {
       final pet = customer.petName.isEmpty ? customer.name : customer.petName;
       final lateId = _id(key, 1);
       final missedId = _id(key, 2);
-      final now = DateTime.now();
+      final now = BusinessTime.now();
 
       // Recover due alerts when the app was closed. Do not send a separate
       // late alert once the four-hour window has already expired.
