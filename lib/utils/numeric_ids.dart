@@ -1,6 +1,7 @@
 /// Generates a readable 10-digit numeric ID for a record category.
-/// The first digit identifies the category; the remaining digits increment
-/// from the highest known ID in that category.
+/// The first digit identifies the category; the remaining digits are numeric.
+final Map<int, int> _lastIssuedNumericId = <int, int>{};
+
 String nextNumericId(int categoryDigit, Iterable<String> existingIds) {
   if (categoryDigit < 1 || categoryDigit > 9) {
     throw ArgumentError.value(categoryDigit, 'categoryDigit');
@@ -11,8 +12,13 @@ String nextNumericId(int categoryDigit, Iterable<String> existingIds) {
     final suffix = int.tryParse(id.substring(1));
     if (suffix != null && suffix > highest) highest = suffix;
   }
-  if (highest >= 999999999) {
+  final lastIssued = _lastIssuedNumericId[categoryDigit] ?? 0;
+  var candidate = DateTime.now().microsecondsSinceEpoch % 999999999;
+  if (candidate <= highest) candidate = highest + 1;
+  if (candidate <= lastIssued) candidate = lastIssued + 1;
+  if (candidate > 999999999) {
     throw StateError('Numeric ID range exhausted for category ' + categoryDigit.toString() + '.');
   }
-  return categoryDigit.toString() + (highest + 1).toString().padLeft(9, '0');
+  _lastIssuedNumericId[categoryDigit] = candidate;
+  return categoryDigit.toString() + candidate.toString().padLeft(9, '0');
 }
