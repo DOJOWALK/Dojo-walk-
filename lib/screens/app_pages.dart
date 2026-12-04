@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -826,10 +825,9 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
       final completed = widget.data.walks.firstWhere((walk) => walk.id == activeWalkId);
       // Cloud has already confirmed completion. A local profile-preference
       // read must never turn a completed walk into a misleading save failure.
-      var walkerName = 'Bapan Rajbanshi';
+      var walkerName = AppRepository.defaultOwnerProfileName;
       try {
-        final profilePrefs = await SharedPreferences.getInstance();
-        walkerName = profilePrefs.getString('dojo_walk_owner_profile_name_v1') ?? walkerName;
+        walkerName = await AppRepository.instance.loadOwnerProfileName();
       } catch (_) {
         // Keep the same default shown in Settings if preferences are unavailable.
       }
