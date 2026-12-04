@@ -106,6 +106,24 @@ abstract final class CustomerBookingEngine {
     return null;
   }
 
+  /// Uses the same session/custom-time precedence as booking persistence.
+  static String? bookingTimeIssue({
+    required String time,
+    required String eveningTime,
+    required String walkSession,
+    List<String> customTimes = const [],
+  }) {
+    final requiredTimes = customTimes.isNotEmpty
+        ? customTimes
+        : walkSession == 'both'
+            ? [time, eveningTime]
+            : [time];
+    if (requiredTimes.isEmpty || requiredTimes.any((value) => !_isValidTime(value))) {
+      return 'booking_time_invalid';
+    }
+    return null;
+  }
+
   /// Stable issue codes for the customer/booking form. Parsing and policy
   /// stay here while the screen owns localized copy and presentation.
   static String? bookingFormValidationIssue({
@@ -124,14 +142,12 @@ abstract final class CustomerBookingEngine {
     }
     final daysIssue = bookingDaysIssue(days);
     if (daysIssue != null) return daysIssue;
-    final requiredTimes = walkSession == 'evening'
-        ? [eveningTime]
-        : walkSession == 'both'
-            ? [time, eveningTime]
-            : [time];
-    if (requiredTimes.any((value) => !_isValidTime(value))) {
-      return 'booking_time_invalid';
-    }
+    final timeIssue = walkSession == 'evening'
+        ? (_isValidTime(eveningTime) ? null : 'booking_time_invalid')
+        : bookingTimeIssue(
+            time: time, eveningTime: eveningTime, walkSession: walkSession,
+          );
+    if (timeIssue != null) return timeIssue;
     final ageValue = int.tryParse(age.trim().isEmpty ? '0' : age.trim());
     final durationValue = int.tryParse(
       duration.trim().isEmpty ? '30' : duration.trim(),
@@ -182,12 +198,10 @@ abstract final class CustomerBookingEngine {
     if (bookingDaysIssue(days) != null) {
       throw ArgumentError('Select valid, unique walk days.');
     }
-    final requiredTimes = customTimes.isNotEmpty
-        ? customTimes
-        : walkSession == 'both'
-            ? [time, eveningTime]
-            : [time];
-    if (requiredTimes.isEmpty || requiredTimes.any((value) => !_isValidTime(value))) {
+    if (bookingTimeIssue(
+      time: time, eveningTime: eveningTime,
+      walkSession: walkSession, customTimes: customTimes,
+    ) != null) {
       throw ArgumentError('Set a valid time for every selected walk session.');
     }
   }
