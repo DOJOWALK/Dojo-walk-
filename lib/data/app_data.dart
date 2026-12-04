@@ -1913,6 +1913,7 @@ class AppData extends ChangeNotifier {
           petName: customer.petName, bookingId: customer.bookingId,
           scheduledAt: scheduledAt, startedAt: scheduledAt,
           finishedAt: cutoff, status: WalkStatusEngine.missedStatus,
+          isMakeUp: customer.isMakeUp, makeUpFor: customer.makeUpFor,
         );
         final previous = walks;
         walks = [missed, ...walks];
@@ -1931,6 +1932,7 @@ class AppData extends ChangeNotifier {
         customerName: customer.name, petName: customer.petName,
         bookingId: customer.bookingId,
         scheduledAt: scheduledAt, startedAt: now,
+        isMakeUp: customer.isMakeUp, makeUpFor: customer.makeUpFor,
       );
       _pendingStartWalk = record;
       activeWalk = record;
