@@ -1309,7 +1309,10 @@ class AppData extends ChangeNotifier {
 
       final sameSourceMakeup = bookings.where((item) =>
         item.sourceWalkId == sourceWalkId && item.id != bookingId).toList();
-      if (sameSourceMakeup.isNotEmpty) {
+      final duplicateIssue = WalkStatusEngine.makeUpDuplicateIssue(
+        alreadyCreated: sameSourceMakeup.isNotEmpty,
+      );
+      if (duplicateIssue != null) {
         final existing = sameSourceMakeup.first;
         throw StateError('इस पुरानी वॉक को पहले ही ${existing.startDate.day.toString().padLeft(2, '0')}/${existing.startDate.month.toString().padLeft(2, '0')}/${existing.startDate.year} पर Make-up Walk पहले से बनाई जा चुकी है।');
       }
@@ -1401,14 +1404,17 @@ class AppData extends ChangeNotifier {
       }
 
       final alreadyExists = bookings.any((item) => item.id == bookingId);
-      if (day.weekday == DateTime.sunday && !alreadyExists) {
-        final sundayMakeupsForBooking = bookings.where((item) =>
-          item.billingPlan == 'makeup' &&
-          item.parentBookingId == sourceBookingId &&
-          item.startDate.year == day.year &&
-          item.startDate.month == day.month &&
-          item.startDate.day == day.day).length;
-        if (sundayMakeupsForBooking >= 2) {
+      final sundayMakeupsForBooking = bookings.where((item) =>
+        item.billingPlan == 'makeup' &&
+        item.parentBookingId == sourceBookingId &&
+        item.startDate.year == day.year &&
+        item.startDate.month == day.month &&
+        item.startDate.day == day.day).length;
+      final quotaIssue = WalkStatusEngine.sundayMakeUpQuotaIssue(
+        isSunday: day.weekday == DateTime.sunday && !alreadyExists,
+        existingForSourceBookingAndDay: sundayMakeupsForBooking,
+      );
+      if (quotaIssue != null) {
           throw StateError('इस Booking की इस रविवार के लिए 2 Make-up Walks पहले से शेड्यूल हैं। तीसरी Walk के लिए कोई दूसरा दिन चुनें।');
         }
       }
@@ -1457,13 +1463,11 @@ class AppData extends ChangeNotifier {
       bookings = [...nextBookings.where((item) => item.id != bookingId), booking];
       // A Late scheduled slot has no walk record yet. Persist its source as
       // Rescheduled so it disappears from Today/Upcoming while remaining in History.
-      final hasSourceRecord = walks.any((walk) =>
-        _sameBookingWalk(walk, customer) &&
-        walk.scheduledAt.year == sourceAt.year &&
-        walk.scheduledAt.month == sourceAt.month &&
-        walk.scheduledAt.day == sourceAt.day &&
-        walk.scheduledAt.hour == sourceAt.hour &&
-        walk.scheduledAt.minute == sourceAt.minute);
+      final hasSourceRecord = walks.any((walk) => WalkStatusEngine.isSourceWalk(
+        walkCustomerId: walk.customerId, walkBookingId: walk.bookingId,
+        walkScheduledAt: walk.scheduledAt, customerId: customer.id,
+        bookingId: sourceBookingId, sourceAt: sourceAt,
+      ));
       if (!hasSourceRecord) {
         final source = sourceCustomer ?? customer;
         walks = [
@@ -1483,12 +1487,11 @@ class AppData extends ChangeNotifier {
         ];
       } else {
         walks = walks.map((walk) {
-          final matchesSource = _sameBookingWalk(walk, customer) &&
-            walk.scheduledAt.year == sourceAt.year &&
-            walk.scheduledAt.month == sourceAt.month &&
-            walk.scheduledAt.day == sourceAt.day &&
-            walk.scheduledAt.hour == sourceAt.hour &&
-            walk.scheduledAt.minute == sourceAt.minute;
+          final matchesSource = WalkStatusEngine.isSourceWalk(
+            walkCustomerId: walk.customerId, walkBookingId: walk.bookingId,
+            walkScheduledAt: walk.scheduledAt, customerId: customer.id,
+            bookingId: sourceBookingId, sourceAt: sourceAt,
+          );
           return matchesSource
             ? walk.copyWith(status: WalkStatusEngine.rescheduledStatus, rescheduledFor: targetAt)
             : walk;
