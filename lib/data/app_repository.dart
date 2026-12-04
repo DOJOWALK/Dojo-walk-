@@ -22,7 +22,10 @@ class AppRepository {
     WalkCustomer customer, {
     WalkBooking? booking,
     Map<String, dynamic>? payment,
-  }) => store.saveCustomerBundle(customer, booking: booking, payment: payment);
+  }) async {
+    await store.saveCustomerBundle(customer, booking: booking, payment: payment);
+    if (payment != null) FinanceData.notifyExternalCloudWrite();
+  }
 
   Future<void> saveBooking(AppData store, WalkBooking booking) =>
       store.saveBooking(booking);
@@ -31,7 +34,22 @@ class AppRepository {
     AppData store,
     WalkBooking booking, {
     Map<String, dynamic>? payment,
-  }) => store.saveBookingBundle(booking, payment: payment);
+  }) async {
+    await store.saveBookingBundle(booking, payment: payment);
+    if (payment != null) FinanceData.notifyExternalCloudWrite();
+  }
+
+  Future<void> setCustomerActive(
+    AppData store, String customerId, bool active,
+  ) => store.setCustomerActive(customerId, active);
+
+  Future<void> replaceBookingBundle(
+    AppData store, String oldBookingId, WalkBooking replacement,
+  ) => store.replaceBookingBundle(oldBookingId, replacement);
+
+  Future<void> closeBooking(
+    AppData store, String bookingId, {String reason = ''},
+  ) => store.closeBooking(bookingId, reason: reason);
 
   // Walk lifecycle operations use the same domain rules as AppData.
   Future<void> markCustomerUnavailable(
