@@ -1566,7 +1566,7 @@ class AppData extends ChangeNotifier {
       if (existing.isNotEmpty &&
           (pending == null || existing.first.id != pending.id)) {
         throw StateError(existing.first.status == 'missed'
-          ? 'This walk is Missed and its four-hour start window has ended.'
+          ? 'This walk is Missed because its session start deadline has passed.'
           : 'A record already exists for this scheduled walk.');
       }
       if (now.isBefore(walkStartAvailableAt(scheduledAt))) {
