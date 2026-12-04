@@ -377,10 +377,10 @@ class CustomerProfilePage extends StatelessWidget {
     final completedHistory = history.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').toList();
     final now = DateTime.now();
     final thisMonthWalks = completedHistory.where((w) => w.startedAt.year == now.year && w.startedAt.month == now.month).length;
-    final currentMonthCharge = BillingEngine.customerCharge(
-      customer: c,
+    final currentMonthCharge = AppRepository.instance.customerCharge(
+      data,
+      c,
       bookings: customerBookings,
-      walks: data.walks,
       month: now,
     );
     final dayNames = hi
