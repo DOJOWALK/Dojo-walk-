@@ -1,6 +1,7 @@
 import '../services/cloud_sync_service.dart';
 import 'app_data.dart';
 import 'billing_engine.dart';
+import 'walk_analytics_engine.dart';
 import 'finance_data.dart';
 
 /// Application data gateway.
@@ -217,6 +218,33 @@ class AppRepository {
     entries.sort((a, b) => b.date.compareTo(a.date));
     return entries;
   }
+
+  // Walk history filtering and analytics have one shared implementation.
+  List<WalkRecord> completedWalks(AppData store) =>
+      WalkAnalyticsEngine.completedWalks(store.walks);
+
+  List<WalkRecord> customerCompletedWalks(
+    AppData store, {
+    required String customerId,
+    DateTime? startInclusive,
+    DateTime? endExclusive,
+    bool ascending = false,
+  }) => WalkAnalyticsEngine.customerCompletedWalks(
+        store.walks,
+        customerId: customerId,
+        startInclusive: startInclusive,
+        endExclusive: endExclusive,
+        ascending: ascending,
+      );
+
+  WalkAnalyticsSummary walkAnalyticsSummary(Iterable<WalkRecord> walks) =>
+      WalkAnalyticsEngine.summarize(walks);
+
+  int completedWalksOnDay(AppData store, DateTime day) =>
+      WalkAnalyticsEngine.countOnDay(store.walks, day);
+
+  int completedWalksInMonth(AppData store, DateTime month) =>
+      WalkAnalyticsEngine.countInMonth(store.walks, month);
 
   /// Refresh the Cloud-backed customer, booking, and walk store.
   Future<void> loadAppData(AppData store) => store.load();
