@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import '../data/app_data.dart';
 import '../data/app_repository.dart';
+import '../data/customer_booking_engine.dart';
 import '../data/finance_data.dart';
 import '../utils/time_format.dart';
 import '../services/walk_gps_tracker.dart';
@@ -1828,23 +1829,30 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
     final ageValue = int.tryParse(age.text.trim().isEmpty ? '0' : age.text.trim());
     final feeValue = int.tryParse(fee.text.trim());
     final durationValue = int.tryParse(duration.text.trim().isEmpty ? '30' : duration.text.trim());
-    if (pet.text.trim().isEmpty && selectedPet == newPetValue) {
-      return hi ? 'पेट का नाम भरें।' : 'Enter the pet name.';
-    }
-    if (name.text.trim().isEmpty) {
-      return hi ? 'ग्राहक का नाम भरें।' : 'Enter the customer name.';
-    }
-    if (!RegExp(r'^\d{10}$').hasMatch(phone.text.trim())) {
-      return hi ? '10 अंकों का मोबाइल नंबर भरें।' : 'Enter a valid 10-digit mobile number.';
-    }
-    if (addressFlat.text.trim().isEmpty || addressSociety.text.trim().isEmpty || addressArea == null || addressCity.text.trim().isEmpty) {
-      return hi ? 'फ्लैट नंबर, सोसाइटी और शहर भरें।' : 'Enter flat number, society and city.';
-    }
-    if (addressPin.text.trim().isNotEmpty && !RegExp(r'^\d{6}$').hasMatch(addressPin.text.trim())) {
-      return hi ? 'पिन कोड 6 अंकों का होना चाहिए।' : 'PIN Code must contain 6 digits.';
-    }
-    if (extraPetNames.any((controller) => controller.text.trim().isEmpty)) {
-      return hi ? 'हर पेट का नाम भरें।' : 'Enter each additional pet name.';
+    final customerIssue = CustomerBookingEngine.customerValidationIssue(
+      name: name.text,
+      phone: phone.text,
+      flat: addressFlat.text,
+      society: addressSociety.text,
+      area: addressArea ?? '',
+      city: addressCity.text,
+      pin: addressPin.text,
+      petNames: [
+        selectedPet == newPetValue ? pet.text : selectedPet,
+        ...extraPetNames.map((controller) => controller.text),
+      ],
+    );
+    switch (customerIssue) {
+      case 'customer_name_required':
+        return hi ? 'ग्राहक का नाम भरें।' : 'Enter the customer name.';
+      case 'customer_phone_invalid':
+        return hi ? '10 अंकों का मोबाइल नंबर भरें।' : 'Enter a valid 10-digit mobile number.';
+      case 'customer_address_incomplete':
+        return hi ? 'फ्लैट नंबर, सोसाइटी और शहर भरें।' : 'Enter flat number, society and city.';
+      case 'customer_pin_invalid':
+        return hi ? 'पिन कोड 6 अंकों का होना चाहिए।' : 'PIN Code must contain 6 digits.';
+      case 'customer_pet_name_required':
+        return hi ? 'हर पेट का नाम भरें।' : 'Enter each pet name.';
     }
     if (selectedBreed == 'Other' && breed.text.trim().isEmpty) {
       return hi ? 'कुत्ते की नस्ल भरें।' : 'Enter the dog breed.';
