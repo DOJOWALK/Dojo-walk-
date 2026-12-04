@@ -703,6 +703,16 @@ class AppData extends ChangeNotifier {
     });
   }
 
+  Map<String, dynamic> _withFinanceAudit(Map<String, dynamic> payment) {
+    final now = BusinessTime.now();
+    final timestamp = BusinessTime.serialize(now);
+    return {
+      ...payment,
+      'createdAt': payment['createdAt'] ?? timestamp,
+      'updatedAt': timestamp,
+    };
+  }
+
   WalkCustomer _withCustomerAudit(WalkCustomer incoming) {
     WalkCustomer? existing;
     for (final item in customers) {
@@ -742,12 +752,13 @@ class AppData extends ChangeNotifier {
       await _reconcileIfNeeded();
       final savedCustomer = _withCustomerAudit(customer);
       final savedBooking = booking == null ? null : _withBookingAudit(booking);
+      final savedPayment = payment == null ? null : _withFinanceAudit(payment);
       Map<String, dynamic> response;
       try {
         response = await CloudDataGateway.instance.syncBatch({
           'customers': [savedCustomer.toJson()],
           if (savedBooking != null) 'bookings': [savedBooking.toJson()],
-          if (payment != null) 'payments': [payment],
+          if (savedPayment != null) 'payments': [savedPayment],
           'complete': true,
         });
       } catch (_) {
@@ -818,6 +829,7 @@ class AppData extends ChangeNotifier {
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
       final savedBooking = _withBookingAudit(booking);
+      final savedPayment = payment == null ? null : _withFinanceAudit(payment);
       WalkCustomer? owner;
       for (final candidate in customers) {
         if (candidate.id == savedBooking.customerId) { owner = candidate; break; }
@@ -863,7 +875,7 @@ class AppData extends ChangeNotifier {
       try {
         response = await CloudDataGateway.instance.syncBatch({
           'bookings': records.map((item) => item.toJson()).toList(),
-          if (payment != null) 'payments': [payment],
+          if (savedPayment != null) 'payments': [savedPayment],
           'complete': true,
         });
       } catch (_) {
