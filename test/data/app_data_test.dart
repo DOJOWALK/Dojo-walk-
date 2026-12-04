@@ -78,6 +78,26 @@ void main() {
       expect(restored.updatedAt, updated);
     });
 
+
+    test('closing a booking preserves creation time and stamps update time', () {
+      final created = BusinessTime.at(2026, 12, 1, 9);
+      final closedAt = BusinessTime.at(2026, 12, 4, 10, 30);
+      final booking = WalkBooking(
+        id: 'booking-close',
+        customerId: 'customer-audit',
+        billingPlan: 'monthly_both',
+        startDate: BusinessTime.at(2026, 12, 1),
+        fee: 2999,
+        days: const [1, 2, 3],
+        time: '07:00',
+        createdAt: created,
+      );
+      final closed = booking.close(closedAt, 'Completed');
+      expect(closed.createdAt, created);
+      expect(closed.updatedAt, closedAt);
+      expect(closed.closedAt, closedAt);
+    });
+
     test('legacy customer and booking records without audit fields remain readable', () {
       final customer = WalkCustomer(
         id: 'legacy-customer',
