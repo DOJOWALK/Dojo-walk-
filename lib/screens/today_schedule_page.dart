@@ -3,6 +3,7 @@ import '../data/app_data.dart';
 import '../utils/time_format.dart';
 import 'walk_details_page.dart';
 import '../utils/booking_walk_design.dart';
+import '../utils/business_time.dart';
 
 class TodaySchedulePage extends StatelessWidget {
   const TodaySchedulePage({super.key, required this.data, required this.start});
@@ -14,7 +15,7 @@ class TodaySchedulePage extends StatelessWidget {
     animation: data,
     builder: (context, _) {
       final hi = Localizations.localeOf(context).languageCode == 'hi';
-      final now = DateTime.now();
+      final now = BusinessTime.now();
       final today = data.upcoming(daysAhead: 1, includePreviousDayStartWindow: true)
         .where((e) => !isWalkStartWindowExpired(e.at, now))
         .toList()
