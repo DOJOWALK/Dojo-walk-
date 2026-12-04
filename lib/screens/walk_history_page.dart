@@ -155,7 +155,7 @@ class _WalkHistoryPageState extends State<WalkHistoryPage> {
             final unavailable = isUnavailable(w);
             final rescheduled = w.status == WalkStatusEngine.rescheduledStatus;
             final color = missed ? Colors.red : unavailable || rescheduled ? Colors.deepOrange : Colors.green;
-            final status = missed ? 'Missed Walk' : rescheduled ? 'Covered by Make-up Walk' : w.isMakeUp ? 'Make-up Walk' : unavailable ? 'Customer Unavailable' : 'Completed Walk';
+            final status = w.isMakeUp ? (missed ? 'Make-up Walk • Missed' : 'Make-up Walk') : missed ? 'Missed Walk' : rescheduled ? 'Covered by Make-up Walk' : unavailable ? 'Customer Unavailable' : 'Completed Walk';
             final rescheduledFor = w.rescheduledFor;
             final weekdayNames = hi ? ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
             final makeupInfo = w.isMakeUp && w.makeUpFor != null
