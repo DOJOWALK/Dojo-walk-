@@ -39,19 +39,20 @@ class _WalkHistoryPageState extends State<WalkHistoryPage> {
       final now = BusinessTime.now();
       // Keep a scheduled walk visible throughout its session start window,
       // including the Late grace period after its scheduled time.
-      final upcoming = widget.data.upcoming(daysAhead: 370, includePreviousDayStartWindow: true).where((e) =>
-        !isWalkStartWindowExpired(e.at, now) &&
-        !e.at.isBefore(weekStart) && e.at.isBefore(weekEnd)).toList();
+      final upcoming = AppRepository.instance.scheduledWalksBetween(
+        widget.data,
+        startInclusive: weekStart,
+        endExclusive: weekEnd,
+        now: now,
+      );
       final records = AppRepository.instance.walkRecordsScheduledBetween(
         widget.data,
         startInclusive: weekStart,
         endExclusive: weekEnd,
         finishedOnly: true,
       );
-      final dayUpcoming = upcoming.where((e) => DateUtils.isSameDay(e.at, selectedDay)).toList()
-        ..sort((a,b) => a.at.compareTo(b.at));
-      final dayRecords = records.where((w) => DateUtils.isSameDay(w.scheduledAt, selectedDay)).toList()
-        ..sort((a,b) => a.scheduledAt.compareTo(b.scheduledAt));
+      final dayUpcoming = upcoming.where((e) => DateUtils.isSameDay(e.at, selectedDay)).toList();
+      final dayRecords = AppRepository.instance.walkRecordsOnDay(widget.data, selectedDay);
       final names = hi ? ['जनवरी','फ़रवरी','मार्च','अप्रैल','मई','जून','जुलाई','अगस्त','सितंबर','अक्टूबर','नवंबर','दिसंबर']
         : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
       final end = weekEnd.subtract(const Duration(days: 1));
@@ -69,27 +70,10 @@ class _WalkHistoryPageState extends State<WalkHistoryPage> {
         WalkStatusEngine.isMissed(walk.status);
       bool isUnavailable(WalkRecord walk) =>
         WalkStatusEngine.isUnavailable(walk.customerUnavailable, walk.status);
-      bool isCompleted(WalkRecord walk) =>
-        WalkStatusEngine.isCompleted(
-          finishedAt: walk.finishedAt,
-          status: walk.status,
-          customerUnavailable: walk.customerUnavailable,
-        );
 
-      final shownRecords = dayRecords.where((w) {
-        switch (filter) {
-          case 'upcoming':
-            return false;
-          case WalkStatusEngine.completedStatus:
-            return isCompleted(w);
-          case WalkStatusEngine.missedStatus:
-            return isMissed(w);
-          case 'unavailable':
-            return isUnavailable(w);
-          default:
-            return true;
-        }
-      }).toList();
+      final shownRecords = AppRepository.instance.filterWalkHistoryRecords(
+        dayRecords, filter: filter,
+      );
       return ListView(padding: BookingWalkDesign.pagePadding, children: [
           Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 8), child: Text(
             hi ? 'वॉक हिस्ट्री' : 'Dog Walk History',
