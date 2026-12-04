@@ -16,12 +16,22 @@ void main() {
       walkSession: 'both',
       customTimes: const ['06:30', '08:00', '17:30', '19:00'],
       scheduleEffectiveFrom: effectiveFrom,
+      previousSchedule: {
+        'days': [2, 4],
+        'time': '07:15',
+        'eveningTime': '18:15',
+        'walkSession': 'both',
+        'sundaySession': 'off',
+        'customTimes': ['07:15', '18:15'],
+        'scheduleOverrides': <Map<String, dynamic>>[],
+      },
     );
 
     final restored = WalkBooking.fromJson(booking.toJson());
 
     expect(restored.scheduleEffectiveFrom, effectiveFrom);
     expect(restored.customTimes, booking.customTimes);
+    expect(restored.previousSchedule, booking.previousSchedule);
     expect(
       booking.copyWith(fee: 3200).scheduleEffectiveFrom,
       effectiveFrom,
