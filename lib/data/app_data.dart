@@ -180,9 +180,9 @@ class WalkRecord {
 
   Map<String, dynamic> toJson() => {
     'id': id, 'customerId': customerId, 'customerName': customerName,
-    'petName': petName, 'scheduledAt': scheduledAt.toIso8601String(),
-    'startedAt': startedAt.toIso8601String(),
-    'finishedAt': finishedAt?.toIso8601String(), 'rescheduledFor': rescheduledFor?.toIso8601String(),
+    'petName': petName, 'scheduledAt': BusinessTime.serializeWall(scheduledAt),
+    'startedAt': BusinessTime.serialize(startedAt),
+    'finishedAt': finishedAt == null ? null : BusinessTime.serialize(finishedAt!), 'rescheduledFor': rescheduledFor == null ? null : BusinessTime.serializeWall(rescheduledFor!),
     'durationSeconds': durationSeconds, 'distanceMeters': distanceMeters, 'notes': notes, 'route': route, 'bookingId': bookingId,
     'customerUnavailable': customerUnavailable, 'unavailableReason': unavailableReason,
     'status': status,
@@ -248,12 +248,12 @@ class WalkBooking {
 
   Map<String, dynamic> toJson() => {
     'id': id, 'customerId': customerId, 'billingPlan': billingPlan,
-    'startDate': startDate.toIso8601String(), 'endDate': endDate?.toIso8601String(), 'closedAt': closedAt?.toIso8601String(), 'closeReason': closeReason,
+    'startDate': BusinessTime.serializeWall(startDate), 'endDate': endDate == null ? null : BusinessTime.serializeWall(endDate!), 'closedAt': closedAt == null ? null : BusinessTime.serialize(closedAt!), 'closeReason': closeReason,
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
     'walkSession': walkSession, 'sundaySession': sundaySession,
     'customTimes': customTimes, 'durationMinutes': durationMinutes,
     'petId': petId, 'petName': petName, 'parentBookingId': parentBookingId, 'sourceWalkId': sourceWalkId,
-    'nextPaymentDate': nextPaymentDate?.toIso8601String(),
+    'nextPaymentDate': nextPaymentDate == null ? null : BusinessTime.serializeWall(nextPaymentDate!),
   };
 
   factory WalkBooking.fromJson(Map<String, dynamic> j) => WalkBooking(
@@ -915,7 +915,7 @@ class AppData extends ChangeNotifier {
       final index = bookings.indexWhere((item) => item.id == bookingId);
       if (index < 0 || !bookings[index].isOpen) return;
       final previous = bookings;
-      bookings = [...bookings]..[index] = bookings[index].close(DateTime.now(), reason);
+      bookings = [...bookings]..[index] = bookings[index].close(BusinessTime.now(), reason);
       try {
         await _saveUnlocked();
       } catch (_) {
