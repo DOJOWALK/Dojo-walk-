@@ -652,13 +652,13 @@ class AppData extends ChangeNotifier {
     bookings = nextBookings;
     walks = nextWalks;
     activeWalk = migratedActive;
-    _rememberCloudState();
     if (migratedBookingIds.isNotEmpty) {
       await _saveUnlocked();
       await CloudDataGateway.instance.deleteCloudRecords(
         migratedBookingIds.map((id) => {'entityType': 'booking', 'id': id}).toList(),
       );
     }
+    _rememberCloudState();
     notifyListeners();
     await WalkNotificationService.instance.sync(this);
   }
