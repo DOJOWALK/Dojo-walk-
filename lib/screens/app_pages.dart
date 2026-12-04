@@ -250,7 +250,7 @@ class _CustomersPageState extends State<CustomersPage> {
                             onSelected: (v) async {
                               if (v == 'toggle') {
                                 try {
-                                  await widget.data.setCustomerActive(c.id, !c.active);
+                                  await AppRepository.instance.setCustomerActive(widget.data, c.id, !c.active);
                                 } catch (_) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -1593,7 +1593,6 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
             ) : null;
             try {
               await AppRepository.instance.saveBookingBundle(widget.data, booking, payment: payment?.toJson());
-              if (payment != null) FinanceData.notifyExternalCloudWrite();
               if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? '${selectedPet.name} की नई Booking सेव हो गई।' : 'New booking for ${selectedPet.name} saved.')));
               Navigator.pop(context);
@@ -2423,7 +2422,6 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
         booking: initialBooking,
         payment: initialPayment?.toJson(),
       );
-      if (initialPayment != null) FinanceData.notifyExternalCloudWrite();
       if (context.mounted) {
         await showDialog<void>(
           context: context,
