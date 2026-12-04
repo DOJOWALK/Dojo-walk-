@@ -79,3 +79,8 @@ node --test cloudflare/worker/test/finance-validation.test.mjs
 ```
 
 These tests cover required identifiers and titles, positive safe-integer amounts, payment methods and statuses, default payment values, expense-specific validation, and sync-envelope collection types. Omitted collections remain valid for the client's one-collection batches; explicitly supplied collections must be arrays. These are source-level unit tests; they do not contact D1 or deploy the Worker.
+
+
+## GPS route quality safeguards
+
+The Flutter tracker accepts GPS fixes with accuracy up to 25 metres and filters duplicate/out-of-order timestamps and implausible movement jumps before Cloud writes. The app validates coordinates and accuracy again at the data boundary. The Worker validates coordinate ranges and, when supplied, requires GPS accuracy to be a finite value from 0 to 100 metres. Accuracy remains optional for older clients.
