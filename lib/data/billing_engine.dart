@@ -11,7 +11,6 @@ abstract final class BillingEngine {
     required String id,
     required String title,
     required int amount,
-    required DateTime date,
     required bool isPayment,
     String paymentMethod = 'cash',
     String paymentStatus = 'advance',
