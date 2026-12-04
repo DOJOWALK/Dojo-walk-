@@ -1483,6 +1483,11 @@ class AppData extends ChangeNotifier {
       await _reconcileIfNeeded();
       var bookingIndex = bookings.indexWhere((item) =>
         item.id == customer.bookingId && item.customerId == customer.id && item.isOpen);
+      if (bookingIndex < 0 && customer.bookingId.isEmpty) {
+        bookingIndex = bookings.indexWhere((item) =>
+          item.id == 'legacy-${customer.id}' &&
+          item.customerId == customer.id && item.isOpen);
+      }
       var isNewLegacyBooking = false;
       late final WalkBooking booking;
       if (bookingIndex >= 0) {
