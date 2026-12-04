@@ -57,6 +57,8 @@ The API returns `ok: true`, accepted record counts (including `bookings`), and `
 
 New finance records submitted through sync are validated before D1 writes. Payments and expenses require a non-empty ID and title and a positive safe-integer amount. Payments additionally accept only `cash` or `upi` methods and `advance` or `paid` statuses (omitted metadata uses the Flutter defaults `cash` and `advance`). These checks apply to incoming writes; existing D1 records are not migrated or rewritten.
 
+Sync request collections (`customers`, `bookings`, `walks`, `payments`, `expenses`, and `deletions`) may be omitted when a batch does not contain that record type, matching the Flutter client's one-collection batches. If a collection key is present, its value must be an array; `null`, objects, strings, and other non-array values are rejected with HTTP 400 instead of being silently treated as an empty collection.
+
 ## Important limitations before production
 - The Worker source and D1 migration are maintained in this repository; deploying the Worker and applying pending migrations are separate manual steps.
 - The Worker issues a 30-day bearer session and enforces the maximum age from session creation. Keep the session token in secure device storage; never embed a shared permanent API token in the APK. Keep the session token in secure device storage; never embed a shared permanent API token in the APK.
