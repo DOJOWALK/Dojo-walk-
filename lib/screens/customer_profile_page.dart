@@ -16,7 +16,7 @@ import '../utils/numeric_ids.dart';
 Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, WalkCustomer customer, AppData appData, bool hi) async {
   final finance = FinanceData();
   try {
-    await finance.load();
+    await AppRepository.instance.loadFinance(finance);
   } catch (error) {
     finance.dispose();
     if (context.mounted) {
@@ -290,7 +290,7 @@ class _CustomerPaymentHistoryState extends State<_CustomerPaymentHistory> {
 
   Future<void> _load() async {
     try {
-      await _finance.load();
+      await _AppRepository.instance.loadFinance(finance);
       if (mounted) setState(() { _loading = false; _error = null; });
     } catch (error) {
       if (mounted) setState(() { _loading = false; _error = error; });
@@ -586,7 +586,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
 
   Future<void> _loadPayments() async {
     try {
-      await _finance.load();
+      await _AppRepository.instance.loadFinance(finance);
     } catch (_) {
       // Keep the details page usable even if payment history is temporarily unavailable.
     } finally {
@@ -943,7 +943,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                 ),
                 onPressed: () async {
                   await _recordBookingPayment(context, booking, customer, widget.data, hi);
-                  await _finance.load();
+                  await _AppRepository.instance.loadFinance(finance);
                   if (mounted) setState(() {});
                 },
                 icon: const Icon(Icons.add_card_rounded),
