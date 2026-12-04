@@ -5,6 +5,17 @@ void main() {
   setUpAll(BusinessTime.initialize);
 
   group('BusinessTime', () {
+
+    test('calendar helpers use India-local month and day boundaries', () {
+      final date = BusinessTime.at(2026, 12, 31, 23, 59);
+      expect(BusinessTime.isSameDay(date, BusinessTime.at(2026, 12, 31)), isTrue);
+      expect(BusinessTime.isSameDay(date, BusinessTime.at(2027, 1, 1)), isFalse);
+      expect(BusinessTime.isSameMonth(date, BusinessTime.at(2026, 12, 1)), isTrue);
+      expect(BusinessTime.startOfDay(date), BusinessTime.at(2026, 12, 31));
+      expect(BusinessTime.startOfMonth(date), BusinessTime.at(2026, 12, 1));
+      expect(BusinessTime.startOfNextMonth(date), BusinessTime.at(2027, 1, 1));
+    });
+
     test('interprets legacy offset-free timestamps as India local time', () {
       final parsed = BusinessTime.parse('2026-12-04T09:30:00');
       expect(parsed.year, 2026);
