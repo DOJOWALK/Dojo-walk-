@@ -336,7 +336,7 @@ class AppData extends ChangeNotifier {
 
   List<WalkCustomer> customers = [];
 
-  String _nextWalkId({Iterable<String> additional = const []}) => nextNumericId(4, [
+  String _nextWalkId({Iterable<String> additional = const []}) => nextNumericId(NumericIdCategory.walk, [
     ...walks.map((walk) => walk.id),
     if (activeWalk != null) activeWalk!.id,
     if (_pendingStartWalk != null) _pendingStartWalk!.id,
@@ -1168,7 +1168,7 @@ class AppData extends ChangeNotifier {
       final sourceWalkId = sourceWalk.isEmpty
         ? '${customer.id}_${sourceBookingId}_${sourceAt.microsecondsSinceEpoch}'
         : sourceWalk.first.id;
-      final bookingId = nextNumericId(5, bookings.map((item) => item.id));
+      final bookingId = nextNumericId(NumericIdCategory.makeupWalk, bookings.map((item) => item.id));
 
       final sameSourceMakeup = bookings.where((item) =>
         item.sourceWalkId == sourceWalkId && item.id != bookingId).toList();
