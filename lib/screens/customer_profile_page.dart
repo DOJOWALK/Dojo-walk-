@@ -132,18 +132,22 @@ Future<void> _shareCustomerPeriodPdf(BuildContext context, AppData data, WalkCus
     saveText: hi ? 'शेयर करें' : 'Share',
   );
   if (range == null || !context.mounted) return;
-  final records = data.walks.where((w) => w.customerId == customer.id && w.finishedAt != null && !w.customerUnavailable && w.status != 'missed' &&
-    !w.startedAt.isBefore(DateTime(range.start.year, range.start.month, range.start.day)) &&
-    w.startedAt.isBefore(DateTime(range.end.year, range.end.month, range.end.day + 1)))
-    .toList()..sort((a,b) => a.startedAt.compareTo(b.startedAt));
+  final records = AppRepository.instance.customerCompletedWalks(
+    data,
+    customerId: customer.id,
+    startInclusive: DateTime(range.start.year, range.start.month, range.start.day),
+    endExclusive: DateTime(range.end.year, range.end.month, range.end.day + 1),
+    ascending: true,
+  );
   if (records.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'चुनी तारीखों में पूरी वॉक नहीं मिली।' : 'No completed walks found in this period.')));
     return;
   }
-  final meters = records.fold<double>(0,(s,w)=>s+w.distanceMeters);
-  final seconds = records.fold<int>(0,(s,w)=>s+w.durationSeconds);
-  final pee = records.fold<int>(0,(s,w)=>s+w.peeCount);
-  final poop = records.fold<int>(0,(s,w)=>s+w.poopCount);
+  final walkSummary = AppRepository.instance.walkAnalyticsSummary(records);
+  final meters = walkSummary.totalDistanceMeters;
+  final seconds = walkSummary.totalDurationSeconds;
+  final pee = walkSummary.totalPeeCount;
+  final poop = walkSummary.totalPoopCount;
   String date(DateTime d) => '${d.day.toString().padLeft(2,'0')}/${d.month.toString().padLeft(2,'0')}/${d.year}';
   final totalKm = (meters / 1000).toStringAsFixed(2);
   final action = await showDialog<String>(
@@ -372,9 +376,16 @@ class CustomerProfilePage extends StatelessWidget {
     final c = data.customers.firstWhere((item) => item.id == customer.id, orElse: () => customer);
     final history = data.walks.where((w) => w.customerId == c.id).toList()
       ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
-    final completedHistory = history.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').toList();
+    final completedHistory = AppRepository.instance.customerCompletedWalks(
+      data, customerId: c.id,
+    );
     final now = DateTime.now();
-    final thisMonthWalks = completedHistory.where((w) => w.startedAt.year == now.year && w.startedAt.month == now.month).length;
+    final thisMonthWalks = AppRepository.instance.customerCompletedWalks(
+      data,
+      customerId: c.id,
+      startInclusive: DateTime(now.year, now.month),
+      endExclusive: DateTime(now.year, now.month + 1),
+    ).length;
     final currentMonthCharge = AppRepository.instance.customerCharge(
       data,
       c,
