@@ -5,6 +5,7 @@ import 'walk_analytics_engine.dart';
 import 'walk_status_engine.dart';
 import 'finance_data.dart';
 import '../utils/business_time.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Application data gateway.
 ///
@@ -51,6 +52,23 @@ class AppRepository {
   AppRepository._();
 
   static final AppRepository instance = AppRepository._();
+
+  static const String defaultOwnerProfileName = 'Bapan Rajbanshi';
+  static const String _ownerProfileNameKey = 'dojo_walk_owner_profile_name_v1';
+
+  Future<String> loadOwnerProfileName() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_ownerProfileNameKey) ?? defaultOwnerProfileName;
+  }
+
+  Future<void> saveOwnerProfileName(String value) async {
+    final normalized = value.trim();
+    if (normalized.isEmpty) {
+      throw ArgumentError('Owner profile name is required.');
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_ownerProfileNameKey, normalized);
+  }
 
   void _validatePaymentMap(Map<String, dynamic> payment) {
     final rawAmount = payment['amount'];
