@@ -1823,11 +1823,14 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       final expectedCharge = selectedBillingPlan == 'monthly_both' ? 2999
           : selectedBillingPlan == 'monthly_once' ? 1999
           : 0;
-      if (initialPaymentStatus == 'paid' && expectedCharge > 0 && !manualPaymentAmount && receivedAmount != expectedCharge) {
-        return hi ? 'Paid चुनने पर पूरी फीस की रकम दर्ज करें।' : 'For Paid, enter the full plan fee.';
-      }
-      if (initialPaymentStatus == 'advance' && expectedCharge > 0 && receivedAmount >= expectedCharge) {
-        return hi ? 'Advance रकम पूरी फीस से कम होनी चाहिए।' : 'Advance must be less than the full plan fee.';
+      if (expectedCharge > 0 && !manualPaymentAmount &&
+          !AppRepository.instance.isValidBookingPayment(
+            amount: receivedAmount, due: expectedCharge,
+            paymentStatus: initialPaymentStatus,
+          )) {
+        return initialPaymentStatus == 'paid'
+            ? (hi ? 'Paid चुनने पर पूरी फीस की रकम दर्ज करें।' : 'For Paid, enter the full plan fee.')
+            : (hi ? 'Advance रकम पूरी फीस से कम होनी चाहिए।' : 'Advance must be less than the full plan fee.');
       }
     }
     if (days.isEmpty) return hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one walk day.';
