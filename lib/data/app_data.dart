@@ -229,12 +229,13 @@ class WalkBooking {
     required this.id, required this.customerId, required this.billingPlan,
     required this.startDate, required this.fee, required this.days,
     required this.time, this.eveningTime = '', this.walkSession = 'morning',
-    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.scheduleOverrides = const [], this.scheduleEffectiveFrom, this.closedAt, this.closeReason = '', this.endDate, this.nextPaymentDate, this.petId = '', this.petName = '', this.parentBookingId = '', this.sourceWalkId = '', this.createdAt, this.updatedAt,
+    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.scheduleOverrides = const [], this.scheduleEffectiveFrom, this.previousSchedule, this.closedAt, this.closeReason = '', this.endDate, this.nextPaymentDate, this.petId = '', this.petName = '', this.parentBookingId = '', this.sourceWalkId = '', this.createdAt, this.updatedAt,
   });
 
   final String id, customerId, billingPlan, time, eveningTime, walkSession, sundaySession, parentBookingId, sourceWalkId;
   final DateTime startDate;
   final DateTime? closedAt, endDate, nextPaymentDate, createdAt, updatedAt, scheduleEffectiveFrom;
+  final Map<String, dynamic>? previousSchedule;
   final String closeReason, petId, petName;
   final int fee, durationMinutes;
   final List<int> days;
@@ -244,7 +245,7 @@ class WalkBooking {
   WalkBooking copyWith({
     DateTime? startDate, DateTime? closedAt, String? closeReason,
     DateTime? endDate, DateTime? nextPaymentDate, DateTime? createdAt,
-    DateTime? updatedAt, DateTime? scheduleEffectiveFrom, int? fee, List<int>? days, String? time,
+    DateTime? updatedAt, DateTime? scheduleEffectiveFrom, Map<String, dynamic>? previousSchedule, int? fee, List<int>? days,
     String? eveningTime, String? walkSession, String? sundaySession,
     int? durationMinutes, List<String>? customTimes, List<Map<String, dynamic>>? scheduleOverrides, String? petId,
     String? petName, String? parentBookingId, String? sourceWalkId,
@@ -258,6 +259,8 @@ class WalkBooking {
     durationMinutes: durationMinutes ?? this.durationMinutes,
     customTimes: customTimes ?? this.customTimes,
     scheduleOverrides: scheduleOverrides ?? this.scheduleOverrides,
+    previousSchedule: previousSchedule ?? this.previousSchedule,
+    scheduleEffectiveFrom: scheduleEffectiveFrom ?? this.scheduleEffectiveFrom,
     closedAt: closedAt ?? this.closedAt,
     closeReason: closeReason ?? this.closeReason,
     endDate: endDate ?? this.endDate,
@@ -290,6 +293,7 @@ class WalkBooking {
     eveningTime: eveningTime, walkSession: walkSession,
     sundaySession: sundaySession, durationMinutes: durationMinutes, customTimes: customTimes,
     scheduleOverrides: scheduleOverrides, scheduleEffectiveFrom: scheduleEffectiveFrom,
+    previousSchedule: previousSchedule,
     petId: petId, petName: petName, parentBookingId: parentBookingId, sourceWalkId: sourceWalkId,
     closedAt: at, closeReason: reason.trim(), endDate: endDate,
     nextPaymentDate: nextPaymentDate,
@@ -303,6 +307,7 @@ class WalkBooking {
     'walkSession': walkSession, 'sundaySession': sundaySession,
     'customTimes': customTimes, 'scheduleOverrides': scheduleOverrides,
     'scheduleEffectiveFrom': scheduleEffectiveFrom == null ? null : BusinessTime.serializeWall(scheduleEffectiveFrom!),
+    'previousSchedule': previousSchedule,
     'durationMinutes': durationMinutes,
     'petId': petId, 'petName': petName, 'parentBookingId': parentBookingId, 'sourceWalkId': sourceWalkId,
     'nextPaymentDate': nextPaymentDate == null ? null : BusinessTime.serializeWall(nextPaymentDate!),
@@ -325,6 +330,7 @@ class WalkBooking {
     customTimes: (j['customTimes'] as List? ?? const []).map((e) => e.toString()).toList(),
     scheduleOverrides: (j['scheduleOverrides'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList(),
     scheduleEffectiveFrom: BusinessTime.tryParse(j['scheduleEffectiveFrom'] as String?),
+    previousSchedule: j['previousSchedule'] is Map ? Map<String, dynamic>.from(j['previousSchedule'] as Map) : null,
     durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
     petId: j['petId'] as String? ?? '', petName: j['petName'] as String? ?? '',
     parentBookingId: j['parentBookingId'] as String? ?? '', sourceWalkId: j['sourceWalkId'] as String? ?? '',
@@ -1116,15 +1122,7 @@ class AppData extends ChangeNotifier {
     });
   }
 
-    DateTime _effectiveScheduleStart(WalkBooking booking) {
-      final effective = booking.scheduleEffectiveFrom;
-      if (effective == null) return booking.startDate;
-      final start = BusinessTime.at(booking.startDate.year, booking.startDate.month, booking.startDate.day);
-      final changed = BusinessTime.at(effective.year, effective.month, effective.day);
-      return changed.isAfter(start) ? changed : start;
-    }
-
-    List<({WalkCustomer customer, DateTime startDate, DateTime? endDate})> _scheduledCustomers() {
+  List<({WalkCustomer customer, DateTime startDate, DateTime? endDate})> _scheduledCustomers() {
     final result = <({WalkCustomer customer, DateTime startDate, DateTime? endDate})>[];
     for (final base in customers.where((e) => e.active)) {
       final customerBookings = bookings.where((b) => b.customerId == base.id).toList();
@@ -1133,20 +1131,65 @@ class AppData extends ChangeNotifier {
         continue;
       }
       for (final booking in customerBookings.where((b) => b.isOpen)) {
-        result.add((customer: WalkCustomer(
-          id: base.id, name: base.name, phone: base.phone, address: base.address,
-          addressFlat: base.addressFlat, addressSociety: base.addressSociety, addressArea: base.addressArea, addressCity: base.addressCity, addressPin: base.addressPin,
-          pets: [base.customerPets.firstWhere((pet) => pet.id == booking.petId, orElse: () => base.customerPets.first)],
-          petName: booking.petName.isNotEmpty ? booking.petName : base.customerPets.firstWhere((pet) => pet.id == booking.petId, orElse: () => base.customerPets.first).name,
-          breed: base.customerPets.firstWhere((pet) => pet.id == booking.petId, orElse: () => base.customerPets.first).breed,
-          age: base.customerPets.firstWhere((pet) => pet.id == booking.petId, orElse: () => base.customerPets.first).age,
-          notes: base.customerPets.firstWhere((pet) => pet.id == booking.petId, orElse: () => base.customerPets.first).notes,
-          fee: booking.fee, days: booking.days, time: booking.time,
-          eveningTime: booking.eveningTime, walkSession: booking.walkSession,
-          billingPlan: booking.billingPlan, sundaySession: booking.sundaySession,
-          customTimes: booking.customTimes, scheduleOverrides: booking.scheduleOverrides, bookingId: booking.id,
-          durationMinutes: booking.durationMinutes, active: true,
-        ), startDate: _effectiveScheduleStart(booking), endDate: booking.endDate));
+        final pet = base.customerPets.firstWhere(
+          (item) => item.id == booking.petId,
+          orElse: () => base.customerPets.first,
+        );
+        WalkCustomer scheduleCustomer(Map<String, dynamic>? schedule) {
+          List<int> scheduleDays() => (schedule?['days'] as List? ?? booking.days)
+              .map((value) => (value as num).toInt()).toList();
+          List<String> scheduleStrings(String key, List<String> fallback) =>
+              (schedule?[key] as List? ?? fallback).map((value) => value.toString()).toList();
+          return WalkCustomer(
+            id: base.id, name: base.name, phone: base.phone, address: base.address,
+            addressFlat: base.addressFlat, addressSociety: base.addressSociety,
+            addressArea: base.addressArea, addressCity: base.addressCity, addressPin: base.addressPin,
+            pets: [pet],
+            petName: booking.petName.isNotEmpty ? booking.petName : pet.name,
+            breed: pet.breed, age: pet.age, notes: pet.notes,
+            fee: booking.fee, days: scheduleDays(),
+            time: schedule?['time'] as String? ?? booking.time,
+            eveningTime: schedule?['eveningTime'] as String? ?? booking.eveningTime,
+            walkSession: schedule?['walkSession'] as String? ?? booking.walkSession,
+            billingPlan: booking.billingPlan,
+            sundaySession: schedule?['sundaySession'] as String? ?? booking.sundaySession,
+            customTimes: scheduleStrings('customTimes', booking.customTimes),
+            scheduleOverrides: (schedule?['scheduleOverrides'] as List? ?? booking.scheduleOverrides)
+                .whereType<Map>().map((value) => Map<String, dynamic>.from(value)).toList(),
+            bookingId: booking.id, durationMinutes: booking.durationMinutes, active: true,
+          );
+        }
+
+        final effectiveFrom = booking.scheduleEffectiveFrom;
+        final previous = booking.previousSchedule;
+        if (effectiveFrom != null && previous != null) {
+          final previousEnd = BusinessTime.at(
+            effectiveFrom.year, effectiveFrom.month, effectiveFrom.day,
+          ).subtract(const Duration(days: 1));
+          if (!previousEnd.isBefore(BusinessTime.at(
+            booking.startDate.year, booking.startDate.month, booking.startDate.day,
+          ))) {
+            result.add((
+              customer: scheduleCustomer(previous),
+              startDate: booking.startDate,
+              endDate: booking.endDate == null || previousEnd.isBefore(booking.endDate!)
+                  ? previousEnd : booking.endDate,
+            ));
+          }
+          result.add((
+            customer: scheduleCustomer(null),
+            startDate: BusinessTime.at(effectiveFrom.year, effectiveFrom.month, effectiveFrom.day),
+            endDate: booking.endDate,
+          ));
+        } else {
+          // Older edited bookings have no prior snapshot; retain their original
+          // start date rather than creating a gap in today's schedule.
+          result.add((
+            customer: scheduleCustomer(null),
+            startDate: booking.startDate,
+            endDate: booking.endDate,
+          ));
+        }
       }
     }
     return result;
