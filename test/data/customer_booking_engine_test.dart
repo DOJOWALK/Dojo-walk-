@@ -112,6 +112,24 @@ void main() {
       expect(issue(), isNull);
     });
 
+    test('returns stable rejoining booking payment issue codes', () {
+      String? issue({
+        String status = 'pay_later',
+        int received = 0,
+        int fee = 2999,
+        bool temporary = false,
+      }) => CustomerBookingEngine.rejoiningBookingPaymentIssue(
+        paymentStatus: status, received: received, fee: fee,
+        temporary: temporary,
+      );
+
+      expect(issue(status: 'paid', received: 1000), 'rejoining_paid_amount_mismatch');
+      expect(issue(status: 'advance'), 'rejoining_payment_amount_required');
+      expect(issue(status: 'paid', received: 75, fee: 75, temporary: true), isNull);
+      expect(issue(status: 'paid', received: 2999), isNull);
+      expect(issue(), isNull);
+    });
+
     test('prevents overlapping active booking for same pet but ignores itself', () {
       final existing = [
         (bookingId: 'b1', customerId: 'c1', petId: 'p1', isOpen: true),
