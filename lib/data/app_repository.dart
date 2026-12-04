@@ -218,6 +218,9 @@ class AppRepository {
     return entries;
   }
 
+  /// Refresh the Cloud-backed customer, booking, and walk store.
+  Future<void> loadAppData(AppData store) => store.load();
+
   // Finance reads and mutations are routed through this facade while
   // FinanceData continues to own its observable state and Cloud persistence.
   Future<void> loadFinance(FinanceData store) => store.load();
