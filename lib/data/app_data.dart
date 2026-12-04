@@ -878,6 +878,7 @@ class AppData extends ChangeNotifier {
           ? savedBooking.petId : owner?.customerPets.first.id ?? '';
       CustomerBookingEngine.ensureNoActiveBookingForPet(
         existing: bookings.map((item) => (
+          bookingId: item.id,
           customerId: item.customerId,
           petId: item.petId.isNotEmpty ? item.petId : owner?.customerPets.first.id ?? '',
           isOpen: item.isOpen,
