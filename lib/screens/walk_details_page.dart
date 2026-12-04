@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
+import '../data/walk_status_engine.dart';
 import '../utils/time_format.dart';
 import '../utils/booking_walk_design.dart';
 
@@ -360,10 +361,10 @@ class WalkDetailsPage extends StatelessWidget {
         final now = DateTime.now();
         final windowExpired = isWalkStartWindowExpired(when, now);
         final late = record == null && isWalkLate(when, now) && !windowExpired;
-        final missed = record?.status == 'missed' ||
+        final missed = WalkStatusEngine.isMissed(record?.status ?? '') ||
             (record == null && windowExpired && !activeForThisWalk);
         final canStart = record == null && !alreadyActive && canStartWalkAt(when, now);
-        final unavailable = record?.customerUnavailable == true || record?.status == 'owner_unavailable';
+        final unavailable = record != null && WalkStatusEngine.isUnavailable(record.customerUnavailable, record.status);
         final status = missed ? (hi ? 'मिस्ड' : 'Missed')
           : unavailable ? (hi ? 'ओनर उपलब्ध नहीं' : 'Owner Unavailable')
           : record != null ? (hi ? 'पूरी हुई' : 'Completed')
