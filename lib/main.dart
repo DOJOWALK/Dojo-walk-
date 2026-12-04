@@ -259,7 +259,7 @@ class _HomeShellState extends State<HomeShell> {
     );
     var started = false;
     try {
-      await widget.data.startWalk(customer, at);
+      await AppRepository.instance.startWalk(widget.data, customer, at);
       started = true;
     } catch (error) {
       if (mounted) {
