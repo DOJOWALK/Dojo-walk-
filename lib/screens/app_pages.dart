@@ -2138,9 +2138,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                         onChanged: (v) => refresh(() {
                           manualPaymentAmount = v ?? false;
                           if (!manualPaymentAmount) {
-                            initialPaidAmount.text = selectedBillingPlan == 'monthly_both' ? '2999'
-                              : selectedBillingPlan == 'monthly_once' ? '1999'
-                              : selectedBillingPlan == 'temporary' ? '75' : fee.text;
+                            initialPaidAmount.text = BookingLifecycleEngine.upgradePlanFee(selectedBillingPlan).toString();
                           }
                         }),
                       ),
