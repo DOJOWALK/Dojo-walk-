@@ -192,10 +192,10 @@ class WalkRecord {
   final double distanceMeters;
   final List<Map<String, dynamic>> route;
 
-  WalkRecord copyWith({DateTime? finishedAt, int? durationSeconds, double? distanceMeters, String? notes, List<Map<String, dynamic>>? route, String? status, DateTime? rescheduledFor, int? peeCount, int? poopCount, bool? isMakeUp, DateTime? makeUpFor}) =>
+  WalkRecord copyWith({DateTime? finishedAt, int? durationSeconds, double? distanceMeters, String? notes, List<Map<String, dynamic>>? route, String? status, DateTime? rescheduledFor, int? peeCount, int? poopCount, bool? isMakeUp, DateTime? makeUpFor, String? bookingId}) =>
     WalkRecord(id: id, customerId: customerId, customerName: customerName,
       petName: petName, scheduledAt: scheduledAt, startedAt: startedAt,
-      bookingId: bookingId, finishedAt: finishedAt ?? this.finishedAt, rescheduledFor: rescheduledFor ?? this.rescheduledFor,
+      bookingId: bookingId ?? this.bookingId, finishedAt: finishedAt ?? this.finishedAt, rescheduledFor: rescheduledFor ?? this.rescheduledFor,
       durationSeconds: durationSeconds ?? this.durationSeconds,
       distanceMeters: distanceMeters ?? this.distanceMeters, notes: notes ?? this.notes, route: route ?? this.route,
       customerUnavailable: customerUnavailable, unavailableReason: unavailableReason,
@@ -637,9 +637,9 @@ class AppData extends ChangeNotifier {
         ]);
       }
       nextWalks = nextWalks.map((walk) => walk.bookingId == legacy.id
-        ? walk.copyWith(isMakeUp: true, makeUpFor: sourceAt) : walk).toList();
+        ? walk.copyWith(bookingId: legacy.parentBookingId, isMakeUp: true, makeUpFor: sourceAt) : walk).toList();
       if (migratedActive?.bookingId == legacy.id) {
-        migratedActive = migratedActive!.copyWith(isMakeUp: true, makeUpFor: sourceAt);
+        migratedActive = migratedActive!.copyWith(bookingId: legacy.parentBookingId, isMakeUp: true, makeUpFor: sourceAt);
       }
       migratedBookingIds.add(legacy.id);
     }
