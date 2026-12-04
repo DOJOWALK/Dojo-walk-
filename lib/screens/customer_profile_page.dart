@@ -104,7 +104,7 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
   if (result == true && value != null && value > 0) {
     try {
       await finance.addPayment(FinanceEntry(
-        id: nextNumericId(6, const []),
+        id: nextNumericId(NumericIdCategory.finance, const []),
         title: customer.name,
         amount: value,
         date: DateTime.now(),
@@ -1125,7 +1125,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
         ? (booking.walkSession == 'evening' ? 'evening' : 'morning')
         : booking.walkSession;
     final upgraded = WalkBooking(
-      id: nextNumericId(1, data.bookings.map((item) => item.id)),
+      id: nextNumericId(NumericIdCategory.booking, data.bookings.map((item) => item.id)),
       customerId: booking.customerId, billingPlan: selected,
       startDate: DateTime.now(), fee: selected == 'monthly_both' ? 2999 : selected == 'monthly_once' ? 1999 : 75,
       days: booking.days, time: booking.time, eveningTime: booking.eveningTime,
