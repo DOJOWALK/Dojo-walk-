@@ -374,7 +374,7 @@ class WalkDetailsPage extends StatelessWidget {
           : late ? (hi ? 'लेट' : 'Late') : (hi ? 'शेड्यूल्ड' : 'Scheduled');
         final statusColor = missed || late ? Colors.deepOrange
           : unavailable ? Colors.blueGrey : record != null ? Colors.green : BookingWalkDesign.primary;
-        final canChange = record == null && !alreadyActive;
+        final canChange = record == null && !alreadyActive && !windowExpired;
         final canReschedule = missed || late || unavailable;
         return Scaffold(
           appBar: AppBar(
@@ -385,7 +385,51 @@ class WalkDetailsPage extends StatelessWidget {
                   tooltip: hi ? 'वॉक स्टेटस बदलें' : 'Change walk status',
                   onSelected: (value) async {
                     try {
-                      if (value == 'unavailable') {
+                      if (value == 'time') {
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: TimeOfDay.fromDateTime(when),
+                          helpText: hi ? 'इस तारीख की नई वॉक टाइम' : 'New time for this date only',
+                          cancelText: hi ? 'रद्द करें' : 'Cancel',
+                          confirmText: hi ? 'आगे' : 'Next',
+                        );
+                        if (picked == null || !context.mounted) return;
+                        final nextAt = BusinessTime.at(when.year, when.month, when.day, picked.hour, picked.minute);
+                        final reasonController = TextEditingController();
+                        final reason = await showDialog<String>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            title: Text(hi ? 'समय बदलने का कारण' : 'Reason for time change'),
+                            content: TextField(
+                              controller: reasonController,
+                              autofocus: true,
+                              maxLines: 2,
+                              decoration: InputDecoration(
+                                hintText: hi ? 'जैसे ग्राहक ने 1 घंटा बाद कहा' : 'e.g. Customer requested one hour later',
+                              ),
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(dialogContext),
+                                child: Text(hi ? 'रद्द करें' : 'Cancel')),
+                              FilledButton(onPressed: () => Navigator.pop(dialogContext, reasonController.text.trim()),
+                                child: Text(hi ? 'सेव करें' : 'Save')),
+                            ],
+                          ),
+                        );
+                        reasonController.dispose();
+                        if (reason == null || !context.mounted) return;
+                        await AppRepository.instance.changeScheduledWalkTime(
+                          store, customer: c, scheduledAt: when, newAt: nextAt, reason: reason,
+                        );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text(hi
+                              ? 'सिर्फ इस तारीख की वॉक का समय बदल गया। बाकी दिनों का समय वही रहेगा।'
+                              : 'Only this date’s walk time changed. The recurring booking remains unchanged.'),
+                          ));
+                        }
+                        return;
+                      } else if (value == 'unavailable') {
                         await AppRepository.instance.markCustomerUnavailable(store, c, when,
                           hi ? 'मालिक उपलब्ध नहीं था' : 'Owner unavailable');
                       } else if (value == 'missed') {
@@ -426,6 +470,10 @@ class WalkDetailsPage extends StatelessWidget {
                     }
                   },
                   itemBuilder: (_) => [
+                    if (canChange)
+                      PopupMenuItem(value: 'time',
+                        child: ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.schedule_outlined),
+                          title: Text(hi ? 'सिर्फ आज का Walk Time बदलें' : 'Change this walk time only'))),
                     if (canReschedule)
                       PopupMenuItem(value: 'reschedule',
                         child: ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.event_repeat_outlined),
