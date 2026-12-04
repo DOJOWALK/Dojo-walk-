@@ -29,12 +29,9 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
   }
   final now = DateTime.now();
   final charge = AppRepository.instance.bookingCharge(appData, booking, month: now);
-  final customerBookings = appData.bookings.where((item) => item.customerId == customer.id).toList();
-  final received = finance.payments.where((entry) =>
-      entry.date.year == now.year && entry.date.month == now.month &&
-      (entry.bookingId == booking.id ||
-       (customerBookings.length == 1 && entry.bookingId == null && entry.customerId == customer.id)))
-      .fold<int>(0, (sum, entry) => sum + entry.amount);
+  final received = AppRepository.instance.bookingPaymentsReceived(
+    appData, finance, booking, month: now,
+  );
   final due = (charge - received).clamp(0, 1 << 31);
   final amount = TextEditingController();
   String status = 'advance';
