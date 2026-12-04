@@ -521,7 +521,7 @@ class CustomerProfilePage extends StatelessWidget {
             : booking.billingPlan == 'monthly_once' ? 'One walk daily • ₹1,999/month'
             : booking.billingPlan == 'temporary' ? 'Temporary • ₹75/walk' : 'Other existing plan')),
           subtitle: Text('Start: ${booking.startDate.day}/${booking.startDate.month}/${booking.startDate.year}'
-            + (booking.closedAt == null ? ' • Open' : ' • Closed: ${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}')
+            + (booking.closedAt == null ? ' • Open' : ' • Cancelled: ${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}')
             + (booking.customTimes.isNotEmpty ? '\n${booking.customTimes.join(' • ')} • ${booking.durationMinutes} min • ₹${booking.fee}' : '')),
           onTap: () => Navigator.push(context, MaterialPageRoute(
             builder: (_) => BookingDetailsPage(data: data, customer: c, booking: booking))),
@@ -724,7 +724,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      booking.isOpen ? (hi ? 'चालू' : 'ACTIVE') : (hi ? 'बंद' : 'CLOSED'),
+                      booking.isOpen ? (hi ? 'चालू' : 'ACTIVE') : 'CANCELLED',
                       style: TextStyle(color: booking.isOpen ? const Color(0xFF86EFAC) : Colors.white,
                         fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .5),
                     ),
