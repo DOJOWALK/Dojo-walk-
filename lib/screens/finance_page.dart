@@ -329,7 +329,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
                 child: ListTile(
                   leading: const Icon(Icons.account_balance, color: Color(0xFF475569)),
                   title: Text(hi ? 'बाकी रकम घटाने से पहले का अंतर' : 'Net balance before outstanding dues'),
-                  trailing: Text('₹${AppRepository.instance.allPaymentsReceived(data) - AppRepository.instance.allExpensesRecorded(data)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  trailing: Text('₹${AppRepository.instance.netFinanceBalance(data)}', style: const TextStyle(fontWeight: FontWeight.w800)),
                 ),
               ),
               _customerDuesCard(hi),
