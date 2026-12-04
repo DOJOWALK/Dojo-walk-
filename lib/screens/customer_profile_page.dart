@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
 import '../data/finance_data.dart';
+import '../data/billing_engine.dart';
 import 'customer_profile_edit_pages.dart';
 import '../utils/time_format.dart';
 import '../utils/booking_walk_design.dart';
@@ -27,18 +28,11 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
     return;
   }
   final now = DateTime.now();
-  final monthStart = DateTime(now.year, now.month);
-  final nextMonth = DateTime(now.year, now.month + 1);
-  final appliesThisMonth = booking.startDate.isBefore(nextMonth) &&
-      (booking.closedAt == null || booking.closedAt!.isAfter(monthStart));
-  final completedWalks = appData.walks.where((walk) =>
-      walk.bookingId == booking.id && walk.finishedAt != null && !walk.customerUnavailable && walk.status != 'missed' &&
-      !walk.startedAt.isBefore(monthStart) && walk.startedAt.isBefore(nextMonth)).length;
-  final charge = !appliesThisMonth ? 0
-      : booking.billingPlan == 'monthly_both' ? 2999
-      : booking.billingPlan == 'monthly_once' ? 1999
-      : booking.billingPlan == 'temporary' ? completedWalks * 75
-      : booking.fee;
+  final charge = BillingEngine.bookingCharge(
+    booking: booking,
+    walks: appData.walks,
+    month: now,
+  );
   final customerBookings = appData.bookings.where((item) => item.customerId == customer.id).toList();
   final received = finance.payments.where((entry) =>
       entry.date.year == now.year && entry.date.month == now.month &&
@@ -387,32 +381,12 @@ class CustomerProfilePage extends StatelessWidget {
     final completedHistory = history.where((w) => w.finishedAt != null && !w.customerUnavailable && w.status != 'missed').toList();
     final now = DateTime.now();
     final thisMonthWalks = completedHistory.where((w) => w.startedAt.year == now.year && w.startedAt.month == now.month).length;
-    final monthStart = DateTime(now.year, now.month);
-    final nextMonth = DateTime(now.year, now.month + 1);
-    final customerBookings = data.bookings.where((b) => b.customerId == c.id).toList();
-    customerBookings.sort((a, b) => b.startDate.compareTo(a.startDate));
-    // Only the current open booking contributes to this month's recurring fee.
-    // Closed booking history must never be added to the active monthly charge.
-    final activeBookings = customerBookings.where((booking) => booking.isOpen &&
-      booking.billingPlan != 'makeup' && booking.startDate.isBefore(nextMonth)).toList()
-      ..sort((a, b) => b.startDate.compareTo(a.startDate));
-    var currentMonthCharge = 0;
-    if (activeBookings.isEmpty && customerBookings.isEmpty) {
-      currentMonthCharge = c.billingPlan == 'monthly_both' ? 2999
-        : c.billingPlan == 'monthly_once' ? 1999
-        : c.billingPlan == 'temporary' ? thisMonthWalks * 75 : c.fee;
-    } else if (activeBookings.isNotEmpty) {
-      final booking = activeBookings.first;
-      if (booking.billingPlan == 'monthly_both') currentMonthCharge = 2999;
-      else if (booking.billingPlan == 'monthly_once') currentMonthCharge = 1999;
-      else if (booking.billingPlan == 'temporary') {
-        currentMonthCharge = completedHistory.where((w) => w.bookingId == booking.id &&
-          !w.startedAt.isBefore(monthStart) &&
-          w.startedAt.isBefore(nextMonth)).length * 75;
-      } else {
-        currentMonthCharge = booking.fee;
-      }
-    }
+    final currentMonthCharge = BillingEngine.customerCharge(
+      customer: c,
+      bookings: customerBookings,
+      walks: data.walks,
+      month: now,
+    );
     final dayNames = hi
       ? ['सोमवार','मंगलवार','बुधवार','गुरुवार','शुक्रवार','शनिवार','रविवार']
       : ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
