@@ -623,15 +623,16 @@ class AppData extends ChangeNotifier {
       if (parentIndex < 0 || legacy.parentBookingId.isEmpty) continue;
       final sourceRecords = nextWalks.where((walk) => walk.id == legacy.sourceWalkId).toList();
       final targetAt = _scheduledTime(legacy.startDate, legacy.time);
+      final matchingSourceWalks = targetAt == null ? <WalkRecord>[] : nextWalks.where((walk) =>
+        walk.customerId == legacy.customerId &&
+        walk.bookingId == legacy.parentBookingId &&
+        walk.status == WalkStatusEngine.rescheduledStatus &&
+        walk.rescheduledFor != null &&
+        WalkStatusEngine.sameScheduledSlot(walk.rescheduledFor!, targetAt)
+      ).toList();
       final sourceWalk = sourceRecords.isNotEmpty
         ? sourceRecords.first
-        : targetAt == null ? null : nextWalks.where((walk) =>
-            walk.customerId == legacy.customerId &&
-            walk.bookingId == legacy.parentBookingId &&
-            walk.status == WalkStatusEngine.rescheduledStatus &&
-            walk.rescheduledFor != null &&
-            WalkStatusEngine.sameScheduledSlot(walk.rescheduledFor!, targetAt)
-          ).firstOrNull;
+        : matchingSourceWalks.isEmpty ? null : matchingSourceWalks.first;
       final sourceAt = sourceWalk?.scheduledAt;
       if (sourceAt == null || targetAt == null) continue;
       final parent = nextBookings[parentIndex];
