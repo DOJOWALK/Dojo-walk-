@@ -100,6 +100,23 @@ abstract final class CustomerBookingEngine {
     return null;
   }
 
+  /// Preserves the payment checks used when creating a rejoining booking.
+  /// The screen maps these stable codes to localized messages.
+  static String? rejoiningBookingPaymentIssue({
+    required String paymentStatus,
+    required int received,
+    required int fee,
+    required bool temporary,
+  }) {
+    if (paymentStatus == 'paid' && !temporary && received != fee) {
+      return 'rejoining_paid_amount_mismatch';
+    }
+    if (paymentStatus != 'pay_later' && received <= 0) {
+      return 'rejoining_payment_amount_required';
+    }
+    return null;
+  }
+
   static void validateBooking({
     required String customerId,
     required String bookingId,
