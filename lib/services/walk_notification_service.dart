@@ -2,6 +2,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/app_data.dart';
+import '../data/app_repository.dart';
 import '../data/walk_status_engine.dart';
 import '../utils/business_time.dart';
 
@@ -118,7 +119,7 @@ class WalkNotificationService {
       await prefs.setBool(sentKey, true);
     }
 
-    for (final item in data.notificationCandidates(daysAhead: 7)) {
+    for (final item in AppRepository.instance.notificationCandidates(data, daysAhead: 7)) {
       final customer = item.customer;
       final at = item.at;
       final key = _key(customer, at);
@@ -171,7 +172,7 @@ class WalkNotificationService {
     }
 
     // Keep issued missed alerts alive across unrelated customer edits/Cloud refreshes.
-    for (final walk in data.walks.where((item) => item.status == 'missed')) {
+    for (final walk in AppRepository.instance.missedWalkRecords(data)) {
       final key = '${walk.customerId}_${walk.bookingId}_${walk.scheduledAt.year}_${walk.scheduledAt.month}_${walk.scheduledAt.day}_${walk.scheduledAt.hour}_${walk.scheduledAt.minute}';
       final id = _id(key, 2);
       desiredIds.add(id);
