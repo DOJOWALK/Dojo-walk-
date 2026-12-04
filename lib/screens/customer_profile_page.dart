@@ -656,7 +656,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             onSelected: (value) {
               if (value == 'update') _updateBooking(booking, hi);
               if (value == 'upgrade') _upgradeBooking(booking, customer, hi);
-              if (value == 'close') _closeBooking(booking, hi);
+              if (value == 'close') _cancelBooking(booking, hi);
             },
             itemBuilder: (_) => [
               if (booking.isOpen) ...[
@@ -681,7 +681,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                   child: Row(children: [
                     const Icon(Icons.event_busy, color: Colors.red),
                     const SizedBox(width: 10),
-                    Text(hi ? 'Booking बंद करें' : 'Close booking'),
+                    Text(hi ? 'Booking Cancel करें' : 'Cancel booking'),
                   ]),
                 ),
               ],
@@ -864,8 +864,8 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                 if (booking.billingPlan != 'temporary' && booking.nextPaymentDate != null)
                   _detail(hi ? 'अगली पेमेंट तारीख' : 'Next payment date', '${booking.nextPaymentDate!.day}/${booking.nextPaymentDate!.month}/${booking.nextPaymentDate!.year}'),
                 if (booking.closedAt != null) ...[
-                  _detail(hi ? 'बंद तारीख' : 'Closed date', '${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}'),
-                  if (booking.closeReason.isNotEmpty) _detail(hi ? 'बंद करने का कारण' : 'Closure reason', booking.closeReason),
+                  _detail(hi ? 'Cancel तारीख' : 'Cancelled date', '${booking.closedAt!.day}/${booking.closedAt!.month}/${booking.closedAt!.year}'),
+                  if (booking.closeReason.isNotEmpty) _detail(hi ? 'Cancel करने का कारण' : 'Cancellation reason', booking.closeReason),
                 ],
               ],
             ),
@@ -1226,55 +1226,93 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
     }
   }
 
-  Future<void> _closeBooking(WalkBooking booking, bool hi) async {
-    final reasonController = TextEditingController();
+  Future<void> _cancelBooking(WalkBooking booking, bool hi) async {
+    const reasons = <String>[
+      'Time issue',
+      'Customer unavailable',
+      'Misbehaviour',
+      'Price / budget issue',
+      'Service no longer required',
+      'Pet health issue',
+      'Relocation',
+      'Other',
+    ];
+    final detailsController = TextEditingController();
+    String? selectedReason;
     final reason = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(hi ? 'Booking बंद करें?' : 'Close this booking?'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(hi
-                ? 'यह booking बंद होने के बाद इसकी आगे की वॉक शेड्यूल नहीं बनेगी। कारण लिखें।'
-                : 'Future walks for this booking will stop being scheduled. Please enter a reason.'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonController,
-              autofocus: true,
-              maxLines: 3,
-              decoration: InputDecoration(
-                hintText: hi ? 'जैसे ग्राहक ने मना किया / सेवा बंद' : 'e.g. Customer declined / service stopped',
-                border: const OutlineInputBorder(),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refreshDialog) => AlertDialog(
+          title: Text(hi ? 'Booking Cancel करें?' : 'Cancel this booking?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(hi
+                  ? 'इस तारीख से आगे की scheduled walks रुक जाएँगी। पुरानी walks और payments सुरक्षित रहेंगी।'
+                  : 'Future scheduled walks will stop. Existing walk history and payments will be preserved.'),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<String>(
+                value: selectedReason,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: hi ? 'रद्द करने का कारण *' : 'Cancellation reason *',
+                  border: const OutlineInputBorder(),
+                ),
+                items: reasons.map((item) => DropdownMenuItem(
+                  value: item,
+                  child: Text(item == 'Time issue' ? (hi ? 'समय की समस्या' : item)
+                    : item == 'Customer unavailable' ? (hi ? 'ग्राहक उपलब्ध नहीं' : item)
+                    : item == 'Misbehaviour' ? (hi ? 'गलत व्यवहार' : item)
+                    : item == 'Price / budget issue' ? (hi ? 'कीमत / बजट की समस्या' : item)
+                    : item == 'Service no longer required' ? (hi ? 'अब सेवा की जरूरत नहीं' : item)
+                    : item == 'Pet health issue' ? (hi ? 'पालतू की स्वास्थ्य समस्या' : item)
+                    : item == 'Relocation' ? (hi ? 'घर बदलना / स्थानांतरण' : item)
+                    : (hi ? 'अन्य' : item)),
+                )).toList(),
+                onChanged: (value) => refreshDialog(() => selectedReason = value),
               ),
+              if (selectedReason == 'Other') ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: detailsController,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    labelText: hi ? 'कारण का विवरण *' : 'Please specify *',
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(hi ? 'वापस' : 'Back'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () {
+                if (selectedReason == null) return;
+                if (selectedReason == 'Other' && detailsController.text.trim().isEmpty) return;
+                final value = selectedReason == 'Other'
+                  ? 'Other: ${detailsController.text.trim()}'
+                  : selectedReason!;
+                Navigator.pop(dialogContext, value);
+              },
+              child: Text(hi ? 'पुष्टि करें और Cancel करें' : 'Confirm cancellation'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(hi ? 'वापस' : 'Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () {
-              final value = reasonController.text.trim();
-              if (value.isEmpty) return;
-              Navigator.pop(dialogContext, value);
-            },
-            child: Text(hi ? 'पुष्टि करें और बंद करें' : 'Confirm & close'),
-          ),
-        ],
       ),
     );
-    reasonController.dispose();
-    if (reason == null || reason.isEmpty || !mounted) return;
+    detailsController.dispose();
+    if (reason == null || !mounted) return;
     try {
-      await AppRepository.instance.closeBooking(widget.data, booking.id, reason: reason);
+      await AppRepository.instance.cancelBooking(widget.data, booking.id, reason: reason);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(hi ? 'Booking बंद कर दी गई' : 'Booking has been closed')),
+          SnackBar(content: Text(hi ? 'Booking Cancel कर दी गई' : 'Booking cancelled')),
         );
         setState(() {});
       }
@@ -1282,8 +1320,8 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(hi
-            ? 'Booking Cloud में बंद नहीं हुई। इंटरनेट जाँचकर दोबारा कोशिश करें।'
-            : 'Booking was not closed in Cloud. Check your connection and retry.'),
+            ? 'Booking Cloud में Cancel नहीं हुई। इंटरनेट जाँचकर दोबारा कोशिश करें।'
+            : 'Booking was not cancelled in Cloud. Check your connection and retry.'),
         ));
       }
     }
