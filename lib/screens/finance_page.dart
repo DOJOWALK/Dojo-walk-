@@ -319,9 +319,9 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
                 child: Row(children: [
-                  Expanded(child: _totalCard(hi ? 'कुल पेमेंट' : 'Total payments', data.totalPayments, Icons.south_west)),
+                  Expanded(child: _totalCard(hi ? 'कुल पेमेंट' : 'Total payments', AppRepository.instance.allPaymentsReceived(data), Icons.south_west)),
                   const SizedBox(width: 8),
-                  Expanded(child: _totalCard(hi ? 'कुल खर्च' : 'Total expenses', data.totalExpenses, Icons.north_east)),
+                  Expanded(child: _totalCard(hi ? 'कुल खर्च' : 'Total expenses', AppRepository.instance.allExpensesRecorded(data), Icons.north_east)),
                 ]),
               ),
               Card(
@@ -329,7 +329,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
                 child: ListTile(
                   leading: const Icon(Icons.account_balance, color: Color(0xFF475569)),
                   title: Text(hi ? 'बाकी रकम घटाने से पहले का अंतर' : 'Net balance before outstanding dues'),
-                  trailing: Text('₹${data.totalPayments - data.totalExpenses}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  trailing: Text('₹${AppRepository.instance.allPaymentsReceived(data) - AppRepository.instance.allExpensesRecorded(data)}', style: const TextStyle(fontWeight: FontWeight.w800)),
                 ),
               ),
               _customerDuesCard(hi),
