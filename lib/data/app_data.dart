@@ -703,6 +703,30 @@ class AppData extends ChangeNotifier {
     });
   }
 
+  WalkCustomer _withCustomerAudit(WalkCustomer incoming) {
+    WalkCustomer? existing;
+    for (final item in customers) {
+      if (item.id == incoming.id) { existing = item; break; }
+    }
+    final now = BusinessTime.now();
+    return incoming.copyWith(
+      createdAt: incoming.createdAt ?? (existing == null ? now : existing.createdAt),
+      updatedAt: now,
+    );
+  }
+
+  WalkBooking _withBookingAudit(WalkBooking incoming) {
+    WalkBooking? existing;
+    for (final item in bookings) {
+      if (item.id == incoming.id) { existing = item; break; }
+    }
+    final now = BusinessTime.now();
+    return incoming.copyWith(
+      createdAt: incoming.createdAt ?? (existing == null ? now : existing.createdAt),
+      updatedAt: now,
+    );
+  }
+
   /// Save a new/updated customer, optional initial booking and optional
   /// initial payment in one authenticated Cloud request. For these small
   /// related records the Worker submits the SQL statements in one D1 batch.
@@ -716,11 +740,13 @@ class AppData extends ChangeNotifier {
     }
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
+      final savedCustomer = _withCustomerAudit(customer);
+      final savedBooking = booking == null ? null : _withBookingAudit(booking);
       Map<String, dynamic> response;
       try {
         response = await CloudDataGateway.instance.syncBatch({
-        'customers': [customer.toJson()],
-        if (booking != null) 'bookings': [booking.toJson()],
+        'customers': [savedCustomer.toJson()],
+        if (savedBooking != null) 'bookings': [savedBooking!.toJson()],
         if (payment != null) 'payments': [payment],
           'complete': true,
         });
@@ -737,16 +763,16 @@ class AppData extends ChangeNotifier {
         throw Exception('Cloud ने Customer, Booking और Payment की पूरी पुष्टि नहीं की।');
       }
 
-      final customerIndex = customers.indexWhere((item) => item.id == customer.id);
+      final customerIndex = customers.indexWhere((item) => item.id == savedCustomer.id);
       customers = customerIndex < 0
           ? [...customers, customer]
-          : [...customers]..[customerIndex] = customer;
+          : [...customers]..[customerIndex] = savedCustomer;
       _cloudCustomerFingerprints[customer.id] = jsonEncode(customer.toJson());
       if (booking != null) {
-        final bookingIndex = bookings.indexWhere((item) => item.id == booking.id);
+        final bookingIndex = bookings.indexWhere((item) => item.id == savedBooking!.id);
         bookings = bookingIndex < 0
             ? [...bookings, booking]
-            : [...bookings]..[bookingIndex] = booking;
+            : [...bookings]..[bookingIndex] = savedBooking!;
         _cloudBookingFingerprints[booking.id] = jsonEncode(booking.toJson());
       }
       notifyListeners();
@@ -761,8 +787,9 @@ class AppData extends ChangeNotifier {
   Future<void> saveCustomer(WalkCustomer customer) async {
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
+      final savedCustomer = _withCustomerAudit(savedCustomer);
       final previous = customers;
-      final index = customers.indexWhere((item) => item.id == customer.id);
+      final index = customers.indexWhere((item) => item.id == savedCustomer.id);
       customers = index < 0
           ? [...customers, customer]
           : [...customers]..[index] = customer;
@@ -791,11 +818,12 @@ class AppData extends ChangeNotifier {
     }
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
+      final savedBooking = _withBookingAudit(booking);
       // Multiple active bookings are allowed for different dogs. Prevent
       // duplicate active bookings for the same dog only.
       WalkCustomer? owner;
       for (final candidate in customers) {
-        if (candidate.id == booking.customerId) { owner = candidate; break; }
+        if (candidate.id == savedBooking.customerId) { owner = candidate; break; }
       }
       final targetPetId = booking.petId.isNotEmpty ? booking.petId : owner?.customerPets.first.id ?? '';
       final activeBookings = bookings.where((item) {
@@ -830,7 +858,7 @@ class AppData extends ChangeNotifier {
           ));
         }
       }
-      records.add(booking);
+      records.add(savedBooking);
       Map<String, dynamic> response;
       try {
         response = await CloudDataGateway.instance.syncBatch({
@@ -868,8 +896,9 @@ class AppData extends ChangeNotifier {
   Future<void> saveBooking(WalkBooking booking) async {
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
+      final savedBooking = _withBookingAudit(booking);
       final previous = bookings;
-      final existingForCustomer = bookings.where((item) => item.customerId == booking.customerId).toList();
+      final existingForCustomer = bookings.where((item) => item.customerId == savedBooking.customerId).toList();
       if (existingForCustomer.isEmpty) {
         WalkCustomer? legacy;
         for (final candidate in customers) {
@@ -887,7 +916,7 @@ class AppData extends ChangeNotifier {
         }
       }
       final index = bookings.indexWhere((item) => item.id == booking.id);
-      bookings = index < 0 ? [...bookings, booking] : [...bookings]..[index] = booking;
+      bookings = index < 0 ? [...bookings, savedBooking] : [...bookings]..[index] = savedBooking;
       try {
         await _saveUnlocked();
       } catch (_) {
@@ -913,19 +942,20 @@ class AppData extends ChangeNotifier {
     }
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
+      final savedReplacement = _withBookingAudit(replacement);
       final oldIndex = bookings.indexWhere((item) => item.id == oldBookingId && item.isOpen);
       if (oldIndex < 0) throw StateError('Active booking not found.');
       final closedOld = bookings[oldIndex].close(BusinessTime.now(), 'Upgraded booking');
       final next = [...bookings]..[oldIndex] = closedOld;
-      final replacementIndex = next.indexWhere((item) => item.id == replacement.id);
+      final replacementIndex = next.indexWhere((item) => item.id == savedReplacement.id);
       if (replacementIndex < 0) {
-        next.add(replacement);
+        next.add(savedReplacement);
       } else {
-        next[replacementIndex] = replacement;
+        next[replacementIndex] = savedReplacement;
       }
       try {
         final response = await CloudDataGateway.instance.syncBatch({
-          'bookings': [closedOld.toJson(), replacement.toJson()],
+          'bookings': [closedOld.toJson(), savedReplacement.toJson()],
           if (payment != null) 'payments': [payment],
           'complete': true,
         });
@@ -940,7 +970,7 @@ class AppData extends ChangeNotifier {
       }
       bookings = next;
       _cloudBookingFingerprints[closedOld.id] = jsonEncode(closedOld.toJson());
-      _cloudBookingFingerprints[replacement.id] = jsonEncode(replacement.toJson());
+      _cloudBookingFingerprints[replacement.id] = jsonEncode(savedReplacement.toJson());
       notifyListeners();
       try {
         await WalkNotificationService.instance.sync(this);
@@ -978,7 +1008,7 @@ class AppData extends ChangeNotifier {
       final index = customers.indexWhere((item) => item.id == id);
       if (index < 0) return;
       final previous = customers;
-      customers = [...customers]..[index] = customers[index].copyWith(active: active);
+      customers = [...customers]..[index] = customers[index].copyWith(active: active, updatedAt: BusinessTime.now());
       try {
         await _saveUnlocked();
       } catch (_) {
