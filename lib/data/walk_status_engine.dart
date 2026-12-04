@@ -59,6 +59,23 @@ abstract final class WalkStatusEngine {
     required DateTime secondEnd,
   }) => firstStart.isBefore(secondEnd) && secondStart.isBefore(firstEnd);
 
+  /// Identifies a source walk by customer, booking and minute-precision slot.
+  static bool isSourceWalk({required String walkCustomerId, required String walkBookingId,
+    required DateTime walkScheduledAt, required String customerId,
+    required String bookingId, required DateTime sourceAt}) =>
+      walkCustomerId == customerId &&
+      (walkBookingId == bookingId ||
+          (walkBookingId.isEmpty && bookingId.startsWith('legacy-'))) &&
+      sameScheduledSlot(walkScheduledAt, sourceAt);
+
+  static String? makeUpDuplicateIssue({required bool alreadyCreated}) =>
+      alreadyCreated ? 'makeup_already_created' : null;
+
+  static String? sundayMakeUpQuotaIssue({required bool isSunday,
+    required int existingForSourceBookingAndDay}) =>
+      isSunday && existingForSourceBookingAndDay >= 2
+          ? 'sunday_makeup_limit_reached' : null;
+
   /// A missed transition is idempotent once a record exists for its slot.
   static String? missedTransitionIssue({required bool slotAlreadyHandled}) =>
       slotAlreadyHandled ? 'walk_already_recorded' : null;
