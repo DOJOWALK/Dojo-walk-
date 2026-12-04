@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:local_auth/local_auth.dart';
 import '../app/app_controller.dart';
 import '../data/app_data.dart';
+import '../data/app_repository.dart';
 import '../app/app_localizations.dart';
 import '../services/auth_service.dart';
 import '../services/device_lock_service.dart';
@@ -261,9 +261,7 @@ class OwnerProfileCard extends StatefulWidget {
 }
 
 class _OwnerProfileCardState extends State<OwnerProfileCard> {
-  static const _profileNameKey = 'dojo_walk_owner_profile_name_v1';
-  static const _defaultName = 'Bapan Rajbanshi';
-  String _name = _defaultName;
+  String _name = AppRepository.defaultOwnerProfileName;
 
   @override
   void initState() {
@@ -272,9 +270,9 @@ class _OwnerProfileCardState extends State<OwnerProfileCard> {
   }
 
   Future<void> _loadName() async {
-    final prefs = await SharedPreferences.getInstance();
+    final name = await AppRepository.instance.loadOwnerProfileName();
     if (!mounted) return;
-    setState(() => _name = prefs.getString(_profileNameKey) ?? _defaultName);
+    setState(() => _name = name);
   }
 
   Future<void> _editName() async {
@@ -310,10 +308,9 @@ class _OwnerProfileCardState extends State<OwnerProfileCard> {
     );
     field.dispose();
     if (result == null) return;
-    final nextName = result == 'RESET_DEFAULT' ? _defaultName : result.trim();
+    final nextName = result == 'RESET_DEFAULT' ? AppRepository.defaultOwnerProfileName : result.trim();
     if (nextName.isEmpty) return;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_profileNameKey, nextName);
+    await AppRepository.instance.saveOwnerProfileName(nextName);
     if (mounted) setState(() => _name = nextName);
   }
 
