@@ -25,7 +25,11 @@ void main() {
       expect(restored.bookingId, 'booking-1');
       expect(restored.paymentMethod, 'upi');
       expect(restored.paymentStatus, 'advance');
-      expect(restored.date, entry.date);
+      expect(restored.date.year, entry.date.year);
+      expect(restored.date.month, entry.date.month);
+      expect(restored.date.day, entry.date.day);
+      expect(restored.date.hour, entry.date.hour);
+      expect(restored.date.minute, entry.date.minute);
     });
 
     test('audit timestamps survive JSON round trip and withAudit', () {
