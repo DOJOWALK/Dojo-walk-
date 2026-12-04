@@ -124,6 +124,42 @@ void main() {
     ), 300);
   });
 
+  test('customer payment totals preserve booking and legacy customer matching', () {
+    final one = booking(
+      id: 'booking-1', plan: 'monthly_once', start: DateTime(2026, 12, 1),
+    );
+    final two = booking(
+      id: 'booking-2', plan: 'monthly_once', start: DateTime(2026, 12, 2),
+    );
+    final owner = customer();
+    final payments = [
+      FinanceEntry(
+        id: 'linked-1', title: owner.name, amount: 300,
+        date: DateTime(2026, 12, 5), bookingId: one.id,
+      ),
+      FinanceEntry(
+        id: 'linked-2', title: owner.name, amount: 400,
+        date: DateTime(2026, 12, 6), bookingId: two.id,
+      ),
+      FinanceEntry(
+        id: 'legacy-customer', title: owner.name, amount: 100,
+        date: DateTime(2026, 12, 7), customerId: owner.id,
+      ),
+      FinanceEntry(
+        id: 'old-month', title: owner.name, amount: 900,
+        date: DateTime(2026, 11, 30), customerId: owner.id,
+      ),
+    ];
+
+    expect(BillingEngine.customerPaymentsReceived(
+      customerId: owner.id,
+      customer: owner,
+      bookings: [one, two],
+      payments: payments,
+      month: month,
+    ), 800);
+  });
+
   test('charges both old and new bookings that overlap the same month', () {
     final oldBooking = booking(
       id: 'old-booking',
