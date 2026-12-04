@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
+import '../data/app_repository.dart';
 import '../data/finance_data.dart';
 import '../data/billing_engine.dart';
 import 'customer_profile_edit_pages.dart';
@@ -103,7 +104,7 @@ Future<void> _recordBookingPayment(BuildContext context, WalkBooking booking, Wa
   final value = int.tryParse(amount.text.trim());
   if (result == true && value != null && value > 0) {
     try {
-      await finance.addPayment(FinanceEntry(
+      await AppRepository.instance.addPayment(finance, FinanceEntry(
         id: nextNumericId(NumericIdCategory.finance, const []),
         title: customer.name,
         amount: value,
@@ -1087,7 +1088,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       nextPaymentDate: booking.billingPlan == 'temporary' ? null : nextPaymentDate,
     );
     try {
-      await widget.data.saveBooking(updated);
+      await AppRepository.instance.saveBooking(widget.data, updated);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'Booking अपडेट हो गई।' : 'Booking updated.')));
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'Booking Cloud में सेव नहीं हुई।' : 'Booking could not be saved to Cloud.')));
