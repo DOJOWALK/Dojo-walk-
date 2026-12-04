@@ -55,3 +55,36 @@ test("accepts valid expense records without applying payment-only fields", () =>
     paymentStatus: "unsupported",
   }, "expense"), "expense-1");
 });
+
+import { readSyncCollections } from "../src/sync-validation.mjs";
+
+test("allows omitted sync collections for single-collection batches", () => {
+  const result = readSyncCollections({ customers: [{ id: "c1" }], complete: true });
+  assert.deepEqual(result, {
+    customers: [{ id: "c1" }],
+    bookings: [],
+    walks: [],
+    payments: [],
+    expenses: [],
+    deletions: [],
+  });
+});
+
+test("rejects explicitly supplied non-array sync collections", () => {
+  for (const key of ["customers", "bookings", "walks", "payments", "expenses", "deletions"]) {
+    for (const malformed of [null, {}, "not-an-array", 1]) {
+      assert.throws(
+        () => readSyncCollections({ [key]: malformed }),
+        new RegExp(`Invalid ${key} collection`),
+        `${key}: ${String(malformed)}`,
+      );
+    }
+  }
+});
+
+test("accepts all valid sync collection arrays", () => {
+  const result = readSyncCollections({
+    customers: [], bookings: [], walks: [], payments: [], expenses: [], deletions: [],
+  });
+  assert.deepEqual(Object.values(result), [[], [], [], [], [], []]);
+});
