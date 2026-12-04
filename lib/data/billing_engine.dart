@@ -21,7 +21,7 @@ abstract final class BillingEngine {
         booking.billingPlan == 'makeup') return 0;
 
     final start = _monthStart(month);
-    final next = DateTime(start.year, start.month + 1);
+    final next = BusinessTime.at(start.year, start.month + 1);
     if (booking.billingPlan == 'monthly_both') return 2999;
     if (booking.billingPlan == 'monthly_once') return 1999;
     if (booking.billingPlan == 'temporary') {
@@ -61,7 +61,7 @@ abstract final class BillingEngine {
     if (customer.billingPlan == 'monthly_once') return 1999;
     if (customer.billingPlan == 'temporary') {
       final start = _monthStart(month);
-      final next = DateTime(start.year, start.month + 1);
+      final next = BusinessTime.at(start.year, start.month + 1);
       return walks.where((walk) =>
           walk.customerId == customer.id &&
           walk.finishedAt != null &&
