@@ -17,7 +17,9 @@ abstract final class BillingEngine {
   }) {
     if (id.trim().isEmpty) throw ArgumentError('Finance entry ID is required.');
     if (title.trim().isEmpty) throw ArgumentError('Finance entry title is required.');
-    if (amount <= 0) throw ArgumentError('Finance amount must be greater than zero.');
+    if (amount <= 0 || amount > 9007199254740991) {
+      throw ArgumentError('Finance amount must be a positive safe integer.');
+    }
     if (isPayment) {
       if (!const {'cash', 'upi'}.contains(paymentMethod)) {
         throw ArgumentError('Unsupported payment method.');
