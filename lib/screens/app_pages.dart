@@ -839,7 +839,7 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
     setState(() => _finishing = true);
     try {
       await WalkGpsTracker.instance.stop();
-      await widget.data.finishWalk(notes: notes.text.trim());
+      await AppRepository.instance.finishWalk(widget.data, notes: notes.text.trim());
       // Select the walk just completed, not an older finished walk in history.
       final completed = widget.data.walks.firstWhere((walk) => walk.id == activeWalkId);
       // Cloud has already confirmed completion. A local profile-preference
