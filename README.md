@@ -24,6 +24,8 @@ A bilingual Hindi/English Flutter Android app for managing dog-walking customers
 - Walk scheduled/rescheduled times, booking calendar dates, finance entry dates, billing month boundaries, late/missed deadlines and reminders are interpreted using IST.
 - Actual walk event timestamps (start and finish) are stored with an explicit timezone offset; legacy timestamps without an offset are interpreted as IST wall-clock values.
 - The Cloudflare Worker scheduling logic also uses `Asia/Kolkata`. Device and server must retain this same business-timezone contract.
+- Customer and booking records carry optional `createdAt` and `updatedAt` audit timestamps. New records receive both timestamps; edits refresh `updatedAt` and preserve an existing `createdAt`.
+- Payment and expense records carry the same audit fields. Existing records without audit fields remain readable; their historical creation time is not guessed or backfilled.
 
 ## Android compatibility and build
 
