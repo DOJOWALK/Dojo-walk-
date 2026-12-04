@@ -2,6 +2,7 @@ import '../services/cloud_sync_service.dart';
 import 'app_data.dart';
 import 'billing_engine.dart';
 import 'walk_analytics_engine.dart';
+import 'walk_status_engine.dart';
 import 'finance_data.dart';
 
 /// Application data gateway.
@@ -302,6 +303,57 @@ class AppRepository {
       : b.startedAt.compareTo(a.startedAt));
     return result;
   }
+
+
+  List<WalkRecord> walksForBookingAndMakeUps(
+    AppData store, {
+    required String customerId,
+    required String bookingId,
+    Set<String> makeUpBookingIds = const {},
+  }) {
+    final result = store.walks.where((walk) =>
+      walk.customerId == customerId &&
+      (walk.bookingId == bookingId || makeUpBookingIds.contains(walk.bookingId))
+    ).toList();
+    result.sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
+    return result;
+  }
+
+  WalkRecord? originalRescheduledWalkForMakeUp(
+    AppData store, {
+    required String customerId,
+    required String bookingId,
+    required DateTime makeUpAt,
+  }) {
+    for (final walk in store.walks) {
+      final target = walk.rescheduledFor;
+      if (walk.customerId == customerId &&
+          walk.bookingId == bookingId &&
+          walk.status == 'rescheduled' &&
+          target != null &&
+          target.year == makeUpAt.year &&
+          target.month == makeUpAt.month &&
+          target.day == makeUpAt.day &&
+          target.hour == makeUpAt.hour &&
+          target.minute == makeUpAt.minute) {
+        return walk;
+      }
+    }
+    return null;
+  }
+
+  List<WalkRecord> importantWalkAlerts(AppData store) {
+    final result = store.walks.where((walk) =>
+      walk.status == 'missed' ||
+      (walk.status == 'completed' &&
+       WalkStatusEngine.isLate(walk.scheduledAt, walk.startedAt))
+    ).toList();
+    result.sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
+    return result;
+  }
+
+  List<String> bookingIds(AppData store) =>
+      store.bookings.map((booking) => booking.id).toList();
 
   // Walk history filtering and analytics have one shared implementation.
   List<WalkRecord> completedWalks(AppData store) =>
