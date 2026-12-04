@@ -11,6 +11,12 @@ import '../utils/business_time.dart';
 /// Screens and app lifecycle code should use this facade for coordinated
 /// business-data loading, restore, sync, and status operations. Domain stores
 /// remain responsible for their existing mutation rules and Cloud write queues.
+class BookingListEntry {
+  const BookingListEntry({required this.booking, required this.customer});
+  final WalkBooking booking;
+  final WalkCustomer? customer;
+}
+
 class CustomerFinanceBalance {
   const CustomerFinanceBalance({
     required this.customer,
@@ -288,6 +294,31 @@ class AppRepository {
     result.sort((a, b) =>
       a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     return result;
+  }
+
+  /// Returns booking rows in one canonical order with optional status/search filtering.
+  List<BookingListEntry> bookingEntries(
+    AppData store, {
+    bool? isOpen,
+    String query = '',
+  }) {
+    final normalized = query.trim().toLowerCase();
+    final digits = normalized.replaceAll(RegExp(r'[^0-9]'), '');
+    final rows = store.bookings.where((booking) {
+      if (isOpen != null && booking.isOpen != isOpen) return false;
+      if (normalized.isEmpty) return true;
+      final customer = customerById(store, booking.customerId);
+      if (customer == null) return false;
+      return customer.name.toLowerCase().contains(normalized) ||
+        customer.customerPets.any((pet) => pet.name.toLowerCase().contains(normalized)) ||
+        (digits.isNotEmpty &&
+          customer.phone.replaceAll(RegExp(r'[^0-9]'), '').contains(digits));
+    }).map((booking) => BookingListEntry(
+      booking: booking,
+      customer: customerById(store, booking.customerId),
+    )).toList();
+    rows.sort((a, b) => b.booking.startDate.compareTo(a.booking.startDate));
+    return rows;
   }
 
   int openBookingCount(AppData store) =>
