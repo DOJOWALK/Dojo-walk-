@@ -51,6 +51,47 @@ abstract final class BookingLifecycleEngine {
         : selectedReason.trim();
   }
 
+  static const List<String> upgradePlans = [
+    'monthly_both',
+    'monthly_once',
+    'temporary',
+  ];
+
+  /// Validates that an upgrade selects a supported plan different from source.
+  static String? upgradePlanIssue({
+    required String currentPlan,
+    required String selectedPlan,
+  }) {
+    if (!upgradePlans.contains(selectedPlan)) return 'booking_upgrade_plan_invalid';
+    if (selectedPlan == currentPlan) return 'booking_upgrade_plan_unchanged';
+    return null;
+  }
+
+  /// Canonical plan fee stored on an upgraded booking.
+  static int upgradePlanFee(String plan) => switch (plan) {
+    'monthly_both' => 2999,
+    'monthly_once' => 1999,
+    'temporary' => 75,
+    _ => throw ArgumentError('Unsupported booking upgrade plan.'),
+  };
+
+  /// Monthly charge shown in the current-month upgrade preview.
+  static int upgradePlanMonthlyCharge(String plan) => switch (plan) {
+    'monthly_both' => 2999,
+    'monthly_once' => 1999,
+    'temporary' => 0,
+    _ => throw ArgumentError('Unsupported booking upgrade plan.'),
+  };
+
+  /// Preserves the selected session for one-walk and temporary plans.
+  static String upgradePlanSession(String plan, String currentSession) =>
+      switch (plan) {
+        'monthly_both' => 'both',
+        'monthly_once' => currentSession == 'evening' ? 'evening' : 'morning',
+        'temporary' => currentSession,
+        _ => throw ArgumentError('Unsupported booking upgrade plan.'),
+      };
+
   /// Whether an open booking may enter its terminal cancelled state.
   static bool canCancel({required bool isOpen}) => isOpen;
 
