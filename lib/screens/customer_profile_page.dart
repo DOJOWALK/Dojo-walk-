@@ -373,9 +373,8 @@ class CustomerProfilePage extends StatelessWidget {
       animation: data,
       builder: (context, _) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
-    final c = data.customers.firstWhere((item) => item.id == customer.id, orElse: () => customer);
-    final history = data.walks.where((w) => w.customerId == c.id).toList()
-      ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    final c = AppRepository.instance.customerById(data, customer.id) ?? customer;
+    final history = AppRepository.instance.walkHistoryForCustomer(data, c.id);
     final completedHistory = AppRepository.instance.customerCompletedWalks(
       data, customerId: c.id,
     );
@@ -623,9 +622,9 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       booking.id,
     );
     final received = AppRepository.instance.paymentsTotal(payments);
-    final makeUpBookings = widget.data.bookings.where((item) =>
-      item.customerId == customer.id && item.parentBookingId == booking.id).toList()
-      ..sort((a, b) => b.startDate.compareTo(a.startDate));
+    final makeUpBookings = AppRepository.instance.makeUpBookingsFor(
+      widget.data, customerId: customer.id, parentBookingId: booking.id,
+    );
     final makeUpIds = makeUpBookings.map((item) => item.id).toSet();
     final relatedWalks = widget.data.walks.where((walk) =>
       walk.customerId == customer.id &&
