@@ -1003,6 +1003,24 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
     ]),
   );
 
+  Map<String, dynamic> _bookingScheduleSnapshot(WalkBooking booking) {
+    final now = BusinessTime.now();
+    final today = BusinessTime.at(now.year, now.month, now.day);
+    final pendingFrom = booking.scheduleEffectiveFrom;
+    if (pendingFrom != null && pendingFrom.isAfter(today) && booking.previousSchedule != null) {
+      return booking.previousSchedule!;
+    }
+    return {
+      'days': booking.days,
+      'time': booking.time,
+      'eveningTime': booking.eveningTime,
+      'walkSession': booking.walkSession,
+      'sundaySession': booking.sundaySession,
+      'customTimes': booking.customTimes,
+      'scheduleOverrides': booking.scheduleOverrides,
+    };
+  }
+
   bool _bookingScheduleChanged(
     WalkBooking booking,
     List<int> days,
@@ -1158,6 +1176,9 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       )));
       return;
     }
+    final scheduleChanged = _bookingScheduleChanged(
+      booking, selectedDayList, morning, evening, customTimes,
+    );
     final updated = WalkBooking(
       id: booking.id,
       customerId: booking.customerId,
@@ -1175,9 +1196,8 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       durationMinutes: booking.durationMinutes,
       customTimes: customTimes,
       scheduleOverrides: booking.scheduleOverrides,
-      scheduleEffectiveFrom: _bookingScheduleChanged(
-        booking, selectedDayList, morning, evening, customTimes,
-      ) ? _tomorrowBusinessDate() : booking.scheduleEffectiveFrom,
+      scheduleEffectiveFrom: scheduleChanged ? _tomorrowBusinessDate() : booking.scheduleEffectiveFrom,
+      previousSchedule: scheduleChanged ? _bookingScheduleSnapshot(booking) : booking.previousSchedule,
       petId: booking.petId,
       petName: booking.petName,
       parentBookingId: booking.parentBookingId,
