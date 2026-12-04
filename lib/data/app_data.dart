@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import '../services/walk_notification_service.dart';
 import '../services/auth_service.dart';
+import '../utils/numeric_ids.dart';
 
 const Duration walkLateThreshold = Duration(minutes: 5);
 const Duration walkStartGracePeriod = Duration(hours: 4);
@@ -335,6 +336,14 @@ class AppData extends ChangeNotifier {
   }
 
   List<WalkCustomer> customers = [];
+
+  String _nextWalkId({Iterable<String> additional = const []}) => nextNumericId(4, [
+    ...walks.map((walk) => walk.id),
+    if (activeWalk != null) activeWalk!.id,
+    if (_pendingStartWalk != null) _pendingStartWalk!.id,
+    if (_pendingFinishWalk != null) _pendingFinishWalk!.id,
+    ...additional,
+  ]);
   List<WalkRecord> walks = [];
   List<WalkBooking> bookings = [];
   WalkRecord? activeWalk;
@@ -1097,7 +1106,7 @@ class AppData extends ChangeNotifier {
       final now = DateTime.now();
       await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
       final record = WalkRecord(
-        id: 'unavailable-${customer.id}-${customer.bookingId}-${scheduledAt.microsecondsSinceEpoch}', customerId: customer.id,
+        id: _nextWalkId(), customerId: customer.id,
         customerName: customer.name, petName: customer.petName,
         bookingId: customer.bookingId, scheduledAt: scheduledAt,
         startedAt: scheduledAt, finishedAt: now, customerUnavailable: true,
@@ -1306,7 +1315,7 @@ class AppData extends ChangeNotifier {
         final source = sourceCustomer ?? customer;
         walks = [
           WalkRecord(
-            id: 'rescheduled-${customer.id}-${sourceBookingId}-${sourceAt.microsecondsSinceEpoch}',
+            id: _nextWalkId(),
             customerId: customer.id,
             customerName: source.name,
             petName: sourceBooking?.petName.isNotEmpty == true ? sourceBooking!.petName : customer.petName,
@@ -1362,7 +1371,7 @@ class AppData extends ChangeNotifier {
       if (existing.isNotEmpty) return;
       final now = DateTime.now();
       final record = WalkRecord(
-        id: 'missed-${customer.id}-${customer.bookingId}-${scheduledAt.microsecondsSinceEpoch}',
+        id: _nextWalkId(),
         customerId: customer.id, customerName: customer.name,
         petName: customer.petName, bookingId: customer.bookingId,
         scheduledAt: scheduledAt, startedAt: scheduledAt,
@@ -1434,7 +1443,7 @@ class AppData extends ChangeNotifier {
               activeWalk!.scheduledAt.minute == at.minute;
             if (alreadyHandled || alreadyPending || active) continue;
             pending.add(WalkRecord(
-              id: 'missed-${customer.id}-${customer.bookingId}-${at.microsecondsSinceEpoch}',
+              id: _nextWalkId(additional: pending.map((item) => item.id)),
               customerId: customer.id, customerName: customer.name,
               petName: customer.petName, bookingId: customer.bookingId,
               scheduledAt: at, startedAt: at, finishedAt: cutoff,
@@ -1490,7 +1499,7 @@ class AppData extends ChangeNotifier {
       final cutoff = scheduledAt.add(walkStartGracePeriod);
       if (!now.isBefore(cutoff)) {
         final missed = WalkRecord(
-          id: 'missed-${customer.id}-${customer.bookingId}-${scheduledAt.microsecondsSinceEpoch}',
+          id: _nextWalkId(),
           customerId: customer.id, customerName: customer.name,
           petName: customer.petName, bookingId: customer.bookingId,
           scheduledAt: scheduledAt, startedAt: scheduledAt,
@@ -1509,7 +1518,7 @@ class AppData extends ChangeNotifier {
       }
       await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
       final record = pending ?? WalkRecord(
-        id: 'walk-${customer.id}-${customer.bookingId}-${now.microsecondsSinceEpoch}', customerId: customer.id,
+        id: _nextWalkId(), customerId: customer.id,
         customerName: customer.name, petName: customer.petName,
         bookingId: customer.bookingId,
         scheduledAt: scheduledAt, startedAt: now,
