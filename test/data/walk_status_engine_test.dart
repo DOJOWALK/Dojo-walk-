@@ -19,7 +19,17 @@ void main() {
     expect(WalkStatusEngine.startWindowIssue(morning, DateTime(2026, 12, 4, 11, 0, 1)), 'deadline_passed');
   });
 
-  test('missed transition is idempotent for an already handled slot', () {\n    expect(WalkStatusEngine.missedTransitionIssue(slotAlreadyHandled: false), isNull);\n    expect(WalkStatusEngine.missedTransitionIssue(slotAlreadyHandled: true), 'walk_already_recorded');\n  });\n\n  test('unavailable reason normalization trims surrounding whitespace', () {\n    expect(WalkStatusEngine.normalizeUnavailableReason('  Customer not home  '), 'Customer not home');\n    expect(WalkStatusEngine.normalizeUnavailableReason('   '), isEmpty);\n  });\n\n  test('walk interval overlap treats touching endpoints as available', () {
+  test('missed transition is idempotent for an already handled slot', () {
+    expect(WalkStatusEngine.missedTransitionIssue(slotAlreadyHandled: false), isNull);
+    expect(WalkStatusEngine.missedTransitionIssue(slotAlreadyHandled: true), 'walk_already_recorded');
+  });
+
+  test('unavailable reason normalization trims surrounding whitespace', () {
+    expect(WalkStatusEngine.normalizeUnavailableReason('  Customer not home  '), 'Customer not home');
+    expect(WalkStatusEngine.normalizeUnavailableReason('   '), isEmpty);
+  });
+
+  test('walk interval overlap treats touching endpoints as available', () {
     final start = DateTime(2026, 12, 4, 8);
     final end = DateTime(2026, 12, 4, 8, 30);
     expect(WalkStatusEngine.intervalsOverlap(
