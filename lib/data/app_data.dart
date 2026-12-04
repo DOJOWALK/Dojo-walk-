@@ -62,6 +62,8 @@ class WalkCustomer {
     this.sundaySession = 'off',
     this.customTimes = const [],
     this.bookingId = '',
+    this.createdAt,
+    this.updatedAt,
     this.pets = const [],
     this.addressFlat = '', this.addressSociety = '', this.addressArea = '', this.addressCity = '', this.addressPin = '',
     required this.durationMinutes,
@@ -74,6 +76,7 @@ class WalkCustomer {
   List<CustomerPet> get customerPets => pets.isNotEmpty ? pets : [CustomerPet(id: 'legacy-pet-$id', name: petName, breed: breed, age: age, notes: notes)];
   final List<String> customTimes;
   final String bookingId;
+  final DateTime? createdAt, updatedAt;
   List<String> get scheduleTimes => customTimes.isNotEmpty ? customTimes : walkSession == 'both'
       ? [time, eveningTime]
       : walkSession == 'evening' ? [time] : [time];
@@ -93,7 +96,7 @@ class WalkCustomer {
     String? name, String? phone, String? address, String? petName,
     String? breed, String? notes, int? age, int? fee, List<int>? days,
     List<CustomerPet>? pets, String? addressFlat, String? addressSociety, String? addressArea, String? addressCity, String? addressPin,
-    String? time, String? eveningTime, String? walkSession, String? billingPlan, String? sundaySession, List<String>? customTimes, String? bookingId, int? durationMinutes, bool? active,
+    String? time, String? eveningTime, String? walkSession, String? billingPlan, String? sundaySession, List<String>? customTimes, String? bookingId, int? durationMinutes, bool? active, DateTime? createdAt, DateTime? updatedAt,
   }) => WalkCustomer(
     id: id, name: name ?? this.name, phone: phone ?? this.phone,
     address: address ?? this.address, petName: petName ?? this.petName,
@@ -108,6 +111,8 @@ class WalkCustomer {
     sundaySession: sundaySession ?? this.sundaySession,
     customTimes: customTimes ?? this.customTimes,
     bookingId: bookingId ?? this.bookingId,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
     durationMinutes: durationMinutes ?? this.durationMinutes,
     active: active ?? this.active,
   );
@@ -120,6 +125,8 @@ class WalkCustomer {
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
     'walkSession': walkSession, 'billingPlan': billingPlan,
     'sundaySession': sundaySession, 'customTimes': customTimes, 'bookingId': bookingId,
+    'createdAt': createdAt == null ? null : BusinessTime.serialize(createdAt!),
+    'updatedAt': updatedAt == null ? null : BusinessTime.serialize(updatedAt!),
     'durationMinutes': durationMinutes, 'active': active,
   };
 
@@ -141,6 +148,8 @@ class WalkCustomer {
     sundaySession: j['sundaySession'] as String? ?? 'off',
     customTimes: (j['customTimes'] as List? ?? const []).map((e) => e.toString()).toList(),
     bookingId: j['bookingId'] as String? ?? '',
+    createdAt: BusinessTime.tryParse(j['createdAt'] as String?),
+    updatedAt: BusinessTime.tryParse(j['updatedAt'] as String?),
     durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
     active: j['active'] as bool? ?? true,
   );
@@ -215,16 +224,43 @@ class WalkBooking {
     required this.id, required this.customerId, required this.billingPlan,
     required this.startDate, required this.fee, required this.days,
     required this.time, this.eveningTime = '', this.walkSession = 'morning',
-    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.closedAt, this.closeReason = '', this.endDate, this.nextPaymentDate, this.petId = '', this.petName = '', this.parentBookingId = '', this.sourceWalkId = '',
+    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.closedAt, this.closeReason = '', this.endDate, this.nextPaymentDate, this.petId = '', this.petName = '', this.parentBookingId = '', this.sourceWalkId = '', this.createdAt, this.updatedAt,
   });
 
   final String id, customerId, billingPlan, time, eveningTime, walkSession, sundaySession, parentBookingId, sourceWalkId;
   final DateTime startDate;
-  final DateTime? closedAt, endDate, nextPaymentDate;
+  final DateTime? closedAt, endDate, nextPaymentDate, createdAt, updatedAt;
   final String closeReason, petId, petName;
   final int fee, durationMinutes;
   final List<int> days;
   final List<String> customTimes;
+
+  WalkBooking copyWith({
+    DateTime? startDate, DateTime? closedAt, String? closeReason,
+    DateTime? endDate, DateTime? nextPaymentDate, DateTime? createdAt,
+    DateTime? updatedAt, int? fee, List<int>? days, String? time,
+    String? eveningTime, String? walkSession, String? sundaySession,
+    int? durationMinutes, List<String>? customTimes, String? petId,
+    String? petName, String? parentBookingId, String? sourceWalkId,
+  }) => WalkBooking(
+    id: id, customerId: customerId, billingPlan: billingPlan,
+    startDate: startDate ?? this.startDate, fee: fee ?? this.fee,
+    days: days ?? this.days, time: time ?? this.time,
+    eveningTime: eveningTime ?? this.eveningTime,
+    walkSession: walkSession ?? this.walkSession,
+    sundaySession: sundaySession ?? this.sundaySession,
+    durationMinutes: durationMinutes ?? this.durationMinutes,
+    customTimes: customTimes ?? this.customTimes,
+    closedAt: closedAt ?? this.closedAt,
+    closeReason: closeReason ?? this.closeReason,
+    endDate: endDate ?? this.endDate,
+    nextPaymentDate: nextPaymentDate ?? this.nextPaymentDate,
+    petId: petId ?? this.petId, petName: petName ?? this.petName,
+    parentBookingId: parentBookingId ?? this.parentBookingId,
+    sourceWalkId: sourceWalkId ?? this.sourceWalkId,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
 
   bool get isOpen => closedAt == null;
   List<String> scheduleTimesFor(DateTime day) => ScheduleEngine.scheduleTimesFor(
@@ -244,6 +280,7 @@ class WalkBooking {
     petId: petId, petName: petName, parentBookingId: parentBookingId, sourceWalkId: sourceWalkId,
     closedAt: at, closeReason: reason.trim(), endDate: endDate,
     nextPaymentDate: nextPaymentDate,
+    createdAt: createdAt, updatedAt: BusinessTime.now(),
   );
 
   Map<String, dynamic> toJson() => {
@@ -254,6 +291,8 @@ class WalkBooking {
     'customTimes': customTimes, 'durationMinutes': durationMinutes,
     'petId': petId, 'petName': petName, 'parentBookingId': parentBookingId, 'sourceWalkId': sourceWalkId,
     'nextPaymentDate': nextPaymentDate == null ? null : BusinessTime.serializeWall(nextPaymentDate!),
+    'createdAt': createdAt == null ? null : BusinessTime.serialize(createdAt!),
+    'updatedAt': updatedAt == null ? null : BusinessTime.serialize(updatedAt!),
   };
 
   factory WalkBooking.fromJson(Map<String, dynamic> j) => WalkBooking(
@@ -274,6 +313,8 @@ class WalkBooking {
     parentBookingId: j['parentBookingId'] as String? ?? '', sourceWalkId: j['sourceWalkId'] as String? ?? '',
     closeReason: j['closeReason'] as String? ?? '',
     nextPaymentDate: BusinessTime.tryParse(j['nextPaymentDate'] as String?),
+    createdAt: BusinessTime.tryParse(j['createdAt'] as String?),
+    updatedAt: BusinessTime.tryParse(j['updatedAt'] as String?),
   );
 }
 
