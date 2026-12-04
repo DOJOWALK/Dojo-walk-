@@ -949,6 +949,12 @@ class AppData extends ChangeNotifier {
   }
 
   Future<void> saveBooking(WalkBooking booking) async {
+    CustomerBookingEngine.validateBooking(
+      customerId: booking.customerId, bookingId: booking.id,
+      fee: booking.fee, days: booking.days, time: booking.time,
+      eveningTime: booking.eveningTime, walkSession: booking.walkSession,
+      durationMinutes: booking.durationMinutes, customTimes: booking.customTimes,
+    );
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
       final savedBooking = _withBookingAudit(booking);
@@ -1001,6 +1007,12 @@ class AppData extends ChangeNotifier {
     }
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
+      CustomerBookingEngine.validateBooking(
+        customerId: replacement.customerId, bookingId: replacement.id,
+        fee: replacement.fee, days: replacement.days, time: replacement.time,
+        eveningTime: replacement.eveningTime, walkSession: replacement.walkSession,
+        durationMinutes: replacement.durationMinutes, customTimes: replacement.customTimes,
+      );
       final savedReplacement = _withBookingAudit(replacement);
       final savedPayment = payment == null ? null : _withFinanceAudit(payment);
       final oldIndex = bookings.indexWhere((item) => item.id == oldBookingId && item.isOpen);
