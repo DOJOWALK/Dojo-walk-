@@ -168,7 +168,7 @@ class WalkRecord {
     this.finishedAt, this.rescheduledFor, this.durationSeconds = 0, this.distanceMeters = 0,
     this.notes = '', this.route = const [], this.bookingId = '',
     this.customerUnavailable = false, this.unavailableReason = '',
-    this.status = 'completed',
+    this.status = WalkStatusEngine.completedStatus,
     this.peeCount = 0, this.poopCount = 0,
   });
 
@@ -216,7 +216,7 @@ class WalkRecord {
     notes: j['notes'] as String? ?? '', bookingId: j['bookingId'] as String? ?? '',
     customerUnavailable: j['customerUnavailable'] as bool? ?? false,
     unavailableReason: j['unavailableReason'] as String? ?? '',
-    status: j['status'] as String? ?? ((j['customerUnavailable'] as bool? ?? false) ? 'owner_unavailable' : 'completed'),
+    status: j['status'] as String? ?? ((j['customerUnavailable'] as bool? ?? false) ? WalkStatusEngine.unavailableStatus : WalkStatusEngine.completedStatus),
     peeCount: (j['peeCount'] as num?)?.toInt() ?? 0,
     poopCount: (j['poopCount'] as num?)?.toInt() ?? 0,
     route: (j['route'] as List? ?? const []).map((e) => Map<String, dynamic>.from((e as Map).map((k, v) => MapEntry(k as String, v is num ? v.toDouble() : v)))).toList(),
@@ -1241,7 +1241,7 @@ class AppData extends ChangeNotifier {
         customerName: customer.name, petName: customer.petName,
         bookingId: customer.bookingId, scheduledAt: scheduledAt,
         startedAt: scheduledAt, finishedAt: now, customerUnavailable: true,
-        unavailableReason: reason.trim(), status: 'owner_unavailable',
+        unavailableReason: reason.trim(), status: WalkStatusEngine.unavailableStatus,
       );
       final previous = walks;
       walks = [record, ...walks.where((walk) => walk.id != record.id)];
@@ -1336,7 +1336,7 @@ class AppData extends ChangeNotifier {
       // Also protect time occupied by real walk records. This matters when a
       // booking has since been closed/edited and is no longer in the schedule.
       for (final walk in walks) {
-        if (walk.status != 'completed' || walk.finishedAt == null) continue;
+        if (walk.status != WalkStatusEngine.completedStatus || walk.finishedAt == null) continue;
         final actualStart = walk.startedAt;
         final actualEnd = walk.finishedAt!;
         if (targetAt.isBefore(actualEnd) && actualStart.isBefore(targetEnd)) {
@@ -1463,7 +1463,7 @@ class AppData extends ChangeNotifier {
             startedAt: sourceAt,
             finishedAt: BusinessTime.now(),
             rescheduledFor: targetAt,
-            status: 'rescheduled',
+            status: WalkStatusEngine.rescheduledStatus,
           ),
           ...walks,
         ];
@@ -1476,7 +1476,7 @@ class AppData extends ChangeNotifier {
             walk.scheduledAt.hour == sourceAt.hour &&
             walk.scheduledAt.minute == sourceAt.minute;
           return matchesSource
-            ? walk.copyWith(status: 'rescheduled', rescheduledFor: targetAt)
+            ? walk.copyWith(status: WalkStatusEngine.rescheduledStatus, rescheduledFor: targetAt)
             : walk;
         }).toList();
       }
@@ -1655,7 +1655,7 @@ class AppData extends ChangeNotifier {
         customerId: customer.id, customerName: customer.name,
         petName: customer.petName, bookingId: customer.bookingId,
         scheduledAt: scheduledAt, startedAt: scheduledAt,
-        finishedAt: now, status: 'missed',
+        finishedAt: now, status: WalkStatusEngine.missedStatus,
       );
       final previous = walks;
       walks = [record, ...walks];
@@ -1727,7 +1727,7 @@ class AppData extends ChangeNotifier {
               customerId: customer.id, customerName: customer.name,
               petName: customer.petName, bookingId: customer.bookingId,
               scheduledAt: at, startedAt: at, finishedAt: cutoff,
-              status: 'missed',
+              status: WalkStatusEngine.missedStatus,
             ));
           }
         }
@@ -1769,7 +1769,7 @@ class AppData extends ChangeNotifier {
         walk.scheduledAt.minute == scheduledAt.minute).toList();
       if (existing.isNotEmpty &&
           (pending == null || existing.first.id != pending.id)) {
-        throw StateError(existing.first.status == 'missed'
+        throw StateError(existing.first.status == WalkStatusEngine.missedStatus
           ? 'This walk is Missed because its session start deadline has passed.'
           : 'A record already exists for this scheduled walk.');
       }
@@ -1783,7 +1783,7 @@ class AppData extends ChangeNotifier {
           customerId: customer.id, customerName: customer.name,
           petName: customer.petName, bookingId: customer.bookingId,
           scheduledAt: scheduledAt, startedAt: scheduledAt,
-          finishedAt: cutoff, status: 'missed',
+          finishedAt: cutoff, status: WalkStatusEngine.missedStatus,
         );
         final previous = walks;
         walks = [missed, ...walks];
