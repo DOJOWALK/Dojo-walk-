@@ -23,6 +23,14 @@ void main() {
       expect(parsed.toUtc(), DateTime.utc(2026, 12, 4, 4));
     });
 
+
+    test('serializes actual event instants as IST with an explicit offset', () {
+      final serialized = BusinessTime.serialize(
+        DateTime.utc(2026, 12, 4, 4),
+      );
+      expect(serialized, '2026-12-04T09:30:00.000+05:30');
+    });
+
     test('serializes calendar wall time with an explicit India offset', () {
       final serialized = BusinessTime.serializeWall(
         BusinessTime.at(2026, 12, 4, 9, 30),
