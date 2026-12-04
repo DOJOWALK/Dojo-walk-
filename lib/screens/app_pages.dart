@@ -1872,6 +1872,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       case 'booking_days_required':
         return hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one walk day.';
       case 'booking_days_invalid':
+        return hi ? 'कृपया सही वॉक दिन चुनें।' : 'Select valid walk days.';
       case 'booking_time_invalid':
         return hi ? 'चुने गए वॉक समय भरें।' : 'Set the time for each selected walk session.';
       case 'booking_age_or_duration_invalid':
