@@ -27,7 +27,8 @@ A bilingual Hindi/English Flutter Android app for managing dog-walking customers
 - The exact deadline remains startable. A walk becomes Missed only after the deadline has passed and it has not started.
 - Started / in-progress walks are never auto-marked Missed or stopped; the owner finishes them normally, even if the walk duration extends past the session deadline.
 - App-side missed-history backfill and the Cloudflare Worker use the same session-deadline rule.
-- One-off date-specific time changes are intended to affect only the selected walk and must not mutate the recurring booking schedule.
+- Owner can change one scheduled walk's time on that date only, including while it is Late but before its Missed deadline. The change is stored on the booking as an auditable date-specific override (original/new time, session, reason and update timestamp), syncs to the Cloudflare Worker, and does not mutate the recurring schedule or following days.
+- One-off time changes stay on the same date, require a reason, must fit the selected time's session deadline, and are rejected if they overlap another booking's scheduled walk. Customer Unavailable and Sunday Make-up Walk remain separate actions.
 
 ## Business timezone and timestamps
 
