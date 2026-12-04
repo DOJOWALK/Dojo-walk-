@@ -42,6 +42,15 @@ abstract final class BusinessTime {
       parsed.minute, parsed.second, parsed.millisecond, parsed.microsecond);
   }
 
+  static tz.TZDateTime? tryParse(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    try {
+      return parse(value);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Serialize a user-selected calendar date/time as IST wall-clock time.
   static String serializeWall(DateTime value) => at(
     value.year, value.month, value.day, value.hour, value.minute,
