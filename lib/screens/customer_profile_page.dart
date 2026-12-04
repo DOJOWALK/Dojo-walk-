@@ -1003,10 +1003,36 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
     ]),
   );
 
+  bool _bookingScheduleChanged(
+    WalkBooking booking,
+    List<int> days,
+    String time,
+    String eveningTime,
+    List<String> customTimes,
+  ) {
+    if (days.length != booking.days.length) return true;
+    for (var index = 0; index < days.length; index++) {
+      if (days[index] != booking.days[index]) return true;
+    }
+    if (time != booking.time || eveningTime != booking.eveningTime) return true;
+    if (customTimes.length != booking.customTimes.length) return true;
+    for (var index = 0; index < customTimes.length; index++) {
+      if (customTimes[index] != booking.customTimes[index]) return true;
+    }
+    return false;
+  }
+
+  DateTime _tomorrowBusinessDate() {
+    final now = BusinessTime.now();
+    final tomorrow = BusinessTime.at(now.year, now.month, now.day).add(const Duration(days: 1));
+    return tomorrow;
+  }
+
   Future<void> _updateBooking(WalkBooking booking, bool hi) async {
     var morning = booking.time;
     var evening = booking.eveningTime.isEmpty ? '18:00' : booking.eveningTime;
     var selectedDays = <int>{...booking.days};
+    var customTimes = <String>[...booking.customTimes];
     DateTime? nextPaymentDate = booking.nextPaymentDate;
     Future<String?> pickTime(String value) async {
       final parts = value.split(':');
@@ -1033,23 +1059,38 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(hi ? 'सुबह / पहला समय' : 'Morning / first walk'),
-              subtitle: Text(morning),
-              trailing: const Icon(Icons.access_time),
-              onTap: () async { final v = await pickTime(morning); if (v != null) refresh(() => morning = v); },
-            ),
-            if (booking.walkSession == 'both' || booking.walkSession == 'evening')
+            if (customTimes.isNotEmpty) ...[
+              for (var index = 0; index < customTimes.length; index++)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(hi ? 'कस्टम समय ${index + 1}' : 'Custom time ${index + 1}'),
+                  subtitle: Text(customTimes[index]),
+                  trailing: const Icon(Icons.access_time),
+                  onTap: () async {
+                    final value = await pickTime(customTimes[index]);
+                    if (value != null) refresh(() => customTimes[index] = value);
+                  },
+                ),
+            ] else ...[
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(hi ? 'शाम का समय' : 'Evening time'),
-                subtitle: Text(evening),
+                title: Text(hi ? 'सुबह / पहला समय' : 'Morning / first walk'),
+                subtitle: Text(morning),
                 trailing: const Icon(Icons.access_time),
-                onTap: () async { final v = await pickTime(evening); if (v != null) refresh(() => evening = v); },
+                onTap: () async { final v = await pickTime(morning); if (v != null) refresh(() => morning = v); },
               ),
+              if (booking.walkSession == 'both' || booking.walkSession == 'evening')
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(hi ? 'शाम का समय' : 'Evening time'),
+                  subtitle: Text(evening),
+                  trailing: const Icon(Icons.access_time),
+                  onTap: () async { final v = await pickTime(evening); if (v != null) refresh(() => evening = v); },
+                ),
+            ],
             const Divider(),
             Text(hi ? 'वॉक के दिन' : 'Walking days'),
+            Text(hi ? 'Schedule में बदलाव अगले दिन से लागू होंगे।' : 'Schedule changes take effect from tomorrow.', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
             Wrap(spacing: 4, children: [
               for (var day = 1; day <= 7; day++)
                 FilterChip(
@@ -1100,19 +1141,14 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       return;
     }
-    // Validate both the editable time fields and the effective custom schedule
-    // with the same policy used again by AppData.saveBooking.
-    final editedTimeIssue = CustomerBookingEngine.bookingTimeIssue(
+    // Validate the schedule representation that actually drives recurring walks.
+    final timeIssue = CustomerBookingEngine.bookingTimeIssue(
       time: morning,
       eveningTime: evening,
-      // The editor exposes the evening field for evening-only plans too.
       walkSession: booking.walkSession == 'evening' ? 'both' : booking.walkSession,
+      customTimes: customTimes,
     );
-    final storedTimeIssue = CustomerBookingEngine.bookingTimeIssue(
-      time: morning, eveningTime: evening, walkSession: booking.walkSession,
-      customTimes: booking.customTimes,
-    );
-    if (editedTimeIssue != null || storedTimeIssue != null) {
+    if (timeIssue != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
         hi ? 'हर चुने हुए वॉक सेशन का सही समय सेट करें।' : 'Set a valid time for every selected walk session.',
       )));
@@ -1133,8 +1169,11 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       walkSession: booking.walkSession,
       sundaySession: booking.sundaySession,
       durationMinutes: booking.durationMinutes,
-      customTimes: booking.customTimes,
+      customTimes: customTimes,
       scheduleOverrides: booking.scheduleOverrides,
+      scheduleEffectiveFrom: _bookingScheduleChanged(
+        booking, selectedDayList, morning, evening, customTimes,
+      ) ? _tomorrowBusinessDate() : booking.scheduleEffectiveFrom,
       petId: booking.petId,
       petName: booking.petName,
       parentBookingId: booking.parentBookingId,
