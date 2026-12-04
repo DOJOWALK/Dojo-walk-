@@ -776,7 +776,7 @@ class AppData extends ChangeNotifier {
             id: 'legacy-${legacy.id}',
             customerId: legacy.id,
             billingPlan: legacy.billingPlan,
-            startDate: DateTime(2000),
+            startDate: BusinessTime.at(2000),
             fee: legacy.fee,
             days: legacy.days,
             time: legacy.time,
@@ -837,7 +837,7 @@ class AppData extends ChangeNotifier {
         if (legacy != null) {
           bookings = [...bookings, WalkBooking(
             id: 'legacy-${legacy.id}', customerId: legacy.id,
-            billingPlan: legacy.billingPlan, startDate: DateTime(2000),
+            billingPlan: legacy.billingPlan, startDate: BusinessTime.at(2000),
             fee: legacy.fee, days: legacy.days, time: legacy.time,
             eveningTime: legacy.eveningTime, walkSession: legacy.walkSession,
             sundaySession: legacy.sundaySession, durationMinutes: legacy.durationMinutes,
@@ -958,7 +958,7 @@ class AppData extends ChangeNotifier {
     for (final base in customers.where((e) => e.active)) {
       final customerBookings = bookings.where((b) => b.customerId == base.id).toList();
       if (customerBookings.isEmpty) {
-        result.add((customer: base, startDate: DateTime(2000), endDate: null));
+        result.add((customer: base, startDate: BusinessTime.at(2000), endDate: null));
         continue;
       }
       for (final booking in customerBookings.where((b) => b.isOpen)) {
@@ -982,14 +982,14 @@ class AppData extends ChangeNotifier {
   }
 
   List<({WalkCustomer customer, DateTime at})> notificationCandidates({int daysAhead = 7}) {
-    final now = DateTime.now();
+    final now = BusinessTime.now();
     final result = <({WalkCustomer customer, DateTime at})>[];
     for (final entry in _scheduledCustomers()) {
       final customer = entry.customer;
       for (var offset = -1; offset < daysAhead; offset++) {
-        final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
-        if (day.isBefore(DateTime(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
-        if (entry.endDate != null && day.isAfter(DateTime(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) continue;
+        final day = BusinessTime.at(now.year, now.month, now.day).add(Duration(days: offset));
+        if (day.isBefore(BusinessTime.at(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
+        if (entry.endDate != null && day.isAfter(BusinessTime.at(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) continue;
         if (!customer.days.contains(day.weekday)) continue;
         final slots = customer.scheduleTimesFor(day);
         for (final slot in slots) {
@@ -1022,15 +1022,15 @@ class AppData extends ChangeNotifier {
   }
 
   List<({WalkCustomer customer, DateTime at})> upcoming({int daysAhead = 7, bool includePreviousDayStartWindow = false}) {
-    final now = DateTime.now();
+    final now = BusinessTime.now();
     final result = <({WalkCustomer customer, DateTime at})>[];
     for (final entry in _scheduledCustomers()) {
       final c = entry.customer;
       final firstOffset = includePreviousDayStartWindow ? -1 : 0;
       for (var offset = firstOffset; offset < daysAhead; offset++) {
-        final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
-        if (day.isBefore(DateTime(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
-        if (entry.endDate != null && day.isAfter(DateTime(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) continue;
+        final day = BusinessTime.at(now.year, now.month, now.day).add(Duration(days: offset));
+        if (day.isBefore(BusinessTime.at(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
+        if (entry.endDate != null && day.isAfter(BusinessTime.at(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) continue;
         if (!c.days.contains(day.weekday)) continue;
         final slots = c.scheduleTimesFor(day);
         for (final slot in slots) {
@@ -1086,7 +1086,7 @@ class AppData extends ChangeNotifier {
   Future<void> markCustomerUnavailable(WalkCustomer customer, DateTime scheduledAt, String reason) async {
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
-      final now = DateTime.now();
+      final now = BusinessTime.now();
       await WalkNotificationService.instance.cancelForWalk(customer, scheduledAt);
       final record = WalkRecord(
         id: _nextWalkId(), customerId: customer.id,
@@ -1121,7 +1121,7 @@ class AppData extends ChangeNotifier {
     required DateTime sourceAt,
     required DateTime targetAt,
   }) async {
-    final day = DateTime(targetAt.year, targetAt.month, targetAt.day);
+    final day = BusinessTime.at(targetAt.year, targetAt.month, targetAt.day);
     final time = '${targetAt.hour.toString().padLeft(2, '0')}:${targetAt.minute.toString().padLeft(2, '0')}';
 
     await _serializeCloudWrite(() async {
@@ -1165,8 +1165,8 @@ class AppData extends ChangeNotifier {
       final targetEnd = targetAt.add(Duration(minutes: duration));
       final conflicts = <({String name, DateTime at, int duration})>[];
       for (final entry in _scheduledCustomers()) {
-        if (day.isBefore(DateTime(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
-        if (entry.endDate != null && day.isAfter(DateTime(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) continue;
+        if (day.isBefore(BusinessTime.at(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
+        if (entry.endDate != null && day.isAfter(BusinessTime.at(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) continue;
         if (!entry.customer.days.contains(day.weekday)) continue;
         for (final slot in entry.customer.scheduleTimesFor(day)) {
           final scheduledAt = _scheduledTime(day, slot);
@@ -1278,7 +1278,7 @@ class AppData extends ChangeNotifier {
           id: 'legacy-${sourceCustomer.id}',
           customerId: sourceCustomer.id,
           billingPlan: sourceCustomer.billingPlan,
-          startDate: DateTime(2000),
+          startDate: BusinessTime.at(2000),
           fee: sourceCustomer.fee,
           days: sourceCustomer.days,
           time: sourceCustomer.time,
@@ -1312,7 +1312,7 @@ class AppData extends ChangeNotifier {
             bookingId: sourceBookingId,
             scheduledAt: sourceAt,
             startedAt: sourceAt,
-            finishedAt: DateTime.now(),
+            finishedAt: BusinessTime.now(),
             rescheduledFor: targetAt,
             status: 'rescheduled',
           ),
@@ -1345,7 +1345,7 @@ class AppData extends ChangeNotifier {
         debugPrint('Make-up walk scheduled; notification refresh failed: $error');
       }
     });
-    return DateTime(day.year, day.month, day.day, targetAt.hour, targetAt.minute);
+    return BusinessTime.at(day.year, day.month, day.day, targetAt.hour, targetAt.minute);
   }
 
   Future<void> markWalkMissed(WalkCustomer customer, DateTime scheduledAt) async {
@@ -1359,7 +1359,7 @@ class AppData extends ChangeNotifier {
         walk.scheduledAt.hour == scheduledAt.hour &&
         walk.scheduledAt.minute == scheduledAt.minute).toList();
       if (existing.isNotEmpty) return;
-      final now = DateTime.now();
+      final now = BusinessTime.now();
       final record = WalkRecord(
         id: _nextWalkId(),
         customerId: customer.id, customerName: customer.name,
@@ -1386,8 +1386,8 @@ class AppData extends ChangeNotifier {
   /// start window. Scan a bounded 370-day history so missed days are recovered
   /// when the app has been closed, without an unbounded legacy-booking loop.
   Future<void> markOverdueMorningWalksMissed() async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final now = BusinessTime.now();
+    final today = BusinessTime.at(now.year, now.month, now.day);
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
       // Historical backfill is needed once per app day; today's cutoff is
@@ -1402,9 +1402,9 @@ class AppData extends ChangeNotifier {
         for (var offset = 0; offset <= 370; offset++) {
           final day = firstDay.add(Duration(days: offset));
           if (!customer.days.contains(day.weekday)) continue;
-          if (day.isBefore(DateTime(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
+          if (day.isBefore(BusinessTime.at(entry.startDate.year, entry.startDate.month, entry.startDate.day))) continue;
           if (entry.endDate != null &&
-              day.isAfter(DateTime(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) continue;
+              day.isAfter(BusinessTime.at(entry.endDate!.year, entry.endDate!.month, entry.endDate!.day))) continue;
           for (final slot in customer.scheduleTimesFor(day)) {
             final at = _scheduledTime(day, slot);
             if (at == null) continue;
@@ -1469,7 +1469,7 @@ class AppData extends ChangeNotifier {
           (pending.customerId != customer.id || pending.bookingId != customer.bookingId || pending.scheduledAt != scheduledAt)) {
         throw StateError('Retry the previously requested walk start before starting another walk.');
       }
-      final now = DateTime.now();
+      final now = BusinessTime.now();
       final existing = walks.where((walk) =>
         _sameBookingWalk(walk, customer) &&
         walk.scheduledAt.year == scheduledAt.year &&
@@ -1563,7 +1563,7 @@ class AppData extends ChangeNotifier {
       await _reconcileIfNeeded();
       final current = activeWalk;
       if (current == null) return;
-      final timestamp = (recordedAt ?? DateTime.now()).toUtc().toIso8601String();
+      final timestamp = BusinessTime.serialize(recordedAt ?? BusinessTime.now());
       // A request may have reached D1 even when its response timed out. The
       // GPS tracker retries the same Position; its timestamp makes that retry
       // idempotent after the Cloud snapshot has been reloaded.
@@ -1601,7 +1601,7 @@ class AppData extends ChangeNotifier {
       final current = activeWalk;
       if (current == null) return;
       final pending = _pendingFinishWalk;
-      final ended = DateTime.now();
+      final ended = BusinessTime.now();
       final done = pending != null && pending.id == current.id
           ? pending.copyWith(
               distanceMeters: current.distanceMeters,
