@@ -83,6 +83,17 @@ abstract final class BillingEngine {
     }).fold<int>(0, (sum, entry) => sum + entry.amount);
   }
 
+  /// Aggregates finance records using the same month boundary everywhere.
+  static int financeTotal(Iterable<FinanceEntry> entries) =>
+      entries.fold<int>(0, (sum, entry) => sum + entry.amount);
+
+  static int financeTotalForMonth(
+    Iterable<FinanceEntry> entries,
+    DateTime month,
+  ) => financeTotal(entries.where(
+        (entry) => BusinessTime.isSameMonth(entry.date, month),
+      ));
+
   static bool bookingAppliesInMonth(WalkBooking booking, DateTime month) {
     final start = _monthStart(month);
     final next = BusinessTime.startOfNextMonth(start);
