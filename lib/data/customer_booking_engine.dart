@@ -59,6 +59,47 @@ abstract final class CustomerBookingEngine {
     }
   }
 
+  /// Stable issue codes for the customer/booking form. Parsing and policy
+  /// stay here while the screen owns localized copy and presentation.
+  static String? bookingFormValidationIssue({
+    required String fee,
+    required List<int> days,
+    required String time,
+    required String eveningTime,
+    required String walkSession,
+    required String age,
+    required bool customAge,
+    required String duration,
+  }) {
+    final feeValue = int.tryParse(fee.trim());
+    if (fee.trim().isEmpty || feeValue == null || feeValue < 0) {
+      return 'booking_fee_invalid';
+    }
+    if (days.isEmpty) return 'booking_days_required';
+    if (days.any((day) => day < 1 || day > 7) ||
+        days.toSet().length != days.length) {
+      return 'booking_days_invalid';
+    }
+    final requiredTimes = walkSession == 'evening'
+        ? [eveningTime]
+        : walkSession == 'both'
+            ? [time, eveningTime]
+            : [time];
+    if (requiredTimes.any((value) => !_isValidTime(value))) {
+      return 'booking_time_invalid';
+    }
+    final ageValue = int.tryParse(age.trim().isEmpty ? '0' : age.trim());
+    final durationValue = int.tryParse(
+      duration.trim().isEmpty ? '30' : duration.trim(),
+    );
+    if ((customAge && age.trim().isEmpty) ||
+        ageValue == null || ageValue < 0 ||
+        durationValue == null || durationValue <= 0) {
+      return 'booking_age_or_duration_invalid';
+    }
+    return null;
+  }
+
   static void validateBooking({
     required String customerId,
     required String bookingId,
