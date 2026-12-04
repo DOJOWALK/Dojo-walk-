@@ -43,6 +43,21 @@ abstract final class WalkStatusEngine {
       !now.isBefore(startAvailableAt(scheduledAt)) &&
       !isStartWindowExpired(scheduledAt, now);
 
+  /// Scheduled-slot identity is minute-precision, matching persisted walk rules.
+  static bool sameScheduledSlot(DateTime first, DateTime second) =>
+      first.year == second.year &&
+      first.month == second.month &&
+      first.day == second.day &&
+      first.hour == second.hour &&
+      first.minute == second.minute;
+
+  /// Shared start-window policy used by all walk-start entry points.
+  static String? startWindowIssue(DateTime scheduledAt, DateTime now) {
+    if (now.isBefore(startAvailableAt(scheduledAt))) return 'too_early';
+    if (isStartWindowExpired(scheduledAt, now)) return 'deadline_passed';
+    return null;
+  }
+
   static bool isMissed(String status) => status == missedStatus;
 
   static bool isUnavailable(bool customerUnavailable, String status) =>
