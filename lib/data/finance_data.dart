@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import '../services/auth_service.dart';
+import '../services/cloud_data_gateway.dart';
 
 @immutable
 class FinanceEntry {
@@ -85,7 +85,7 @@ class FinanceData extends ChangeNotifier {
   }
 
   Future<void> load() async {
-    final cloud = await AuthService.instance.downloadAll();
+    final cloud = await CloudDataGateway.instance.downloadAll();
     await replaceWithCloudData(cloud);
   }
 
@@ -190,7 +190,7 @@ class FinanceData extends ChangeNotifier {
             {'entityType': 'expense', 'id': entry.id},
       ];
       try {
-        await AuthService.instance.deleteCloudRecords(deletions);
+        await CloudDataGateway.instance.deleteCloudRecords(deletions);
         payments = nextPayments;
         expenses = nextExpenses;
         _cloudFingerprints.clear();
@@ -213,7 +213,7 @@ class FinanceData extends ChangeNotifier {
       await _reconcileIfNeeded();
       if (!payments.any((entry) => entry.id == id)) return;
       try {
-        final response = await AuthService.instance.syncBatch({
+        final response = await CloudDataGateway.instance.syncBatch({
           'deletions': [{'entityType': 'payment', 'id': id}],
           'complete': true,
         });
@@ -238,7 +238,7 @@ class FinanceData extends ChangeNotifier {
       await _reconcileIfNeeded();
       if (!expenses.any((entry) => entry.id == id)) return;
       try {
-        final response = await AuthService.instance.syncBatch({
+        final response = await CloudDataGateway.instance.syncBatch({
           'deletions': [{'entityType': 'expense', 'id': id}],
           'complete': true,
         });
@@ -292,7 +292,7 @@ class FinanceData extends ChangeNotifier {
     if (!_needsCloudReconciliation) return;
     // A timed-out write may already exist in Cloud. Refresh before accepting
     // another user-entered entry so a retry cannot silently duplicate it.
-    final cloud = await AuthService.instance.downloadAll();
+    final cloud = await CloudDataGateway.instance.downloadAll();
     await replaceWithCloudData(cloud);
   }
 
@@ -306,7 +306,7 @@ class FinanceData extends ChangeNotifier {
   Future<void> _save() => _serializeCloudWrite(_saveUnlocked);
 
   Future<void> _saveUnlocked() async {
-    if (!AuthService.instance.isConfigured) {
+    if (!CloudDataGateway.instance.isConfigured) {
       throw Exception('Cloud Server उपलब्ध नहीं है। Finance डेटा सेव नहीं किया गया।');
     }
     final paymentRecords = payments.map((e) => e.toJson())
@@ -326,7 +326,7 @@ class FinanceData extends ChangeNotifier {
         ...batches[i],
         'complete': i == batches.length - 1,
       };
-      final response = await AuthService.instance.syncBatch(batch);
+      final response = await CloudDataGateway.instance.syncBatch(batch);
       final accepted = response['accepted'];
       if (accepted is! Map) throw Exception('Cloud ने Finance डेटा सेव होने की पुष्टि नहीं की।');
       for (final type in const ['payments', 'expenses']) {
