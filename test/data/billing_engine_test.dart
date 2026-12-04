@@ -40,6 +40,68 @@ void main() {
         time: '07:00',
       );
 
+  test('returns stable finance and booking payment form issue codes', () {
+    expect(
+      BillingEngine.financeFormIssue(title: ' ', amount: '100'),
+      'finance_title_required',
+    );
+    expect(
+      BillingEngine.financeFormIssue(title: 'Walk', amount: '0'),
+      'finance_amount_invalid',
+    );
+    expect(
+      BillingEngine.financeFormIssue(title: 'Walk', amount: '9007199254740992'),
+      'finance_amount_invalid',
+    );
+    expect(
+      BillingEngine.financeFormIssue(title: 'Walk', amount: '100'),
+      isNull,
+    );
+
+    expect(
+      BillingEngine.bookingSelectionIssue(
+        hasActiveBooking: true, selectedBookingId: '',
+      ),
+      'booking_selection_required',
+    );
+    expect(
+      BillingEngine.bookingSelectionIssue(
+        hasActiveBooking: false, selectedBookingId: '',
+      ),
+      isNull,
+    );
+    expect(
+      BillingEngine.bookingPaymentFormIssue(
+        amount: 'x', due: 1000, paymentStatus: 'advance',
+      ),
+      'booking_payment_amount_invalid',
+    );
+    expect(
+      BillingEngine.bookingPaymentFormIssue(
+        amount: '100', due: 0, paymentStatus: 'advance',
+      ),
+      'booking_payment_no_due',
+    );
+    expect(
+      BillingEngine.bookingPaymentFormIssue(
+        amount: '1000', due: 1000, paymentStatus: 'advance',
+      ),
+      'booking_payment_advance_mismatch',
+    );
+    expect(
+      BillingEngine.bookingPaymentFormIssue(
+        amount: '999', due: 1000, paymentStatus: 'paid',
+      ),
+      'booking_payment_paid_mismatch',
+    );
+    expect(
+      BillingEngine.bookingPaymentFormIssue(
+        amount: '1000', due: 1000, paymentStatus: 'paid',
+      ),
+      isNull,
+    );
+  });
+
   test('validates new finance entries and supported payment metadata', () {
     expect(() => BillingEngine.validateFinanceEntry(
       id: 'p1', title: 'Buddy', amount: 500, isPayment: true,
