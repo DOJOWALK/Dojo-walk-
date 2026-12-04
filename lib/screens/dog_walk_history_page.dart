@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
+import '../data/walk_status_engine.dart';
 import '../utils/time_format.dart';
 import 'walk_details_page.dart';
 import '../utils/booking_walk_design.dart';
@@ -58,12 +59,16 @@ class _DogWalkHistoryPageState extends State<DogWalkHistoryPage> {
         ('unavailable', hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer Unavailable'),
       ];
       final shownUpcoming = filter == 'all' || filter == 'upcoming' ? dayUpcoming : [];
-      bool isMissed(WalkRecord walk) => walk.status == 'missed';
+      bool isMissed(WalkRecord walk) =>
+        WalkStatusEngine.isMissed(walk.status);
       bool isUnavailable(WalkRecord walk) =>
-        walk.customerUnavailable || walk.status == 'owner_unavailable';
+        WalkStatusEngine.isUnavailable(walk.customerUnavailable, walk.status);
       bool isCompleted(WalkRecord walk) =>
-        walk.finishedAt != null && walk.status == 'completed' &&
-        !isMissed(walk) && !isUnavailable(walk);
+        WalkStatusEngine.isCompleted(
+          finishedAt: walk.finishedAt,
+          status: walk.status,
+          customerUnavailable: walk.customerUnavailable,
+        );
 
       final shownRecords = dayRecords.where((w) {
         switch (filter) {
