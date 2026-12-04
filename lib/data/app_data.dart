@@ -745,9 +745,9 @@ class AppData extends ChangeNotifier {
       Map<String, dynamic> response;
       try {
         response = await CloudDataGateway.instance.syncBatch({
-        'customers': [savedCustomer.toJson()],
-        if (savedBooking != null) 'bookings': [savedBooking!.toJson()],
-        if (payment != null) 'payments': [payment],
+          'customers': [savedCustomer.toJson()],
+          if (savedBooking != null) 'bookings': [savedBooking.toJson()],
+          if (payment != null) 'payments': [payment],
           'complete': true,
         });
       } catch (_) {
@@ -757,23 +757,22 @@ class AppData extends ChangeNotifier {
       final accepted = response['accepted'];
       if (accepted is! Map ||
           accepted['customers'] != 1 ||
-          (booking != null && accepted['bookings'] != 1) ||
+          (savedBooking != null && accepted['bookings'] != 1) ||
           (payment != null && accepted['payments'] != 1)) {
         _needsCloudReconciliation = true;
         throw Exception('Cloud ने Customer, Booking और Payment की पूरी पुष्टि नहीं की।');
       }
-
       final customerIndex = customers.indexWhere((item) => item.id == savedCustomer.id);
       customers = customerIndex < 0
-          ? [...customers, customer]
+          ? [...customers, savedCustomer]
           : [...customers]..[customerIndex] = savedCustomer;
-      _cloudCustomerFingerprints[customer.id] = jsonEncode(customer.toJson());
-      if (booking != null) {
-        final bookingIndex = bookings.indexWhere((item) => item.id == savedBooking!.id);
+      _cloudCustomerFingerprints[savedCustomer.id] = jsonEncode(savedCustomer.toJson());
+      if (savedBooking != null) {
+        final bookingIndex = bookings.indexWhere((item) => item.id == savedBooking.id);
         bookings = bookingIndex < 0
-            ? [...bookings, booking]
-            : [...bookings]..[bookingIndex] = savedBooking!;
-        _cloudBookingFingerprints[booking.id] = jsonEncode(booking.toJson());
+            ? [...bookings, savedBooking]
+            : [...bookings]..[bookingIndex] = savedBooking;
+        _cloudBookingFingerprints[savedBooking.id] = jsonEncode(savedBooking.toJson());
       }
       notifyListeners();
       try {
@@ -787,12 +786,12 @@ class AppData extends ChangeNotifier {
   Future<void> saveCustomer(WalkCustomer customer) async {
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
-      final savedCustomer = _withCustomerAudit(savedCustomer);
+      final savedCustomer = _withCustomerAudit(customer);
       final previous = customers;
       final index = customers.indexWhere((item) => item.id == savedCustomer.id);
       customers = index < 0
-          ? [...customers, customer]
-          : [...customers]..[index] = customer;
+          ? [...customers, savedCustomer]
+          : [...customers]..[index] = savedCustomer;
       try {
         await _saveUnlocked();
       } catch (_) {
@@ -819,26 +818,27 @@ class AppData extends ChangeNotifier {
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
       final savedBooking = _withBookingAudit(booking);
-      // Multiple active bookings are allowed for different dogs. Prevent
-      // duplicate active bookings for the same dog only.
       WalkCustomer? owner;
       for (final candidate in customers) {
         if (candidate.id == savedBooking.customerId) { owner = candidate; break; }
       }
-      final targetPetId = booking.petId.isNotEmpty ? booking.petId : owner?.customerPets.first.id ?? '';
+      final targetPetId = savedBooking.petId.isNotEmpty
+          ? savedBooking.petId : owner?.customerPets.first.id ?? '';
       final activeBookings = bookings.where((item) {
-        if (item.customerId != booking.customerId || !item.isOpen || item.id == booking.id) return false;
-        final existingPetId = item.petId.isNotEmpty ? item.petId : owner?.customerPets.first.id ?? '';
+        if (item.customerId != savedBooking.customerId ||
+            !item.isOpen || item.id == savedBooking.id) return false;
+        final existingPetId = item.petId.isNotEmpty
+            ? item.petId : owner?.customerPets.first.id ?? '';
         return existingPetId == targetPetId;
       }).toList();
       if (activeBookings.isNotEmpty) {
         throw StateError('इस डॉग की एक Active Booking पहले से मौजूद है। दूसरी Booking के लिए Customer Profile में सही डॉग चुनें।');
       }
       final records = <WalkBooking>[];
-      if (!bookings.any((item) => item.customerId == booking.customerId)) {
+      if (!bookings.any((item) => item.customerId == savedBooking.customerId)) {
         WalkCustomer? legacy;
         for (final candidate in customers) {
-          if (candidate.id == booking.customerId) { legacy = candidate; break; }
+          if (candidate.id == savedBooking.customerId) { legacy = candidate; break; }
         }
         if (legacy != null) {
           records.add(WalkBooking(
@@ -862,8 +862,8 @@ class AppData extends ChangeNotifier {
       Map<String, dynamic> response;
       try {
         response = await CloudDataGateway.instance.syncBatch({
-        'bookings': records.map((item) => item.toJson()).toList(),
-        if (payment != null) 'payments': [payment],
+          'bookings': records.map((item) => item.toJson()).toList(),
+          if (payment != null) 'payments': [payment],
           'complete': true,
         });
       } catch (_) {
@@ -898,11 +898,12 @@ class AppData extends ChangeNotifier {
       await _reconcileIfNeeded();
       final savedBooking = _withBookingAudit(booking);
       final previous = bookings;
-      final existingForCustomer = bookings.where((item) => item.customerId == savedBooking.customerId).toList();
+      final existingForCustomer = bookings
+          .where((item) => item.customerId == savedBooking.customerId).toList();
       if (existingForCustomer.isEmpty) {
         WalkCustomer? legacy;
         for (final candidate in customers) {
-          if (candidate.id == booking.customerId) { legacy = candidate; break; }
+          if (candidate.id == savedBooking.customerId) { legacy = candidate; break; }
         }
         if (legacy != null) {
           bookings = [...bookings, WalkBooking(
@@ -915,8 +916,10 @@ class AppData extends ChangeNotifier {
           )];
         }
       }
-      final index = bookings.indexWhere((item) => item.id == booking.id);
-      bookings = index < 0 ? [...bookings, savedBooking] : [...bookings]..[index] = savedBooking;
+      final index = bookings.indexWhere((item) => item.id == savedBooking.id);
+      bookings = index < 0
+          ? [...bookings, savedBooking]
+          : [...bookings]..[index] = savedBooking;
       try {
         await _saveUnlocked();
       } catch (_) {
