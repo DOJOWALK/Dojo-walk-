@@ -1417,10 +1417,8 @@ class AppData extends ChangeNotifier {
       final sourceWalkId = sourceWalk.isEmpty
         ? '${customer.id}_${sourceBookingId}_${sourceAt.microsecondsSinceEpoch}'
         : sourceWalk.first.id;
-      final bookingId = nextNumericId(NumericIdCategory.makeupWalk, bookings.map((item) => item.id));
-
-      final sameSourceMakeup = bookings.where((item) =>
-        item.sourceWalkId == sourceWalkId && item.id != bookingId).toList();
+      final existingMakeups = sourceBooking?.makeUpWalks ?? const <Map<String, dynamic>>[];
+      final sameSourceMakeup = existingMakeups.where((item) => item['sourceWalkId'] == sourceWalkId).toList();
       final duplicateIssue = WalkStatusEngine.makeUpDuplicateIssue(
         alreadyCreated: sameSourceMakeup.isNotEmpty,
       );
@@ -1516,12 +1514,10 @@ class AppData extends ChangeNotifier {
       }
 
       final alreadyExists = bookings.any((item) => item.id == bookingId);
-      final sundayMakeupsForBooking = bookings.where((item) =>
-        item.billingPlan == 'makeup' &&
-        item.parentBookingId == sourceBookingId &&
-        item.startDate.year == day.year &&
-        item.startDate.month == day.month &&
-        item.startDate.day == day.day).length;
+      final sundayMakeupsForBooking = existingMakeups.where((item) {
+        final existingAt = BusinessTime.tryParse(item['scheduledAt']?.toString());
+        return existingAt != null && BusinessTime.isSameDay(existingAt, day);
+      }).length;
       final quotaIssue = WalkStatusEngine.sundayMakeUpQuotaIssue(
         isSunday: day.weekday == DateTime.sunday && !alreadyExists,
         existingForSourceBookingAndDay: sundayMakeupsForBooking,
@@ -1531,48 +1527,30 @@ class AppData extends ChangeNotifier {
         }
       }
 
-      final booking = WalkBooking(
-        id: bookingId,
-        customerId: customer.id,
-        petId: sourceBooking?.petId.isNotEmpty == true ? sourceBooking!.petId : customer.customerPets.first.id,
-        petName: sourceBooking?.petName.isNotEmpty == true ? sourceBooking!.petName : customer.petName,
-        billingPlan: 'makeup',
-        startDate: day,
-        endDate: day,
-        fee: 0,
-        days: [day.weekday],
-        time: time,
-        walkSession: 'morning',
-        sundaySession: 'off',
-        durationMinutes: duration,
-        customTimes: [time],
-        parentBookingId: sourceBookingId,
-        sourceWalkId: sourceWalkId,
-      );
-
       final previous = bookings;
       final previousWalks = walks;
-      final nextBookings = [...bookings];
-      if (!nextBookings.any((item) => item.customerId == customer.id) && sourceCustomer != null) {
-        nextBookings.add(WalkBooking(
-          id: 'legacy-${sourceCustomer.id}',
-          customerId: sourceCustomer.id,
-          billingPlan: sourceCustomer.billingPlan,
-          startDate: BusinessTime.at(2000),
-          fee: sourceCustomer.fee,
-          days: sourceCustomer.days,
-          time: sourceCustomer.time,
-          eveningTime: sourceCustomer.eveningTime,
-          walkSession: sourceCustomer.walkSession,
-          sundaySession: sourceCustomer.sundaySession,
-          durationMinutes: sourceCustomer.durationMinutes,
-          customTimes: sourceCustomer.customTimes,
-          scheduleOverrides: sourceCustomer.scheduleOverrides,
-          petId: sourceCustomer.customerPets.first.id,
-          petName: sourceCustomer.customerPets.first.name,
-        ));
-      }
-      bookings = [...nextBookings.where((item) => item.id != bookingId), booking];
+      final parent = sourceBooking ?? WalkBooking(
+        id: sourceBookingId, customerId: customer.id,
+        billingPlan: sourceCustomer?.billingPlan ?? customer.billingPlan,
+        startDate: BusinessTime.at(2000), fee: sourceCustomer?.fee ?? customer.fee,
+        days: sourceCustomer?.days ?? customer.days, time: sourceCustomer?.time ?? customer.time,
+        eveningTime: sourceCustomer?.eveningTime ?? customer.eveningTime,
+        walkSession: sourceCustomer?.walkSession ?? customer.walkSession,
+        sundaySession: sourceCustomer?.sundaySession ?? customer.sundaySession,
+        durationMinutes: duration, customTimes: sourceCustomer?.customTimes ?? customer.customTimes,
+        scheduleOverrides: sourceCustomer?.scheduleOverrides ?? customer.scheduleOverrides,
+        petId: sourceCustomer?.customerPets.first.id ?? customer.customerPets.first.id,
+        petName: sourceCustomer?.customerPets.first.name ?? customer.petName,
+      );
+      final makeupEntry = <String, dynamic>{
+        'scheduledAt': BusinessTime.serializeWall(targetAt),
+        'sourceAt': BusinessTime.serializeWall(sourceAt),
+        'sourceWalkId': sourceWalkId,
+      };
+      final updatedParent = parent.copyWith(
+        makeUpWalks: [...parent.makeUpWalks, makeupEntry], updatedAt: BusinessTime.now(),
+      );
+      bookings = [...bookings.where((item) => item.id != sourceBookingId), updatedParent];
       // A Late scheduled slot has no walk record yet. Persist its source as
       // Rescheduled so it disappears from Today/Upcoming while remaining in History.
       final hasSourceRecord = walks.any((walk) => WalkStatusEngine.isSourceWalk(
