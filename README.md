@@ -18,6 +18,17 @@ A bilingual Hindi/English Flutter Android app for managing dog-walking customers
 - Cloudflare Worker API and D1 storage with account-scoped records, bookings, walks, route points and finance entries.
 - Internet-required operation: customer, booking, walk and finance data are stored in Cloud; offline business-data access and background reconciliation are not provided.
 
+## Walk timing rules
+
+- DOJO WALK has Morning, optional Afternoon, and Evening sessions; there is no Night session.
+- A scheduled walk can start from 30 minutes before its scheduled time.
+- Late is a display-only state beginning exactly 5 minutes after the scheduled time. Late does not block starting.
+- Latest start deadlines are fixed by the session inferred from the scheduled time: Morning before 12:00 -> 11:00 IST; Afternoon 12:00-16:59 -> 17:00 IST; Evening 17:00 onward -> 22:00 IST.
+- The exact deadline remains startable. A walk becomes Missed only after the deadline has passed and it has not started.
+- Started / in-progress walks are never auto-marked Missed or stopped; the owner finishes them normally, even if the walk duration extends past the session deadline.
+- App-side missed-history backfill and the Cloudflare Worker use the same session-deadline rule.
+- One-off date-specific time changes are intended to affect only the selected walk and must not mutate the recurring booking schedule.
+
 ## Business timezone and timestamps
 
 - DOJO WALK uses `Asia/Kolkata` (IST) as its business timezone, independent of the phone's configured timezone.
