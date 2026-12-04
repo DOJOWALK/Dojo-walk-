@@ -94,6 +94,26 @@ void main() {
       );
     });
 
+    test('requires a distinct unused replacement booking for the same customer', () {
+      String? issue({
+        String source = 'booking-old',
+        String replacement = 'booking-new',
+        bool sameCustomer = true,
+        bool idExists = false,
+      }) => BookingLifecycleEngine.replacementIdentityIssue(
+        sourceBookingId: source,
+        replacementBookingId: replacement,
+        sameCustomer: sameCustomer,
+        replacementIdAlreadyExists: idExists,
+      );
+
+      expect(issue(), isNull);
+      expect(issue(replacement: ''), 'replacement_booking_id_required');
+      expect(issue(replacement: 'booking-old'), 'replacement_booking_id_must_change');
+      expect(issue(sameCustomer: false), 'replacement_booking_customer_mismatch');
+      expect(issue(idExists: true), 'replacement_booking_id_already_exists');
+    });
+
     test('accepts a predefined cancellation reason', () {
       expect(
         BookingLifecycleEngine.validateCancellationReason('Time issue'),
