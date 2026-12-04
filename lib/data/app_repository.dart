@@ -147,8 +147,7 @@ class AppRepository {
         .where((item) => item.customerId == booking.customerId)
         .toList();
     return finance.payments.where((entry) =>
-        entry.date.year == period.year &&
-        entry.date.month == period.month &&
+        BusinessTime.isSameMonth(entry.date, period) &&
         (entry.bookingId == booking.id ||
          (customerBookings.length == 1 &&
           entry.bookingId == null &&
@@ -183,12 +182,12 @@ class AppRepository {
     final customer = customerMatches.isEmpty ? null : customerMatches.first;
     final customerBookings = store.bookings.where((booking) =>
       booking.customerId == customerId &&
-      booking.startDate.isBefore(BusinessTime.at(period.year, period.month + 1)) &&
+      booking.startDate.isBefore(BusinessTime.startOfNextMonth(period)) &&
       (booking.closedAt == null ||
-       booking.closedAt!.isAfter(BusinessTime.at(period.year, period.month)))).toList();
+       booking.closedAt!.isAfter(BusinessTime.startOfMonth(period)))).toList();
     final bookingIds = customerBookings.map((booking) => booking.id).toSet();
     return finance.payments.where((entry) {
-      if (entry.date.year != period.year || entry.date.month != period.month) {
+      if (!BusinessTime.isSameMonth(entry.date, period)) {
         return false;
       }
       if (customerBookings.isNotEmpty) {
@@ -354,9 +353,7 @@ class AppRepository {
           walk.bookingId == bookingId &&
           walk.status == 'rescheduled' &&
           target != null &&
-          target.year == makeUpAt.year &&
-          target.month == makeUpAt.month &&
-          target.day == makeUpAt.day &&
+          BusinessTime.isSameDay(target, makeUpAt) &&
           target.hour == makeUpAt.hour &&
           target.minute == makeUpAt.minute) {
         return walk;
@@ -378,9 +375,7 @@ class AppRepository {
   List<WalkRecord> missedWalksOnDay(AppData store, DateTime day) {
     final result = store.walks.where((walk) =>
       WalkStatusEngine.isMissed(walk.status) &&
-      walk.scheduledAt.year == day.year &&
-      walk.scheduledAt.month == day.month &&
-      walk.scheduledAt.day == day.day
+      BusinessTime.isSameDay(walk.scheduledAt, day)
     ).toList();
     result.sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
     return result;
