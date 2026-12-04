@@ -831,7 +831,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                         Expanded(child: Text(
                           '${walk.scheduledAt.day.toString().padLeft(2, '0')}/${walk.scheduledAt.month.toString().padLeft(2, '0')}/${walk.scheduledAt.year} • ${TimeOfDay.fromDateTime(walk.scheduledAt).format(context)}',
                           style: const TextStyle(fontWeight: FontWeight.w700, color: BookingWalkDesign.secondary))),
-                        Text(walk.status.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: BookingWalkDesign.primary)),
+                        Text(walk.isMakeUp ? 'MAKE-UP WALK' : walk.status.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: BookingWalkDesign.primary)),
                       ]),
                       const SizedBox(height: 4),
                       if (walk.isMakeUp && walk.makeUpFor != null)
