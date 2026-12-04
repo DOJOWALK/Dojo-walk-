@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 import '../data/app_data.dart';
 import '../data/app_repository.dart';
 import '../data/customer_booking_engine.dart';
+import '../data/booking_lifecycle_engine.dart';
 import '../data/finance_data.dart';
 import '../utils/time_format.dart';
 import '../services/walk_gps_tracker.dart';
@@ -1496,7 +1497,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
     final selectedPet = c.customerPets.firstWhere((pet) => pet.id == selectedPetId, orElse: () => c.customerPets.first);
     final temporary = plan == 'temporary';
     final once = plan == 'monthly_once';
-    final fee = plan == 'monthly_both' ? 2999 : once ? 1999 : 75;
+    final fee = BookingLifecycleEngine.upgradePlanFee(plan);
     final days = temporary ? [1, 2, 3, 4, 5, 6, 7] : [
       ...c.days.where((day) => day != 7),
       if (sundayEnabled) 7,
@@ -1774,7 +1775,11 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             ? old.time
             : (old.eveningTime.trim().isNotEmpty ? old.eveningTime : '18:00'),
   );
-  final fee = TextEditingController(text: old == null ? (selectedBillingPlan == 'monthly_both' ? '2999' : selectedBillingPlan == 'monthly_once' ? '1999' : '75') : old.fee.toString());
+  final fee = TextEditingController(
+    text: old == null
+        ? BookingLifecycleEngine.upgradePlanFee(selectedBillingPlan).toString()
+        : old.fee.toString(),
+  );
   final duration = TextEditingController(text: old == null ? '30' : old.durationMinutes.toString());
   final notes = TextEditingController(text: old?.notes ?? '');
   final days = <int>{...(old?.days ?? [1, 2, 3, 4, 5, 6])};
@@ -1848,9 +1853,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       if (receivedAmount == null || receivedAmount <= 0) {
         return hi ? 'मिली हुई रकम सही दर्ज करें।' : 'Enter a valid amount received.';
       }
-      final expectedCharge = selectedBillingPlan == 'monthly_both' ? 2999
-          : selectedBillingPlan == 'monthly_once' ? 1999
-          : 0;
+      final expectedCharge = selectedBillingPlan == 'temporary'
+          ? 0
+          : BookingLifecycleEngine.upgradePlanMonthlyCharge(selectedBillingPlan);
       if (expectedCharge > 0 && !manualPaymentAmount &&
           !AppRepository.instance.isValidBookingPayment(
             amount: receivedAmount, due: expectedCharge,
