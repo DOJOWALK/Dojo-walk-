@@ -1778,16 +1778,10 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
     if (selectedSundaySession == 'off') selectedSundaySession = selectedSession;
   }
 
-  final knownPetNames = data.customers
-      .expand((customer) => customer.customerPets.map((pet) => pet.name.trim()))
-      .where((value) => value.isNotEmpty)
-      .toSet()
-      .toList()
-    ..sort();
-  if (old != null && old.petName.trim().isNotEmpty &&
-      !knownPetNames.contains(old.petName.trim())) {
-    knownPetNames.add(old.petName.trim());
-  }
+  final knownPetNames = AppRepository.instance.petNameSuggestions(
+    data,
+    include: old?.petName ?? '',
+  );
   const newPetValue = '__new_pet__';
   String selectedPet = old?.petName.trim().isNotEmpty == true
       ? old!.petName.trim()
