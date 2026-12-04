@@ -1015,7 +1015,7 @@ class AppData extends ChangeNotifier {
       );
       final savedReplacement = _withBookingAudit(replacement);
       final savedPayment = payment == null ? null : _withFinanceAudit(payment);
-      final oldIndex = bookings.indexWhere((item) => item.id == oldBookingId && item.isOpen);
+      final oldIndex = bookings.indexWhere((item) => item.id == oldBookingId);
       if (oldIndex < 0 || BookingLifecycleEngine.replacementIssue(
         sourceBookingIsOpen: oldIndex >= 0 && bookings[oldIndex].isOpen,
       ) != null) {
