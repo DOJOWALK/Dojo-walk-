@@ -1232,6 +1232,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
     const reasons = BookingLifecycleEngine.cancellationReasons;
     final detailsController = TextEditingController();
     String? selectedReason;
+    String? cancellationIssue;
     final reason = await showDialog<String>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -1263,17 +1264,32 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                     : item == 'Relocation' ? (hi ? 'घर बदलना / स्थानांतरण' : item)
                     : (hi ? 'अन्य' : item)),
                 )).toList(),
-                onChanged: (value) => refreshDialog(() => selectedReason = value),
+                onChanged: (value) => refreshDialog(() {
+                  selectedReason = value;
+                  cancellationIssue = null;
+                }),
               ),
               if (selectedReason == 'Other') ...[
                 const SizedBox(height: 12),
                 TextField(
                   controller: detailsController,
                   maxLines: 2,
+                  onChanged: (_) => refreshDialog(() => cancellationIssue = null),
                   decoration: InputDecoration(
                     labelText: hi ? 'कारण का विवरण *' : 'Please specify *',
                     border: const OutlineInputBorder(),
                   ),
+                ),
+              ],
+              if (cancellationIssue != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  cancellationIssue == 'cancellation_reason_required'
+                      ? (hi ? 'कृपया कारण चुनें।' : 'Please select a reason.')
+                      : cancellationIssue == 'cancellation_other_details_required'
+                          ? (hi ? 'कृपया अन्य कारण का विवरण लिखें।' : 'Please specify the Other reason.')
+                          : (hi ? 'मान्य कारण चुनें।' : 'Choose a valid reason.'),
+                  style: const TextStyle(color: Colors.red),
                 ),
               ],
             ],
@@ -1286,11 +1302,18 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: Colors.red),
               onPressed: () {
-                if (selectedReason == null) return;
-                if (selectedReason == 'Other' && detailsController.text.trim().isEmpty) return;
-                final value = selectedReason == 'Other'
-                  ? 'Other: ${detailsController.text.trim()}'
-                  : selectedReason!;
+                final issue = BookingLifecycleEngine.cancellationFormIssue(
+                  selectedReason: selectedReason,
+                  otherDetails: detailsController.text,
+                );
+                if (issue != null) {
+                  refreshDialog(() => cancellationIssue = issue);
+                  return;
+                }
+                final value = BookingLifecycleEngine.cancellationFormValue(
+                  selectedReason: selectedReason!,
+                  otherDetails: detailsController.text,
+                );
                 Navigator.pop(dialogContext, value);
               },
               child: Text(hi ? 'पुष्टि करें और Cancel करें' : 'Confirm cancellation'),
