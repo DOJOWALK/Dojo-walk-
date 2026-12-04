@@ -1520,19 +1520,21 @@ class AppData extends ChangeNotifier {
     required DateTime newAt,
     required String reason,
   }) async {
-    if (scheduledAt.year != newAt.year || scheduledAt.month != newAt.month ||
-        scheduledAt.day != newAt.day) {
-      throw StateError('One-off time changes must stay on the same date.');
-    }
-    if (reason.trim().isEmpty) throw StateError('Please enter a reason for the time change.');
-    if (scheduledAt.hour == newAt.hour && scheduledAt.minute == newAt.minute) {
-      throw StateError('Choose a different time.');
-    }
     final now = BusinessTime.now();
-    if (newAt.isBefore(now)) throw StateError('Choose a future time.');
-    final deadline = WalkStatusEngine.startDeadlineAt(newAt);
-    if (newAt.isAfter(deadline)) {
-      throw StateError('Choose a time within its session deadline (Morning 11 AM, Afternoon 5 PM, Evening 10 PM).');
+    final inputIssue = WalkStatusEngine.scheduledTimeChangeInputIssue(
+      scheduledAt: scheduledAt, newAt: newAt, reason: reason, now: now,
+    );
+    switch (inputIssue) {
+      case 'time_change_same_date_required':
+        throw StateError('One-off time changes must stay on the same date.');
+      case 'time_change_reason_required':
+        throw StateError('Please enter a reason for the time change.');
+      case 'time_change_same_slot':
+        throw StateError('Choose a different time.');
+      case 'time_change_must_be_future':
+        throw StateError('Choose a future time.');
+      case 'time_change_outside_session':
+        throw StateError('Choose a time within its session deadline (Morning 11 AM, Afternoon 5 PM, Evening 10 PM).');
     }
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
@@ -1583,8 +1585,14 @@ class AppData extends ChangeNotifier {
         activeWalk!.scheduledAt.day == scheduledAt.day &&
         activeWalk!.scheduledAt.hour == scheduledAt.hour &&
         activeWalk!.scheduledAt.minute == scheduledAt.minute;
-      if (handled || active) throw StateError('This walk has already started or has a recorded status and cannot be changed.');
-      if (now.isAfter(WalkStatusEngine.startDeadlineAt(scheduledAt))) {
+      final sourceIssue = WalkStatusEngine.scheduledTimeChangeSourceIssue(
+        alreadyHandled: handled, active: active,
+        sourceDeadlinePassed: now.isAfter(WalkStatusEngine.startDeadlineAt(scheduledAt)),
+      );
+      if (sourceIssue == 'time_change_walk_already_handled') {
+        throw StateError('This walk has already started or has a recorded status and cannot be changed.');
+      }
+      if (sourceIssue == 'time_change_source_missed') {
         throw StateError('This walk is already Missed and cannot be changed.');
       }
       final targetEnd = newAt.add(Duration(minutes: booking.durationMinutes));
