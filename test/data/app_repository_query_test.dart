@@ -99,7 +99,7 @@ void main() {
     test('returns only finished records for a day in scheduled order', () {
       final data = AppData();
       addTearDown(data.dispose);
-      final day = DateTime(2026, 12, 4);
+      final day = BusinessTime.at(2026, 12, 4);
       data.walks = [
         record(
           id: 'late',
