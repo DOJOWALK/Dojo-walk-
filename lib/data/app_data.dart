@@ -1699,7 +1699,7 @@ class AppData extends ChangeNotifier {
             final at = _scheduledTime(day, slot);
             if (at == null) continue;
             final cutoff = WalkStatusEngine.startDeadlineAt(at);
-            if (!now.isAfter(cutoff)) continue;
+            if (!WalkStatusEngine.isStartWindowExpired(at, now)) continue;
             final alreadyHandled = walks.any((walk) =>
               _sameBookingWalk(walk, customer) &&
               walk.scheduledAt.year == at.year &&
@@ -1773,11 +1773,11 @@ class AppData extends ChangeNotifier {
           ? 'This walk is Missed because its session start deadline has passed.'
           : 'A record already exists for this scheduled walk.');
       }
-      if (now.isBefore(walkStartAvailableAt(scheduledAt))) {
+      if (now.isBefore(WalkStatusEngine.startAvailableAt(scheduledAt))) {
         throw StateError('This walk can be started from ' + walkStartAvailableAt(scheduledAt).toLocal().toString() + ' only.');
       }
       final cutoff = WalkStatusEngine.startDeadlineAt(scheduledAt);
-      if (now.isAfter(cutoff)) {
+      if (WalkStatusEngine.isStartWindowExpired(scheduledAt, now)) {
         final missed = WalkRecord(
           id: _nextWalkId(),
           customerId: customer.id, customerName: customer.name,
