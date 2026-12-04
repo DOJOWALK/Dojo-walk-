@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
 import '../data/app_repository.dart';
+import '../data/customer_booking_engine.dart';
 import '../utils/numeric_ids.dart';
 
 Future<bool> _confirmChange(
@@ -60,7 +61,8 @@ class _EditCustomerNamePageState extends State<EditCustomerNamePage> {
         const SizedBox(height: 18),
         FilledButton(onPressed: () async {
           final next = value.text.trim();
-          if (next.isEmpty) {
+          final issue = CustomerBookingEngine.customerNameIssue(next);
+          if (issue != null) {
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'नाम भरें।' : 'Enter a name.')));
             return;
           }
@@ -95,7 +97,8 @@ class _ChangeCustomerPhonePageState extends State<ChangeCustomerPhonePage> {
         FilledButton(onPressed: () async {
           final a = first.text.trim();
           final b = second.text.trim();
-          if (!RegExp(r'^\d{10}$').hasMatch(a) || a != b || a == widget.customer.phone) {
+          if (CustomerBookingEngine.customerPhoneChangeIssue(
+                first: a, confirmation: b, currentPhone: widget.customer.phone) != null) {
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'दोनों जगह एक जैसा नया 10 अंकों का नंबर लिखें।' : 'Enter the same new 10-digit number twice.')));
             return;
           }
@@ -151,11 +154,15 @@ class _EditCustomerAddressPageState extends State<EditCustomerAddressPage> {
             helperText: hi ? 'सत्यापित ऑटो-मैपिंग उपलब्ध नहीं है।' : 'No verified automatic PIN mapping is configured.')),
         const SizedBox(height: 18),
         FilledButton(onPressed: () async {
-          if (flat.text.trim().isEmpty || society.text.trim().isEmpty || area == null || city.text.trim().isEmpty) {
+          final addressIssue = CustomerBookingEngine.customerAddressIssue(
+            flat: flat.text, society: society.text, area: area ?? '',
+            city: city.text, pin: pin.text,
+          );
+          if (addressIssue == 'customer_address_incomplete') {
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'फ्लैट, सोसाइटी, एरिया और शहर भरें।' : 'Enter flat, society, area and city.')));
             return;
           }
-          if (pin.text.trim().isNotEmpty && !RegExp(r'^\d{6}$').hasMatch(pin.text.trim())) {
+          if (addressIssue == 'customer_pin_invalid') {
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'पिन कोड 6 अंकों का होना चाहिए।' : 'PIN Code must contain 6 digits.')));
             return;
           }
@@ -230,7 +237,15 @@ class _AddCustomerPetPageState extends State<AddCustomerPetPage> {
         TextField(controller: notes, maxLines: 3, decoration: InputDecoration(labelText: hi ? 'नोट्स' : 'Notes')),
         const SizedBox(height: 18),
         FilledButton(onPressed: () async {
-          if (name.text.trim().isEmpty) return;
+          final petIssue = CustomerBookingEngine.petProfileIssue(name: name.text, age: age.text);
+          if (petIssue != null) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+              petIssue == 'customer_pet_name_required'
+                  ? (hi ? 'पेट का नाम भरें।' : 'Enter a pet name.')
+                  : (hi ? 'उम्र शून्य या उससे अधिक होनी चाहिए।' : 'Age must be zero or greater.'),
+            )));
+            return;
+          }
           final pet = CustomerPet(id: nextNumericId(3, widget.data.customers.expand((item) => item.customerPets).map((pet) => pet.id)), name: name.text.trim(),
             breed: breed.text.trim(), age: int.tryParse(age.text.trim()) ?? 0, notes: notes.text.trim());
           if (!await _confirmChange(context, hi ? 'नया पेट जोड़ने की पुष्टि करें' : 'Confirm new pet', '-', '${pet.name} • ${pet.breed}', hi)) return;
