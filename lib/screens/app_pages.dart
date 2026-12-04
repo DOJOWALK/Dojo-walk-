@@ -2349,17 +2349,14 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   if (result == true) {
     final savedMorning = selectedSession == 'evening' ? eveningTime.text.trim() : time.text.trim();
     final savedEvening = selectedSession == 'both' ? eveningTime.text.trim() : '';
-    final savedCustomerId = old?.id ?? nextNumericId(NumericIdCategory.customer, data.customers.map((item) => item.id));
+    final savedCustomerId = old?.id ?? nextNumericId(NumericIdCategory.customer, AppRepository.instance.customerIds(data));
     final previousBookings = old == null
         ? <WalkBooking>[]
         : AppRepository.instance.bookingsForCustomer(data, savedCustomerId);
     final initialBookingId = old?.bookingId.isNotEmpty == true
         ? old!.bookingId
-        : previousBookings.isNotEmpty ? previousBookings.first.id : nextNumericId(NumericIdCategory.booking, data.bookings.map((item) => item.id));
-    final existingPetIds = data.customers
-        .expand((item) => item.customerPets)
-        .map((pet) => pet.id)
-        .toList();
+        : previousBookings.isNotEmpty ? previousBookings.first.id : nextNumericId(NumericIdCategory.booking, AppRepository.instance.bookingIds(data));
+    final existingPetIds = AppRepository.instance.petIds(data);
     final savedPets = <CustomerPet>[
       CustomerPet(
         id: old?.customerPets.first.id ??
@@ -2399,7 +2396,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       active: old?.active ?? true,
     );
     try {
-      final initialBooking = data.bookings.any((booking) => booking.id == initialBookingId)
+      final initialBooking = AppRepository.instance.hasBooking(data, initialBookingId)
           ? null
           : WalkBooking(
               id: initialBookingId,
