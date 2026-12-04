@@ -113,7 +113,6 @@ class WalkCustomer {
     sundaySession: sundaySession ?? this.sundaySession,
     customTimes: customTimes ?? this.customTimes,
     scheduleOverrides: scheduleOverrides ?? this.scheduleOverrides,
-    scheduleEffectiveFrom: scheduleEffectiveFrom ?? this.scheduleEffectiveFrom,
     bookingId: bookingId ?? this.bookingId,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
