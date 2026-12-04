@@ -60,6 +60,7 @@ class WalkCustomer {
     this.billingPlan = 'monthly_both',
     this.sundaySession = 'off',
     this.customTimes = const [],
+    this.scheduleOverrides = const [],
     this.bookingId = '',
     this.createdAt,
     this.updatedAt,
@@ -74,19 +75,30 @@ class WalkCustomer {
   final List<CustomerPet> pets;
   List<CustomerPet> get customerPets => pets.isNotEmpty ? pets : [CustomerPet(id: 'legacy-pet-$id', name: petName, breed: breed, age: age, notes: notes)];
   final List<String> customTimes;
+  final List<Map<String, dynamic>> scheduleOverrides;
   final String bookingId;
   final DateTime? createdAt, updatedAt;
   List<String> get scheduleTimes => customTimes.isNotEmpty ? customTimes : walkSession == 'both'
       ? [time, eveningTime]
       : walkSession == 'evening' ? [time] : [time];
-  List<String> scheduleTimesFor(DateTime day) => ScheduleEngine.scheduleTimesFor(
-    day: day,
-    customTimes: customTimes,
-    sundaySession: sundaySession,
-    walkSession: walkSession,
-    time: time,
-    eveningTime: eveningTime,
-  );
+  List<String> scheduleTimesFor(DateTime day) {
+    final times = ScheduleEngine.scheduleTimesFor(
+      day: day, customTimes: customTimes, sundaySession: sundaySession,
+      walkSession: walkSession, time: time, eveningTime: eveningTime,
+    );
+    return times.map((slot) {
+      for (final override in scheduleOverrides) {
+        final original = BusinessTime.tryParse(override['originalAt'] as String?);
+        final replacement = BusinessTime.tryParse(override['newAt'] as String?);
+        if (original == null || replacement == null ||
+            original.year != day.year || original.month != day.month ||
+            original.day != day.day ||
+            '${original.hour.toString().padLeft(2, '0')}:${original.minute.toString().padLeft(2, '0')}' != slot) continue;
+        return '${replacement.hour.toString().padLeft(2, '0')}:${replacement.minute.toString().padLeft(2, '0')}';
+      }
+      return slot;
+    }).toList();
+  }
   final int age, fee, durationMinutes;
   final List<int> days;
   final bool active;
@@ -95,7 +107,7 @@ class WalkCustomer {
     String? name, String? phone, String? address, String? petName,
     String? breed, String? notes, int? age, int? fee, List<int>? days,
     List<CustomerPet>? pets, String? addressFlat, String? addressSociety, String? addressArea, String? addressCity, String? addressPin,
-    String? time, String? eveningTime, String? walkSession, String? billingPlan, String? sundaySession, List<String>? customTimes, String? bookingId, int? durationMinutes, bool? active, DateTime? createdAt, DateTime? updatedAt,
+    String? time, String? eveningTime, String? walkSession, String? billingPlan, String? sundaySession, List<String>? customTimes, List<Map<String, dynamic>>? scheduleOverrides, String? bookingId, int? durationMinutes, bool? active, DateTime? createdAt, DateTime? updatedAt,
   }) => WalkCustomer(
     id: id, name: name ?? this.name, phone: phone ?? this.phone,
     address: address ?? this.address, petName: petName ?? this.petName,
@@ -109,6 +121,7 @@ class WalkCustomer {
     billingPlan: billingPlan ?? this.billingPlan,
     sundaySession: sundaySession ?? this.sundaySession,
     customTimes: customTimes ?? this.customTimes,
+    scheduleOverrides: scheduleOverrides ?? this.scheduleOverrides,
     bookingId: bookingId ?? this.bookingId,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -123,7 +136,8 @@ class WalkCustomer {
     'petName': petName, 'breed': breed, 'age': age, 'notes': notes,
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
     'walkSession': walkSession, 'billingPlan': billingPlan,
-    'sundaySession': sundaySession, 'customTimes': customTimes, 'bookingId': bookingId,
+    'sundaySession': sundaySession, 'customTimes': customTimes,
+    'scheduleOverrides': scheduleOverrides, 'bookingId': bookingId,
     'createdAt': createdAt == null ? null : BusinessTime.serialize(createdAt!),
     'updatedAt': updatedAt == null ? null : BusinessTime.serialize(updatedAt!),
     'durationMinutes': durationMinutes, 'active': active,
@@ -146,6 +160,7 @@ class WalkCustomer {
     billingPlan: j['billingPlan'] as String? ?? 'monthly_both',
     sundaySession: j['sundaySession'] as String? ?? 'off',
     customTimes: (j['customTimes'] as List? ?? const []).map((e) => e.toString()).toList(),
+    scheduleOverrides: (j['scheduleOverrides'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList(),
     bookingId: j['bookingId'] as String? ?? '',
     createdAt: BusinessTime.tryParse(j['createdAt'] as String?),
     updatedAt: BusinessTime.tryParse(j['updatedAt'] as String?),
@@ -223,7 +238,7 @@ class WalkBooking {
     required this.id, required this.customerId, required this.billingPlan,
     required this.startDate, required this.fee, required this.days,
     required this.time, this.eveningTime = '', this.walkSession = 'morning',
-    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.closedAt, this.closeReason = '', this.endDate, this.nextPaymentDate, this.petId = '', this.petName = '', this.parentBookingId = '', this.sourceWalkId = '', this.createdAt, this.updatedAt,
+    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.scheduleOverrides = const [], this.closedAt, this.closeReason = '', this.endDate, this.nextPaymentDate, this.petId = '', this.petName = '', this.parentBookingId = '', this.sourceWalkId = '', this.createdAt, this.updatedAt,
   });
 
   final String id, customerId, billingPlan, time, eveningTime, walkSession, sundaySession, parentBookingId, sourceWalkId;
@@ -233,13 +248,14 @@ class WalkBooking {
   final int fee, durationMinutes;
   final List<int> days;
   final List<String> customTimes;
+  final List<Map<String, dynamic>> scheduleOverrides;
 
   WalkBooking copyWith({
     DateTime? startDate, DateTime? closedAt, String? closeReason,
     DateTime? endDate, DateTime? nextPaymentDate, DateTime? createdAt,
     DateTime? updatedAt, int? fee, List<int>? days, String? time,
     String? eveningTime, String? walkSession, String? sundaySession,
-    int? durationMinutes, List<String>? customTimes, String? petId,
+    int? durationMinutes, List<String>? customTimes, List<Map<String, dynamic>>? scheduleOverrides, String? petId,
     String? petName, String? parentBookingId, String? sourceWalkId,
   }) => WalkBooking(
     id: id, customerId: customerId, billingPlan: billingPlan,
@@ -250,6 +266,7 @@ class WalkBooking {
     sundaySession: sundaySession ?? this.sundaySession,
     durationMinutes: durationMinutes ?? this.durationMinutes,
     customTimes: customTimes ?? this.customTimes,
+    scheduleOverrides: scheduleOverrides ?? this.scheduleOverrides,
     closedAt: closedAt ?? this.closedAt,
     closeReason: closeReason ?? this.closeReason,
     endDate: endDate ?? this.endDate,
@@ -276,7 +293,7 @@ class WalkBooking {
     startDate: startDate, fee: fee, days: days, time: time,
     eveningTime: eveningTime, walkSession: walkSession,
     sundaySession: sundaySession, durationMinutes: durationMinutes, customTimes: customTimes,
-    petId: petId, petName: petName, parentBookingId: parentBookingId, sourceWalkId: sourceWalkId,
+    scheduleOverrides: scheduleOverrides, petId: petId, petName: petName, parentBookingId: parentBookingId, sourceWalkId: sourceWalkId,
     closedAt: at, closeReason: reason.trim(), endDate: endDate,
     nextPaymentDate: nextPaymentDate,
     createdAt: createdAt, updatedAt: at,
@@ -287,7 +304,7 @@ class WalkBooking {
     'startDate': BusinessTime.serializeWall(startDate), 'endDate': endDate == null ? null : BusinessTime.serializeWall(endDate!), 'closedAt': closedAt == null ? null : BusinessTime.serialize(closedAt!), 'closeReason': closeReason,
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
     'walkSession': walkSession, 'sundaySession': sundaySession,
-    'customTimes': customTimes, 'durationMinutes': durationMinutes,
+    'customTimes': customTimes, 'scheduleOverrides': scheduleOverrides, 'durationMinutes': durationMinutes,
     'petId': petId, 'petName': petName, 'parentBookingId': parentBookingId, 'sourceWalkId': sourceWalkId,
     'nextPaymentDate': nextPaymentDate == null ? null : BusinessTime.serializeWall(nextPaymentDate!),
     'createdAt': createdAt == null ? null : BusinessTime.serialize(createdAt!),
@@ -307,6 +324,7 @@ class WalkBooking {
     walkSession: j['walkSession'] as String? ?? 'morning',
     sundaySession: j['sundaySession'] as String? ?? 'off',
     customTimes: (j['customTimes'] as List? ?? const []).map((e) => e.toString()).toList(),
+    scheduleOverrides: (j['scheduleOverrides'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList(),
     durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
     petId: j['petId'] as String? ?? '', petName: j['petName'] as String? ?? '',
     parentBookingId: j['parentBookingId'] as String? ?? '', sourceWalkId: j['sourceWalkId'] as String? ?? '',
@@ -1059,7 +1077,7 @@ class AppData extends ChangeNotifier {
           fee: booking.fee, days: booking.days, time: booking.time,
           eveningTime: booking.eveningTime, walkSession: booking.walkSession,
           billingPlan: booking.billingPlan, sundaySession: booking.sundaySession,
-          customTimes: booking.customTimes, bookingId: booking.id,
+          customTimes: booking.customTimes, scheduleOverrides: booking.scheduleOverrides, bookingId: booking.id,
           durationMinutes: booking.durationMinutes, active: true,
         ), startDate: booking.startDate, endDate: booking.endDate));
       }
