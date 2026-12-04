@@ -43,6 +43,13 @@ abstract final class BillingEngine {
     return null;
   }
 
+  static String? bookingSelectionIssue({
+    required bool hasActiveBooking,
+    required String selectedBookingId,
+  }) => hasActiveBooking && selectedBookingId.trim().isEmpty
+      ? 'booking_selection_required'
+      : null;
+
   /// Stable payment-form issue codes; localized copy remains in the UI.
   static String? bookingPaymentFormIssue({
     required String amount,
