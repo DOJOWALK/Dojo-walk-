@@ -1582,12 +1582,17 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
         FilledButton.icon(
           onPressed: saving ? null : () async {
             final received = bookingPaymentStatus == 'pay_later' ? 0 : (int.tryParse(bookingPaidAmount.text.trim()) ?? 0);
-            if (bookingPaymentStatus == 'paid' && !temporary && received != fee) {
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'Paid के लिए पूरी फीस दर्ज करें।' : 'Enter the full plan fee for Paid.')));
-              return;
-            }
-            if (bookingPaymentStatus != 'pay_later' && received <= 0) {
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'मिली हुई रकम दर्ज करें।' : 'Enter the amount received.')));
+            final paymentIssue = CustomerBookingEngine.rejoiningBookingPaymentIssue(
+              paymentStatus: bookingPaymentStatus,
+              received: received,
+              fee: fee,
+              temporary: temporary,
+            );
+            if (paymentIssue != null) {
+              final message = paymentIssue == 'rejoining_paid_amount_mismatch'
+                  ? (hi ? 'Paid के लिए पूरी फीस दर्ज करें।' : 'Enter the full plan fee for Paid.')
+                  : (hi ? 'मिली हुई रकम दर्ज करें।' : 'Enter the amount received.');
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
               return;
             }
             setState(() => saving = true);
