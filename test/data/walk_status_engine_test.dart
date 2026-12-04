@@ -2,37 +2,42 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:walk_manager_pro/data/walk_status_engine.dart';
 
 void main() {
-  final scheduledAm = DateTime(2026, 12, 4, 7);
-  final scheduledPm = DateTime(2026, 12, 4, 19);
+  final morning = DateTime(2026, 12, 4, 8);
+  final afternoon = DateTime(2026, 12, 4, 14);
+  final evening = DateTime(2026, 12, 4, 21, 30);
 
-  test('Late begins at exactly scheduled time plus five minutes', () {
-    expect(
-      WalkStatusEngine.isLate(scheduledAm, scheduledAm.add(const Duration(minutes: 4, seconds: 59))),
-      isFalse,
-    );
-    expect(
-      WalkStatusEngine.isLate(scheduledAm, scheduledAm.add(const Duration(minutes: 5))),
-      isTrue,
-    );
+  test('Late begins exactly five minutes after scheduled time', () {
+    expect(WalkStatusEngine.isLate(morning, morning.add(const Duration(minutes: 4, seconds: 59))), isFalse);
+    expect(WalkStatusEngine.isLate(morning, morning.add(const Duration(minutes: 5))), isTrue);
   });
 
-  test('AM and PM start availability begins at midnight and noon', () {
-    expect(WalkStatusEngine.startAvailableAt(scheduledAm), DateTime(2026, 12, 4));
-    expect(WalkStatusEngine.startAvailableAt(scheduledPm), DateTime(2026, 12, 4, 12));
+  test('Walk can start 30 minutes early, but not earlier', () {
+    expect(WalkStatusEngine.startAvailableAt(morning), DateTime(2026, 12, 4, 7, 30));
+    expect(WalkStatusEngine.canStart(morning, morning.subtract(const Duration(minutes: 30))), isTrue);
+    expect(WalkStatusEngine.canStart(morning, morning.subtract(const Duration(minutes: 30, seconds: 1))), isFalse);
   });
 
-  test('Late remains startable until the exact four-hour expiry boundary', () {
-    final lateButStartable = scheduledAm.add(const Duration(minutes: 6));
-    expect(WalkStatusEngine.isLate(scheduledAm, lateButStartable), isTrue);
-    expect(WalkStatusEngine.canStart(scheduledAm, lateButStartable), isTrue);
+  test('Session deadlines are Morning 11, Afternoon 17 and Evening 22', () {
+    expect(WalkStatusEngine.startDeadlineAt(morning), DateTime(2026, 12, 4, 11));
+    expect(WalkStatusEngine.startDeadlineAt(afternoon), DateTime(2026, 12, 4, 17));
+    expect(WalkStatusEngine.startDeadlineAt(evening), DateTime(2026, 12, 4, 22));
+  });
 
-    final expiry = scheduledAm.add(const Duration(hours: 4));
-    expect(WalkStatusEngine.isStartWindowExpired(scheduledAm, expiry), isTrue);
-    expect(WalkStatusEngine.canStart(scheduledAm, expiry), isFalse);
-    expect(WalkStatusEngine.isStartWindowExpired(
-      scheduledAm,
-      expiry.subtract(const Duration(milliseconds: 1)),
-    ), isFalse);
+  test('Late walk remains startable through the exact session deadline', () {
+    final deadline = WalkStatusEngine.startDeadlineAt(morning);
+    expect(WalkStatusEngine.isLate(morning, deadline), isTrue);
+    expect(WalkStatusEngine.isStartWindowExpired(morning, deadline), isFalse);
+    expect(WalkStatusEngine.canStart(morning, deadline), isTrue);
+    expect(WalkStatusEngine.isStartWindowExpired(morning, deadline.add(const Duration(milliseconds: 1))), isTrue);
+    expect(WalkStatusEngine.canStart(morning, deadline.add(const Duration(milliseconds: 1))), isFalse);
+  });
+
+  test('Evening walk deadline is independent of its scheduled start time', () {
+    final scheduled = DateTime(2026, 12, 4, 21, 45);
+    final deadline = WalkStatusEngine.startDeadlineAt(scheduled);
+    expect(deadline, DateTime(2026, 12, 4, 22));
+    expect(WalkStatusEngine.canStart(scheduled, DateTime(2026, 12, 4, 21, 59)), isTrue);
+    expect(WalkStatusEngine.canStart(scheduled, DateTime(2026, 12, 4, 22, 1)), isFalse);
   });
 
   test('walk outcome predicates use canonical status values', () {
