@@ -1,0 +1,44 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:walk_manager_pro/data/app_data.dart';
+
+void main() {
+  test('booking schedule effective date survives cloud JSON round-trip', () {
+    final effectiveFrom = DateTime(2026, 12, 5);
+    final booking = WalkBooking(
+      id: 'b1',
+      customerId: 'c1',
+      billingPlan: 'monthly_both',
+      startDate: DateTime(2026, 11, 1),
+      fee: 2999,
+      days: const [1, 3, 5],
+      time: '07:00',
+      eveningTime: '18:00',
+      walkSession: 'both',
+      customTimes: const ['06:30', '08:00', '17:30', '19:00'],
+      scheduleEffectiveFrom: effectiveFrom,
+    );
+
+    final restored = WalkBooking.fromJson(booking.toJson());
+
+    expect(restored.scheduleEffectiveFrom, effectiveFrom);
+    expect(restored.customTimes, booking.customTimes);
+    expect(
+      booking.copyWith(fee: 3200).scheduleEffectiveFrom,
+      effectiveFrom,
+    );
+  });
+
+  test('legacy booking without schedule effective date remains unchanged', () {
+    final booking = WalkBooking.fromJson({
+      'id': 'b2',
+      'customerId': 'c2',
+      'billingPlan': 'monthly_once',
+      'startDate': '2026-11-01T00:00:00',
+      'fee': 1999,
+      'days': [2, 4],
+      'time': '07:00',
+    });
+
+    expect(booking.scheduleEffectiveFrom, isNull);
+  });
+}
