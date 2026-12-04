@@ -3,7 +3,6 @@ import 'package:share_plus/share_plus.dart';
 import '../data/finance_data.dart';
 import '../data/app_data.dart';
 import '../data/app_repository.dart';
-import '../data/billing_engine.dart';
 import '../utils/numeric_ids.dart';
 
 class FinancePage extends StatefulWidget {
@@ -58,11 +57,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
   }
 
   int _bookingDueThisMonth(WalkBooking booking) {
-    final charge = BillingEngine.bookingCharge(
-      booking: booking,
-      walks: appData.walks,
-      month: DateTime.now(),
-    );
+    final charge = AppRepository.instance.bookingCharge(appData, booking);
     final customerBookings = appData.bookings
         .where((item) => item.customerId == booking.customerId)
         .toList();
@@ -77,12 +72,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
   }
 
   int _customerChargeThisMonth(WalkCustomer customer) =>
-      BillingEngine.customerCharge(
-        customer: customer,
-        bookings: appData.bookings,
-        walks: appData.walks,
-        month: DateTime.now(),
-      );
+      AppRepository.instance.customerCharge(appData, customer);
 
   int _customerPaymentsThisMonth(String customerId) {
     final now = DateTime.now();
