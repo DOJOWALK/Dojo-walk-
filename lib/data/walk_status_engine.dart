@@ -51,6 +51,24 @@ abstract final class WalkStatusEngine {
       first.hour == second.hour &&
       first.minute == second.minute;
 
+  static String? scheduledTimeChangeInputIssue({required DateTime scheduledAt,
+    required DateTime newAt, required String reason, required DateTime now}) {
+    if (scheduledAt.year != newAt.year || scheduledAt.month != newAt.month ||
+        scheduledAt.day != newAt.day) return 'time_change_same_date_required';
+    if (reason.trim().isEmpty) return 'time_change_reason_required';
+    if (sameScheduledSlot(scheduledAt, newAt)) return 'time_change_same_slot';
+    if (newAt.isBefore(now)) return 'time_change_must_be_future';
+    if (newAt.isAfter(startDeadlineAt(newAt))) return 'time_change_outside_session';
+    return null;
+  }
+
+  static String? scheduledTimeChangeSourceIssue({required bool alreadyHandled,
+    required bool active, required bool sourceDeadlinePassed}) {
+    if (alreadyHandled || active) return 'time_change_walk_already_handled';
+    if (sourceDeadlinePassed) return 'time_change_source_missed';
+    return null;
+  }
+
   /// True when two walk intervals overlap; touching endpoints are allowed.
   static bool intervalsOverlap({
     required DateTime firstStart,
