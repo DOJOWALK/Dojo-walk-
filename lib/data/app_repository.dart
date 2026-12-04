@@ -213,8 +213,7 @@ class AppRepository {
     final period = month ?? BusinessTime.now();
     return finance.payments
         .where((entry) =>
-            entry.date.year == period.year &&
-            entry.date.month == period.month)
+            BusinessTime.isSameMonth(entry.date, period))
         .fold<int>(0, (sum, entry) => sum + entry.amount);
   }
 
@@ -222,8 +221,7 @@ class AppRepository {
     final period = month ?? BusinessTime.now();
     return finance.expenses
         .where((entry) =>
-            entry.date.year == period.year &&
-            entry.date.month == period.month)
+            BusinessTime.isSameMonth(entry.date, period))
         .fold<int>(0, (sum, entry) => sum + entry.amount);
   }
 
