@@ -352,6 +352,17 @@ class AppRepository {
     return result;
   }
 
+  List<WalkRecord> missedWalksOnDay(AppData store, DateTime day) {
+    final result = store.walks.where((walk) =>
+      WalkStatusEngine.isMissed(walk.status) &&
+      walk.scheduledAt.year == day.year &&
+      walk.scheduledAt.month == day.month &&
+      walk.scheduledAt.day == day.day
+    ).toList();
+    result.sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+    return result;
+  }
+
   List<String> bookingIds(AppData store) =>
       store.bookings.map((booking) => booking.id).toList();
 
