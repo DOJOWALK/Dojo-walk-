@@ -1,3 +1,5 @@
+import 'dart:math';
+
 /// Numeric ID categories used across DOJO WALK records.
 enum NumericIdCategory {
   booking(1),
@@ -27,7 +29,7 @@ String nextNumericId(
     if (suffix != null && suffix > highest) highest = suffix;
   }
   final lastIssued = _lastIssuedNumericId[categoryDigit] ?? 0;
-  var candidate = DateTime.now().millisecondsSinceEpoch % 999999999;
+  var candidate = Random.secure().nextInt(999999999) + 1;
   if (candidate <= highest) candidate = highest + 1;
   if (candidate <= lastIssued) candidate = lastIssued + 1;
   if (candidate > 999999999) {
