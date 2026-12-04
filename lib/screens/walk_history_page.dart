@@ -61,7 +61,7 @@ class _WalkHistoryPageState extends State<WalkHistoryPage> {
       final days = hi ? ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
       final filters = [
         ('all', hi ? 'सभी' : 'All'), ('upcoming', hi ? 'आगामी वॉक' : 'Upcoming Walk'),
-        ('completed', hi ? 'पूरी हुई' : 'Completed Walk'), ('missed', 'Missed Walk'),
+        (WalkStatusEngine.completedStatus, hi ? 'पूरी हुई' : 'Completed Walk'), (WalkStatusEngine.missedStatus, 'Missed Walk'),
         ('unavailable', hi ? 'ग्राहक उपलब्ध नहीं' : 'Customer Unavailable'),
       ];
       final shownUpcoming = filter == 'all' || filter == 'upcoming' ? dayUpcoming : [];
@@ -80,9 +80,9 @@ class _WalkHistoryPageState extends State<WalkHistoryPage> {
         switch (filter) {
           case 'upcoming':
             return false;
-          case 'completed':
+          case WalkStatusEngine.completedStatus:
             return isCompleted(w);
-          case 'missed':
+          case WalkStatusEngine.missedStatus:
             return isMissed(w);
           case 'unavailable':
             return isUnavailable(w);
@@ -169,7 +169,7 @@ class _WalkHistoryPageState extends State<WalkHistoryPage> {
           ...shownRecords.map((w) {
             final missed = isMissed(w);
             final unavailable = isUnavailable(w);
-            final rescheduled = w.status == 'rescheduled';
+            final rescheduled = w.status == WalkStatusEngine.rescheduledStatus;
             final color = missed ? Colors.red : unavailable || rescheduled ? Colors.deepOrange : Colors.green;
             final status = missed ? 'Missed Walk' : rescheduled ? 'Covered by Make-up Walk' : unavailable ? 'Customer Unavailable' : 'Completed Walk';
             final rescheduledFor = w.rescheduledFor;
