@@ -1074,14 +1074,10 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'कम से कम एक दिन चुनें।' : 'Select at least one day.')));
       return;
     }
-    final updated = WalkBooking(
-      id: booking.id, customerId: booking.customerId, billingPlan: booking.billingPlan,
-      startDate: booking.startDate, fee: booking.fee, days: (selectedDays.toList()..sort()),
-      time: morning, eveningTime: evening, walkSession: booking.walkSession,
-      sundaySession: booking.sundaySession, durationMinutes: booking.durationMinutes,
-      petId: booking.petId, petName: booking.petName,
-      customTimes: const [], closedAt: booking.closedAt,
-      closeReason: booking.closeReason, endDate: booking.endDate,
+    final updated = booking.copyWith(
+      days: (selectedDays.toList()..sort()),
+      time: morning,
+      eveningTime: evening,
       nextPaymentDate: booking.billingPlan == 'temporary' ? null : nextPaymentDate,
     );
     try {
@@ -1129,7 +1125,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       days: booking.days, time: booking.time, eveningTime: booking.eveningTime,
       walkSession: session, sundaySession: booking.sundaySession,
       durationMinutes: booking.durationMinutes, petId: booking.petId, petName: booking.petName,
-      customTimes: const [],
+      customTimes: booking.customTimes,
       nextPaymentDate: selected == 'temporary' ? null : booking.nextPaymentDate,
     );
     try {
