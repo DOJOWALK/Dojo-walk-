@@ -13,6 +13,24 @@ function requiredString(value, field, max = 200) {
 function isoOrNow(value) {
   return typeof value === "string" && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : new Date().toISOString();
 }
+function validateFinanceRecord(value, kind) {
+  const id = requiredString(value.id, `${kind} id`);
+  requiredString(value.title, `${kind} title`, 2000);
+  if (!Number.isSafeInteger(value.amount) || value.amount <= 0) {
+    throw new Error(`Invalid ${kind} amount`);
+  }
+  if (kind === "payment") {
+    const paymentMethod = value.paymentMethod ?? "cash";
+    const paymentStatus = value.paymentStatus ?? "advance";
+    if (!["cash", "upi"].includes(paymentMethod)) {
+      throw new Error("Unsupported payment method");
+    }
+    if (!["advance", "paid"].includes(paymentStatus)) {
+      throw new Error("Unsupported payment status");
+    }
+  }
+  return id;
+}
 function toHex(bytes) { return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join(""); }
 function fromHex(value) {
   const out = new Uint8Array(value.length / 2);
@@ -112,7 +130,7 @@ async function syncData(request, env, userId) {
     const addFinance=(items,kind)=>{
       for(const value of items){
         if(!isRecord(value))throw new Error(`Invalid ${kind} record`);
-        const id=requiredString(value.id,`${kind} id`);
+        const id=validateFinanceRecord(value,kind);
         statements.push(env.DB.prepare("INSERT INTO cloud_finance_records (user_id,id,record_type,occurred_at,payload,updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT(user_id,id) DO UPDATE SET record_type=excluded.record_type,occurred_at=excluded.occurred_at,payload=excluded.payload,updated_at=excluded.updated_at").bind(userId,id,kind,isoOrNow(value.date),JSON.stringify(value),now));
         statements.push(env.DB.prepare("DELETE FROM cloud_deletions WHERE user_id=? AND entity_type=? AND record_id=?").bind(userId, kind, id));
       }
