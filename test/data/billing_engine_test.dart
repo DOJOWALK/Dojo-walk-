@@ -55,6 +55,10 @@ void main() {
       id: 'p3', title: 'Buddy', amount: 0, isPayment: true,
     ), throwsArgumentError);
     expect(() => BillingEngine.validateFinanceEntry(
+      id: 'p3-large', title: 'Buddy', amount: 9007199254740992,
+      isPayment: true,
+    ), throwsArgumentError);
+    expect(() => BillingEngine.validateFinanceEntry(
       id: 'p4', title: 'Buddy', amount: 500, isPayment: true,
       paymentMethod: 'card',
     ), throwsArgumentError);
