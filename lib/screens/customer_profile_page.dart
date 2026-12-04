@@ -630,14 +630,10 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       booking.id,
     );
     final received = AppRepository.instance.paymentsTotal(payments);
-    final makeUpBookings = AppRepository.instance.makeUpBookingsFor(
-      widget.data, customerId: customer.id, parentBookingId: booking.id,
-    );
-    final makeUpIds = makeUpBookings.map((item) => item.id).toSet();
+    final makeUpBookings = const <WalkBooking>[];
+    final makeUpIds = <String>{};
     final relatedWalks = AppRepository.instance.walksForBookingAndMakeUps(
-      widget.data,
-      customerId: customer.id,
-      bookingId: booking.id,
+      widget.data, customerId: customer.id, bookingId: booking.id,
       makeUpBookingIds: makeUpIds,
     );
     final days = booking.days.map((day) => hi
@@ -828,6 +824,23 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
               hi ? 'वॉक रिकॉर्ड और Walk IDs' : 'Walk records & Walk IDs',
               Icons.directions_walk_rounded,
               [
+                if (booking.makeUpWalks.isNotEmpty) ...[
+                  Text(hi ? 'Make-up Walks (इसी Booking ID में)' : 'Make-up Walks (same Booking ID)',
+                    style: const TextStyle(fontWeight: FontWeight.w800, color: BookingWalkDesign.primary)),
+                  ...booking.makeUpWalks.map((item) {
+                    final target = DateTime.tryParse(item['scheduledAt']?.toString() ?? '');
+                    final source = DateTime.tryParse(item['sourceAt']?.toString() ?? '');
+                    if (target == null) return const SizedBox.shrink();
+                    String date(DateTime value) => '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text('Make-up Walk: ${date(target)} • ${TimeOfDay.fromDateTime(target).format(context)}'
+                        '${source == null ? '' : '\\n${hi ? 'किस वॉक के बदले' : 'For missed walk'}: ${date(source)}'}',
+                        style: const TextStyle(color: BookingWalkDesign.secondary, fontWeight: FontWeight.w600)),
+                    );
+                  }),
+                  const Divider(),
+                ],
                 if (relatedWalks.isEmpty)
                   Text(hi ? 'अभी इस बुकिंग की कोई वॉक एंट्री नहीं है' : 'No walk entries for this booking yet',
                     style: const TextStyle(color: Color(0xFF64748B))),
@@ -848,6 +861,8 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                         Text(walk.status.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: BookingWalkDesign.primary)),
                       ]),
                       const SizedBox(height: 4),
+                      if (walk.isMakeUp && walk.makeUpFor != null)
+                        _detail(hi ? 'किस वॉक के बदले' : 'For missed walk', '${walk.makeUpFor!.day}/${walk.makeUpFor!.month}/${walk.makeUpFor!.year}'),
                       _detail('Walk ID', walk.id),
                       if (walk.finishedAt != null)
                         _detail(hi ? 'पूरी हुई' : 'Finished', '${walk.finishedAt!.day}/${walk.finishedAt!.month}/${walk.finishedAt!.year} • ${TimeOfDay.fromDateTime(walk.finishedAt!).format(context)}'),
@@ -888,7 +903,6 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                     _detail('Booking ID', booking.id),
                     _detail('Customer ID', customer.id),
                     _detail('Pet ID', booking.petId.isNotEmpty ? booking.petId : (customer.pets.isNotEmpty ? customer.pets.first.id : '-')),
-                    ...makeUpBookings.map((item) => _detail('Make-up ID', item.id)),
                   ],
                 ),
               ],
