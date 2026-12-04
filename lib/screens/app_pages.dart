@@ -2472,7 +2472,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             ],
           ),
         );
-        try { await data.load(); } catch (_) {}
+        try { await AppRepository.instance.loadAppData(data); } catch (_) {}
       }
     }
   }
