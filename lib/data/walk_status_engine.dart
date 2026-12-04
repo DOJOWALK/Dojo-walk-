@@ -51,6 +51,14 @@ abstract final class WalkStatusEngine {
       first.hour == second.hour &&
       first.minute == second.minute;
 
+  /// True when two walk intervals overlap; touching endpoints are allowed.
+  static bool intervalsOverlap({
+    required DateTime firstStart,
+    required DateTime firstEnd,
+    required DateTime secondStart,
+    required DateTime secondEnd,
+  }) => firstStart.isBefore(secondEnd) && secondStart.isBefore(firstEnd);
+
   /// Duration persisted for a completed walk, in whole seconds.
   static int completedDurationSeconds(DateTime startedAt, DateTime finishedAt) =>
       finishedAt.difference(startedAt).inSeconds;
