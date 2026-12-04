@@ -12,6 +12,73 @@ class AppRepository {
 
   static final AppRepository instance = AppRepository._();
 
+  // Customer and booking writes remain implemented by AppData so existing
+  // validation, reconciliation, notifications, and Cloud queues stay intact.
+  Future<void> saveCustomer(AppData store, WalkCustomer customer) =>
+      store.saveCustomer(customer);
+
+  Future<void> saveCustomerBundle(
+    AppData store,
+    WalkCustomer customer, {
+    WalkBooking? booking,
+    Map<String, dynamic>? payment,
+  }) => store.saveCustomerBundle(customer, booking: booking, payment: payment);
+
+  Future<void> saveBooking(AppData store, WalkBooking booking) =>
+      store.saveBooking(booking);
+
+  Future<void> saveBookingBundle(
+    AppData store,
+    WalkBooking booking, {
+    Map<String, dynamic>? payment,
+  }) => store.saveBookingBundle(booking, payment: payment);
+
+  // Walk lifecycle operations use the same domain rules as AppData.
+  Future<void> markCustomerUnavailable(
+    AppData store, WalkCustomer customer, DateTime scheduledAt, String reason,
+  ) => store.markCustomerUnavailable(customer, scheduledAt, reason);
+
+  Future<DateTime> rescheduleWalk(
+    AppData store, {
+    required WalkCustomer customer,
+    required DateTime sourceAt,
+    required DateTime targetAt,
+  }) => store.rescheduleWalk(
+    customer: customer, sourceAt: sourceAt, targetAt: targetAt,
+  );
+
+  Future<void> markWalkMissed(
+    AppData store, WalkCustomer customer, DateTime scheduledAt,
+  ) => store.markWalkMissed(customer, scheduledAt);
+
+  Future<void> startWalk(
+    AppData store, WalkCustomer customer, DateTime scheduledAt,
+  ) => store.startWalk(customer, scheduledAt);
+
+  Future<void> finishWalk(AppData store, {String notes = ''}) =>
+      store.finishWalk(notes: notes);
+
+  Future<void> updateActiveWalkNotes(AppData store, String value) =>
+      store.updateActiveWalkNotes(value);
+
+  Future<void> updateActiveWalkReliefCount(
+    AppData store, {required bool pee, required int delta}
+  ) => store.updateActiveWalkReliefCount(pee: pee, delta: delta);
+
+  // Finance mutations are routed through this facade while FinanceData
+  // continues to own its persistence and reconciliation implementation.
+  Future<void> addPayment(FinanceData store, FinanceEntry entry) =>
+      store.addPayment(entry);
+
+  Future<void> addExpense(FinanceData store, FinanceEntry entry) =>
+      store.addExpense(entry);
+
+  Future<void> deletePayment(FinanceData store, String id) =>
+      store.deletePayment(id);
+
+  Future<void> deleteExpense(FinanceData store, String id) =>
+      store.deleteExpense(id);
+
   Future<Map<String, int>> loadCloudOnly(AppData appData) async {
     final financeData = FinanceData();
     try {
