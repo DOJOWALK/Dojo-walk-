@@ -1452,6 +1452,86 @@ class AppData extends ChangeNotifier {
     return BusinessTime.at(day.year, day.month, day.day, targetAt.hour, targetAt.minute);
   }
 
+  Future<void> changeScheduledWalkTime({
+    required WalkCustomer customer,
+    required DateTime scheduledAt,
+    required DateTime newAt,
+    required String reason,
+  }) async {
+    if (scheduledAt.year != newAt.year || scheduledAt.month != newAt.month ||
+        scheduledAt.day != newAt.day) {
+      throw StateError('One-off time changes must stay on the same date.');
+    }
+    final now = BusinessTime.now();
+    if (newAt.isBefore(now)) throw StateError('Choose a future time.');
+    final deadline = WalkStatusEngine.startDeadlineAt(newAt);
+    if (newAt.isAfter(deadline)) {
+      throw StateError('Choose a time within its session deadline (Morning 11 AM, Afternoon 5 PM, Evening 10 PM).');
+    }
+    await _serializeCloudWrite(() async {
+      await _reconcileIfNeeded();
+      final bookingIndex = bookings.indexWhere((item) =>
+        item.id == customer.bookingId && item.customerId == customer.id && item.isOpen);
+      if (bookingIndex < 0) throw StateError('The active booking could not be found.');
+      final handled = walks.any((walk) =>
+        _sameBookingWalk(walk, customer) &&
+        walk.scheduledAt.year == scheduledAt.year &&
+        walk.scheduledAt.month == scheduledAt.month &&
+        walk.scheduledAt.day == scheduledAt.day &&
+        walk.scheduledAt.hour == scheduledAt.hour &&
+        walk.scheduledAt.minute == scheduledAt.minute);
+      final active = activeWalk != null &&
+        _sameBookingWalk(activeWalk!, customer) &&
+        activeWalk!.scheduledAt.year == scheduledAt.year &&
+        activeWalk!.scheduledAt.month == scheduledAt.month &&
+        activeWalk!.scheduledAt.day == scheduledAt.day &&
+        activeWalk!.scheduledAt.hour == scheduledAt.hour &&
+        activeWalk!.scheduledAt.minute == scheduledAt.minute;
+      if (handled || active) throw StateError('This walk has already started or has a recorded status and cannot be changed.');
+      if (now.isAfter(WalkStatusEngine.startDeadlineAt(scheduledAt))) {
+        throw StateError('This walk is already Missed and cannot be changed.');
+      }
+      final booking = bookings[bookingIndex];
+      final overrides = booking.scheduleOverrides.map((item) => Map<String, dynamic>.from(item)).toList();
+      DateTime originalAt = scheduledAt;
+      final existingIndex = overrides.indexWhere((item) {
+        final replacement = BusinessTime.tryParse(item['newAt'] as String?);
+        return replacement != null && replacement.year == scheduledAt.year &&
+          replacement.month == scheduledAt.month && replacement.day == scheduledAt.day &&
+          replacement.hour == scheduledAt.hour && replacement.minute == scheduledAt.minute;
+      });
+      if (existingIndex >= 0) {
+        originalAt = BusinessTime.parse(overrides[existingIndex]['originalAt'] as String);
+        overrides.removeAt(existingIndex);
+      }
+      final originalSession = originalAt.hour < 12 ? 'morning' : originalAt.hour < 17 ? 'afternoon' : 'evening';
+      final newSession = newAt.hour < 12 ? 'morning' : newAt.hour < 17 ? 'afternoon' : 'evening';
+      overrides.add({
+        'originalAt': BusinessTime.serializeWall(originalAt),
+        'newAt': BusinessTime.serializeWall(newAt),
+        'originalSession': originalSession,
+        'newSession': newSession,
+        'reason': reason.trim(),
+        'updatedAt': BusinessTime.serialize(now),
+      });
+      final updated = booking.copyWith(scheduleOverrides: overrides, updatedAt: now);
+      final previous = bookings;
+      bookings = [...bookings]..[bookingIndex] = updated;
+      try {
+        await _saveUnlocked();
+      } catch (_) {
+        bookings = previous;
+        notifyListeners();
+        rethrow;
+      }
+      try {
+        await WalkNotificationService.instance.sync(this);
+      } catch (error) {
+        debugPrint('One-off walk time saved; notification refresh failed: $error');
+      }
+    });
+  }
+
   Future<void> markWalkMissed(WalkCustomer customer, DateTime scheduledAt) async {
     await _serializeCloudWrite(() async {
       await _reconcileIfNeeded();
