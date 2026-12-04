@@ -139,7 +139,10 @@ async function syncData(request, env, userId) {
 
 const DOJO_TIME_ZONE = "Asia/Kolkata";
 // Keep the server-side missed cutoff aligned with WalkStatusEngine in Flutter.
-const WALK_START_GRACE_PERIOD_MS = 4 * 60 * 60 * 1000;
+function dojoSessionDeadlineEpoch(local, scheduledHour) {
+  const deadlineHour = scheduledHour < 12 ? 11 : scheduledHour < 17 ? 17 : 22;
+  return dojoLocalEpoch(local.year, local.month, local.day, deadlineHour, 0);
+}
 function dojoLocalParts(date) {
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: DOJO_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
@@ -241,8 +244,10 @@ async function markScheduledWalksMissed(env, now = new Date(), scheduleDate = no
         const hour = Number(match[1]), minute = Number(match[2]);
         if (hour < 0 || hour > 23 || minute < 0 || minute > 59) continue;
         const scheduledEpoch = dojoLocalEpoch(local.year, local.month, local.day, hour, minute);
-        const cutoffEpoch = scheduledEpoch + WALK_START_GRACE_PERIOD_MS;
-        if (now.getTime() < cutoffEpoch) continue;
+        // The session deadline controls whether a not-yet-started walk is Missed.
+        // The exact deadline remains startable; the next instant expires it.
+        const cutoffEpoch = dojoSessionDeadlineEpoch(local, hour);
+        if (now.getTime() <= cutoffEpoch) continue;
         const scheduledAt = new Date(scheduledEpoch).toISOString();
         const cutoffAt = new Date(cutoffEpoch).toISOString();
         const prior = walksByUser.get(key) ?? [];
@@ -285,7 +290,7 @@ async function markScheduledWalksMissed(env, now = new Date(), scheduleDate = no
       }
     }
   }
-  return { created, checkedAt: nowIso, timezone: DOJO_TIME_ZONE, gracePeriodHours: WALK_START_GRACE_PERIOD_MS / (60 * 60 * 1000) };
+  return { created, checkedAt: nowIso, timezone: DOJO_TIME_ZONE, startDeadlineMode: "session" };
 }
 
 export default {
