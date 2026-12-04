@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/app_data.dart';
+import '../data/app_repository.dart';
 import '../utils/numeric_ids.dart';
 
 Future<bool> _confirmChange(
@@ -33,7 +34,7 @@ Future<bool> _confirmChange(
 
 Future<void> _saveCustomer(BuildContext context, AppData data, WalkCustomer customer) async {
   try {
-    await data.saveCustomer(customer);
+    await AppRepository.instance.saveCustomer(data, customer);
     if (context.mounted) Navigator.pop(context);
   } catch (error) {
     if (context.mounted) {
@@ -248,7 +249,7 @@ Future<void> removeCustomerPet(BuildContext context, AppData data, WalkCustomer 
   if (!await _confirmChange(context, hi ? 'पेट हटाने की पुष्टि करें' : 'Confirm remove pet', pet.name, hi ? 'हट जाएगा' : 'Will be removed', hi)) return;
   final next = pets.where((p) => p.id != pet.id).toList();
   try {
-    await data.saveCustomer(customer.copyWith(
+    await AppRepository.instance.saveCustomer(data, customer.copyWith(
       pets: next, petName: next.first.name, breed: next.first.breed, age: next.first.age, notes: next.first.notes,
     ));
   } catch (error) {
