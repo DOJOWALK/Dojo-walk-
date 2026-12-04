@@ -1103,7 +1103,10 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
     // Validate both the editable time fields and the effective custom schedule
     // with the same policy used again by AppData.saveBooking.
     final editedTimeIssue = CustomerBookingEngine.bookingTimeIssue(
-      time: morning, eveningTime: evening, walkSession: booking.walkSession,
+      time: morning,
+      eveningTime: evening,
+      // The editor exposes the evening field for evening-only plans too.
+      walkSession: booking.walkSession == 'evening' ? 'both' : booking.walkSession,
     );
     final storedTimeIssue = CustomerBookingEngine.bookingTimeIssue(
       time: morning, eveningTime: evening, walkSession: booking.walkSession,
