@@ -160,6 +160,20 @@ void main() {
     ), 800);
   });
 
+  test('finance totals use consistent all-time and calendar-month aggregation', () {
+    final entries = [
+      FinanceEntry(id: 'dec', title: 'December', amount: 250,
+        date: DateTime(2026, 12, 1)),
+      FinanceEntry(id: 'dec-late', title: 'December late', amount: 75,
+        date: DateTime(2026, 12, 31, 23, 59)),
+      FinanceEntry(id: 'nov', title: 'November', amount: 900,
+        date: DateTime(2026, 11, 30, 23, 59)),
+    ];
+
+    expect(BillingEngine.financeTotal(entries), 1225);
+    expect(BillingEngine.financeTotalForMonth(entries, month), 325);
+  });
+
   test('charges both old and new bookings that overlap the same month', () {
     final oldBooking = booking(
       id: 'old-booking',
