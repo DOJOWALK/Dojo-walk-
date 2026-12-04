@@ -4,6 +4,7 @@ import '../data/finance_data.dart';
 import '../data/app_data.dart';
 import '../data/app_repository.dart';
 import '../utils/numeric_ids.dart';
+import '../utils/business_time.dart';
 
 class FinancePage extends StatefulWidget {
   const FinancePage({super.key, required this.appData});
@@ -236,7 +237,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
         id: nextNumericId(NumericIdCategory.finance, [...data.payments.map((item) => item.id), ...data.expenses.map((item) => item.id)]),
         title: title.text.trim(),
         amount: value,
-        date: DateTime.now(),
+        date: BusinessTime.now(),
         note: note.text.trim(),
         customerId: payment && selectedCustomerId.isNotEmpty ? selectedCustomerId : null,
         bookingId: payment && selectedBookingId.isNotEmpty ? selectedBookingId : null,
