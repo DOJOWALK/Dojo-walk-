@@ -113,6 +113,7 @@ class WalkCustomer {
     sundaySession: sundaySession ?? this.sundaySession,
     customTimes: customTimes ?? this.customTimes,
     scheduleOverrides: scheduleOverrides ?? this.scheduleOverrides,
+    scheduleEffectiveFrom: scheduleEffectiveFrom ?? this.scheduleEffectiveFrom,
     bookingId: bookingId ?? this.bookingId,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -229,12 +230,12 @@ class WalkBooking {
     required this.id, required this.customerId, required this.billingPlan,
     required this.startDate, required this.fee, required this.days,
     required this.time, this.eveningTime = '', this.walkSession = 'morning',
-    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.scheduleOverrides = const [], this.closedAt, this.closeReason = '', this.endDate, this.nextPaymentDate, this.petId = '', this.petName = '', this.parentBookingId = '', this.sourceWalkId = '', this.createdAt, this.updatedAt,
+    this.sundaySession = 'off', this.durationMinutes = 30, this.customTimes = const [], this.scheduleOverrides = const [], this.scheduleEffectiveFrom, this.closedAt, this.closeReason = '', this.endDate, this.nextPaymentDate, this.petId = '', this.petName = '', this.parentBookingId = '', this.sourceWalkId = '', this.createdAt, this.updatedAt,
   });
 
   final String id, customerId, billingPlan, time, eveningTime, walkSession, sundaySession, parentBookingId, sourceWalkId;
   final DateTime startDate;
-  final DateTime? closedAt, endDate, nextPaymentDate, createdAt, updatedAt;
+  final DateTime? closedAt, endDate, nextPaymentDate, createdAt, updatedAt, scheduleEffectiveFrom;
   final String closeReason, petId, petName;
   final int fee, durationMinutes;
   final List<int> days;
@@ -244,7 +245,7 @@ class WalkBooking {
   WalkBooking copyWith({
     DateTime? startDate, DateTime? closedAt, String? closeReason,
     DateTime? endDate, DateTime? nextPaymentDate, DateTime? createdAt,
-    DateTime? updatedAt, int? fee, List<int>? days, String? time,
+    DateTime? updatedAt, DateTime? scheduleEffectiveFrom, int? fee, List<int>? days, String? time,
     String? eveningTime, String? walkSession, String? sundaySession,
     int? durationMinutes, List<String>? customTimes, List<Map<String, dynamic>>? scheduleOverrides, String? petId,
     String? petName, String? parentBookingId, String? sourceWalkId,
@@ -289,7 +290,8 @@ class WalkBooking {
     startDate: startDate, fee: fee, days: days, time: time,
     eveningTime: eveningTime, walkSession: walkSession,
     sundaySession: sundaySession, durationMinutes: durationMinutes, customTimes: customTimes,
-    scheduleOverrides: scheduleOverrides, petId: petId, petName: petName, parentBookingId: parentBookingId, sourceWalkId: sourceWalkId,
+    scheduleOverrides: scheduleOverrides, scheduleEffectiveFrom: scheduleEffectiveFrom,
+    petId: petId, petName: petName, parentBookingId: parentBookingId, sourceWalkId: sourceWalkId,
     closedAt: at, closeReason: reason.trim(), endDate: endDate,
     nextPaymentDate: nextPaymentDate,
     createdAt: createdAt, updatedAt: at,
@@ -300,7 +302,9 @@ class WalkBooking {
     'startDate': BusinessTime.serializeWall(startDate), 'endDate': endDate == null ? null : BusinessTime.serializeWall(endDate!), 'closedAt': closedAt == null ? null : BusinessTime.serialize(closedAt!), 'closeReason': closeReason,
     'fee': fee, 'days': days, 'time': time, 'eveningTime': eveningTime,
     'walkSession': walkSession, 'sundaySession': sundaySession,
-    'customTimes': customTimes, 'scheduleOverrides': scheduleOverrides, 'durationMinutes': durationMinutes,
+    'customTimes': customTimes, 'scheduleOverrides': scheduleOverrides,
+    'scheduleEffectiveFrom': scheduleEffectiveFrom == null ? null : BusinessTime.serializeWall(scheduleEffectiveFrom!),
+    'durationMinutes': durationMinutes,
     'petId': petId, 'petName': petName, 'parentBookingId': parentBookingId, 'sourceWalkId': sourceWalkId,
     'nextPaymentDate': nextPaymentDate == null ? null : BusinessTime.serializeWall(nextPaymentDate!),
     'createdAt': createdAt == null ? null : BusinessTime.serialize(createdAt!),
@@ -321,6 +325,7 @@ class WalkBooking {
     sundaySession: j['sundaySession'] as String? ?? 'off',
     customTimes: (j['customTimes'] as List? ?? const []).map((e) => e.toString()).toList(),
     scheduleOverrides: (j['scheduleOverrides'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList(),
+    scheduleEffectiveFrom: BusinessTime.tryParse(j['scheduleEffectiveFrom'] as String?),
     durationMinutes: (j['durationMinutes'] as num?)?.toInt() ?? 30,
     petId: j['petId'] as String? ?? '', petName: j['petName'] as String? ?? '',
     parentBookingId: j['parentBookingId'] as String? ?? '', sourceWalkId: j['sourceWalkId'] as String? ?? '',
@@ -1112,6 +1117,14 @@ class AppData extends ChangeNotifier {
     });
   }
 
+    DateTime _effectiveScheduleStart(WalkBooking booking) {
+      final effective = booking.scheduleEffectiveFrom;
+      if (effective == null) return booking.startDate;
+      final start = BusinessTime.at(booking.startDate.year, booking.startDate.month, booking.startDate.day);
+      final changed = BusinessTime.at(effective.year, effective.month, effective.day);
+      return changed.isAfter(start) ? changed : start;
+    }
+
     List<({WalkCustomer customer, DateTime startDate, DateTime? endDate})> _scheduledCustomers() {
     final result = <({WalkCustomer customer, DateTime startDate, DateTime? endDate})>[];
     for (final base in customers.where((e) => e.active)) {
@@ -1134,7 +1147,7 @@ class AppData extends ChangeNotifier {
           billingPlan: booking.billingPlan, sundaySession: booking.sundaySession,
           customTimes: booking.customTimes, scheduleOverrides: booking.scheduleOverrides, bookingId: booking.id,
           durationMinutes: booking.durationMinutes, active: true,
-        ), startDate: booking.startDate, endDate: booking.endDate));
+        ), startDate: _effectiveScheduleStart(booking), endDate: booking.endDate));
       }
     }
     return result;
