@@ -1624,7 +1624,6 @@ class AppData extends ChangeNotifier {
       if (quotaIssue != null) {
           throw StateError('इस Booking की इस रविवार के लिए 2 Make-up Walks पहले से शेड्यूल हैं। तीसरी Walk के लिए कोई दूसरा दिन चुनें।');
         }
-      }
 
       final previous = bookings;
       final previousWalks = walks;
