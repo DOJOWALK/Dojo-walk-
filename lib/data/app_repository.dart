@@ -186,6 +186,29 @@ class AppRepository {
         .fold<int>(0, (sum, entry) => sum + entry.amount);
   }
 
+  List<FinanceEntry> paymentsForCustomer(
+    FinanceData finance, {
+    required String customerId,
+    Set<String> bookingIds = const {},
+  }) {
+    final entries = finance.payments.where((entry) =>
+      entry.customerId == customerId ||
+      (entry.bookingId != null && bookingIds.contains(entry.bookingId))).toList();
+    entries.sort((a, b) => b.date.compareTo(a.date));
+    return entries;
+  }
+
+  List<FinanceEntry> paymentsForBooking(
+    FinanceData finance,
+    String bookingId,
+  ) {
+    final entries = finance.payments
+        .where((entry) => entry.bookingId == bookingId)
+        .toList();
+    entries.sort((a, b) => b.date.compareTo(a.date));
+    return entries;
+  }
+
   // Finance reads and mutations are routed through this facade while
   // FinanceData continues to own its observable state and Cloud persistence.
   Future<void> loadFinance(FinanceData store) => store.load();
