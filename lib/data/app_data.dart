@@ -1176,9 +1176,15 @@ class AppData extends ChangeNotifier {
                   ? previousEnd : booking.endDate,
             ));
           }
+          final effectiveStart = BusinessTime.at(
+            effectiveFrom.year, effectiveFrom.month, effectiveFrom.day,
+          );
+          final bookingStart = BusinessTime.at(
+            booking.startDate.year, booking.startDate.month, booking.startDate.day,
+          );
           result.add((
             customer: scheduleCustomer(null),
-            startDate: BusinessTime.at(effectiveFrom.year, effectiveFrom.month, effectiveFrom.day),
+            startDate: effectiveStart.isAfter(bookingStart) ? effectiveStart : bookingStart,
             endDate: booking.endDate,
           ));
         } else {
