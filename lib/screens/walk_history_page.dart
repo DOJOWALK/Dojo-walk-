@@ -146,7 +146,7 @@ class _WalkHistoryPageState extends State<WalkHistoryPage> {
             leading: const CircleAvatar(radius: 18, backgroundColor: Color(0x1FF47B20),
               child: Icon(Icons.pets, size: 18, color: BookingWalkDesign.primary)),
             title: Text(e.customer.petName.isEmpty ? e.customer.name : e.customer.petName),
-            subtitle: Text('${e.customer.name}\nBooking ID: ${e.customer.bookingId.isEmpty ? '-' : e.customer.bookingId} • Customer ID: ${e.customer.id}\n${e.at.day.toString().padLeft(2, '0')}/${e.at.month.toString().padLeft(2, '0')}/${e.at.year} • ${formatClock(e.at)} • ${e.customer.durationMinutes} min\n${isWalkLate(e.at, now) ? (hi ? 'लेट' : 'Late') : (hi ? 'शेड्यूल्ड' : 'Scheduled')}'),
+            subtitle: Text('${e.customer.name}${e.customer.isMakeUp ? '\nMake-up Walk • ' + (hi ? 'छूटी वॉक' : 'For missed walk') + (e.customer.makeUpFor == null ? '' : ': ${e.customer.makeUpFor!.day}/${e.customer.makeUpFor!.month}/${e.customer.makeUpFor!.year}') : ''}\nBooking ID: ${e.customer.bookingId.isEmpty ? '-' : e.customer.bookingId} • Customer ID: ${e.customer.id}\n${e.at.day.toString().padLeft(2, '0')}/${e.at.month.toString().padLeft(2, '0')}/${e.at.year} • ${formatClock(e.at)} • ${e.customer.durationMinutes} min\n${isWalkLate(e.at, now) ? (hi ? 'लेट' : 'Late') : (hi ? 'शेड्यूल्ड' : 'Scheduled')}'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
               customer: e.customer, at: e.at, data: widget.data, start: widget.start)))))),
@@ -155,9 +155,12 @@ class _WalkHistoryPageState extends State<WalkHistoryPage> {
             final unavailable = isUnavailable(w);
             final rescheduled = w.status == WalkStatusEngine.rescheduledStatus;
             final color = missed ? Colors.red : unavailable || rescheduled ? Colors.deepOrange : Colors.green;
-            final status = missed ? 'Missed Walk' : rescheduled ? 'Covered by Make-up Walk' : unavailable ? 'Customer Unavailable' : 'Completed Walk';
+            final status = missed ? 'Missed Walk' : rescheduled ? 'Covered by Make-up Walk' : w.isMakeUp ? 'Make-up Walk' : unavailable ? 'Customer Unavailable' : 'Completed Walk';
             final rescheduledFor = w.rescheduledFor;
             final weekdayNames = hi ? ['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+            final makeupInfo = w.isMakeUp && w.makeUpFor != null
+                ? '\n${hi ? 'छूटी हुई वॉक' : 'For missed walk'}: ${weekdayNames[w.makeUpFor!.weekday - 1]}, ${w.makeUpFor!.day.toString().padLeft(2, '0')}/${w.makeUpFor!.month.toString().padLeft(2, '0')}/${w.makeUpFor!.year}'
+                : '';
             final rescheduleInfo = rescheduled && rescheduledFor != null
                 ? '\n${hi ? 'Make-up वॉक' : 'Make-up scheduled'}: ${weekdayNames[rescheduledFor.weekday - 1]}, ${rescheduledFor.day.toString().padLeft(2, '0')}/${rescheduledFor.month.toString().padLeft(2, '0')}/${rescheduledFor.year} • ${formatClock(rescheduledFor)}'
                 : '';
@@ -169,7 +172,7 @@ class _WalkHistoryPageState extends State<WalkHistoryPage> {
               title: Text(w.petName.isEmpty ? w.customerName : w.petName),
               subtitle: Text(
                 missed || unavailable || rescheduled
-                  ? 'Walk ID: ${w.id} • Booking ID: ${w.bookingId.isEmpty ? '-' : w.bookingId}\nCustomer ID: ${w.customerId}\n${w.scheduledAt.day.toString().padLeft(2, '0')}/${w.scheduledAt.month.toString().padLeft(2, '0')}/${w.scheduledAt.year} • ${formatClock(w.scheduledAt)} • ${status}$rescheduleInfo'
+                  ? 'Walk ID: ${w.id} • Booking ID: ${w.bookingId.isEmpty ? '-' : w.bookingId}\nCustomer ID: ${w.customerId}\n${w.scheduledAt.day.toString().padLeft(2, '0')}/${w.scheduledAt.month.toString().padLeft(2, '0')}/${w.scheduledAt.year} • ${formatClock(w.scheduledAt)} • ${status}$rescheduleInfo$makeupInfo'
                   : 'Walk ID: ${w.id} • Booking ID: ${w.bookingId.isEmpty ? '-' : w.bookingId}\nCustomer ID: ${w.customerId}\n${w.scheduledAt.day.toString().padLeft(2, '0')}/${w.scheduledAt.month.toString().padLeft(2, '0')}/${w.scheduledAt.year} • ${formatClock(w.scheduledAt)} • ${duration}\n${hi ? 'शुरू' : 'Started'}: ${formatClock(w.startedAt)} – ${formatClock(w.finishedAt ?? w.startedAt)} • ${status}'
               ),
               isThreeLine: true, trailing: const Icon(Icons.chevron_right),
