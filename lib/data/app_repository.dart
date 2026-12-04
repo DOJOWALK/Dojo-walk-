@@ -438,6 +438,7 @@ class AppRepository {
     AppData store, {
     int daysAhead = 1,
     bool includePreviousDayStartWindow = false,
+    bool excludeExpired = true,
     DateTime? now,
   }) {
     final current = now ?? BusinessTime.now();
@@ -445,6 +446,7 @@ class AppRepository {
       daysAhead: daysAhead,
       includePreviousDayStartWindow: includePreviousDayStartWindow,
     ).where((item) =>
+      !excludeExpired ||
       !WalkStatusEngine.isStartWindowExpired(item.at, current)
     ).toList()
       ..sort((a, b) => a.at.compareTo(b.at));
