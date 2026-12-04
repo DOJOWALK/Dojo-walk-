@@ -630,6 +630,9 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       booking.id,
     );
     final received = AppRepository.instance.paymentsTotal(payments);
+    final makeUpWalks = AppRepository.instance.makeUpWalksForBooking(
+      widget.data, customerId: customer.id, bookingId: booking.id,
+    );
     final makeUpIds = <String>{};
     final relatedWalks = AppRepository.instance.walksForBookingAndMakeUps(
       widget.data, customerId: customer.id, bookingId: booking.id,
@@ -753,10 +756,10 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
               hi ? 'Make-up Walks' : 'Make-up Walks',
               Icons.event_repeat_outlined,
               [
-                if (booking.makeUpWalks.isEmpty)
+                if (makeUpWalks.isEmpty)
                   Text(hi ? 'अभी कोई Make-up Walk नहीं है' : 'No make-up walks yet',
                     style: const TextStyle(color: Color(0xFF64748B))),
-                ...booking.makeUpWalks.map((item) {
+                ...makeUpWalks.map((item) {
                   final target = DateTime.tryParse(item['scheduledAt']?.toString() ?? '');
                   final source = DateTime.tryParse(item['sourceAt']?.toString() ?? '');
                   if (target == null) return const SizedBox.shrink();
