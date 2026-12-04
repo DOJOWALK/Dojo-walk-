@@ -19,7 +19,22 @@ void main() {
     expect(WalkStatusEngine.startWindowIssue(morning, DateTime(2026, 12, 4, 11, 0, 1)), 'deadline_passed');
   });
 
-  test('walk interval overlap treats touching endpoints as available', () {\n    final start = DateTime(2026, 12, 4, 8);\n    final end = DateTime(2026, 12, 4, 8, 30);\n    expect(WalkStatusEngine.intervalsOverlap(\n      firstStart: start, firstEnd: end,\n      secondStart: DateTime(2026, 12, 4, 8, 29),\n      secondEnd: DateTime(2026, 12, 4, 9),\n    ), isTrue);\n    expect(WalkStatusEngine.intervalsOverlap(\n      firstStart: start, firstEnd: end,\n      secondStart: end,\n      secondEnd: DateTime(2026, 12, 4, 9),\n    ), isFalse);\n  });\n\n  test('completed duration is persisted in whole seconds', () {
+  test('walk interval overlap treats touching endpoints as available', () {
+    final start = DateTime(2026, 12, 4, 8);
+    final end = DateTime(2026, 12, 4, 8, 30);
+    expect(WalkStatusEngine.intervalsOverlap(
+      firstStart: start, firstEnd: end,
+      secondStart: DateTime(2026, 12, 4, 8, 29),
+      secondEnd: DateTime(2026, 12, 4, 9),
+    ), isTrue);
+    expect(WalkStatusEngine.intervalsOverlap(
+      firstStart: start, firstEnd: end,
+      secondStart: end,
+      secondEnd: DateTime(2026, 12, 4, 9),
+    ), isFalse);
+  });
+
+  test('completed duration is persisted in whole seconds', () {
     expect(
       WalkStatusEngine.completedDurationSeconds(
         DateTime(2026, 12, 4, 8),
