@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import '../services/walk_notification_service.dart';
 import '../services/cloud_data_gateway.dart';
 import '../utils/numeric_ids.dart';
+import '../utils/business_time.dart';
 import 'walk_status_engine.dart';
 import 'schedule_engine.dart';
 
@@ -192,10 +193,10 @@ class WalkRecord {
     id: j['id'] as String, customerId: j['customerId'] as String,
     customerName: j['customerName'] as String? ?? '',
     petName: j['petName'] as String? ?? '',
-    scheduledAt: DateTime.parse(j['scheduledAt'] as String),
-    startedAt: DateTime.parse(j['startedAt'] as String),
-    finishedAt: j['finishedAt'] == null ? null : DateTime.parse(j['finishedAt'] as String),
-    rescheduledFor: j['rescheduledFor'] == null ? null : DateTime.parse(j['rescheduledFor'] as String),
+    scheduledAt: BusinessTime.parse(j['scheduledAt'] as String),
+    startedAt: BusinessTime.parse(j['startedAt'] as String),
+    finishedAt: j['finishedAt'] == null ? null : BusinessTime.parse(j['finishedAt'] as String),
+    rescheduledFor: j['rescheduledFor'] == null ? null : BusinessTime.parse(j['rescheduledFor'] as String),
     durationSeconds: (j['durationSeconds'] as num?)?.toInt() ?? 0,
     distanceMeters: (j['distanceMeters'] as num?)?.toDouble() ?? 0,
     notes: j['notes'] as String? ?? '', bookingId: j['bookingId'] as String? ?? '',
@@ -258,9 +259,9 @@ class WalkBooking {
   factory WalkBooking.fromJson(Map<String, dynamic> j) => WalkBooking(
     id: j['id'] as String, customerId: j['customerId'] as String,
     billingPlan: j['billingPlan'] as String? ?? 'monthly_both',
-    startDate: DateTime.tryParse(j['startDate'] as String? ?? '') ?? DateTime.now(),
-    endDate: j['endDate'] == null ? null : DateTime.tryParse(j['endDate'] as String),
-    closedAt: j['closedAt'] == null ? null : DateTime.tryParse(j['closedAt'] as String),
+    startDate: (j['startDate'] == null ? BusinessTime.now() : BusinessTime.parse(j['startDate'] as String)),
+    endDate: j['endDate'] == null ? null : BusinessTime.parse(j['endDate'] as String),
+    closedAt: j['closedAt'] == null ? null : BusinessTime.parse(j['closedAt'] as String),
     fee: (j['fee'] as num?)?.toInt() ?? 0,
     days: (j['days'] as List? ?? const []).map((e) => (e as num).toInt()).toList(),
     time: j['time'] as String? ?? '07:00',
@@ -272,7 +273,7 @@ class WalkBooking {
     petId: j['petId'] as String? ?? '', petName: j['petName'] as String? ?? '',
     parentBookingId: j['parentBookingId'] as String? ?? '', sourceWalkId: j['sourceWalkId'] as String? ?? '',
     closeReason: j['closeReason'] as String? ?? '',
-    nextPaymentDate: j['nextPaymentDate'] == null ? null : DateTime.tryParse(j['nextPaymentDate'] as String),
+    nextPaymentDate: j['nextPaymentDate'] == null ? null : BusinessTime.parse(j['nextPaymentDate'] as String),
   );
 }
 
@@ -282,7 +283,7 @@ DateTime? _scheduledTime(DateTime day, String value) {
   final hour = int.tryParse(parts[0]);
   final minute = int.tryParse(parts[1]);
   if (hour == null || minute == null || hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
-  return DateTime(day.year, day.month, day.day, hour, minute);
+  return BusinessTime.at(day.year, day.month, day.day, hour, minute);
 }
 
 class AppData extends ChangeNotifier {
@@ -873,7 +874,7 @@ class AppData extends ChangeNotifier {
       await _reconcileIfNeeded();
       final oldIndex = bookings.indexWhere((item) => item.id == oldBookingId && item.isOpen);
       if (oldIndex < 0) throw StateError('Active booking not found.');
-      final closedOld = bookings[oldIndex].close(DateTime.now(), 'Upgraded booking');
+      final closedOld = bookings[oldIndex].close(BusinessTime.now(), 'Upgraded booking');
       final next = [...bookings]..[oldIndex] = closedOld;
       final replacementIndex = next.indexWhere((item) => item.id == replacement.id);
       if (replacementIndex < 0) {
