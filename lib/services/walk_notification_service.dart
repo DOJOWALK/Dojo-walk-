@@ -2,6 +2,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/app_data.dart';
+import '../data/walk_status_engine.dart';
 import '../utils/business_time.dart';
 
 class WalkNotificationService {
@@ -122,14 +123,14 @@ class WalkNotificationService {
       final at = item.at;
       final key = _key(customer, at);
       final lateAt = at.add(walkLateThreshold);
-      final missedAt = at.add(walkStartGracePeriod);
+      final missedAt = WalkStatusEngine.startDeadlineAt(at).add(const Duration(seconds: 1));
       final pet = customer.petName.isEmpty ? customer.name : customer.petName;
       final lateId = _id(key, 1);
       final missedId = _id(key, 2);
       final now = BusinessTime.now();
 
       // Recover due alerts when the app was closed. Do not send a separate
-      // late alert once the four-hour window has already expired.
+      // late alert once the session start deadline has passed.
       if (missedAt.isAfter(now)) {
         if (lateAt.isAfter(now)) {
           await _scheduleReminder(
@@ -152,7 +153,7 @@ class WalkNotificationService {
         await _scheduleReminder(
           id: missedId,
           title: 'Missed Walk',
-          body: '$pet • ${customer.name} की वॉक 4 घंटे बाद भी शुरू नहीं हुई।',
+          body: '$pet • ${customer.name} की वॉक की Session Deadline निकल गई।',
           scheduledAt: missedAt,
           payload: key,
         );
