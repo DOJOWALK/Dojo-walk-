@@ -168,6 +168,24 @@ class AppRepository {
     }).fold<int>(0, (sum, entry) => sum + entry.amount);
   }
 
+  int paymentsReceivedForMonth(FinanceData finance, {DateTime? month}) {
+    final period = month ?? DateTime.now();
+    return finance.payments
+        .where((entry) =>
+            entry.date.year == period.year &&
+            entry.date.month == period.month)
+        .fold<int>(0, (sum, entry) => sum + entry.amount);
+  }
+
+  int expensesForMonth(FinanceData finance, {DateTime? month}) {
+    final period = month ?? DateTime.now();
+    return finance.expenses
+        .where((entry) =>
+            entry.date.year == period.year &&
+            entry.date.month == period.month)
+        .fold<int>(0, (sum, entry) => sum + entry.amount);
+  }
+
   // Finance reads and mutations are routed through this facade while
   // FinanceData continues to own its observable state and Cloud persistence.
   Future<void> loadFinance(FinanceData store) => store.load();
