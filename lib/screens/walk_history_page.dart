@@ -5,6 +5,7 @@ import '../data/walk_status_engine.dart';
 import '../utils/time_format.dart';
 import 'walk_details_page.dart';
 import '../utils/booking_walk_design.dart';
+import '../utils/business_time.dart';
 
 class WalkHistoryPage extends StatefulWidget {
   const WalkHistoryPage({super.key, required this.data, required this.start, this.initialFilter = 'all'});
@@ -21,7 +22,7 @@ class _WalkHistoryPageState extends State<WalkHistoryPage> {
   @override
   void initState() {
     super.initState();
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DateUtils.dateOnly(BusinessTime.now());
     weekStart = today.subtract(Duration(days: today.weekday - 1));
     selectedDay = today;
     filter = widget.initialFilter;
@@ -35,7 +36,7 @@ class _WalkHistoryPageState extends State<WalkHistoryPage> {
     builder: (context, _) {
       final hi = Localizations.localeOf(context).languageCode == 'hi';
       final weekEnd = weekStart.add(const Duration(days: 7));
-      final now = DateTime.now();
+      final now = BusinessTime.now();
       // Keep a scheduled walk visible throughout its four-hour start window,
       // including the Late grace period after its scheduled time.
       final upcoming = widget.data.upcoming(daysAhead: 370, includePreviousDayStartWindow: true).where((e) =>
