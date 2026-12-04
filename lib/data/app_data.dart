@@ -1497,7 +1497,9 @@ class AppData extends ChangeNotifier {
       );
       if (duplicateIssue != null) {
         final existing = sameSourceMakeup.first;
-        throw StateError('इस पुरानी वॉक को पहले ही ${existing.startDate.day.toString().padLeft(2, '0')}/${existing.startDate.month.toString().padLeft(2, '0')}/${existing.startDate.year} पर Make-up Walk पहले से बनाई जा चुकी है।');
+        final existingAt = BusinessTime.tryParse(existing['scheduledAt']?.toString());
+        final existingDate = existingAt == null ? '-' : '${existingAt.day.toString().padLeft(2, '0')}/${existingAt.month.toString().padLeft(2, '0')}/${existingAt.year}';
+        throw StateError('इस पुरानी वॉक को पहले ही $existingDate पर Make-up Walk पहले से बनाई जा चुकी है।');
       }
 
       final duration = sourceBooking?.durationMinutes ?? sourceCustomer?.durationMinutes ?? customer.durationMinutes;
@@ -1586,13 +1588,12 @@ class AppData extends ChangeNotifier {
         throw StateError('इस समय ${conflict.name} की वॉक पहले से शेड्यूल है ($hh:$mm, ${conflict.duration} मिनट)। कृपया दूसरा समय चुनें।');
       }
 
-      final alreadyExists = bookings.any((item) => item.id == bookingId);
       final sundayMakeupsForBooking = existingMakeups.where((item) {
         final existingAt = BusinessTime.tryParse(item['scheduledAt']?.toString());
         return existingAt != null && BusinessTime.isSameDay(existingAt, day);
       }).length;
       final quotaIssue = WalkStatusEngine.sundayMakeUpQuotaIssue(
-        isSunday: day.weekday == DateTime.sunday && !alreadyExists,
+        isSunday: day.weekday == DateTime.sunday,
         existingForSourceBookingAndDay: sundayMakeupsForBooking,
       );
       if (quotaIssue != null) {
