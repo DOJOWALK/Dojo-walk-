@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import '../data/finance_data.dart';
 import '../data/app_data.dart';
+import '../data/app_repository.dart';
 import '../data/billing_engine.dart';
 import '../utils/numeric_ids.dart';
 
@@ -288,9 +289,9 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
       );
       try {
         if (payment) {
-          await data.addPayment(entry);
+          await AppRepository.instance.addPayment(data, entry);
         } else {
-          await data.addExpense(entry);
+          await AppRepository.instance.addExpense(data, entry);
         }
       } catch (error) {
         if (mounted) {
@@ -435,9 +436,9 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
     if (confirmed != true) return;
     try {
       if (payment) {
-        await data.deletePayment(entry.id);
+        await AppRepository.instance.deletePayment(data, entry.id);
       } else {
-        await data.deleteExpense(entry.id);
+        await AppRepository.instance.deleteExpense(data, entry.id);
       }
     } catch (_) {
       if (!mounted) return;
