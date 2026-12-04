@@ -87,6 +87,10 @@ class AppRepository {
     AppData store, String oldBookingId, WalkBooking replacement,
   ) => store.replaceBookingBundle(oldBookingId, replacement);
 
+  Future<void> cancelBooking(
+    AppData store, String bookingId, {required String reason},
+  ) => store.cancelBooking(bookingId, reason: reason);
+
   Future<void> closeBooking(
     AppData store, String bookingId, {String reason = ''},
   ) => store.closeBooking(bookingId, reason: reason);
