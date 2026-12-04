@@ -986,7 +986,7 @@ class _LiveWalkPageState extends State<LiveWalkPage> {
         children: [
           Positioned.fill(child: _LiveWalkMap(points: w.route, hi: hi, expanded: true)),
           Positioned(
-            top: MediaQuery.of(context).padding.top + kToolbarHeight + 8,
+            top: 12,
             left: 16,
             child: ValueListenableBuilder<String>(
               valueListenable: WalkGpsTracker.instance.status,
