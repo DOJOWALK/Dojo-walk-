@@ -331,6 +331,22 @@ export function buildBillWriteStatements({
 
   return statements;
 }
+export function onboardingPayloadMatches(stored, candidate) {
+  const normalize = (value) => {
+    if (Array.isArray(value)) return value.map(normalize);
+    if (value && typeof value === "object") {
+      return Object.fromEntries(
+        Object.keys(value)
+          .filter((key) => key !== "createdAt" && key !== "updatedAt")
+          .sort()
+          .map((key) => [key, normalize(value[key])]),
+      );
+    }
+    return value;
+  };
+  return JSON.stringify(normalize(stored)) === JSON.stringify(normalize(candidate));
+}
+
 async function handleBills(request, env, userId, url) {
   const duePrefix="/v1/billing/bills/";
   if(request.method==="POST"&&url.pathname.startsWith(duePrefix)&&url.pathname.endsWith("/cancel")){
@@ -415,8 +431,8 @@ async function handleBills(request, env, userId, url) {
         let storedCustomer,storedBooking;
         try{storedCustomer=JSON.parse(existingCustomer.payload);storedBooking=JSON.parse(existingBooking.payload);}catch{return json({error:"Existing onboarding records are invalid"},409);}
         if(existingBooking.customer_id!==customerId||
-           JSON.stringify(storedCustomer)!==JSON.stringify(candidateCustomer)||
-           JSON.stringify(storedBooking)!==JSON.stringify(candidateBooking)){
+           !onboardingPayloadMatches(storedCustomer,candidateCustomer)||
+           !onboardingPayloadMatches(storedBooking,candidateBooking)){
           return json({error:"Onboarding IDs already belong to different customer or booking data"},409);
         }
         customerRow=existingCustomer;bookingRow=existingBooking;bookingPayload=storedBooking;
