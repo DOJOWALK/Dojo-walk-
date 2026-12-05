@@ -296,11 +296,10 @@ async function handleBills(request, env, userId, url) {
     const customerId=required(body.customerId,"customer id"),bookingId=body.bookingId==null?null:required(body.bookingId,"booking id");
     const customerRow=await env.DB.prepare("SELECT id FROM cloud_customers WHERE user_id=? AND id=?").bind(userId,customerId).first();
     if(!customerRow)return json({error:"Customer not found in this owner account"},404);
-    if(bookingId){
-      const bookingRow=await env.DB.prepare("SELECT id,payload FROM cloud_bookings WHERE user_id=? AND id=? AND customer_id=?").bind(userId,bookingId,customerId).first();
-      if(!bookingRow)return json({error:"Booking does not belong to this customer"},404);
-      var bookingPayload={};try{bookingPayload=JSON.parse(bookingRow.payload);}catch{}
-    }
+    if(!bookingId)return json({error:"A bill must be linked to a booking"},400);
+    const bookingRow=await env.DB.prepare("SELECT id,payload FROM cloud_bookings WHERE user_id=? AND id=? AND customer_id=?").bind(userId,bookingId,customerId).first();
+    if(!bookingRow)return json({error:"Booking does not belong to this customer"},404);
+    var bookingPayload={};try{bookingPayload=JSON.parse(bookingRow.payload);}catch{}
     const bookingType=required(body.bookingType,"booking type");
     if(!["monthly","temporary"].includes(bookingType))return json({error:"Unsupported booking type"},400);
     const versionId=required(body.pricingVersionId,"pricing version id");
