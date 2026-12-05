@@ -531,6 +531,25 @@ async function handleBills(request, env, userId, url) {
     let start,end;
     try{start=dateOnly(body.billingPeriodStart,"billing period start");end=dateOnly(body.billingPeriodEnd,"billing period end");}
     catch(error){return json({error:error instanceof Error?error.message:"Invalid billing dates"},400);}
+    if(onboarding){
+      const bookingPlan=String(bookingPayload.billingPlan??"");
+      const bookingDuration=Number(bookingPayload.durationMinutes);
+      const customTimes=Array.isArray(bookingPayload.customTimes)?bookingPayload.customTimes:[];
+      const configuredWalks=customTimes.length|| (bookingPayload.walkSession==="both"?2:1);
+      if((bookingType==="temporary"&&bookingPlan!=="temporary")||
+         (bookingType==="monthly"&&bookingPlan==="temporary")||
+         bookingDuration!==Number(plan.walkDurationMinutes)||
+         configuredWalks!==Number(plan.walksPerDay)){
+        return json({error:"Booking walk count, duration or type does not match the published pricing plan"},409);
+      }
+      if(bookingType==="temporary"){
+        const bookingStart=typeof bookingPayload.startDate==="string"?dateOnly(bookingPayload.startDate.slice(0,10),"temporary booking start date"):null;
+        const bookingEnd=typeof bookingPayload.endDate==="string"?dateOnly(bookingPayload.endDate.slice(0,10),"temporary booking end date"):null;
+        if(!bookingStart||!bookingEnd||bookingStart.getTime()!==start.getTime()||bookingEnd.getTime()!==end.getTime()){
+          return json({error:"Temporary bill dates must exactly match the new booking dates"},409);
+        }
+      }
+    }
     const invoiceDate=new Date(body.invoiceDate??nowIso()),dueDate=body.dueDate?new Date(body.dueDate):null;
     if([invoiceDate,...(dueDate?[dueDate]:[])].some(date=>Number.isNaN(date.getTime()))||end<start)return json({error:"Invalid billing dates"},400);
     let monthlyProfile=null,joiningDate=null,anchorDay=null,nextRenewalDate=null;
