@@ -691,6 +691,24 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     child:Row(children:[Expanded(child:Text(title)),Text(value,style:const TextStyle(fontWeight:FontWeight.w600))]),
   );
 
+  Future<void> _changeDueDate(Map<String,dynamic> bill) async {
+    final due=TextEditingController(text:_date(bill['dueDate'])=='—'?'':_date(bill['dueDate']));
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(_hi?'Payment Due Date बदलें':'Change payment due date'),
+      content:TextField(controller:due,decoration:const InputDecoration(labelText:'YYYY-MM-DD')),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(_hi?'रद्द':'Cancel')),
+        TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(_hi?'सेव':'Save')),
+      ],
+    ));
+    if(confirmed!=true)return;
+    final value=due.text.trim();
+    if(value.isNotEmpty&&DateTime.tryParse(value)==null){_message(_hi?'Due Date सही नहीं है।':'Enter a valid due date.');return;}
+    await _save(()async{
+      await _api.postAuthenticatedJson('/v1/billing/bills/${Uri.encodeComponent(bill['id'].toString())}/due-date',{'dueDate':value.isEmpty?null:value,'reason':'Admin due-date update'});
+    });
+  }
+
   Future<void> _recordPayment(Map<String,dynamic> bill) async {
     final amount=TextEditingController();
     final cash=TextEditingController();
@@ -1051,10 +1069,11 @@ class _BillingManagementPageState extends State<BillingManagementPage>
           isThreeLine:true,
           onTap:()=>_showInvoice(bill),
           trailing:PopupMenuButton<String>(
-            onSelected:(value){if(value=='invoice')_showInvoice(bill);if(value=='payment')_recordPayment(bill);},
+            onSelected:(value){if(value=='invoice')_showInvoice(bill);if(value=='payment')_recordPayment(bill);if(value=='due_date')_changeDueDate(bill);},
             itemBuilder:(_)=>[
               PopupMenuItem(value:'invoice',child:Text(_hi?'Invoice देखें':'View invoice')),
               PopupMenuItem(value:'payment',child:Text(_hi?'Payment जोड़ें':'Record payment')),
+              PopupMenuItem(value:'due_date',child:Text(_hi?'Due Date बदलें':'Change due date')),
             ],
           ),
         )),
