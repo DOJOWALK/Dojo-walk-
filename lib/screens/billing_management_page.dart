@@ -403,10 +403,10 @@ class _BillingManagementPageState extends State<BillingManagementPage>
                   bookingType=value;
                   setPlans();
                   sundayAddon=false;
-                  if(bookingType=='monthly'){
-                    final parsed=DateTime.tryParse(start.text)??today;
-                    end.text=_dateOnly(_monthlyPeriodEnd(parsed));
-                  }
+                  final parsed=DateTime.tryParse(start.text)??today;
+                  end.text=bookingType=='monthly'
+                      ? _dateOnly(_monthlyPeriodEnd(parsed))
+                      : _dateOnly(parsed);
                 });
               },
             ),
