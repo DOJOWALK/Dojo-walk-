@@ -82,6 +82,30 @@ void main() {
       expect(BookingLifecycleEngine.upgradePlanFee('monthly_both'), 2999);
       expect(BookingLifecycleEngine.upgradePlanFee('monthly_once'), 1999);
       expect(BookingLifecycleEngine.upgradePlanFee('temporary'), 75);
+      expect(BookingLifecycleEngine.monthlyPlanPrice('monthly_once'), 1999);
+      expect(BookingLifecycleEngine.monthlyPlanPrice('monthly_both'), 2999);
+      expect(BookingLifecycleEngine.monthlyPlanPrice('monthly_triple'), 3999);
+      expect(BookingLifecycleEngine.monthlyPlanPrice('monthly_quad'), 4999);
+      expect(BookingLifecycleEngine.monthlyPlanWalksPerDay('monthly_once'), 1);
+      expect(BookingLifecycleEngine.monthlyPlanWalksPerDay('monthly_both'), 2);
+      expect(BookingLifecycleEngine.monthlyPlanWalksPerDay('monthly_triple'), 3);
+      expect(BookingLifecycleEngine.monthlyPlanWalksPerDay('monthly_quad'), 4);
+      expect(BookingLifecycleEngine.upgradePlanFee('monthly_triple'), 3999);
+      expect(BookingLifecycleEngine.upgradePlanFee('monthly_quad'), 4999);
+      expect(
+        BookingLifecycleEngine.upgradePlanIssue(
+          currentPlan: 'monthly_once', selectedPlan: 'monthly_triple',
+        ),
+        isNull,
+      );
+      expect(
+        BookingLifecycleEngine.upgradePlanIssue(
+          currentPlan: 'monthly_once', selectedPlan: 'monthly_quad',
+        ),
+        isNull,
+      );
+      expect(BookingLifecycleEngine.upgradePlanSession('monthly_triple', 'morning'), 'both');
+      expect(BookingLifecycleEngine.upgradePlanSession('monthly_quad', 'evening'), 'both');
       expect(BookingLifecycleEngine.upgradePlanMonthlyCharge('temporary'), 0);
       expect(BookingLifecycleEngine.upgradePlanMonthlyCharge('monthly_once'), 1999);
       expect(BookingLifecycleEngine.upgradePlanSession('monthly_both', 'morning'), 'both');
