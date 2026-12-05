@@ -391,5 +391,21 @@ class AuthService {
     return body;
   }
 
+  Future<Map<String, dynamic>> ownerProfile() async =>
+      (await getAuthenticatedJson('/v1/auth/profile'))['profile'] as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> updateOwnerProfile({
+    required String ownerName,
+    required String phone,
+    required String email,
+    required String currentPassword,
+  }) async =>
+      (await postAuthenticatedJson('/v1/auth/profile', {
+        'ownerName': ownerName.trim(),
+        'phone': phone.trim(),
+        'email': email.trim(),
+        'currentPassword': currentPassword,
+      }))['profile'] as Map<String, dynamic>;
+
   Future<String?> sessionToken() => _storage.read(key: _tokenKey);
 }
