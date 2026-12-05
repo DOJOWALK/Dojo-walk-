@@ -1535,7 +1535,14 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
         RadioListTile<String>(value: 'monthly_once', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'रोज़ एक वॉक – ₹1,999/माह' : 'One walk daily – ₹1,999/month')),
         RadioListTile<String>(value: 'monthly_triple', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'रोज़ 3 वॉक – ₹3,999/माह' : 'Three walks daily – ₹3,999/month')),
         RadioListTile<String>(value: 'monthly_quad', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'रोज़ 4 वॉक – ₹4,999/माह' : 'Four walks daily – ₹4,999/month')),
-        RadioListTile<String>(value: 'temporary', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'टेम्पररी – ₹75/पूरी वॉक' : 'Temporary – ₹75/completed walk')),
+        ListTile(
+          leading: const Icon(Icons.info_outline, color: Color(0xFF64748B)),
+          title: Text(hi ? 'टेम्पररी Booking' : 'Temporary booking'),
+          subtitle: Text(hi
+              ? 'इस पुराने Rebooking फ़ॉर्म में Temporary पैकेज और बिलिंग अभी उपलब्ध नहीं हैं। गलत रेट से Booking सेव नहीं होगी।'
+              : 'Temporary packages and billing are not yet supported in this legacy rebooking form. No booking will be saved at an incorrect rate.'),
+          enabled: false,
+        ),
         if (once) ...[
           const Divider(),
           Text(hi ? 'रोज़ का समय' : 'Daily session'),
@@ -1599,6 +1606,14 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
         const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: saving ? null : () async {
+            if (temporary) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(hi
+                    ? 'इस फ़ॉर्म से Temporary Booking सेव नहीं की जा सकती।'
+                    : 'Temporary bookings cannot be saved from this form yet.'),
+              ));
+              return;
+            }
             final received = bookingPaymentStatus == 'pay_later' ? 0 : (int.tryParse(bookingPaidAmount.text.trim()) ?? 0);
             if (triple || quad) {
               final existingTimes = c.customTimes.length >= 2
