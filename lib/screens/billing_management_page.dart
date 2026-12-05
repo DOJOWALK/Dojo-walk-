@@ -1281,7 +1281,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
 
   Widget _rules(){
     return ListView(padding:const EdgeInsets.all(16),children:[
-            FilledButton.icon(onPressed:_saving?null:_createHoliday,icon:const Icon(Icons.event_busy_outlined),label:Text(_hi?'Temporary Holiday जोड़ें':'Add temporary holiday')),
+      FilledButton.icon(onPressed:_saving?null:_createHoliday,icon:const Icon(Icons.event_busy_outlined),label:Text(_hi?'Temporary Holiday जोड़ें':'Add temporary holiday')),
       for(final item in _holidays)
         Card(child:ListTile(
           title:Text('${item['name']}'),
@@ -1310,7 +1310,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
             Tab(text:_hi?'Plans':'Plans'),
             Tab(text:_hi?'Bills':'Bills'),
             Tab(text:_hi?'Cycles':'Cycles'),
-            Tab(text:_hi?'Rules':'Rules'),
+            Tab(text:_hi?'Holidays':'Holidays'),
           ]),
           actions:[IconButton(onPressed:_loading?null:_load,icon:const Icon(Icons.refresh))],
         ),
