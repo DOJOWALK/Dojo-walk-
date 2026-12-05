@@ -284,6 +284,22 @@ async function pricingAppliesToBooking(env,userId,version,customerId,bookingId,p
 }
 async function handleBills(request, env, userId, url) {
   const duePrefix="/v1/billing/bills/";
+  if(request.method==="POST"&&url.pathname.startsWith(duePrefix)&&url.pathname.endsWith("/cancel")){
+    const id=decodeURIComponent(url.pathname.slice(duePrefix.length,-"/cancel".length));
+    if(!id||id.includes("/"))return json({error:"Invalid bill id"},400);
+    const body=await bodyJson(request),reason=required(body.reason,"cancellation reason",1000);
+    const bill=await env.DB.prepare("SELECT * FROM cloud_bills WHERE user_id=? AND id=?").bind(userId,id).first();
+    if(!bill)return json({error:"Bill not found"},404);
+    if(["cancelled","refunded"].includes(bill.billing_status))return json({error:"Bill is already cancelled or refunded"},409);
+    if(bill.received_amount_rupees>bill.refunded_amount_rupees)return json({error:"Refund received payments before cancelling this bill"},409);
+    const updated=nowIso();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE cloud_bills SET billing_status='cancelled',outstanding_amount_rupees=0,updated_at=? WHERE user_id=? AND id=?").bind(updated,userId,id),
+      env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .bind(userId,safeId("audit"),"bill",id,"bill_cancelled",reason,JSON.stringify({billingStatus:bill.billing_status,outstanding:bill.outstanding_amount_rupees}),JSON.stringify({billingStatus:"cancelled",outstanding:0}),updated),
+    ]);
+    return json({ok:true,id,billingStatus:"cancelled"});
+  }
   if(request.method==="POST"&&url.pathname.startsWith(duePrefix)&&url.pathname.endsWith("/due-date")){
     const id=decodeURIComponent(url.pathname.slice(duePrefix.length,-"/due-date".length));
     if(!id||id.includes("/"))return json({error:"Invalid bill id"},400);
