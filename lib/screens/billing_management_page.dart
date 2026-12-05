@@ -454,7 +454,15 @@ class _BillingManagementPageState extends State<BillingManagementPage>
       excluded.add(_dateOnly(date));
     }
     final billable=(days-excluded.length).clamp(0,days);
-    return {'planPrice':unit,'sundayAddon':0,'billableDays':billable,'finalEstimate':billable*unit};
+    final standardVersion=_latestVersion('standard_rate');
+    final standardPayload=standardVersion?['payload'];
+    final standardRate=standardPayload is Map?(standardPayload['perWalkRate'] as num?)?.toInt()??100:100;
+    final standardDuration=standardPayload is Map?(standardPayload['walkDurationMinutes'] as num?)?.toInt()??30:30;
+    final planDuration=(plan['walkDurationMinutes'] as num?)?.toInt()??30;
+    final walks=(plan['walksPerDay'] as num?)?.toInt()??1;
+    final standardDaily=standardDuration==planDuration?standardRate*walks:0;
+    final packageSavings=standardDaily>unit?(standardDaily-unit)*billable:0;
+    return {'planPrice':unit,'sundayAddon':0,'billableDays':billable,'standardDailyValue':standardDaily,'packageSavings':packageSavings,'finalEstimate':billable*unit};
   }
 
   Future<void> _createBill() async {
@@ -599,6 +607,8 @@ class _BillingManagementPageState extends State<BillingManagementPage>
                   child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
                     _invoiceRow('Plan price',_money(estimate['planPrice'])),
                     if(bookingType=='temporary')_invoiceRow('Billable days',estimate['billableDays'].toString()),
+                    if(bookingType=='temporary'&&(estimate['standardDailyValue']??0)>0)_invoiceRow('Standard daily value',_money(estimate['standardDailyValue'])),
+                    if(bookingType=='temporary'&&(estimate['packageSavings']??0)>0)_invoiceRow('Package savings',_money(estimate['packageSavings'])),
                     if(bookingType=='monthly'&&sundayAddon)_invoiceRow('Sunday Add-on (estimate)',_money(estimate['sundayAddon'])),
                     const Divider(),
                     _invoiceRow(_hi?'अनुमानित Bill':'Estimated bill',_money(estimate['finalEstimate'])),
