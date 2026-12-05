@@ -57,7 +57,9 @@ CREATE TABLE IF NOT EXISTS auth_users (
   email TEXT NOT NULL UNIQUE COLLATE NOCASE,
   password_salt TEXT NOT NULL,
   password_hash TEXT NOT NULL,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  owner_name TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS auth_devices (
