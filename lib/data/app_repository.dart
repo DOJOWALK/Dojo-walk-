@@ -101,6 +101,7 @@ class AppRepository {
     int initialPaymentAmount = 0,
     String initialPaymentMethod = 'cash',
     String paymentReference = '',
+    int? expectedFinalAmount,
   }) async {
     if (!AuthService.instance.isConfigured) {
       throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
@@ -223,6 +224,7 @@ class AppRepository {
         'billingPeriodStart': dateKey(start),
         'billingPeriodEnd': dateKey(end),
         'sundayAddonSelected': bookingType == 'monthly' && customer.sundaySession != 'off',
+        if (expectedFinalAmount != null) 'expectedFinalAmount': expectedFinalAmount,
         'idempotencyKey': 'onboarding:${booking.id}:${dateKey(start)}:${dateKey(end)}',
         'onboardingBundle': {
           'customer': customer.toJson(),
