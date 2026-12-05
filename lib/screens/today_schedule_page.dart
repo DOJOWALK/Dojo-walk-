@@ -44,7 +44,8 @@ class TodaySchedulePage extends StatelessWidget {
                     backgroundColor: isWalkLate(e.at, now) ? Colors.deepOrange.withOpacity(.12) : BookingWalkDesign.softPrimary,
                     labelStyle: TextStyle(color: isWalkLate(e.at, now) ? Colors.deepOrange : BookingWalkDesign.primary, fontWeight: FontWeight.w700),
                   ),
-                  const Icon(Icons.chevron_right, size: 18),
+                  Text(hi ? 'वॉक चुनें' : 'Select walk',
+                    style: const TextStyle(fontSize: 10, color: BookingWalkDesign.primary, fontWeight: FontWeight.w800)),
                 ]),
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
                   customer: e.customer, at: e.at, data: data, start: start)))))),
