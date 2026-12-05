@@ -1821,6 +1821,12 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   final age = TextEditingController(text: old == null ? '' : old.age.toString());
   String selectedSession = old?.walkSession ?? 'both';
   String selectedBillingPlan = ['monthly_once', 'monthly_triple', 'monthly_quad', 'temporary'].contains(old?.billingPlan) ? old!.billingPlan : 'monthly_both';
+  DateTime temporaryStartDate = old?.bookingId.isNotEmpty == true
+      ? (AppRepository.instance.bookingsForCustomer(data, old!.id).where((item) => item.id == old.bookingId).firstOrNull?.startDate ?? BusinessTime.now())
+      : BusinessTime.now();
+  DateTime? temporaryEndDate = old?.bookingId.isNotEmpty == true
+      ? AppRepository.instance.bookingsForCustomer(data, old!.id).where((item) => item.id == old.bookingId).firstOrNull?.endDate
+      : null;
   String initialPaymentStatus = 'pay_later';
   String initialPaymentMethod = 'cash';
   bool manualPaymentAmount = false;
@@ -1907,6 +1913,14 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
         return hi ? 'पिन कोड 6 अंकों का होना चाहिए।' : 'PIN Code must contain 6 digits.';
       case 'customer_pet_name_required':
         return hi ? 'हर पेट का नाम भरें।' : 'Enter each pet name.';
+    }
+    if (selectedBillingPlan == 'temporary') {
+      if (temporaryEndDate == null) {
+        return hi ? 'टेम्पररी बुकिंग की अंतिम तारीख चुनें।' : 'Choose the temporary booking end date.';
+      }
+      if (temporaryEndDate!.isBefore(temporaryStartDate)) {
+        return hi ? 'अंतिम तारीख, शुरू होने की तारीख के बाद रखें।' : 'End date must be on or after the start date.';
+      }
     }
     final walkCount = selectedBillingPlan == 'monthly_triple' ? 3 : selectedBillingPlan == 'monthly_quad' ? 4 : selectedBillingPlan == 'monthly_both' ? 2 : selectedBillingPlan == 'monthly_once' ? 1 : 0;
     if (walkCount >= 3) {
@@ -2145,6 +2159,59 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                 error = null;
               }),
             ),
+            if (selectedBillingPlan == 'temporary') ...[
+              const SizedBox(height: 12),
+              Card(
+                elevation: 0,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(hi ? 'टेम्पररी बुकिंग अवधि' : 'Temporary booking period',
+                      style: Theme.of(context).textTheme.titleSmall),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(hi ? 'शुरू होने की तारीख' : 'Start date'),
+                      subtitle: Text('${temporaryStartDate.day}/${temporaryStartDate.month}/${temporaryStartDate.year}'),
+                      trailing: const Icon(Icons.calendar_month),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context, initialDate: temporaryStartDate,
+                          firstDate: DateTime(2020), lastDate: DateTime(2100));
+                        if (picked != null) refresh(() {
+                          temporaryStartDate = DateTime(picked.year, picked.month, picked.day);
+                          if (temporaryEndDate != null && temporaryEndDate!.isBefore(temporaryStartDate)) {
+                            temporaryEndDate = temporaryStartDate;
+                          }
+                          error = null;
+                        });
+                      },
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(hi ? 'अंतिम तारीख *' : 'End date *'),
+                      subtitle: Text(temporaryEndDate == null
+                        ? (hi ? 'तारीख चुनें' : 'Select end date')
+                        : '${temporaryEndDate!.day}/${temporaryEndDate!.month}/${temporaryEndDate!.year}'),
+                      trailing: const Icon(Icons.event),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: temporaryEndDate ?? temporaryStartDate,
+                          firstDate: temporaryStartDate, lastDate: DateTime(2100));
+                        if (picked != null) refresh(() {
+                          temporaryEndDate = DateTime(picked.year, picked.month, picked.day);
+                          error = null;
+                        });
+                      },
+                    ),
+                    Text(hi
+                      ? 'रविवार बिल योग्य रहेंगे; अतिरिक्त छुट्टियाँ बिल बनाते समय अलग से घटेंगी।'
+                      : 'Sundays remain billable; additional holidays are excluded when the bill is calculated.',
+                      style: Theme.of(context).textTheme.bodySmall),
+                  ]),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             Card(
               elevation: 0,
@@ -2491,7 +2558,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               id: initialBookingId,
               customerId: savedCustomer.id,
               billingPlan: savedCustomer.billingPlan,
-              startDate: BusinessTime.now(),
+              startDate: selectedBillingPlan == 'temporary' ? temporaryStartDate : BusinessTime.now(),
+              endDate: selectedBillingPlan == 'temporary' ? temporaryEndDate : null,
               fee: savedCustomer.fee,
               days: savedCustomer.days,
               time: savedCustomer.time,
