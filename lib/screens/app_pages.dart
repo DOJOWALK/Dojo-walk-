@@ -2551,8 +2551,6 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                     Text(hi ? 'पेमेंट विवरण' : 'Payment Details',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                   ]),
-                  if (old == null) ...[
-                  ],
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
               menuMaxHeight: 320,
