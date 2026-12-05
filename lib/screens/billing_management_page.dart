@@ -345,6 +345,178 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     });
   }
 
+  DateTime _monthlyPeriodEnd(DateTime start){
+    final nextMonth=DateTime(start.year,start.month+1,1);
+    final lastDay=DateTime(nextMonth.year,nextMonth.month+1,0).day;
+    final nextCycle=DateTime(nextMonth.year,nextMonth.month,start.day>lastDay?lastDay:start.day);
+    return nextCycle.subtract(const Duration(days:1));
+  }
+
+  String _dateOnly(DateTime value)=>'${value.year.toString().padLeft(4,'0')}-${value.month.toString().padLeft(2,'0')}-${value.day.toString().padLeft(2,'0')}';
+
+  Future<void> _createBill() async {
+    if(widget.data.customers.isEmpty){_message(_hi?'पहले ग्राहक जोड़ें।':'Add a customer first.');return;}
+    String bookingType='monthly';
+    String customerId=widget.data.customers.first.id;
+    String bookingId='';
+    String planId='';
+    bool sundayAddon=false;
+    final today=DateTime.now();
+    final start=TextEditingController(text:_dateOnly(today));
+    final end=TextEditingController(text:_dateOnly(_monthlyPeriodEnd(today)));
+    final due=TextEditingController();
+    final coupon=TextEditingController();
+    final monthlyVersion=_latestVersion('monthly');
+    final temporaryVersion=_latestVersion('temporary');
+    List<Map<String,dynamic>> plans=[];
+    String? pricingVersionId;
+    void setPlans(){
+      final version=bookingType=='monthly'?monthlyVersion:temporaryVersion;
+      pricingVersionId=version?['id']?.toString();
+      final payload=version?['payload'];
+      plans=payload is Map&&payload['plans'] is List?_maps(payload['plans']):[];
+      if(plans.isNotEmpty){
+        planId=plans.first['id'].toString();
+      }else{
+        planId='';
+      }
+    }
+    setPlans();
+    final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>StatefulBuilder(
+      builder:(ctx,setDialog){
+        final customer=widget.data.customers.firstWhere((item)=>item.id==customerId);
+        final customerBookings=widget.data.bookings.where((item)=>item.customerId==customerId&&item.isOpen).toList();
+        return AlertDialog(
+          title:Text(_hi?'नया Bill बनाएं':'Generate bill'),
+          content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+            DropdownButtonFormField<String>(
+              value:bookingType,
+              items:const[
+                DropdownMenuItem(value:'monthly',child:Text('Monthly Membership')),
+                DropdownMenuItem(value:'temporary',child:Text('Temporary Booking')),
+              ],
+              onChanged:(value){
+                if(value==null)return;
+                setDialog((){
+                  bookingType=value;
+                  setPlans();
+                  sundayAddon=false;
+                  if(bookingType=='monthly'){
+                    final parsed=DateTime.tryParse(start.text)??today;
+                    end.text=_dateOnly(_monthlyPeriodEnd(parsed));
+                  }
+                });
+              },
+            ),
+            const SizedBox(height:8),
+            DropdownButtonFormField<String>(
+              value:customerId,
+              isExpanded:true,
+              items:widget.data.customers.map((item)=>DropdownMenuItem(value:item.id,child:Text('${item.name} • ${item.phone}',overflow:TextOverflow.ellipsis))).toList(),
+              onChanged:(value){
+                if(value==null)return;
+                setDialog((){
+                  customerId=value;
+                  bookingId='';
+                });
+              },
+              decoration:InputDecoration(labelText:_hi?'ग्राहक':'Customer'),
+            ),
+            const SizedBox(height:8),
+            DropdownButtonFormField<String>(
+              value:bookingId.isEmpty?'':bookingId,
+              isExpanded:true,
+              decoration:InputDecoration(labelText:_hi?'Booking (वैकल्पिक)':'Booking (optional)'),
+              items:[
+                DropdownMenuItem(value:'',child:Text(_hi?'Booking लिंक न करें':'No booking link')),
+                ...customerBookings.map((item)=>DropdownMenuItem(value:item.id,child:Text('${item.billingPlan} • ${_dateOnly(item.startDate)}'))),
+              ],
+              onChanged:(value)=>setDialog(()=>bookingId=value??''),
+            ),
+            const SizedBox(height:8),
+            DropdownButtonFormField<String>(
+              value:plans.any((item)=>item['id'].toString()==planId)?planId:null,
+              isExpanded:true,
+              decoration:InputDecoration(labelText:_hi?'Published Plan':'Published plan'),
+              items:plans.map((item)=>DropdownMenuItem(value:item['id'].toString(),child:Text('${item['name']??item['id']} • ${_money(item['price'])}'))).toList(),
+              onChanged:(value)=>setDialog(()=>planId=value??''),
+            ),
+            const SizedBox(height:8),
+            TextField(controller:start,decoration:InputDecoration(labelText:_hi?'Billing Start (YYYY-MM-DD)':'Billing start (YYYY-MM-DD)')),
+            TextField(controller:end,decoration:InputDecoration(labelText:_hi?'Billing End (YYYY-MM-DD)':'Billing end (YYYY-MM-DD)')),
+            TextField(controller:due,decoration:InputDecoration(labelText:_hi?'Payment Due Date (optional)':'Payment due date (optional)')),
+            if(bookingType=='monthly')
+              CheckboxListTile(
+                contentPadding:EdgeInsets.zero,
+                value:sundayAddon,
+                title:Text(_hi?'Sunday Add-on चुनें':'Opt in to Sunday Add-on'),
+                onChanged:(value)=>setDialog(()=>sundayAddon=value??false),
+              ),
+            TextField(controller:coupon,decoration:InputDecoration(labelText:_hi?'Coupon Code (वैकल्पिक)':'Coupon code (optional)')),
+            if(pricingVersionId==null)
+              Padding(padding:const EdgeInsets.only(top:8),child:Text(_hi?'इस Booking Type के लिए Published Pricing Version नहीं है। पहले Plans में Price Publish करें।':'No published pricing version for this booking type. Publish a price in Plans first.',style:const TextStyle(color:Colors.red))),
+            const SizedBox(height:8),
+            Text('${customer.name} • ${customer.phone}',style:Theme.of(ctx).textTheme.bodySmall),
+            Text(_hi?'Payment अलग से Record होगा; Bill बनने से Payment Received नहीं माना जाएगा。':'Payment is recorded separately; generating a bill does not mean payment was received.',style:Theme.of(ctx).textTheme.bodySmall),
+          ])),
+          actions:[
+            TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:Text(_hi?'रद्द':'Cancel')),
+            FilledButton(
+              onPressed:pricingVersionId==null||planId.isEmpty?null:()=>Navigator.pop(dialogContext,true),
+              child:Text(_hi?'Generate Bill':'Generate bill'),
+            ),
+          ],
+        );
+      },
+    ));
+    if(confirmed!=true)return;
+    final startDate=DateTime.tryParse(start.text.trim()),endDate=DateTime.tryParse(end.text.trim());
+    if(startDate==null||endDate==null||endDate.isBefore(startDate)){_message(_hi?'Billing तारीखें सही भरें।':'Enter a valid billing date range.');return;}
+    final dueDate=due.text.trim().isEmpty?null:DateTime.tryParse(due.text.trim());
+    if(due.text.trim().isNotEmpty&&dueDate==null){_message(_hi?'Due Date सही नहीं है।':'Enter a valid due date.');return;}
+    final customer=widget.data.customers.firstWhere((item)=>item.id==customerId);
+    final selectedPlan=plans.firstWhere((item)=>item['id'].toString()==planId);
+    await _save(()async{
+      final result=await _api.postAuthenticatedJson('/v1/billing/bills',{
+        'customerId':customerId,
+        if(bookingId.isNotEmpty)'bookingId':bookingId,
+        'bookingType':bookingType,
+        'pricingVersionId':pricingVersionId,
+        'planId':planId,
+        'billingPeriodStart':_dateOnly(startDate),
+        'billingPeriodEnd':_dateOnly(endDate),
+        if(dueDate!=null)'dueDate':_dateOnly(dueDate),
+        'sundayAddonSelected':sundayAddon,
+        if(coupon.text.trim().isNotEmpty)'couponCode':coupon.text.trim(),
+        'billingStatus':'generated',
+        'snapshot':{
+          'customerName':customer.name,
+          'customerPhone':customer.phone,
+          'petName':customer.petName,
+          'planName':selectedPlan['name']??planId,
+        },
+      });
+      if(!mounted)return;
+      final payNow=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:Text(_hi?'Bill बन गया':'Bill generated'),
+        content:Text('${result['invoiceNumber']}\nFinal Bill: ${_money(result['finalAmount'])}\nOutstanding: ${_money(result['outstandingAmount'])}\n\n${_hi?'क्या अभी Payment दर्ज करना है?':'Would you like to record a payment now?'}'),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(_hi?'बाद में':'Later')),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(_hi?'Payment दर्ज करें':'Record payment')),
+        ],
+      ));
+      await _load();
+      if(payNow==true&&mounted){
+        await _recordPayment({
+          'id':result['id'],
+          'invoiceNumber':result['invoiceNumber'],
+          'finalAmount':result['finalAmount'],
+          'outstandingAmount':result['outstandingAmount'],
+        });
+      }
+    });
+  }
+
   Future<void> _showInvoice(Map<String,dynamic> bill) async {
     try {
       final result=await _api.getAuthenticatedJson('/v1/billing/invoices/${Uri.encodeComponent(bill['id'].toString())}');
@@ -785,6 +957,8 @@ class _BillingManagementPageState extends State<BillingManagementPage>
         Expanded(child:Text(_hi?'Billing History':'Billing history',style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold))),
         Text('${_bills.length}'),
       ]),
+      const SizedBox(height:8),
+      FilledButton.icon(onPressed:_saving?null:_createBill,icon:const Icon(Icons.add_card),label:Text(_hi?'नया Bill बनाएं':'Generate new bill')),
       for(final bill in _bills)
         Card(child:ListTile(
           title:Text('${bill['invoiceNumber']} • ${_money(bill['finalAmount'])}'),
