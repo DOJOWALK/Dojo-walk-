@@ -2586,7 +2586,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       final received = initialPaymentStatus == 'pay_later'
           ? 0
           : (int.tryParse(initialPaidAmount.text.trim()) ?? 0);
-      final initialPayment = received > 0
+      final legacyPayment = old != null && received > 0
           ? FinanceEntry(
               id: nextNumericId(NumericIdCategory.finance, const []),
               title: savedCustomer.name,
@@ -2599,11 +2599,25 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               paymentStatus: initialPaymentStatus == 'paid' ? 'paid' : 'advance',
             )
           : null;
-      await AppRepository.instance.saveCustomerBundle(data, 
-        savedCustomer,
-        booking: initialBooking,
-        payment: initialPayment?.toJson(),
-      );
+      if (old == null) {
+        if (initialBooking == null) {
+          throw StateError('New customer onboarding requires its first booking.');
+        }
+        await AppRepository.instance.createCustomerOnboardingBundle(
+          data,
+          savedCustomer,
+          booking: initialBooking,
+          initialPaymentAmount: received,
+          initialPaymentMethod: initialPaymentMethod,
+        );
+      } else {
+        await AppRepository.instance.saveCustomerBundle(
+          data,
+          savedCustomer,
+          booking: initialBooking,
+          payment: legacyPayment?.toJson(),
+        );
+      }
       if (context.mounted) {
         await showDialog<void>(
           context: context,
