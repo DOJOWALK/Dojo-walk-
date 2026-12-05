@@ -332,7 +332,8 @@ export function billReplayMatches(replay, request) {
     snapshot?.planId === request.planId &&
     (snapshot?.couponCode ?? null) === requestedCoupon &&
     (snapshot?.discountConfigId ?? null) === (request.discountConfigId ?? null) &&
-    (snapshot?.sundayAddonSelected === true) === (request.sundayAddonSelected === true);
+    ((snapshot?.sundayAddonSelected === true) ||
+      (snapshot?.sundayAddonSelected == null && (snapshot?.sundayAddonVersionId != null || Number(snapshot?.sundayAddonAmount ?? 0) > 0))) === (request.sundayAddonSelected === true);
 }
 export function paymentReplayMatches(existing, request) {
   let payload;
@@ -557,7 +558,7 @@ async function handleBills(request, env, userId, url) {
         const requestedMethod=required(requestedPayment.paymentMethod,"payment method",32);
         const requestedCash=integer(requestedPayment.cashAmount??0,"cash payment amount");
         const requestedUpi=integer(requestedPayment.upiAmount??0,"UPI payment amount");
-        const requestedPaidAt=required(requestedPayment.paidAt,"payment date",64);
+        const requestedPaidAt=requestedPayment.paidAt==null?priorPayment.paid_at:required(requestedPayment.paidAt,"payment date",64);
         const requestedReference=valueOrNull(requestedPayment.reference);
         if(priorPayment.id!==(requestedPayment.id??priorPayment.id)||
           priorPayment.amount_rupees!==requestedAmount||
@@ -806,7 +807,8 @@ async function handlePayments(request, env, userId, url) {
     const reference = valueOrNull(body.reference);
     const existing = await env.DB.prepare("SELECT id,bill_id,customer_id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,payload FROM cloud_billing_payments WHERE user_id=? AND idempotency_key=?").bind(userId,idem).first();
     if (existing) {
-      if (!paymentReplayMatches(existing,{...valid,reference})) return json({error:"Payment idempotency key was already used with different bill or payment details"},409);
+      const replayRequest={...valid,id:body.id==null?existing.id:valid.id,paidAt:body.paidAt==null?existing.paid_at:valid.paidAt,reference};
+      if (!paymentReplayMatches(existing,replayRequest)) return json({error:"Payment idempotency key was already used with different bill or payment details"},409);
       return json({ok:true,id:existing.id,billId:existing.bill_id,idempotentReplay:true,
         receivedAmount:bill.received_amount_rupees,outstandingAmount:bill.outstanding_amount_rupees,
         paymentStatus:bill.payment_status});
