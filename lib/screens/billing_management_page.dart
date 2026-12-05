@@ -963,7 +963,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
       for(final bill in _bills)
         Card(child:ListTile(
           title:Text('${bill['invoiceNumber']} • ${_money(bill['finalAmount'])}'),
-          subtitle:Text('${bill['billingStatus']} / ${bill['paymentStatus']}\nDue: ${_money(bill['outstandingAmount'])} • ${_date(bill['invoiceDate'])}'),
+          subtitle:Text('${bill['customerName']??bill['customerId']} • ${bill['billingStatus']} / ${bill['paymentStatus']}\nDue: ${_money(bill['outstandingAmount'])} • ${_date(bill['invoiceDate'])}'),
           isThreeLine:true,
           onTap:()=>_showInvoice(bill),
           trailing:PopupMenuButton<String>(
