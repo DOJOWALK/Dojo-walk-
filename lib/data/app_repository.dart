@@ -247,6 +247,79 @@ class AppRepository {
     return response;
   }
 
+  /// Creates a new booking for an already-saved customer and its first bill
+  /// in one Worker/D1 transaction. The quote must come from /v1/billing/quotes.
+  Future<Map<String, dynamic>> createExistingCustomerBookingBillBundle(
+    AppData store,
+    WalkCustomer customer, {
+    required WalkBooking booking,
+    required String bookingType,
+    required String pricingVersionId,
+    required String planId,
+    required DateTime billingPeriodStart,
+    required DateTime billingPeriodEnd,
+    int initialPaymentAmount = 0,
+    String initialPaymentMethod = 'cash',
+    String paymentReference = '',
+  }) async {
+    if (!AuthService.instance.isConfigured) {
+      throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
+    }
+    if (booking.customerId != customer.id ||
+        !['monthly', 'temporary'].contains(bookingType) ||
+        (bookingType == 'temporary' && booking.endDate == null) ||
+        billingPeriodEnd.isBefore(billingPeriodStart)) {
+      throw ArgumentError('Booking billing details are invalid.');
+    }
+    CustomerBookingEngine.validateBooking(
+      customerId: booking.customerId, bookingId: booking.id,
+      fee: booking.fee, days: booking.days, time: booking.time,
+      eveningTime: booking.eveningTime, walkSession: booking.walkSession,
+      durationMinutes: booking.durationMinutes, customTimes: booking.customTimes,
+    );
+    if (initialPaymentAmount < 0 ||
+        !const {'cash', 'upi'}.contains(initialPaymentMethod)) {
+      throw ArgumentError('Initial payment details are invalid.');
+    }
+    String dateKey(DateTime value) =>
+        '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
+    final payment = initialPaymentAmount > 0 ? <String, dynamic>{
+      'id': 'initial-payment-${booking.id}',
+      'idempotencyKey': 'payment:${booking.id}:initial',
+      'amount': initialPaymentAmount,
+      'paymentMethod': initialPaymentMethod,
+      'cashAmount': initialPaymentMethod == 'cash' ? initialPaymentAmount : 0,
+      'upiAmount': initialPaymentMethod == 'upi' ? initialPaymentAmount : 0,
+      'paidAt': BusinessTime.now().toIso8601String(),
+      if (initialPaymentMethod == 'upi' && paymentReference.trim().isNotEmpty)
+        'reference': paymentReference.trim(),
+    } : null;
+    final response = await AuthService.instance.postAuthenticatedJson(
+      '/v1/billing/bills',
+      {
+        'customerId': customer.id,
+        'bookingId': booking.id,
+        'bookingType': bookingType,
+        'pricingVersionId': pricingVersionId,
+        'planId': planId,
+        'billingPeriodStart': dateKey(billingPeriodStart),
+        'billingPeriodEnd': dateKey(billingPeriodEnd),
+        'idempotencyKey': 'booking-bill:${booking.id}:${dateKey(billingPeriodStart)}:${dateKey(billingPeriodEnd)}',
+        'onboardingBundle': {
+          'customer': customer.toJson(),
+          'booking': booking.toJson(),
+        },
+        if (payment != null) 'initialPayment': payment,
+      },
+    );
+    try {
+      await store.load();
+    } catch (_) {
+      // The Worker transaction is already committed; do not retry the bill.
+    }
+    return response;
+  }
+
   // Customer and booking writes remain implemented by AppData so existing
   // validation, reconciliation, notifications, and Cloud queues stay intact.
   Future<void> saveCustomer(AppData store, WalkCustomer customer) =>
