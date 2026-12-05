@@ -294,10 +294,14 @@ async function handleBills(request, env, userId, url) {
     if(!plan)return json({error:"Plan is not present in the selected published pricing version"},400);
     if(plan.active===false)return json({error:"Selected plan is inactive"},409);
     const unitPrice=integer(plan.price,"published plan price");
-    const start=new Date(body.billingPeriodStart),end=new Date(body.billingPeriodEnd);
+    let start,end;
+    try{start=dateOnly(body.billingPeriodStart,"billing period start");end=dateOnly(body.billingPeriodEnd,"billing period end");}
+    catch(error){return json({error:error instanceof Error?error.message:"Invalid billing dates"},400);}
     const invoiceDate=new Date(body.invoiceDate??nowIso()),dueDate=body.dueDate?new Date(body.dueDate):null;
-    if([start,end,invoiceDate,...(dueDate?[dueDate]:[])].some(date=>Number.isNaN(date.getTime()))||end<start)return json({error:"Invalid billing dates"},400);
-    if(bookingType==="temporary"&&Math.ceil((Date.UTC(end.getUTCFullYear(),end.getUTCMonth(),end.getUTCDate())-Date.UTC(start.getUTCFullYear(),start.getUTCMonth(),start.getUTCDate()))/86400000)>366)return json({error:"Temporary booking cannot exceed 367 calendar days"},400);
+    if([invoiceDate,...(dueDate?[dueDate]:[])].some(date=>Number.isNaN(date.getTime()))||end<start)return json({error:"Invalid billing dates"},400);
+    const calendarDays=Math.floor((end-start)/86400000)+1;
+    if(bookingType==="monthly"&&calendarDays>40)return json({error:"Monthly billing period exceeds the expected cycle length"},400);
+    if(bookingType==="temporary"&&calendarDays>367)return json({error:"Temporary booking cannot exceed 367 calendar days"},400);
     let billableDays=null,original=unitPrice;
     if(bookingType==="temporary"){
       const holidayRows=await env.DB.prepare("SELECT holiday_date FROM cloud_billing_holidays WHERE user_id=? AND active=1 AND holiday_type='additional' AND is_service_day=0 AND applicable_booking_types LIKE ? AND holiday_date>=? AND holiday_date<=?")
@@ -345,6 +349,7 @@ async function handleBills(request, env, userId, url) {
         standardDailyValue=rate*integer(plan.walksPerDay,"walks per day",1);
         if(!Number.isSafeInteger(standardDailyValue))return json({error:"Standard daily value exceeds supported amount"},400);
         packageSavingsPerDay=Math.max(0,standardDailyValue-unitPrice);
+        if(billableDays!=null&&!Number.isSafeInteger(packageSavingsPerDay*billableDays))return json({error:"Package savings exceeds supported amount"},400);
       }
     }
     const payment="unpaid",created=nowIso(),snapshot={
