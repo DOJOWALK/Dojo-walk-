@@ -86,6 +86,21 @@ These tests cover required identifiers and titles, positive safe-integer amounts
 The Flutter tracker accepts GPS fixes with accuracy up to 25 metres and filters duplicate/out-of-order timestamps and implausible movement jumps before Cloud writes. The app validates coordinates and accuracy again at the data boundary. The Worker validates coordinate ranges and, when supplied, requires GPS accuracy to be a finite value from 0 to 100 metres. Accuracy remains optional for older clients.
 
 ## Versioned pricing and billing foundation (migration 0007)
-Migration `0007_billing_pricing.sql` adds account-scoped pricing versions, discount configuration, billing records, immutable payment transactions, immutable adjustment entries and coupon-redemption tracking. Monetary values are stored as integer whole rupees; SQLite REAL is not used for money. Payment transactions and adjustment entries have database triggers preventing update/delete. Bills keep separate billing and payment status fields.
 
-**Rollout status:** this migration is committed in source but has not been applied to the live D1 database. The Worker does not yet expose the pricing publication, bill generation, payment posting, adjustment or invoice endpoints; the new tables are groundwork only. Do not treat the new billing workflow as live until the Worker routes, Flutter integration and an explicitly approved D1 migration/deployment are completed.
+Migration `0007_billing_pricing.sql` adds account-scoped pricing versions, discount configurations, billing records, separate immutable payment transactions, immutable adjustment/refund entries, coupon redemption records, billing-cycle profiles, Admin holiday calendar and immutable audit events. Money is stored as integer whole rupees; SQLite REAL is not used for financial amounts.
+
+Authenticated Worker routes now exist in source:
+- `GET /v1/pricing`, `POST /v1/pricing/drafts`, `POST /v1/pricing/:id/publish`
+- `GET|POST /v1/billing/bills`
+- `GET /v1/billing/invoices/:billId`
+- `GET|POST /v1/billing/payments`
+- `POST /v1/billing/adjustments`
+- `GET|POST /v1/billing/discounts`
+- `GET|POST /v1/billing/coupons`
+- `GET|POST /v1/billing/holidays`
+- `GET|POST /v1/billing/profiles`
+- `GET /v1/billing/summary`
+
+Bill generation resolves the selected plan from an effective published pricing version. Temporary billable days are calculated from the Admin-managed holiday calendar, retaining Sundays as billable days. Monthly Sunday Add-on prices are resolved from a separate published add-on version. Discount and coupon eligibility is checked server-side; discount stacking is disabled. Payments are posted as distinct idempotent records, including Cash+UPI split. Adjustments and refunds are recorded separately and update the outstanding/payment status without rewriting the original invoice price snapshot. Invoice detail includes the immutable bill snapshot, payment history and adjustment history.
+
+**Rollout status:** all of the above is source code only. Migration 0007 has NOT been applied to live D1; Worker routes have NOT been deployed; Flutter Admin screens have NOT yet been connected. Do not treat the new billing workflow as live. The next implementation step is Flutter integration, followed by explicit approval before applying D1 migration or deploying the Worker.
