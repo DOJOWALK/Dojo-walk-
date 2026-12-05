@@ -1549,6 +1549,86 @@ class _CloudBillingHistoryState extends State<_CloudBillingHistory> {
 
   String _status(String value) => value.replaceAll('_', ' ').toUpperCase();
 
+  Future<void> _showInvoice(Map<String, dynamic> bill) async {
+    try {
+      final id = bill['id']?.toString() ?? '';
+      if (id.isEmpty) return;
+      final response = await AuthService.instance.getAuthenticatedJson(
+        '/v1/billing/invoices/${Uri.encodeComponent(id)}',
+      );
+      final raw = response['invoice'];
+      if (raw is! Map) throw const FormatException('Invalid invoice details');
+      final invoice = Map<String, dynamic>.from(raw);
+      if (!mounted) return;
+      final payments = (invoice['payments'] as List? ?? const [])
+          .whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+      final adjustments = (invoice['adjustments'] as List? ?? const [])
+          .whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(invoice['invoiceNumber']?.toString() ?? 'Invoice'),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('${widget.hi ? 'Billing Status' : 'Billing status'}: ${_status(invoice['billingStatus']?.toString() ?? '')}'),
+                  Text('${widget.hi ? 'Payment Status' : 'Payment status'}: ${_status(invoice['paymentStatus']?.toString() ?? '')}'),
+                  const Divider(),
+                  _previewLine(widget.hi ? 'कुल बिल' : 'Billed', (invoice['finalAmount'] as num?)?.toInt() ?? 0),
+                  _previewLine(widget.hi ? 'मिला' : 'Received', (invoice['receivedAmount'] as num?)?.toInt() ?? 0),
+                  _previewLine(widget.hi ? 'रिफंड' : 'Refunded', (invoice['refundedAmount'] as num?)?.toInt() ?? 0),
+                  _previewLine(widget.hi ? 'बाकी' : 'Outstanding', (invoice['outstandingAmount'] as num?)?.toInt() ?? 0, bold: true),
+                  const Divider(),
+                  Text(widget.hi ? 'भुगतान लेन-देन' : 'Payment transactions',
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                  if (payments.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(widget.hi ? 'अभी कोई भुगतान दर्ज नहीं है।' : 'No payments recorded yet.'),
+                    ),
+                  for (final payment in payments)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text('₹${(payment['amount'] as num?)?.toInt() ?? 0} • ${payment['method'] ?? ''}'),
+                      subtitle: Text('${_date(payment['paidAt'])}${(payment['reference']?.toString().isNotEmpty ?? false) ? ' • ${payment['reference']}' : ''}'),
+                    ),
+                  if (adjustments.isNotEmpty) ...[
+                    const Divider(),
+                    Text(widget.hi ? 'समायोजन / रिफंड' : 'Adjustments & refunds',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                    for (final adjustment in adjustments)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: Text('${_status(adjustment['type']?.toString() ?? '')} • ₹${(adjustment['amount'] as num?)?.toInt() ?? 0}'),
+                        subtitle: Text(adjustment['reason']?.toString() ?? ''),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(widget.hi ? 'बंद करें' : 'Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(widget.hi ? 'Invoice details लोड नहीं हो सकीं।' : 'Could not load invoice details.'),
+      ));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
