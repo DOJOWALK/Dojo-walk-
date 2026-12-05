@@ -361,6 +361,15 @@ export function adjustmentReplayMatches(existing, request) {
     existing.reason === request.reason && sameJsonValue(payload, request.payload);
 }
 
+export function mergeBillingProfilePayload(existingPayload,billingFields){
+  let prior={};
+  if(existingPayload!=null){
+    try{prior=typeof existingPayload==="string"?JSON.parse(existingPayload):existingPayload;}
+    catch{throw new Error("Billing profile details are invalid");}
+    if(!prior||typeof prior!=="object"||Array.isArray(prior))throw new Error("Billing profile details are invalid");
+  }
+  return {...prior,...billingFields};
+}
 export function buildBillWriteStatements({
   env,userId,body,id,customerId,bookingId,planId,invoiceNumber,idempotencyKey,
   start,end,invoiceDate,dueDate,billingStatus,payment,original,addon,discount,
@@ -383,12 +392,9 @@ export function buildBillWriteStatements({
     ];
     if(bookingType==="monthly"&&bookingId){
       const profileId=monthlyProfile?.id??safeId("billing_profile");
-      let priorProfilePayload={};
-      if(monthlyProfile?.payload){
-        try{priorProfilePayload=JSON.parse(monthlyProfile.payload);}catch{throw new Error("Billing profile details are invalid");}
-        if(!priorProfilePayload||typeof priorProfilePayload!=="object"||Array.isArray(priorProfilePayload))throw new Error("Billing profile details are invalid");
-      }
-      const profilePayload={...priorProfilePayload,pricingVersionId:versionId,planId,sundayAddonSelected:body.sundayAddonSelected===true};
+      const profilePayload=mergeBillingProfilePayload(monthlyProfile?.payload,{
+        pricingVersionId:versionId,planId,sundayAddonSelected:body.sundayAddonSelected===true,
+      });
       const addonSnapshot={versionId:addonVersionId,amount:addon,selected:body.sundayAddonSelected===true};
       if(monthlyProfile){
         statements.push(env.DB.prepare("UPDATE cloud_billing_profiles SET next_billing_date=?,due_date=?,sunday_addon_enabled=?,sunday_addon_snapshot=?,payload=?,updated_at=? WHERE user_id=? AND booking_id=?")
