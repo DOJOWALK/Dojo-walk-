@@ -361,6 +361,11 @@ export function adjustmentReplayMatches(existing, request) {
     existing.reason === request.reason && sameJsonValue(payload, request.payload);
 }
 
+export function adjustmentReversalDelta(originalType,amount){
+  if(!["credit","debit"].includes(originalType))throw new Error("Only credit or debit adjustments can be reversed");
+  if(!Number.isSafeInteger(amount)||amount<=0)throw new Error("Invalid reversal amount");
+  return originalType==="credit"?-amount:amount;
+}
 export function mergeBillingProfilePayload(existingPayload,billingFields){
   let prior={};
   if(existingPayload!=null){
@@ -939,7 +944,8 @@ async function handleAdjustments(request,env,userId,url){
       .bind(userId,valid.billId,originalId).first();
     if(valid.amount>original.amount_rupees-(reversed?.amount??0))
       return json({error:"Reversal amount exceeds the remaining original adjustment"},409);
-    adjustmentDelta=original.adjustment_type==="credit"?-valid.amount:valid.amount;
+    try{adjustmentDelta=adjustmentReversalDelta(original.adjustment_type,valid.amount);}
+    catch(error){return json({error:error instanceof Error?error.message:"Invalid adjustment reversal"},400);}
   }
   const newRefund=bill.refunded_amount_rupees+refundDelta;
   const newAdjustment=bill.adjustment_delta_rupees+adjustmentDelta;
