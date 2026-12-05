@@ -59,6 +59,37 @@ New finance records submitted through sync are validated before D1 writes. Payme
 
 Sync request collections (`customers`, `bookings`, `walks`, `payments`, `expenses`, and `deletions`) may be omitted when a batch does not contain that record type, matching the Flutter client's one-collection batches. If a collection key is present, its value must be an array; `null`, objects, strings, and other non-array values are rejected with HTTP 400 instead of being silently treated as an empty collection.
 
+## Billing bill creation with an initial payment (migration 0007)
+
+Authenticated `POST /v1/billing/bills` may include an optional `initialPayment` object when the Admin has actually received money:
+
+```json
+{
+  "customerId": "customer-id",
+  "bookingId": "booking-id",
+  "bookingType": "monthly",
+  "pricingVersionId": "published-price-version-id",
+  "planId": "monthly_double",
+  "billingPeriodStart": "2026-12-05",
+  "billingPeriodEnd": "2027-01-04",
+  "idempotencyKey": "bill:booking-id:2026-12-05:2027-01-04",
+  "initialPayment": {
+    "id": "payment-id",
+    "amount": 1000,
+    "paymentMethod": "cash_upi",
+    "cashAmount": 500,
+    "upiAmount": 500,
+    "paidAt": "2026-12-05T12:00:00+05:30",
+    "reference": "optional-upi-reference",
+    "idempotencyKey": "payment:booking-id:2026-12-05"
+  }
+}
+```
+
+The Worker validates the payment amount, method, split and timestamp, then inserts the bill, immutable payment transaction, billing profile changes (for monthly bills), coupon redemption and audit records in one D1 batch. Any failed statement rolls back the batch. The bill's received/outstanding totals and billing/payment statuses are initialized from the actual submitted payment. Do not send `initialPayment` when no money has been received; omit it and the bill remains Generated/Pending and Unpaid. `receivedAmount` is not accepted as a substitute for a payment transaction.
+
+The bill and payment have separate idempotency keys. Replaying the bill request with the same bill key and matching already-recorded initial payment returns the existing bill; it never inserts a second payment. If the bill already exists but the initial payment was not part of its original transaction, the Worker returns a conflict and the Admin must use the normal payment-recording endpoint. This endpoint operates on the Admin account's existing cloud customer and booking records; it does not create a customer-facing account or workflow.
+
 ## Important limitations before production
 - The Worker source and D1 migration are maintained in this repository; deploying the Worker and applying pending migrations are separate manual steps.
 - The Worker issues a 30-day bearer session and enforces the maximum age from session creation. Keep the session token in secure device storage; never embed a shared permanent API token in the APK. Keep the session token in secure device storage; never embed a shared permanent API token in the APK.
