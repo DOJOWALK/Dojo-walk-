@@ -352,6 +352,9 @@ async function handleBills(request, env, userId, url) {
     var bookingPayload={};try{bookingPayload=JSON.parse(bookingRow.payload);}catch{}
     const bookingType=required(body.bookingType,"booking type");
     if(!["monthly","temporary"].includes(bookingType))return json({error:"Unsupported booking type"},400);
+    const idempotencyKey=required(body.idempotencyKey??`bill:${bookingId}:${body.billingPeriodStart}:${body.billingPeriodEnd}`,"bill idempotency key",180);
+    const replay=await env.DB.prepare("SELECT id,invoice_number,billing_status,payment_status,final_amount_rupees,received_amount_rupees,outstanding_amount_rupees FROM cloud_bills WHERE user_id=? AND idempotency_key=?").bind(userId,idempotencyKey).first();
+    if(replay)return json({ok:true,id:replay.id,invoiceNumber:replay.invoice_number,billingStatus:replay.billing_status,paymentStatus:replay.payment_status,finalAmount:replay.final_amount_rupees,receivedAmount:replay.received_amount_rupees,outstandingAmount:replay.outstanding_amount_rupees,idempotentReplay:true});
     const versionId=required(body.pricingVersionId,"pricing version id");
     const version=await env.DB.prepare("SELECT id,pricing_scope,status,effective_at,applies_to,payload FROM cloud_pricing_versions WHERE user_id=? AND id=?").bind(userId,versionId).first();
     if(!version||!["published","scheduled"].includes(version.status)||Date.parse(version.effective_at)>Date.now()||version.pricing_scope!==bookingType)return json({error:"An effective published pricing version for this booking type is required"},409);
@@ -418,9 +421,6 @@ async function handleBills(request, env, userId, url) {
     const discount=discountResult.amount;
     const finalAmount=original+addon-discount;
     if((body.receivedAmount??0)!==0)return json({error:"Create the bill first, then record every payment as a separate transaction"},400);
-    const idempotencyKey=required(body.idempotencyKey??`bill:${bookingId}:${start.toISOString().slice(0,10)}:${end.toISOString().slice(0,10)}`,"bill idempotency key",180);
-    const replay=await env.DB.prepare("SELECT id,invoice_number,billing_status,payment_status,final_amount_rupees,received_amount_rupees,outstanding_amount_rupees FROM cloud_bills WHERE user_id=? AND idempotency_key=?").bind(userId,idempotencyKey).first();
-    if(replay)return json({ok:true,id:replay.id,invoiceNumber:replay.invoice_number,billingStatus:replay.billing_status,paymentStatus:replay.payment_status,finalAmount:replay.final_amount_rupees,receivedAmount:replay.received_amount_rupees,outstandingAmount:replay.outstanding_amount_rupees,idempotentReplay:true});
     const id=required(body.id??safeId("bill"),"bill id");
     const invoiceNumber=body.invoiceNumber?required(body.invoiceNumber,"invoice number",80):"DW-"+invoiceDate.toISOString().slice(0,10).replaceAll("-","")+"-"+id.slice(-8).toUpperCase();
     const billingStatus=body.billingStatus??"generated";
