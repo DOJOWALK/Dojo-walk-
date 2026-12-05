@@ -1835,6 +1835,8 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
                 initialPaymentMethod: bookingPaymentMethod,
                 couponCode: rebookingCouponCode.text.trim(),
                 sundayAddonSelected: !temporary && sundayEnabled,
+                sundayAddonVersionId: quote['sundayAddonVersionId']?.toString(),
+                expectedFinalAmount: quotedTotal,
               );
               if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? '${selectedPet.name} की नई Booking और Bill सेव हो गए।' : 'New booking and bill for ${selectedPet.name} were saved.')));
