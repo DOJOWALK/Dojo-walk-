@@ -1040,6 +1040,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     final maximum=TextEditingController();
     final minimum=TextEditingController();
     final expiry=TextEditingController();
+    final startDate=TextEditingController(text:DateTime.now().toIso8601String().substring(0,10));
     final usage=TextEditingController();
     final perCustomer=TextEditingController(text:'1');
     String type='percentage',scope='all';
@@ -1060,6 +1061,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
           TextField(controller:value,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Discount value')),
           TextField(controller:maximum,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Maximum discount ₹ (optional)')),
           TextField(controller:minimum,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Minimum bill ₹ (optional)')),
+          TextField(controller:startDate,decoration:const InputDecoration(labelText:'Start date YYYY-MM-DD')),
           TextField(controller:expiry,decoration:const InputDecoration(labelText:'Expiry date YYYY-MM-DD (optional)')),
           TextField(controller:usage,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Total usage limit (optional)')),
           TextField(controller:perCustomer,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Per-customer limit')),
@@ -1074,10 +1076,11 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     final discount=int.tryParse(value.text.trim());
     final maxDiscount=maximum.text.trim().isEmpty?null:int.tryParse(maximum.text.trim());
     final minBill=minimum.text.trim().isEmpty?null:int.tryParse(minimum.text.trim());
+    final starts=DateTime.tryParse(startDate.text.trim());
     final expires=expiry.text.trim().isEmpty?null:DateTime.tryParse(expiry.text.trim());
     final usageLimit=usage.text.trim().isEmpty?null:int.tryParse(usage.text.trim());
     final customerLimit=perCustomer.text.trim().isEmpty?null:int.tryParse(perCustomer.text.trim());
-    if(code.text.trim().isEmpty||discount==null||discount<=0||(type=='percentage'&&discount>100)||
+    if(code.text.trim().isEmpty||discount==null||discount<=0||starts==null||(type=='percentage'&&discount>100)||
       (maximum.text.trim().isNotEmpty&&(maxDiscount==null||maxDiscount<0))||
       (minimum.text.trim().isNotEmpty&&(minBill==null||minBill<0))||
       (expiry.text.trim().isNotEmpty&&expires==null)||
@@ -1094,11 +1097,11 @@ class _BillingManagementPageState extends State<BillingManagementPage>
         'discountValue':type=='percentage'?discount*100:discount,
         'maximumDiscount':maxDiscount,
         'minimumBill':minBill??0,
-        'startsAt':DateTime.now().toIso8601String(),
+        'startsAt':'${_dateOnly(starts)}T00:00:00+05:30',
         if(expires!=null)'expiresAt':'${_dateOnly(expires)}T23:59:59+05:30',
         'usageLimit':usageLimit,
         'perCustomerLimit':customerLimit,
-        'status':'active',
+        'status':starts.isAfter(DateTime.now())?'scheduled':'active',
         'eligibility':{'bookingTypes':scope=='all'?['monthly','temporary']:[scope]},
       });
     });
