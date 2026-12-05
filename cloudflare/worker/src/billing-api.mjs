@@ -383,7 +383,12 @@ export function buildBillWriteStatements({
     ];
     if(bookingType==="monthly"&&bookingId){
       const profileId=monthlyProfile?.id??safeId("billing_profile");
-      const profilePayload={pricingVersionId:versionId,planId,sundayAddonSelected:body.sundayAddonSelected===true};
+      let priorProfilePayload={};
+      if(monthlyProfile?.payload){
+        try{priorProfilePayload=JSON.parse(monthlyProfile.payload);}catch{throw new Error("Billing profile details are invalid");}
+        if(!priorProfilePayload||typeof priorProfilePayload!=="object"||Array.isArray(priorProfilePayload))throw new Error("Billing profile details are invalid");
+      }
+      const profilePayload={...priorProfilePayload,pricingVersionId:versionId,planId,sundayAddonSelected:body.sundayAddonSelected===true};
       const addonSnapshot={versionId:addonVersionId,amount:addon,selected:body.sundayAddonSelected===true};
       if(monthlyProfile){
         statements.push(env.DB.prepare("UPDATE cloud_billing_profiles SET next_billing_date=?,due_date=?,sunday_addon_enabled=?,sunday_addon_snapshot=?,payload=?,updated_at=? WHERE user_id=? AND booking_id=?")
