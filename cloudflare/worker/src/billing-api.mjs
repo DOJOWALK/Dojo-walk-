@@ -290,6 +290,21 @@ async function pricingAppliesToBooking(env,userId,version,customerId,bookingId,p
   }
   return false;
 }
+export function onboardingBookingMatchesPlan(booking, bookingType, plan) {
+  if(!booking||typeof booking!=="object"||!plan||typeof plan!=="object")return false;
+  if(!["monthly","temporary"].includes(bookingType))return false;
+  const bookingPlan=String(booking.billingPlan??"");
+  const duration=Number(booking.durationMinutes);
+  const customTimes=Array.isArray(booking.customTimes)?booking.customTimes:[];
+  const configuredWalks=customTimes.length||(booking.walkSession==="both"?2:1);
+  return !(
+    (bookingType==="temporary"&&bookingPlan!=="temporary")||
+    (bookingType==="monthly"&&bookingPlan==="temporary")||
+    duration!==Number(plan.walkDurationMinutes)||
+    configuredWalks!==Number(plan.walksPerDay)
+  );
+}
+
 export function billReplayMatches(replay, request) {
   let snapshot;
   try { snapshot = typeof replay.payload === "string" ? JSON.parse(replay.payload) : replay.payload; }
@@ -532,14 +547,7 @@ async function handleBills(request, env, userId, url) {
     try{start=dateOnly(body.billingPeriodStart,"billing period start");end=dateOnly(body.billingPeriodEnd,"billing period end");}
     catch(error){return json({error:error instanceof Error?error.message:"Invalid billing dates"},400);}
     if(onboarding){
-      const bookingPlan=String(bookingPayload.billingPlan??"");
-      const bookingDuration=Number(bookingPayload.durationMinutes);
-      const customTimes=Array.isArray(bookingPayload.customTimes)?bookingPayload.customTimes:[];
-      const configuredWalks=customTimes.length|| (bookingPayload.walkSession==="both"?2:1);
-      if((bookingType==="temporary"&&bookingPlan!=="temporary")||
-         (bookingType==="monthly"&&bookingPlan==="temporary")||
-         bookingDuration!==Number(plan.walkDurationMinutes)||
-         configuredWalks!==Number(plan.walksPerDay)){
+      if(!onboardingBookingMatchesPlan(bookingPayload,bookingType,plan)){
         return json({error:"Booking walk count, duration or type does not match the published pricing plan"},409);
       }
       if(bookingType==="temporary"){
