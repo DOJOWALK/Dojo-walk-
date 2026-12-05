@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildBillWriteStatements, onboardingPayloadMatches, stampOnboardingCustomer, billReplayMatches, onboardingBookingMatchesPlan } from "../src/billing-api.mjs";
+import { buildBillWriteStatements, onboardingPayloadMatches, stampOnboardingCustomer, billReplayMatches, paymentReplayMatches, adjustmentReplayMatches, onboardingBookingMatchesPlan } from "../src/billing-api.mjs";
 
 function makeDb() {
   const prepared = [];
@@ -190,4 +190,54 @@ test("temporary rebooking supports one to four explicitly configured walk slots"
   assert.equal(onboardingBookingMatchesPlan({
     billingPlan: "monthly_once", durationMinutes: 30, customTimes: ["07:00"],
   }, "temporary", { walksPerDay: 1, walkDurationMinutes: 30 }), false);
+});
+
+
+test("bill replay rejects changed coupon, discount and Sunday Add-on selection", () => {
+  const replay = {
+    customer_id: "customer-1", booking_id: "booking-1", pricing_version_id: "price-v1",
+    billing_period_start: "2026-12-05", billing_period_end: "2027-01-04",
+    payload: JSON.stringify({ bookingType: "temporary", planId: "temporary_double", couponCode: "SAVE10", discountConfigId: null, sundayAddonSelected: false }),
+  };
+  const request = {
+    customerId: "customer-1", bookingId: "booking-1", pricingVersionId: "price-v1",
+    planId: "temporary_double", billingPeriodStart: "2026-12-05", billingPeriodEnd: "2027-01-04",
+    bookingType: "temporary", couponCode: "save10", discountConfigId: null, sundayAddonSelected: false,
+  };
+  assert.equal(billReplayMatches(replay, request), true);
+  assert.equal(billReplayMatches(replay, { ...request, couponCode: "SAVE20" }), false);
+  assert.equal(billReplayMatches(replay, { ...request, discountConfigId: "discount-2", couponCode: null }), false);
+  assert.equal(billReplayMatches(replay, { ...request, sundayAddonSelected: true }), false);
+});
+
+test("payment replay requires the same bill and immutable payment details", () => {
+  const existing = {
+    id: "payment-1", bill_id: "bill-1", customer_id: "customer-1", amount_rupees: 500,
+    payment_method: "cash", cash_amount_rupees: 500, upi_amount_rupees: 0, reference: null,
+    paid_at: "2026-12-05T10:00:00.000Z", payload: JSON.stringify({ source: "manual" }),
+  };
+  const request = {
+    id: "payment-1", billId: "bill-1", customerId: "customer-1", paidAmount: 500,
+    method: "cash", cash: 500, upi: 0, reference: null, paidAt: "2026-12-05T10:00:00.000Z",
+    payload: { source: "manual" },
+  };
+  assert.equal(paymentReplayMatches(existing, request), true);
+  assert.equal(paymentReplayMatches(existing, { ...request, billId: "bill-2" }), false);
+  assert.equal(paymentReplayMatches(existing, { ...request, paidAmount: 600 }), false);
+  assert.equal(paymentReplayMatches(existing, { ...request, payload: { source: "other" } }), false);
+});
+
+test("adjustment replay requires the same bill, type, amount, reason and payload", () => {
+  const existing = {
+    id: "adjustment-1", bill_id: "bill-1", adjustment_type: "refund", amount_rupees: 200,
+    reason: "Refund approved", payload: JSON.stringify({ channel: "cash" }),
+  };
+  const request = {
+    id: "adjustment-1", billId: "bill-1", type: "refund", amount: 200,
+    reason: "Refund approved", payload: { channel: "cash" },
+  };
+  assert.equal(adjustmentReplayMatches(existing, request), true);
+  assert.equal(adjustmentReplayMatches(existing, { ...request, billId: "bill-2" }), false);
+  assert.equal(adjustmentReplayMatches(existing, { ...request, amount: 250 }), false);
+  assert.equal(adjustmentReplayMatches(existing, { ...request, type: "credit" }), false);
 });
