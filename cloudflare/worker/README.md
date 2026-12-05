@@ -91,7 +91,7 @@ The Flutter tracker accepts GPS fixes with accuracy up to 25 metres and filters 
 
 ## Versioned pricing and billing foundation (migration 0007)
 
-Migration `0007_billing_pricing.sql` adds account-scoped pricing versions, discount configurations, billing records, separate immutable payment transactions, immutable adjustment/refund entries, coupon redemption records, billing-cycle profiles, Admin holiday calendar and immutable audit events. Money is stored as integer whole rupees; SQLite REAL is not used for financial amounts.
+Migration `0007_billing_pricing.sql` adds account-scoped pricing versions, discount configurations, billing records, separate immutable payment transactions, immutable adjustment/refund entries, billing-cycle profiles, Admin holiday calendar and immutable audit events. Migration `0010_remove_coupons.sql` removes legacy coupon tables after migrations 0007–0009. Money is stored as integer whole rupees; SQLite REAL is not used for financial amounts.
 
 Authenticated Worker routes now exist in source:
 - `GET /v1/pricing`, `POST /v1/pricing/drafts`, `POST /v1/pricing/:id/publish`
@@ -101,13 +101,12 @@ Authenticated Worker routes now exist in source:
 - `GET|POST /v1/billing/payments`
 - `POST /v1/billing/adjustments`
 - `GET|POST /v1/billing/discounts`, `POST /v1/billing/discounts/:id` (status)
-- `GET|POST /v1/billing/coupons`, `POST /v1/billing/coupons/:id` (status)
 - `GET|POST /v1/billing/holidays`, `POST /v1/billing/holidays/:id` (update/deactivate)
 - `GET|POST /v1/billing/profiles`
 - `GET /v1/billing/summary`
 
-Bill generation resolves the selected plan from an effective published pricing version. Temporary billable days are calculated from the Admin-managed holiday calendar, retaining Sundays as billable days. Monthly Sunday Add-on prices are resolved from a separate published add-on version. Discount and coupon eligibility is checked server-side; discount stacking is disabled. Payments are posted as distinct idempotent records, including Cash+UPI split. Adjustments and refunds are recorded separately and update the outstanding/payment status without rewriting the original invoice price snapshot. Invoice detail includes the immutable bill snapshot, payment history and adjustment history.
+Bill generation resolves the selected plan from an effective published pricing version. Temporary billable days are calculated from the Admin-managed holiday calendar, retaining Sundays as billable days. Monthly Sunday Add-on prices are resolved from a separate published add-on version. The effective Admin-configured discount is applied automatically from Pricing settings; no coupon or booking-time discount selection is supported. Payments are posted as distinct idempotent records, including Cash+UPI split. Adjustments and refunds are recorded separately and update the outstanding/payment status without rewriting the original invoice price snapshot. Invoice detail includes the immutable bill snapshot, payment history and adjustment history.
 
-Flutter source now includes an owner-only Billing & Pricing page reachable from Manage. It calls the authenticated billing APIs for summary, pricing versions, plan publication, standard rate, Sunday Add-on, bill generation from an existing booking, payment entry, invoice PDF save/share, discount rates, coupons, holiday calendar and due-date changes. The Add New Customer flow and existing Finance/Reports pages are not yet fully migrated to this new billing ledger.
+Flutter source now includes an owner-only Billing & Pricing page reachable from Manage. It calls the authenticated billing APIs for summary, pricing versions, plan publication, standard rate, Sunday Add-on, bill generation from an existing booking, payment entry, invoice PDF save/share, Pricing-managed discount rules and holiday calendar and due-date changes. The Add New Customer flow and existing Finance/Reports pages are not yet fully migrated to this new billing ledger.
 
 **Rollout status:** all of the above is source code only. Migration 0007 has NOT been applied to live D1 and Worker routes have NOT been deployed. The new page will not work against the currently deployed Worker until migration and Worker rollout are explicitly approved and completed. Do not treat the new billing workflow as live.
