@@ -830,6 +830,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     final amount=TextEditingController();
     final cash=TextEditingController();
     final upi=TextEditingController();
+    final reference=TextEditingController();
     String method='cash';
     final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>StatefulBuilder(
       builder:(context,setDialog)=>AlertDialog(
@@ -851,6 +852,8 @@ class _BillingManagementPageState extends State<BillingManagementPage>
             TextField(controller:cash,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Cash amount')),
             TextField(controller:upi,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'UPI amount')),
           ],
+          if(method=='upi'||method=='cash_upi')
+            TextField(controller:reference,decoration:InputDecoration(labelText:_hi?'UPI Reference (वैकल्पिक)':'UPI reference (optional)')),
         ]),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:Text(_hi?'रद्द':'Cancel')),
@@ -874,6 +877,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
         'cashAmount':method=='cash'?received:cashAmount,
         'upiAmount':method=='upi'?received:upiAmount,
         'idempotencyKey':'payment-${bill['id']}-${DateTime.now().microsecondsSinceEpoch}',
+        if(reference.text.trim().isNotEmpty)'reference':reference.text.trim(),
         'paidAt':DateTime.now().toIso8601String(),
       });
     });
