@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
+import '../services/auth_service.dart';
 import '../data/app_repository.dart';
 import '../data/billing_engine.dart';
 import '../data/customer_booking_engine.dart';
@@ -1478,4 +1479,135 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       Expanded(child: Text(value.isEmpty ? '-' : value)),
     ]),
   );
+}
+
+
+/// Reads the authoritative billing ledger without merging it into the legacy
+/// FinanceData payment list. This keeps historical ledger entries separate
+/// from legacy payment records until the reconciliation migration is complete.
+class _CloudBillingHistory extends StatefulWidget {
+  const _CloudBillingHistory({required this.customerId, required this.hi});
+  final String customerId;
+  final bool hi;
+
+  @override
+  State<_CloudBillingHistory> createState() => _CloudBillingHistoryState();
+}
+
+class _CloudBillingHistoryState extends State<_CloudBillingHistory> {
+  bool _loading = true;
+  String? _error;
+  List<Map<String, dynamic>> _bills = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CloudBillingHistory oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.customerId != widget.customerId) _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final path = '/v1/billing/bills?customerId=${Uri.encodeQueryComponent(widget.customerId)}';
+      final response = await AuthService.instance.getAuthenticatedJson(path);
+      final raw = response['bills'];
+      if (raw is! List) throw const FormatException('Invalid billing history response');
+      final bills = raw.whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item)).toList();
+      if (!mounted) return;
+      setState(() {
+        _bills = bills;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = widget.hi
+            ? 'Cloud Billing History अभी उपलब्ध नहीं है। पुरानी Payment History नीचे अलग दिखाई दे रही है।'
+            : 'Cloud billing history is not available yet. Legacy payment history remains shown separately below.';
+        _loading = false;
+      });
+    }
+  }
+
+  String _date(dynamic value) {
+    if (value is! String || value.isEmpty) return '—';
+    final parsed = DateTime.tryParse(value);
+    if (parsed == null) return value;
+    return '${parsed.day.toString().padLeft(2, '0')}/${parsed.month.toString().padLeft(2, '0')}/${parsed.year}';
+  }
+
+  String _status(String value) => value.replaceAll('_', ' ').toUpperCase();
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Card(child: Padding(
+        padding: EdgeInsets.all(14),
+        child: Center(child: CircularProgressIndicator()),
+      ));
+    }
+    if (_error != null) {
+      return Card(child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Text(_error!),
+      ));
+    }
+    if (_bills.isEmpty) {
+      return Card(child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Text(widget.hi
+            ? 'नए Billing Ledger में अभी कोई Bill नहीं है।'
+            : 'No bills have been recorded in the new billing ledger yet.'),
+      ));
+    }
+    return Column(
+      children: _bills.map((bill) {
+        final status = bill['billingStatus']?.toString() ?? 'draft';
+        final paymentStatus = bill['paymentStatus']?.toString() ?? 'unpaid';
+        final invoice = bill['invoiceNumber']?.toString() ?? bill['id']?.toString() ?? '';
+        final start = _date(bill['billingPeriodStart']);
+        final end = _date(bill['billingPeriodEnd']);
+        final finalAmount = (bill['finalAmount'] as num?)?.toInt() ?? 0;
+        final received = (bill['receivedAmount'] as num?)?.toInt() ?? 0;
+        final outstanding = (bill['outstandingAmount'] as num?)?.toInt() ?? 0;
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Expanded(child: Text(invoice,
+                    style: const TextStyle(fontWeight: FontWeight.w800))),
+                  Text(_status(status),
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+                ]),
+                const SizedBox(height: 5),
+                Text('$start – $end',
+                  style: Theme.of(context).textTheme.bodySmall),
+                const Divider(height: 18),
+                _previewLine(widget.hi ? 'कुल बिल' : 'Billed', finalAmount),
+                _previewLine(widget.hi ? 'मिला' : 'Received', received),
+                _previewLine(widget.hi ? 'बाकी' : 'Outstanding', outstanding,
+                  bold: outstanding > 0),
+                const SizedBox(height: 5),
+                Text('${widget.hi ? 'Payment' : 'Payment'}: ${_status(paymentStatus)}',
+                  style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
 }
