@@ -100,8 +100,6 @@ class AppRepository {
     required WalkBooking booking,
     int initialPaymentAmount = 0,
     String initialPaymentMethod = 'cash',
-    String couponCode = '',
-    String discountConfigId = '',
     String paymentReference = '',
   }) async {
     if (!AuthService.instance.isConfigured) {
@@ -126,9 +124,6 @@ class AppRepository {
     if (initialPaymentAmount < 0 ||
         !const {'cash', 'upi'}.contains(initialPaymentMethod)) {
       throw ArgumentError('Initial payment details are invalid.');
-    }
-    if (couponCode.trim().isNotEmpty && discountConfigId.trim().isNotEmpty) {
-      throw ArgumentError('Coupon और Discount एक साथ लागू नहीं हो सकते।');
     }
 
     String dateKey(DateTime value) =>
@@ -228,8 +223,6 @@ class AppRepository {
         'billingPeriodStart': dateKey(start),
         'billingPeriodEnd': dateKey(end),
         'sundayAddonSelected': bookingType == 'monthly' && customer.sundaySession != 'off',
-        if (couponCode.trim().isNotEmpty) 'couponCode': couponCode.trim().toUpperCase(),
-        if (discountConfigId.trim().isNotEmpty) 'discountConfigId': discountConfigId.trim(),
         'idempotencyKey': 'onboarding:${booking.id}:${dateKey(start)}:${dateKey(end)}',
         'onboardingBundle': {
           'customer': customer.toJson(),
@@ -261,7 +254,6 @@ class AppRepository {
     int initialPaymentAmount = 0,
     String initialPaymentMethod = 'cash',
     String paymentReference = '',
-    String couponCode = '',
     bool sundayAddonSelected = false,
     String? sundayAddonVersionId,
     int? expectedFinalAmount,
@@ -313,7 +305,6 @@ class AppRepository {
           'sundayAddonVersionId': sundayAddonVersionId,
         if (expectedFinalAmount != null) 'expectedFinalAmount': expectedFinalAmount,
         'idempotencyKey': 'booking-bill:${booking.id}:${dateKey(billingPeriodStart)}:${dateKey(billingPeriodEnd)}',
-        if (couponCode.trim().isNotEmpty) 'couponCode': couponCode.trim(),
         'onboardingBundle': {
           'customer': customer.toJson(),
           'booking': booking.toJson(),
