@@ -200,7 +200,7 @@ function anchoredCycleDate(anchorDay,year,monthIndex){
   const lastDay=new Date(Date.UTC(year,monthIndex+1,0)).getUTCDate();
   return new Date(Date.UTC(year,monthIndex,Math.min(anchorDay,lastDay)));
 }
-function nextAnchoredDate(joiningDate,afterDate,anchor=joiningDate.getUTCDate()){
+export function nextAnchoredDate(joiningDate,afterDate,anchor=joiningDate.getUTCDate()){
   let year=afterDate.getUTCFullYear(),month=afterDate.getUTCMonth();
   const make=(y,m)=>{
     const last=new Date(Date.UTC(y,m+1,0)).getUTCDate();
@@ -762,7 +762,7 @@ async function handleBillQuote(request,env,userId,url){
   const calendarDays=Math.floor((end-start)/86400000)+1;
   if((bookingType==="monthly"&&calendarDays>40)||(bookingType==="temporary"&&calendarDays>367))return json({error:"Billing period is outside the supported range"},400);
   const rows=await env.DB.prepare("SELECT id,version_number,pricing_scope,status,effective_at,applies_to,payload FROM cloud_pricing_versions WHERE user_id=? AND pricing_scope=? AND status IN ('published','scheduled') AND effective_at<=? ORDER BY effective_at DESC,version_number DESC LIMIT 100")
-    .bind(userId,bookingType,nowIso()).all();
+    .bind(userId,bookingType,start.toISOString()).all();
   const existingCustomer=await env.DB.prepare("SELECT payload FROM cloud_customers WHERE user_id=? AND id=?").bind(userId,customerId).first();
   let candidateCustomer={createdAt:nowIso()};
   if(existingCustomer){
