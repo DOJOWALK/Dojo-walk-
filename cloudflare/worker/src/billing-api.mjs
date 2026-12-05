@@ -448,7 +448,8 @@ async function handleBills(request, env, userId, url) {
     const currentPaymentStatus=paymentStatus(finalAmount,receivedAmount);
     const invoiceNumber=body.invoiceNumber?required(body.invoiceNumber,"invoice number",80):"DW-"+invoiceDate.toISOString().slice(0,10).replaceAll("-","")+"-"+id.slice(-8).toUpperCase();
     const billingStatus=body.billingStatus??(initialPayment?(outstandingAmount===0?"paid":"partially_paid"):"generated");
-    if(!["generated","pending","paid","partially_paid"].includes(billingStatus))return json({error:"Unsupported initial billing status"},400);
+    const allowedBillingStatuses=initialPayment?["paid","partially_paid"]:["generated","pending"];
+    if(!allowedBillingStatuses.includes(billingStatus))return json({error:"Billing status must match whether an initial payment was recorded"},400);
     if(initialPayment&&billingStatus!==(outstandingAmount===0?"paid":"partially_paid"))return json({error:"Billing status must match the initial payment balance"},400);
     let standardRateSnapshot=null,standardDailyValue=null,packageSavingsPerDay=0;
     if(bookingType==="temporary"){
