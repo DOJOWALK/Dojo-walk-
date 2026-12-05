@@ -384,11 +384,11 @@ async function handleBills(request, env, userId, url) {
     const calendarDays=Math.floor((end-start)/86400000)+1;
     if(bookingType==="monthly"&&calendarDays>40)return json({error:"Monthly billing period exceeds the expected cycle length"},400);
     if(bookingType==="temporary"&&calendarDays>367)return json({error:"Temporary booking cannot exceed 367 calendar days"},400);
-    let billableDays=null,original=unitPrice;
+    let billableDays=null,original=unitPrice,holidays=new Set();
     if(bookingType==="temporary"){
       const holidayRows=await env.DB.prepare("SELECT holiday_date FROM cloud_billing_holidays WHERE user_id=? AND active=1 AND holiday_type='additional' AND is_service_day=0 AND applicable_booking_types LIKE ? AND holiday_date>=? AND holiday_date<=?")
         .bind(userId,'%"temporary"%',start.toISOString().slice(0,10),end.toISOString().slice(0,10)).all();
-      const holidays=new Set((holidayRows.results??[]).map(row=>row.holiday_date));
+      holidays=new Set((holidayRows.results??[]).map(row=>row.holiday_date));
       billableDays=0;
       for(let day=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth(),start.getUTCDate()));day<=new Date(Date.UTC(end.getUTCFullYear(),end.getUTCMonth(),end.getUTCDate()));day.setUTCDate(day.getUTCDate()+1)){
         const key=day.toISOString().slice(0,10);
