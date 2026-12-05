@@ -77,12 +77,7 @@ class PremiumDashboardPage extends StatelessWidget {
             title: Text(item.customer.petName.isEmpty ? item.customer.name : item.customer.petName,
               style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text('${item.customer.name} • ${formatClock(item.at)} • ${item.customer.durationMinutes} min'),
-            trailing: TextButton.icon(
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
-                customer: item.customer, at: item.at, data: data, start: start))),
-              icon: const Icon(Icons.open_in_new_rounded, size: 16),
-              label: Text(hi ? 'चुनें' : 'Select'),
-            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
               customer: item.customer, at: item.at, data: data, start: start))),
           ),
