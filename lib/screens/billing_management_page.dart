@@ -104,6 +104,18 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     ];
   }
 
+  List<Map<String, dynamic>> _plansForDiscount(String scope) {
+    final version = _latestVersion(scope);
+    final payload = version?['payload'];
+    if (payload is Map && payload['plans'] is List) {
+      final configured = _maps(payload['plans'])
+          .where((plan) => plan['active'] != false)
+          .toList();
+      if (configured.isNotEmpty) return configured;
+    }
+    return _defaultPlans(scope);
+  }
+
   Map<String, dynamic>? _latestVersion(String scope) {
     final now=DateTime.now();
     final rows = _versions.where((item) {
@@ -1015,7 +1027,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
           ],onChanged:(v){if(v!=null)setDialog(()=>{scope=v;plan='all';});}),
           DropdownButtonFormField<String>(value:plan,items:[
             DropdownMenuItem(value:'all',child:Text(_hi?'सभी Plans':'All plans')),
-            ..._defaultPlans(scope).map((item)=>DropdownMenuItem(value:item['id'].toString(),child:Text(item['name'].toString()))),
+            ..._plansForDiscount(scope).map((item)=>DropdownMenuItem(value:item['id'].toString(),child:Text(item['name'].toString()))),
           ],onChanged:(v){if(v!=null)setDialog(()=>plan=v);}),
           DropdownButtonFormField<String>(value:type,items:const[
             DropdownMenuItem(value:'percentage',child:Text('Percentage')),
