@@ -29,7 +29,6 @@ class _BillingManagementPageState extends State<BillingManagementPage>
   List<Map<String, dynamic>> _versions = [];
   List<Map<String, dynamic>> _bills = [];
   List<Map<String, dynamic>> _discounts = [];
-  List<Map<String, dynamic>> _coupons = [];
   List<Map<String, dynamic>> _holidays = [];
   List<Map<String, dynamic>> _profiles = [];
 
@@ -49,7 +48,6 @@ class _BillingManagementPageState extends State<BillingManagementPage>
         _api.getAuthenticatedJson('/v1/pricing'),
         _api.getAuthenticatedJson('/v1/billing/bills'),
         _api.getAuthenticatedJson('/v1/billing/discounts'),
-        _api.getAuthenticatedJson('/v1/billing/coupons'),
         _api.getAuthenticatedJson('/v1/billing/holidays'),
         _api.getAuthenticatedJson('/v1/billing/profiles'),
       ]);
@@ -59,9 +57,8 @@ class _BillingManagementPageState extends State<BillingManagementPage>
         _versions = _maps(results[1]['versions']);
         _bills = _maps(results[2]['bills']);
         _discounts = _maps(results[3]['discounts']);
-        _coupons = _maps(results[4]['coupons']);
-        _holidays = _maps(results[5]['holidays']);
-        _profiles = _maps(results[6]['profiles']);
+        _holidays = _maps(results[4]['holidays']);
+        _profiles = _maps(results[5]['profiles']);
         _loading = false;
       });
     } catch (error) {
@@ -477,7 +474,6 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     final start=TextEditingController(text:_dateOnly(today));
     final end=TextEditingController(text:_dateOnly(_monthlyPeriodEnd(today)));
     final due=TextEditingController();
-    final coupon=TextEditingController();
     final initialReceived=TextEditingController();
     final initialCash=TextEditingController();
     final initialUpi=TextEditingController();
@@ -600,7 +596,6 @@ class _BillingManagementPageState extends State<BillingManagementPage>
                 title:Text(_hi?'Sunday Add-on चुनें':'Opt in to Sunday Add-on'),
                 onChanged:(value)=>setDialog(()=>sundayAddon=value??false),
               ),
-            TextField(controller:coupon,decoration:InputDecoration(labelText:_hi?'Coupon Code (वैकल्पिक)':'Coupon code (optional)')),
             if(plans.any((item)=>item['id'].toString()==planId)&&DateTime.tryParse(start.text)!=null&&DateTime.tryParse(end.text)!=null&&!DateTime.parse(end.text).isBefore(DateTime.parse(start.text)))
               Builder(builder:(context){
                 final estimate=_estimateBill(
@@ -694,7 +689,6 @@ class _BillingManagementPageState extends State<BillingManagementPage>
         'billingPeriodEnd':_dateOnly(endDate),
         if(dueDate!=null)'dueDate':_dateOnly(dueDate),
         'sundayAddonSelected':sundayAddon,
-        if(coupon.text.trim().isNotEmpty)'couponCode':coupon.text.trim(),
         if(collectInitialPayment)'initialPayment':{
           'id':'payment-$bookingId-${_dateOnly(startDate)}',
           'amount':receivedAmount,
@@ -1076,79 +1070,6 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     });
   }
 
-  Future<void> _createCoupon() async {
-    final code=TextEditingController();
-    final value=TextEditingController(text:'10');
-    final maximum=TextEditingController();
-    final minimum=TextEditingController();
-    final expiry=TextEditingController();
-    final startDate=TextEditingController(text:DateTime.now().toIso8601String().substring(0,10));
-    final usage=TextEditingController();
-    final perCustomer=TextEditingController(text:'1');
-    String type='percentage',scope='all';
-    final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>StatefulBuilder(
-      builder:(context,setDialog)=>AlertDialog(
-        title:Text(_hi?'Coupon जोड़ें':'Add coupon'),
-        content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-          TextField(controller:code,decoration:const InputDecoration(labelText:'Coupon code')),
-          DropdownButtonFormField<String>(value:scope,items:const[
-            DropdownMenuItem(value:'all',child:Text('All booking types')),
-            DropdownMenuItem(value:'monthly',child:Text('Monthly')),
-            DropdownMenuItem(value:'temporary',child:Text('Temporary')),
-          ],onChanged:(v){if(v!=null)setDialog(()=>scope=v);}),
-          DropdownButtonFormField<String>(value:type,items:const[
-            DropdownMenuItem(value:'percentage',child:Text('Percentage')),
-            DropdownMenuItem(value:'fixed',child:Text('Fixed amount')),
-          ],onChanged:(v){if(v!=null)setDialog(()=>type=v);}),
-          TextField(controller:value,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Discount value')),
-          TextField(controller:maximum,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Maximum discount ₹ (optional)')),
-          TextField(controller:minimum,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Minimum bill ₹ (optional)')),
-          TextField(controller:startDate,decoration:const InputDecoration(labelText:'Start date YYYY-MM-DD')),
-          TextField(controller:expiry,decoration:const InputDecoration(labelText:'Expiry date YYYY-MM-DD (optional)')),
-          TextField(controller:usage,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Total usage limit (optional)')),
-          TextField(controller:perCustomer,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Per-customer limit')),
-        ])),
-        actions:[
-          TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:Text(_hi?'रद्द':'Cancel')),
-          FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:Text(_hi?'Save':'Save')),
-        ],
-      ),
-    ));
-    if(confirmed!=true)return;
-    final discount=int.tryParse(value.text.trim());
-    final maxDiscount=maximum.text.trim().isEmpty?null:int.tryParse(maximum.text.trim());
-    final minBill=minimum.text.trim().isEmpty?null:int.tryParse(minimum.text.trim());
-    final starts=DateTime.tryParse(startDate.text.trim());
-    final expires=expiry.text.trim().isEmpty?null:DateTime.tryParse(expiry.text.trim());
-    final usageLimit=usage.text.trim().isEmpty?null:int.tryParse(usage.text.trim());
-    final customerLimit=perCustomer.text.trim().isEmpty?null:int.tryParse(perCustomer.text.trim());
-    if(code.text.trim().isEmpty||discount==null||discount<=0||starts==null||(type=='percentage'&&discount>100)||
-      (maximum.text.trim().isNotEmpty&&(maxDiscount==null||maxDiscount<0))||
-      (minimum.text.trim().isNotEmpty&&(minBill==null||minBill<0))||
-      (expiry.text.trim().isNotEmpty&&expires==null)||
-      (usage.text.trim().isNotEmpty&&(usageLimit==null||usageLimit<1))||
-      (perCustomer.text.trim().isNotEmpty&&(customerLimit==null||customerLimit<1))){
-      _message(_hi?'Coupon विवरण सही नहीं है।':'Enter valid coupon details.');
-      return;
-    }
-    await _save(() async {
-      await _api.postAuthenticatedJson('/v1/billing/coupons',{
-        'id':'coupon-${DateTime.now().microsecondsSinceEpoch}',
-        'code':code.text.trim(),
-        'discountType':type,
-        'discountValue':type=='percentage'?discount*100:discount,
-        'maximumDiscount':maxDiscount,
-        'minimumBill':minBill??0,
-        'startsAt':'${_dateOnly(starts)}T00:00:00+05:30',
-        if(expires!=null)'expiresAt':'${_dateOnly(expires)}T23:59:59+05:30',
-        'usageLimit':usageLimit,
-        'perCustomerLimit':customerLimit,
-        'status':starts.isAfter(DateTime.now())?'scheduled':'active',
-        'eligibility':{'bookingTypes':scope=='all'?['monthly','temporary']:[scope]},
-      });
-    });
-  }
-
   Future<void> _createHoliday() async {
     final date=TextEditingController(text:DateTime.now().toIso8601String().substring(0,10));
     final name=TextEditingController();
@@ -1290,6 +1211,35 @@ class _BillingManagementPageState extends State<BillingManagementPage>
         FilledButton.icon(onPressed:_saving?null:_editSundayAddon,icon:const Icon(Icons.wb_sunny_outlined),label:Text(_hi?'Sunday Add-on':'Sunday Add-on')),
       ]),
       const SizedBox(height:12),
+      const Divider(height:28),
+      Text(_hi?'Pricing में Discount सेटिंग':'Discount settings in Pricing',style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)),
+      FilledButton.icon(onPressed:_saving?null:_createDiscount,icon:const Icon(Icons.percent),label:Text(_hi?'Discount Rate जोड़ें':'Add discount rate')),
+      for(final item in _discounts)
+        Card(child:ListTile(
+          title:Text(_discountLabel(item['config']?['discountType'],item['config']?['discountValue'])),
+          subtitle:Text('${item['status']} • ${_date(item['effectiveAt'])}'),
+          trailing:PopupMenuButton<String>(
+            onSelected:(value)=>_changeStatus('/v1/billing/discounts',item['id'].toString(),value),
+            itemBuilder:(_)=>[
+              const PopupMenuItem(value:'active',child:Text('Activate')),
+              const PopupMenuItem(value:'inactive',child:Text('Deactivate')),
+            ],
+          ),
+        )),
+      const Divider(height:28),
+      FilledButton.icon(onPressed:_saving?null:_createCoupon,icon:const Icon(Icons.local_offer_outlined),label:Text(_hi?'Coupon जोड़ें':'Add coupon')),
+      for(final item in _coupons)
+        Card(child:ListTile(
+          title:Text(item['code'].toString()),
+          subtitle:Text('${_discountLabel(item['discountType'],item['discountValue'])} • ${item['status']}'),
+          trailing:PopupMenuButton<String>(
+            onSelected:(value)=>_changeStatus('/v1/billing/coupons',item['id'].toString(),value),
+            itemBuilder:(_)=>[
+              const PopupMenuItem(value:'active',child:Text('Activate')),
+              const PopupMenuItem(value:'inactive',child:Text('Deactivate')),
+            ],
+          ),
+        )),
       for(final version in _versions)
         Card(child:ListTile(
           title:Text('${version['pricing_scope']??version['pricingScope']} • v${version['version_number']??version['versionNumber']}'),
@@ -1345,35 +1295,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
 
   Widget _rules(){
     return ListView(padding:const EdgeInsets.all(16),children:[
-      FilledButton.icon(onPressed:_saving?null:_createDiscount,icon:const Icon(Icons.percent),label:Text(_hi?'Discount Rate जोड़ें':'Add discount rate')),
-      for(final item in _discounts)
-        Card(child:ListTile(
-          title:Text(_discountLabel(item['config']?['discountType'],item['config']?['discountValue'])),
-          subtitle:Text('${item['status']} • ${_date(item['effectiveAt'])}'),
-          trailing:PopupMenuButton<String>(
-            onSelected:(value)=>_changeStatus('/v1/billing/discounts',item['id'].toString(),value),
-            itemBuilder:(_)=>[
-              const PopupMenuItem(value:'active',child:Text('Activate')),
-              const PopupMenuItem(value:'inactive',child:Text('Deactivate')),
-            ],
-          ),
-        )),
-      const Divider(height:28),
-      FilledButton.icon(onPressed:_saving?null:_createCoupon,icon:const Icon(Icons.local_offer_outlined),label:Text(_hi?'Coupon जोड़ें':'Add coupon')),
-      for(final item in _coupons)
-        Card(child:ListTile(
-          title:Text(item['code'].toString()),
-          subtitle:Text('${_discountLabel(item['discountType'],item['discountValue'])} • ${item['status']}'),
-          trailing:PopupMenuButton<String>(
-            onSelected:(value)=>_changeStatus('/v1/billing/coupons',item['id'].toString(),value),
-            itemBuilder:(_)=>[
-              const PopupMenuItem(value:'active',child:Text('Activate')),
-              const PopupMenuItem(value:'inactive',child:Text('Deactivate')),
-            ],
-          ),
-        )),
-      const Divider(height:28),
-      FilledButton.icon(onPressed:_saving?null:_createHoliday,icon:const Icon(Icons.event_busy_outlined),label:Text(_hi?'Temporary Holiday जोड़ें':'Add temporary holiday')),
+            FilledButton.icon(onPressed:_saving?null:_createHoliday,icon:const Icon(Icons.event_busy_outlined),label:Text(_hi?'Temporary Holiday जोड़ें':'Add temporary holiday')),
       for(final item in _holidays)
         Card(child:ListTile(
           title:Text('${item['name']}'),
