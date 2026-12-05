@@ -365,7 +365,7 @@ async function handleBills(request, env, userId, url) {
         const requestedKey=required(requestedPayment.idempotencyKey,"payment idempotency key",160);
         const priorPayment=await env.DB.prepare("SELECT id,bill_id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at FROM cloud_billing_payments WHERE user_id=? AND idempotency_key=?").bind(userId,requestedKey).first();
         if(!priorPayment||priorPayment.bill_id!==replay.id)return json({error:"Bill already exists without this initial payment; record the payment separately to avoid duplicate billing"},409);
-        const requestedAmount=integer(requestedPayment.amount,"initial payment amount",{min:1});
+        const requestedAmount=integer(requestedPayment.amount,"initial payment amount",1);
         const requestedMethod=required(requestedPayment.paymentMethod,"payment method",32);
         const requestedCash=integer(requestedPayment.cashAmount??0,"cash payment amount");
         const requestedUpi=integer(requestedPayment.upiAmount??0,"UPI payment amount");
