@@ -191,7 +191,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
               decoration: InputDecoration(labelText: _hi ? 'किस पर लागू होगा' : 'Apply to'),
               items: [
                 DropdownMenuItem(value:'new_only',child:Text(_hi?'नए ग्राहक':'New customers only')),
-                DropdownMenuItem(value:'next_renewal',child:Text(_hi?'अगले Renewal पर':'Existing customers at next renewal')),
+                if(scope=='monthly')DropdownMenuItem(value:'next_renewal',child:Text(_hi?'अगले Renewal पर':'Existing customers at next renewal')),
                 DropdownMenuItem(value:'future_date',child:Text(_hi?'चुनी तारीख से सभी नई Billing':'All future billing from effective date')),
               ],
               onChanged: (value) { if(value!=null)setDialog(()=>applyTo=value); },
