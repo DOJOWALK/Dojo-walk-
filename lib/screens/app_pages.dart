@@ -1919,7 +1919,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       case 'customer_pet_name_required':
         return hi ? 'हर पेट का नाम भरें।' : 'Enter each pet name.';
     }
-    if (selectedBillingPlan == 'temporary') {
+    if (selectedBillingPlan == 'temporary' && existingCustomerBooking == null) {
       if (temporaryEndDate == null) {
         return hi ? 'टेम्पररी बुकिंग की अंतिम तारीख चुनें।' : 'Choose the temporary booking end date.';
       }
@@ -2178,7 +2178,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                       title: Text(hi ? 'शुरू होने की तारीख' : 'Start date'),
                       subtitle: Text('${temporaryStartDate.day}/${temporaryStartDate.month}/${temporaryStartDate.year}'),
                       trailing: const Icon(Icons.calendar_month),
-                      onTap: () async {
+                      onTap: existingCustomerBooking == null ? () async {
                         final picked = await showDatePicker(
                           context: context, initialDate: temporaryStartDate,
                           firstDate: DateTime(2020), lastDate: DateTime(2100));
@@ -2189,7 +2189,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                           }
                           error = null;
                         });
-                      },
+                      } : null,
                     ),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
@@ -2198,7 +2198,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                         ? (hi ? 'तारीख चुनें' : 'Select end date')
                         : '${temporaryEndDate!.day}/${temporaryEndDate!.month}/${temporaryEndDate!.year}'),
                       trailing: const Icon(Icons.event),
-                      onTap: () async {
+                      onTap: existingCustomerBooking == null ? () async {
                         final picked = await showDatePicker(
                           context: context,
                           initialDate: temporaryEndDate ?? temporaryStartDate,
@@ -2207,7 +2207,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                           temporaryEndDate = DateTime(picked.year, picked.month, picked.day);
                           error = null;
                         });
-                      },
+                      } : null,
                     ),
                     Text(hi
                       ? 'रविवार बिल योग्य रहेंगे; अतिरिक्त छुट्टियाँ बिल बनाते समय अलग से घटेंगी।'
@@ -2653,7 +2653,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   }
 
   for (final c in [name, phone, addressFlat, addressSociety, addressCity, addressPin, pet, breed, age, time,
-    eveningTime, fee, duration, notes, initialPaidAmount, ...extraPetNames]) { c.dispose(); }
+    eveningTime, thirdWalkTime, fourthWalkTime, fee, duration, notes, initialPaidAmount, ...extraPetNames]) { c.dispose(); }
 }
 
 
