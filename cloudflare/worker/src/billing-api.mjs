@@ -90,7 +90,7 @@ async function resolveDiscount(env,userId,body,customerId,planId,bookingType,bas
   if(body.discountConfigId&&body.couponCode)throw new Error("Discount stacking is disabled");
   if(body.discountConfigId){
     const row=await env.DB.prepare("SELECT status,effective_at,expires_at,payload FROM cloud_discount_configs WHERE user_id=? AND id=?").bind(userId,body.discountConfigId).first();
-    if(!row||row.status!=="active"||Date.parse(row.effective_at)>Date.now()||(row.expires_at&&Date.parse(row.expires_at)<Date.now()))throw new Error("Discount is not active");
+    if(!row||!["active","scheduled"].includes(row.status)||Date.parse(row.effective_at)>Date.now()||(row.expires_at&&Date.parse(row.expires_at)<Date.now()))throw new Error("Discount is not active");
     const config=JSON.parse(row.payload);
     if(Array.isArray(config.bookingTypes)&&!config.bookingTypes.includes(bookingType))throw new Error("Discount is not eligible for this booking type");
     if(Array.isArray(config.planIds)&&!config.planIds.includes(planId))throw new Error("Discount is not eligible for this plan");
@@ -100,7 +100,7 @@ async function resolveDiscount(env,userId,body,customerId,planId,bookingType,bas
     const code=required(body.couponCode,"coupon code",48).toUpperCase();
     const row=await env.DB.prepare("SELECT * FROM cloud_coupons WHERE user_id=? AND code=?").bind(userId,code).first();
     const now=Date.now();
-    if(!row||row.status!=="active"||Date.parse(row.starts_at)>now||(row.expires_at&&Date.parse(row.expires_at)<now))throw new Error("Coupon is not active");
+    if(!row||!["active","scheduled"].includes(row.status)||Date.parse(row.starts_at)>now||(row.expires_at&&Date.parse(row.expires_at)<now))throw new Error("Coupon is not active");
     if(base<row.minimum_bill_rupees)throw new Error("Bill does not meet coupon minimum");
     const eligibility=JSON.parse(row.eligibility_payload);
     if(Array.isArray(eligibility.bookingTypes)&&!eligibility.bookingTypes.includes(bookingType))throw new Error("Coupon is not eligible for this booking type");
@@ -208,15 +208,9 @@ async function handleBills(request, env, userId, url) {
     if([start,end,invoiceDate,...(dueDate?[dueDate]:[])].some(date=>Number.isNaN(date.getTime()))||end<start)return json({error:"Invalid billing dates"},400);
     let billableDays=null,original=unitPrice;
     if(bookingType==="temporary"){
-      const holidayInput=Array.isArray(body.additionalHolidayDates)?body.additionalHolidayDates:[];
-      if(holidayInput.length>100) return json({error:"Too many holiday dates"},400);
-      const holidays=new Set();
-      for(const value of holidayInput){
-        if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return json({error:"Invalid holiday date"},400);
-        const date=new Date(value+"T00:00:00.000Z");
-        if(Number.isNaN(date.getTime())||date<new Date(start.toISOString().slice(0,10)+"T00:00:00.000Z")||date>new Date(end.toISOString().slice(0,10)+"T00:00:00.000Z"))return json({error:"Holiday date is outside the billing period"},400);
-        holidays.add(value);
-      }
+      const holidayRows=await env.DB.prepare("SELECT holiday_date FROM cloud_billing_holidays WHERE user_id=? AND active=1 AND holiday_type='additional' AND is_service_day=0 AND applicable_booking_types LIKE ? AND holiday_date>=? AND holiday_date<=?")
+        .bind(userId,'%"temporary"%',start.toISOString().slice(0,10),end.toISOString().slice(0,10)).all();
+      const holidays=new Set((holidayRows.results??[]).map(row=>row.holiday_date));
       billableDays=0;
       for(let day=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth(),start.getUTCDate()));day<=new Date(Date.UTC(end.getUTCFullYear(),end.getUTCMonth(),end.getUTCDate()));day.setUTCDate(day.getUTCDate()+1)){
         const key=day.toISOString().slice(0,10);
@@ -255,7 +249,7 @@ async function handleBills(request, env, userId, url) {
       sundayAddonVersionId:addonVersionId,sundayCount,discountAmount:discount,
       discountConfigId:body.discountConfigId??null,couponCode:discountResult.code,
       finalAmount,pricingVersionId:versionId,
-      additionalHolidayDates:bookingType==="temporary"?(body.additionalHolidayDates??[]):[],
+      additionalHolidayDates:bookingType==="temporary"?Array.from(holidays):[],
     };
     const statements=[
       env.DB.prepare("INSERT INTO cloud_bills (user_id,id,customer_id,booking_id,invoice_number,billing_period_start,billing_period_end,invoice_date,due_date,billing_status,payment_status,original_amount_rupees,sunday_addon_rupees,discount_rupees,final_amount_rupees,received_amount_rupees,outstanding_amount_rupees,pricing_version_id,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
@@ -330,6 +324,37 @@ async function handleAdjustments(request, env, userId, url) {
   try { await env.DB.batch([stmt,auditStmt]); } catch(error) { return json({error:error instanceof Error?error.message:"Adjustment could not be recorded"},409); }
   return json({ok:true,id:valid.id,billId:valid.billId,recorded:true},201);
 }
+async function handleHolidays(request,env,userId,url){
+  if(request.method==="GET"&&url.pathname==="/v1/billing/holidays"){
+    const from=url.searchParams.get("from"),to=url.searchParams.get("to");
+    let query="SELECT * FROM cloud_billing_holidays WHERE user_id=?",args=[userId];
+    if(from){query+=" AND holiday_date>=?";args.push(from);}
+    if(to){query+=" AND holiday_date<=?";args.push(to);}
+    query+=" ORDER BY holiday_date LIMIT 500";
+    const rows=await env.DB.prepare(query).bind(...args).all();
+    return json({ok:true,holidays:(rows.results??[]).map(row=>({id:row.id,date:row.holiday_date,name:row.name,reason:row.reason,holidayType:row.holiday_type,applicableBookingTypes:JSON.parse(row.applicable_booking_types),isServiceDay:row.is_service_day===1,active:row.active===1}))});
+  }
+  if(request.method==="POST"&&url.pathname==="/v1/billing/holidays"){
+    const body=await bodyJson(request),id=required(body.id??safeId("holiday"),"holiday id");
+    const date=required(body.date,"holiday date",10);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date+"T00:00:00Z")))return json({error:"Invalid holiday date"},400);
+    const name=required(body.name,"holiday name",120),type=required(body.holidayType,"holiday type");
+    if(!["additional","special_service"].includes(type))return json({error:"Invalid holiday type"},400);
+    const applicable=Array.isArray(body.applicableBookingTypes)?body.applicableBookingTypes:[];
+    if(!applicable.length||applicable.some(value=>!["monthly","temporary"].includes(value)))return json({error:"Select valid applicable booking types"},400);
+    const isServiceDay=body.isServiceDay===true,active=body.active!==false,created=nowIso();
+    try{
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO cloud_billing_holidays (user_id,id,holiday_date,name,reason,holiday_type,applicable_booking_types,is_service_day,active,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+          .bind(userId,id,date,name,body.reason??null,type,JSON.stringify([...new Set(applicable)]),isServiceDay?1:0,active?1:0,created,created),
+        env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+          .bind(userId,safeId("audit"),"holiday",id,"holiday_created",body.reason??null,null,JSON.stringify({date,name,type,applicable,isServiceDay,active}),created),
+      ]);
+    }catch(error){return json({error:error instanceof Error?error.message:"Holiday could not be saved"},409);}
+    return json({ok:true,id,date,active},201);
+  }
+  return null;
+}
 async function handleDiscounts(request,env,userId,url){
   if(request.method==="GET"&&url.pathname==="/v1/billing/discounts"){
     const rows=await env.DB.prepare("SELECT id,status,effective_at,expires_at,payload,created_at FROM cloud_discount_configs WHERE user_id=? ORDER BY created_at DESC LIMIT 200").bind(userId).all();
@@ -387,7 +412,7 @@ async function handleCoupons(request, env, userId, url) {
 export async function handleBillingRequest(request, env, session, url) {
   const userId = session.user_id;
   try {
-    const handlers=[handlePricing,handleBills,handlePayments,handleAdjustments,handleDiscounts,handleCoupons];
+    const handlers=[handlePricing,handleBills,handlePayments,handleAdjustments,handleHolidays,handleDiscounts,handleCoupons];
     for(const handler of handlers) {
       const response=await handler(request,env,userId,url);
       if(response) return response;
