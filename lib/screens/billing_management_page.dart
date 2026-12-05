@@ -1393,7 +1393,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
   Widget build(BuildContext context){
     return DefaultTabController(
       length:5,
-      initialIndex: widget.initialTab.clamp(0, 4),
+      initialIndex: widget.initialTab.clamp(0, 4).toInt(),
       child:Scaffold(
         appBar:AppBar(
           title:Text(_hi?'Billing & Pricing':'Billing & Pricing'),
