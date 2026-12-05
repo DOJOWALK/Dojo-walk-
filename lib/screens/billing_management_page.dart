@@ -626,23 +626,53 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     final date=TextEditingController(text:DateTime.now().toIso8601String().substring(0,10));
     final name=TextEditingController();
     final reason=TextEditingController();
-    final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>AlertDialog(
-      title:Text(_hi?'Holiday जोड़ें':'Add holiday'),
-      content:Column(mainAxisSize:MainAxisSize.min,children:[
-        TextField(controller:name,decoration:InputDecoration(labelText:_hi?'Holiday नाम':'Holiday name')),
-        TextField(controller:date,decoration:const InputDecoration(labelText:'Date YYYY-MM-DD')),
-        TextField(controller:reason,decoration:InputDecoration(labelText:_hi?'कारण (वैकल्पिक)':'Reason (optional)')),
-      ]),
-      actions:[
-        TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:Text(_hi?'रद्द':'Cancel')),
-        FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:Text(_hi?'Save':'Save')),
-      ],
+    String type='additional',scope='temporary';
+    bool serviceDay=false;
+    final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>StatefulBuilder(
+      builder:(ctx,setDialog)=>AlertDialog(
+        title:Text(_hi?'Holiday / Service Day जोड़ें':'Add holiday / service day'),
+        content:Column(mainAxisSize:MainAxisSize.min,children:[
+          TextField(controller:name,decoration:InputDecoration(labelText:_hi?'नाम':'Name')),
+          TextField(controller:date,decoration:const InputDecoration(labelText:'Date YYYY-MM-DD')),
+          TextField(controller:reason,decoration:InputDecoration(labelText:_hi?'कारण (वैकल्पिक)':'Reason (optional)')),
+          DropdownButtonFormField<String>(
+            value:type,
+            items:const[
+              DropdownMenuItem(value:'additional',child:Text('Additional non-service holiday')),
+              DropdownMenuItem(value:'special_service',child:Text('Special service day')),
+            ],
+            onChanged:(v){if(v!=null)setDialog(()=>type=v);},
+          ),
+          DropdownButtonFormField<String>(
+            value:scope,
+            items:const[
+              DropdownMenuItem(value:'temporary',child:Text('Temporary bookings')),
+              DropdownMenuItem(value:'monthly',child:Text('Monthly memberships')),
+              DropdownMenuItem(value:'both',child:Text('Both booking types')),
+            ],
+            onChanged:(v){if(v!=null)setDialog(()=>scope=v);},
+          ),
+          CheckboxListTile(
+            contentPadding:EdgeInsets.zero,
+            value:serviceDay,
+            title:Text(_hi?'इस तारीख पर सेवा उपलब्ध होगी':'Service is available on this date'),
+            onChanged:(v)=>setDialog(()=>serviceDay=v??false),
+          ),
+        ]),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:Text(_hi?'रद्द':'Cancel')),
+          FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:Text(_hi?'Save':'Save')),
+        ],
+      ),
     ));
     if(confirmed!=true)return;
+    if(name.text.trim().isEmpty){_message(_hi?'Holiday का नाम भरें।':'Enter a holiday name.');return;}
     await _save(() async {
       await _api.postAuthenticatedJson('/v1/billing/holidays',{
         'date':date.text.trim(),'name':name.text.trim(),'reason':reason.text.trim(),
-        'holidayType':'additional','applicableBookingTypes':['temporary'],'isServiceDay':false,
+        'holidayType':type,
+        'applicableBookingTypes':scope=='both'?['monthly','temporary']:[scope],
+        'isServiceDay':serviceDay,
       });
     });
   }
