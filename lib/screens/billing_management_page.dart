@@ -11,8 +11,9 @@ const _orange = Color(0xFFF47B20);
 const _slate = Color(0xFF475569);
 
 class BillingManagementPage extends StatefulWidget {
-  const BillingManagementPage({super.key, required this.data});
+  const BillingManagementPage({super.key, required this.data, this.initialTab = 0});
   final AppData data;
+  final int initialTab;
 
   @override
   State<BillingManagementPage> createState() => _BillingManagementPageState();
@@ -1392,6 +1393,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
   Widget build(BuildContext context){
     return DefaultTabController(
       length:5,
+      initialIndex: widget.initialTab.clamp(0, 4),
       child:Scaffold(
         appBar:AppBar(
           title:Text(_hi?'Billing & Pricing':'Billing & Pricing'),
