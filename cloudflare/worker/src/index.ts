@@ -416,18 +416,15 @@ export default {
       try{
         const body=await request.json();if(!isRecord(body))return json({error:"Invalid payload"},400);
         const ownerName=requiredString(body.ownerName,"owner name",100);
-        const phone=typeof body.phone==="string"?body.phone.trim():"";
-        const email=requiredString(body.email,"email",254).toLowerCase();
         const currentPassword=requiredString(body.currentPassword,"current password",128);
-        if(!validEmail(email)||phone.length>20||!/^$|^[+0-9() -]{7,20}$/.test(phone))return json({error:"Enter a valid email and phone number"},400);
-        const user=await env.DB.prepare("SELECT email,password_salt,password_hash FROM auth_users WHERE id=?").bind(session.user_id).first();
+        const user=await env.DB.prepare("SELECT email,phone,password_salt,password_hash FROM auth_users WHERE id=?").bind(session.user_id).first();
         if(!user)return json({error:"Owner account not found"},404);
         const computed=await passwordHash(currentPassword,fromHex(user.password_salt));
         const a=new TextEncoder().encode(computed),b=new TextEncoder().encode(user.password_hash);
         let diff=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)diff|=(a[i]??0)^(b[i]??0);
         if(diff!==0)return json({error:"Current password is incorrect"},403);
-        await env.DB.prepare("UPDATE auth_users SET email=?,owner_name=?,phone=? WHERE id=?").bind(email,ownerName,phone,session.user_id).run();
-        return json({ok:true,profile:{email,ownerName,phone}});
+        await env.DB.prepare("UPDATE auth_users SET owner_name=? WHERE id=?").bind(ownerName,session.user_id).run();
+        return json({ok:true,profile:{email:user.email,ownerName,phone:user.phone??""}});
       }catch(error){return json({error:error instanceof Error?error.message:"Profile update failed"},400);}
     }
     if(request.method==="POST"&&url.pathname==="/v1/auth/change-password"){
