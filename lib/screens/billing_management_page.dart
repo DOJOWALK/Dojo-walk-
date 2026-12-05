@@ -1213,6 +1213,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
       const SizedBox(height:12),
       const Divider(height:28),
       Text(_hi?'Pricing में Discount सेटिंग':'Discount settings in Pricing',style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)),
+      Text(_hi?'यह Discount चुने गए Booking Type और Plan पर अपने-आप लागू होगा। Booking बनाते समय इसे चुनने की ज़रूरत नहीं है।':'The configured discount is applied automatically to matching booking types and plans. It is never selected during booking.',style:Theme.of(context).textTheme.bodySmall),
       FilledButton.icon(onPressed:_saving?null:_createDiscount,icon:const Icon(Icons.percent),label:Text(_hi?'Discount Rate जोड़ें':'Add discount rate')),
       for(final item in _discounts)
         Card(child:ListTile(
