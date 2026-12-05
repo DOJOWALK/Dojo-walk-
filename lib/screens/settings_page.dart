@@ -405,9 +405,9 @@ class OwnerProfilePage extends StatefulWidget {
 
 class _OwnerProfilePageState extends State<OwnerProfilePage> {
   final _name = TextEditingController();
-  final _phone = TextEditingController();
-  final _email = TextEditingController();
   final _password = TextEditingController();
+  String _email = '';
+  String _phone = '';
   bool _loading = true;
   bool _saving = false;
   bool _obscurePassword = true;
@@ -426,8 +426,8 @@ class _OwnerProfilePageState extends State<OwnerProfilePage> {
       if (_name.text.trim().isEmpty) {
         _name.text = await AppRepository.instance.loadOwnerProfileName();
       }
-      _phone.text = (profile['phone'] ?? '').toString();
-      _email.text = (profile['email'] ?? '').toString();
+      _phone = (profile['phone'] ?? '').toString();
+      _email = (profile['email'] ?? '').toString();
     } catch (error) {
       _error = error.toString().replaceFirst('Exception: ', '');
       _name.text = await AppRepository.instance.loadOwnerProfileName();
@@ -437,28 +437,28 @@ class _OwnerProfilePageState extends State<OwnerProfilePage> {
 
   Future<void> _save() async {
     if (_saving) return;
-    if (_name.text.trim().isEmpty || _email.text.trim().isEmpty) {
-      setState(() => _error = 'नाम और ईमेल जरूरी हैं।');
+    if (_name.text.trim().isEmpty) {
+      setState(() => _error = 'नाम जरूरी है।');
       return;
     }
     if (_password.text.isEmpty) {
-      setState(() => _error = 'बदलाव सेव करने के लिए वर्तमान अकाउंट पासवर्ड डालें।');
+      setState(() => _error = 'नाम सेव करने के लिए वर्तमान अकाउंट पासवर्ड डालें।');
       return;
     }
     setState(() { _saving = true; _error = null; });
     try {
       final profile = await AuthService.instance.updateOwnerProfile(
         ownerName: _name.text,
-        phone: _phone.text,
-        email: _email.text,
         currentPassword: _password.text,
       );
       final savedName = (profile['ownerName'] ?? _name.text).toString();
       await AppRepository.instance.saveOwnerProfileName(savedName);
       _password.clear();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Owner Profile Cloud में सेव हो गई।'),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(Localizations.localeOf(context).languageCode == 'hi'
+            ? 'Owner Profile Cloud में सेव हो गई।'
+            : 'Owner profile saved to Cloud.'),
       ));
       setState(() => _saving = false);
     } catch (error) {
@@ -472,8 +472,6 @@ class _OwnerProfilePageState extends State<OwnerProfilePage> {
   @override
   void dispose() {
     _name.dispose();
-    _phone.dispose();
-    _email.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -508,32 +506,30 @@ class _OwnerProfilePageState extends State<OwnerProfilePage> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _phone,
-                  keyboardType: TextInputType.phone,
-                  decoration: InputDecoration(
-                    labelText: hi ? 'मोबाइल नंबर' : 'Mobile number',
-                    prefixIcon: const Icon(Icons.phone_outlined),
-                    border: const OutlineInputBorder(),
-                  ),
+                Card(child: ListTile(
+                  leading: const Icon(Icons.phone_outlined),
+                  title: Text(hi ? 'मोबाइल नंबर' : 'Mobile number'),
+                  subtitle: Text(_phone.isEmpty ? (hi ? 'सेट नहीं है' : 'Not set') : _phone),
+                )),
+                Card(child: ListTile(
+                  leading: const Icon(Icons.email_outlined),
+                  title: Text(hi ? 'Login ईमेल' : 'Login email'),
+                  subtitle: Text(_email.isEmpty ? '-' : _email),
+                )),
+                const SizedBox(height: 8),
+                Text(
+                  hi
+                      ? 'मोबाइल और ईमेल बदलने के लिए OTP सत्यापन जरूरी है। अभी OTP सेवा उपलब्ध नहीं है, इसलिए ये विवरण केवल देखे जा सकते हैं। Profile Photo और File Upload भी अभी उपलब्ध नहीं हैं।'
+                      : 'Changing mobile or email requires OTP verification. OTP is not configured, so these details are view-only for now. Profile photo and file upload are not available.',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: InputDecoration(
-                    labelText: hi ? 'ईमेल आईडी' : 'Email address',
-                    prefixIcon: const Icon(Icons.email_outlined),
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 TextField(
                   controller: _password,
                   obscureText: _obscurePassword,
                   decoration: InputDecoration(
                     labelText: hi ? 'वर्तमान अकाउंट पासवर्ड' : 'Current account password',
-                    helperText: hi ? 'मोबाइल/ईमेल बदलने या सेव करने के लिए पुष्टि जरूरी है।' : 'Required to confirm profile changes.',
+                    helperText: hi ? 'Owner नाम सेव करने के लिए पुष्टि जरूरी है।' : 'Required to confirm the owner name change.',
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
@@ -552,14 +548,7 @@ class _OwnerProfilePageState extends State<OwnerProfilePage> {
                   icon: _saving
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.save_outlined),
-                  label: Text(_saving ? (hi ? 'सेव हो रहा है…' : 'Saving…') : (hi ? 'Profile सेव करें' : 'Save Profile')),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  hi
-                      ? 'यह Owner प्रोफाइल आपके सुरक्षित Cloud अकाउंट से जुड़ी है। ईमेल बदलने पर अगली बार नए ईमेल से Login करें।'
-                      : 'This owner profile is linked to your secured Cloud account. If you change the email, use the new email next time you sign in.',
-                  style: Theme.of(context).textTheme.bodySmall,
+                  label: Text(_saving ? (hi ? 'सेव हो रहा है…' : 'Saving…') : (hi ? 'नाम सेव करें' : 'Save name')),
                 ),
               ],
             ),
