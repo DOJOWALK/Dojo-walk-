@@ -43,8 +43,11 @@ function valueOrNull(value) {
   if (typeof value !== "string" || value.length > 160) throw new Error("Invalid payment reference");
   return value.trim() || null;
 }
+export function isFullyRefunded(finalAmount, receivedAmount, refundedAmount) {
+  return finalAmount > 0 && refundedAmount >= Math.max(finalAmount, receivedAmount);
+}
 function paymentStatus(finalAmount, receivedAmount, refundedAmount = 0) {
-  if (refundedAmount >= finalAmount && finalAmount > 0) return "refunded";
+  if (isFullyRefunded(finalAmount, receivedAmount, refundedAmount)) return "refunded";
   if (refundedAmount > 0) return "partially_refunded";
   if (receivedAmount > finalAmount) return "overpaid_review";
   if (receivedAmount === 0) return "unpaid";
@@ -886,8 +889,8 @@ async function handlePayments(request, env, userId, url) {
     if (["draft","cancelled","refunded"].includes(bill.billing_status)) return json({error:"Bill must be generated and not cancelled or refunded before collecting payment"},409);
     const updated = nowIso();
     const statements = [
-      env.DB.prepare("UPDATE cloud_bills SET received_amount_rupees=received_amount_rupees+?,outstanding_amount_rupees=CASE WHEN refunded_amount_rupees>=final_amount_rupees THEN 0 ELSE MAX(0,final_amount_rupees-(received_amount_rupees+?)+refunded_amount_rupees-adjustment_delta_rupees) END,payment_status=CASE WHEN refunded_amount_rupees>=final_amount_rupees THEN 'refunded' WHEN refunded_amount_rupees>0 THEN 'partially_refunded' WHEN received_amount_rupees+?>final_amount_rupees-adjustment_delta_rupees THEN 'overpaid_review' WHEN received_amount_rupees+?=final_amount_rupees-adjustment_delta_rupees THEN 'paid' WHEN received_amount_rupees+?>0 THEN 'partially_paid' ELSE 'unpaid' END,billing_status=CASE WHEN billing_status IN ('generated','pending','partially_paid','paid','overdue') THEN CASE WHEN refunded_amount_rupees>=final_amount_rupees THEN 'refunded' WHEN MAX(0,final_amount_rupees-(received_amount_rupees+?)+refunded_amount_rupees-adjustment_delta_rupees)=0 THEN 'paid' WHEN received_amount_rupees+?>0 THEN 'partially_paid' ELSE 'pending' END ELSE billing_status END,updated_at=? WHERE user_id=? AND id=? AND updated_at=? AND received_amount_rupees=? AND refunded_amount_rupees=? AND outstanding_amount_rupees=? AND billing_status IN ('generated','pending','partially_paid','paid','overdue')")
-        .bind(valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,updated,userId,billId,bill.updated_at,bill.received_amount_rupees,bill.refunded_amount_rupees,bill.outstanding_amount_rupees),
+      env.DB.prepare("UPDATE cloud_bills SET received_amount_rupees=received_amount_rupees+?,outstanding_amount_rupees=CASE WHEN refunded_amount_rupees>=final_amount_rupees AND refunded_amount_rupees>=received_amount_rupees+? THEN 0 ELSE MAX(0,final_amount_rupees-(received_amount_rupees+?)+refunded_amount_rupees-adjustment_delta_rupees) END,payment_status=CASE WHEN refunded_amount_rupees>=final_amount_rupees AND refunded_amount_rupees>=received_amount_rupees+? THEN 'refunded' WHEN refunded_amount_rupees>0 THEN 'partially_refunded' WHEN received_amount_rupees+?>final_amount_rupees-adjustment_delta_rupees THEN 'overpaid_review' WHEN received_amount_rupees+?=final_amount_rupees-adjustment_delta_rupees THEN 'paid' WHEN received_amount_rupees+?>0 THEN 'partially_paid' ELSE 'unpaid' END,billing_status=CASE WHEN billing_status IN ('generated','pending','partially_paid','paid','overdue') THEN CASE WHEN refunded_amount_rupees>=final_amount_rupees AND refunded_amount_rupees>=received_amount_rupees+? THEN 'refunded' WHEN MAX(0,final_amount_rupees-(received_amount_rupees+?)+refunded_amount_rupees-adjustment_delta_rupees)=0 THEN 'paid' WHEN received_amount_rupees+?>0 THEN 'partially_paid' ELSE 'pending' END ELSE billing_status END,updated_at=? WHERE user_id=? AND id=? AND updated_at=? AND received_amount_rupees=? AND refunded_amount_rupees=? AND outstanding_amount_rupees=? AND billing_status IN ('generated','pending','partially_paid','paid','overdue')")
+        .bind(valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,updated,userId,billId,bill.updated_at,bill.received_amount_rupees,bill.refunded_amount_rupees,bill.outstanding_amount_rupees),
       env.DB.prepare("INSERT INTO cloud_billing_payments (user_id,id,bill_id,customer_id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,idempotency_key,payload,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE changes()=1 AND EXISTS (SELECT 1 FROM cloud_bills WHERE user_id=? AND id=? AND updated_at=?)")
         .bind(userId,id,billId,bill.customer_id,valid.paidAmount,valid.method,valid.cash,valid.upi,reference,valid.paidAt,idem,JSON.stringify(valid.payload),updated,userId,billId,updated),
       env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=1 AND EXISTS (SELECT 1 FROM cloud_bills WHERE user_id=? AND id=? AND updated_at=?)")
@@ -967,7 +970,7 @@ async function handleAdjustments(request,env,userId,url){
   const newAdjustment=bill.adjustment_delta_rupees+adjustmentDelta;
   const netReceived=bill.received_amount_rupees-newRefund;
   const effectiveDue=bill.final_amount_rupees-newAdjustment;
-  const fullyRefunded=newRefund>=bill.final_amount_rupees;
+  const fullyRefunded=isFullyRefunded(bill.final_amount_rupees,bill.received_amount_rupees,newRefund);
   const outstanding=fullyRefunded?0:Math.max(0,effectiveDue-netReceived);
   const payStatus=refundDelta>0
     ? (fullyRefunded?"refunded":"partially_refunded")
