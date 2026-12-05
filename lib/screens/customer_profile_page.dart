@@ -1662,8 +1662,11 @@ class _CloudBillingHistoryState extends State<_CloudBillingHistory> {
         final received = (bill['receivedAmount'] as num?)?.toInt() ?? 0;
         final outstanding = (bill['outstandingAmount'] as num?)?.toInt() ?? 0;
         return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => _showInvoice(bill),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1685,6 +1688,7 @@ class _CloudBillingHistoryState extends State<_CloudBillingHistory> {
                 Text('${widget.hi ? 'Payment' : 'Payment'}: ${_status(paymentStatus)}',
                   style: Theme.of(context).textTheme.bodySmall),
               ],
+              ),
             ),
           ),
         );
