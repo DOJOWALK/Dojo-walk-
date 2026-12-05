@@ -1226,20 +1226,6 @@ class _BillingManagementPageState extends State<BillingManagementPage>
             ],
           ),
         )),
-      const Divider(height:28),
-      FilledButton.icon(onPressed:_saving?null:_createCoupon,icon:const Icon(Icons.local_offer_outlined),label:Text(_hi?'Coupon जोड़ें':'Add coupon')),
-      for(final item in _coupons)
-        Card(child:ListTile(
-          title:Text(item['code'].toString()),
-          subtitle:Text('${_discountLabel(item['discountType'],item['discountValue'])} • ${item['status']}'),
-          trailing:PopupMenuButton<String>(
-            onSelected:(value)=>_changeStatus('/v1/billing/coupons',item['id'].toString(),value),
-            itemBuilder:(_)=>[
-              const PopupMenuItem(value:'active',child:Text('Activate')),
-              const PopupMenuItem(value:'inactive',child:Text('Deactivate')),
-            ],
-          ),
-        )),
       for(final version in _versions)
         Card(child:ListTile(
           title:Text('${version['pricing_scope']??version['pricingScope']} • v${version['version_number']??version['versionNumber']}'),
