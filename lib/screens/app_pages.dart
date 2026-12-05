@@ -1911,7 +1911,22 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
     final walkCount = selectedBillingPlan == 'monthly_triple' ? 3 : selectedBillingPlan == 'monthly_quad' ? 4 : selectedBillingPlan == 'monthly_both' ? 2 : selectedBillingPlan == 'monthly_once' ? 1 : 0;
     if (walkCount >= 3) {
       final slots = <String>[time.text.trim(), eveningTime.text.trim(), thirdWalkTime.text.trim(), if (walkCount == 4) fourthWalkTime.text.trim()];
-      final validSlot = RegExp(r'^([01]?[0-9]|2[0-3]):[0-5][0-9]
+      bool validTime(String value) {
+        final parts = value.split(':');
+        if (parts.length != 2) return false;
+        final hour = int.tryParse(parts[0]);
+        final minute = int.tryParse(parts[1]);
+        return hour != null && hour >= 0 && hour <= 23 &&
+            minute != null && minute >= 0 && minute <= 59;
+      }
+      if (slots.any((slot) => !validTime(slot)) ||
+          slots.toSet().length != slots.length) {
+        return hi
+            ? 'हर वॉक का अलग और सही समय चुनें।'
+            : 'Choose a valid, unique time for every walk.';
+      }
+    }
+    if (selectedBreed == 'Other' && breed.text.trim().isEmpty) {
       return hi ? 'कुत्ते की नस्ल भरें।' : 'Enter the dog breed.';
     }
     if (initialPaymentStatus != 'pay_later') {
@@ -3636,7 +3651,22 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
     final walkCount = selectedBillingPlan == 'monthly_triple' ? 3 : selectedBillingPlan == 'monthly_quad' ? 4 : selectedBillingPlan == 'monthly_both' ? 2 : selectedBillingPlan == 'monthly_once' ? 1 : 0;
     if (walkCount >= 3) {
       final slots = <String>[time.text.trim(), eveningTime.text.trim(), thirdWalkTime.text.trim(), if (walkCount == 4) fourthWalkTime.text.trim()];
-      final validSlot = RegExp(r'^([01]?[0-9]|2[0-3]):[0-5][0-9]
+      bool validTime(String value) {
+        final parts = value.split(':');
+        if (parts.length != 2) return false;
+        final hour = int.tryParse(parts[0]);
+        final minute = int.tryParse(parts[1]);
+        return hour != null && hour >= 0 && hour <= 23 &&
+            minute != null && minute >= 0 && minute <= 59;
+      }
+      if (slots.any((slot) => !validTime(slot)) ||
+          slots.toSet().length != slots.length) {
+        return hi
+            ? 'हर वॉक का अलग और सही समय चुनें।'
+            : 'Choose a valid, unique time for every walk.';
+      }
+    }
+    if (selectedBreed == 'Other' && breed.text.trim().isEmpty) {
       return hi ? 'कुत्ते की नस्ल भरें।' : 'Enter the dog breed.';
     }
     if (initialPaymentStatus != 'pay_later') {
@@ -5370,7 +5400,22 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
     final walkCount = selectedBillingPlan == 'monthly_triple' ? 3 : selectedBillingPlan == 'monthly_quad' ? 4 : selectedBillingPlan == 'monthly_both' ? 2 : selectedBillingPlan == 'monthly_once' ? 1 : 0;
     if (walkCount >= 3) {
       final slots = <String>[time.text.trim(), eveningTime.text.trim(), thirdWalkTime.text.trim(), if (walkCount == 4) fourthWalkTime.text.trim()];
-      final validSlot = RegExp(r'^([01]?[0-9]|2[0-3]):[0-5][0-9]
+      bool validTime(String value) {
+        final parts = value.split(':');
+        if (parts.length != 2) return false;
+        final hour = int.tryParse(parts[0]);
+        final minute = int.tryParse(parts[1]);
+        return hour != null && hour >= 0 && hour <= 23 &&
+            minute != null && minute >= 0 && minute <= 59;
+      }
+      if (slots.any((slot) => !validTime(slot)) ||
+          slots.toSet().length != slots.length) {
+        return hi
+            ? 'हर वॉक का अलग और सही समय चुनें।'
+            : 'Choose a valid, unique time for every walk.';
+      }
+    }
+    if (selectedBreed == 'Other' && breed.text.trim().isEmpty) {
       return hi ? 'कुत्ते की नस्ल भरें।' : 'Enter the dog breed.';
     }
     if (initialPaymentStatus != 'pay_later') {
@@ -7095,7 +7140,22 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
     final walkCount = selectedBillingPlan == 'monthly_triple' ? 3 : selectedBillingPlan == 'monthly_quad' ? 4 : selectedBillingPlan == 'monthly_both' ? 2 : selectedBillingPlan == 'monthly_once' ? 1 : 0;
     if (walkCount >= 3) {
       final slots = <String>[time.text.trim(), eveningTime.text.trim(), thirdWalkTime.text.trim(), if (walkCount == 4) fourthWalkTime.text.trim()];
-      final validSlot = RegExp(r'^([01]?[0-9]|2[0-3]):[0-5][0-9]
+      bool validTime(String value) {
+        final parts = value.split(':');
+        if (parts.length != 2) return false;
+        final hour = int.tryParse(parts[0]);
+        final minute = int.tryParse(parts[1]);
+        return hour != null && hour >= 0 && hour <= 23 &&
+            minute != null && minute >= 0 && minute <= 59;
+      }
+      if (slots.any((slot) => !validTime(slot)) ||
+          slots.toSet().length != slots.length) {
+        return hi
+            ? 'हर वॉक का अलग और सही समय चुनें।'
+            : 'Choose a valid, unique time for every walk.';
+      }
+    }
+    if (selectedBreed == 'Other' && breed.text.trim().isEmpty) {
       return hi ? 'कुत्ते की नस्ल भरें।' : 'Enter the dog breed.';
     }
     if (initialPaymentStatus != 'pay_later') {
