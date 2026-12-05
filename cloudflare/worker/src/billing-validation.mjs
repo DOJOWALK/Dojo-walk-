@@ -56,17 +56,3 @@ export function validateBillingAdjustment(value){
  return {id,billId,type,amount:adjustmentAmount,reason,idempotencyKey,payload};
 }
 
-export function validateCoupon(value){
- const item=record(value,"coupon"),id=string(item.id,"coupon id"),code=string(item.code,"coupon code",48).toUpperCase(),type=string(item.discountType,"coupon discount type");
- if(!["percentage","fixed"].includes(type))throw new Error("Unsupported coupon discount type");
- const discountValue=amount(item.discountValue,"coupon discount value",{allowZero:false});
- if(type==="percentage"&&discountValue>10000)throw new Error("Coupon percentage exceeds 100%");
- const maximumDiscount=item.maximumDiscount==null?null:amount(item.maximumDiscount,"coupon maximum discount");
- const minimumBill=amount(item.minimumBill??0,"coupon minimum bill"),startsAt=isoDate(item.startsAt,"coupon start date"),expiresAt=isoDate(item.expiresAt,"coupon expiry date",true);
- if(expiresAt&&Date.parse(expiresAt)<Date.parse(startsAt))throw new Error("Coupon expiry precedes start");
- const usageLimit=item.usageLimit==null?null:amount(item.usageLimit,"coupon usage limit",{allowZero:false}),perCustomerLimit=item.perCustomerLimit==null?null:amount(item.perCustomerLimit,"coupon customer limit",{allowZero:false});
- const status=string(item.status,"coupon status");
- if(!["draft","active","inactive","scheduled","expired"].includes(status))throw new Error("Unsupported coupon status");
- const eligibility=record(item.eligibility,"coupon eligibility");
- return {id,code,type,discountValue,maximumDiscount,minimumBill,startsAt,expiresAt,usageLimit,perCustomerLimit,status,eligibility};
-}
