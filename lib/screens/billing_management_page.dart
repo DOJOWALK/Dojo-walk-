@@ -444,7 +444,8 @@ class _BillingManagementPageState extends State<BillingManagementPage>
                   try{
                     final profileResult=await _api.getAuthenticatedJson('/v1/billing/profiles?customerId=${Uri.encodeComponent(customerId)}');
                     final profiles=_maps(profileResult['profiles']);
-                    final profile=profiles.where((item)=>item['bookingId']==selectedId).firstOrNull;
+                    Map<String,dynamic>? profile;
+                    for(final item in profiles){if(item['bookingId']==selectedId){profile=item;break;}}
                     if(profile!=null){
                       final nextDate=DateTime.tryParse(profile['nextBillingDate']?.toString()??'');
                       if(nextDate!=null)cycleStart=nextDate;
