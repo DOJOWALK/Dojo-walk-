@@ -354,7 +354,15 @@ async function handleBills(request, env, userId, url) {
     if(!["monthly","temporary"].includes(bookingType))return json({error:"Unsupported booking type"},400);
     const idempotencyKey=required(body.idempotencyKey??`bill:${bookingId}:${body.billingPeriodStart}:${body.billingPeriodEnd}`,"bill idempotency key",180);
     const replay=await env.DB.prepare("SELECT id,invoice_number,billing_status,payment_status,final_amount_rupees,received_amount_rupees,outstanding_amount_rupees FROM cloud_bills WHERE user_id=? AND idempotency_key=?").bind(userId,idempotencyKey).first();
-    if(replay)return json({ok:true,id:replay.id,invoiceNumber:replay.invoice_number,billingStatus:replay.billing_status,paymentStatus:replay.payment_status,finalAmount:replay.final_amount_rupees,receivedAmount:replay.received_amount_rupees,outstandingAmount:replay.outstanding_amount_rupees,idempotentReplay:true});
+    if(replay){
+      if(body.initialPayment!=null){
+        const requestedPayment=object(body.initialPayment,"initial payment");
+        const requestedKey=required(requestedPayment.idempotencyKey,"payment idempotency key",160);
+        const priorPayment=await env.DB.prepare("SELECT id,bill_id FROM cloud_billing_payments WHERE user_id=? AND idempotency_key=?").bind(userId,requestedKey).first();
+        if(!priorPayment||priorPayment.bill_id!==replay.id)return json({error:"Bill already exists without this initial payment; record the payment separately to avoid duplicate billing"},409);
+      }
+      return json({ok:true,id:replay.id,invoiceNumber:replay.invoice_number,billingStatus:replay.billing_status,paymentStatus:replay.payment_status,finalAmount:replay.final_amount_rupees,receivedAmount:replay.received_amount_rupees,outstandingAmount:replay.outstanding_amount_rupees,idempotentReplay:true});
+    }
     const versionId=required(body.pricingVersionId,"pricing version id");
     const version=await env.DB.prepare("SELECT id,pricing_scope,status,effective_at,applies_to,payload FROM cloud_pricing_versions WHERE user_id=? AND id=?").bind(userId,versionId).first();
     if(!version||!["published","scheduled"].includes(version.status)||Date.parse(version.effective_at)>Date.now()||version.pricing_scope!==bookingType)return json({error:"An effective published pricing version for this booking type is required"},409);
@@ -420,11 +428,28 @@ async function handleBills(request, env, userId, url) {
     const discountResult=await resolveDiscount(env,userId,body,customerId,planId,bookingType,original+addon);
     const discount=discountResult.amount;
     const finalAmount=original+addon-discount;
-    if((body.receivedAmount??0)!==0)return json({error:"Create the bill first, then record every payment as a separate transaction"},400);
+    if((body.receivedAmount??0)!==0)return json({error:"Use initialPayment to atomically record an initial payment"},400);
     const id=required(body.id??safeId("bill"),"bill id");
+    let initialPayment=null;
+    if(body.initialPayment!=null){
+      const value=object(body.initialPayment,"initial payment");
+      initialPayment=validateBillingPayment({
+        id:value.id??safeId("payment"),billId:id,customerId,
+        amount:value.amount,paymentMethod:value.paymentMethod,
+        cashAmount:value.cashAmount??0,upiAmount:value.upiAmount??0,
+        paidAt:value.paidAt??nowIso(),idempotencyKey:value.idempotencyKey,
+        payload:value.snapshot??{},
+      });
+      const priorPayment=await env.DB.prepare("SELECT id,bill_id FROM cloud_billing_payments WHERE user_id=? AND idempotency_key=?").bind(userId,initialPayment.idempotencyKey).first();
+      if(priorPayment)return json({error:priorPayment.bill_id===id?"Initial payment already exists for this bill":"Payment idempotency key has already been used"},409);
+    }
+    const receivedAmount=initialPayment?.paidAmount??0;
+    const outstandingAmount=Math.max(0,finalAmount-receivedAmount);
+    const currentPaymentStatus=paymentStatus(finalAmount,receivedAmount);
     const invoiceNumber=body.invoiceNumber?required(body.invoiceNumber,"invoice number",80):"DW-"+invoiceDate.toISOString().slice(0,10).replaceAll("-","")+"-"+id.slice(-8).toUpperCase();
-    const billingStatus=body.billingStatus??"generated";
-    if(!["generated","pending"].includes(billingStatus))return json({error:"New bills must be Generated or Pending before payment collection"},400);
+    const billingStatus=body.billingStatus??(initialPayment?(outstandingAmount===0?"paid":"partially_paid"):"generated");
+    if(!["generated","pending","paid","partially_paid"].includes(billingStatus))return json({error:"Unsupported initial billing status"},400);
+    if(initialPayment&&billingStatus!==(outstandingAmount===0?"paid":"partially_paid"))return json({error:"Billing status must match the initial payment balance"},400);
     let standardRateSnapshot=null,standardDailyValue=null,packageSavingsPerDay=0;
     if(bookingType==="temporary"){
       const standardVersion=await latestPricing(env,userId,"standard_rate");
@@ -437,7 +462,7 @@ async function handleBills(request, env, userId, url) {
         if(billableDays!=null&&!Number.isSafeInteger(packageSavingsPerDay*billableDays))return json({error:"Package savings exceeds supported amount"},400);
       }
     }
-    const payment="unpaid",created=nowIso(),snapshot={
+    const payment=currentPaymentStatus,created=nowIso(),snapshot={
       ...object(body.snapshot??{},"bill snapshot"),bookingType,planId,planName:plan.name??planId,
       unitPrice,billableDays,originalAmount:original,sundayAddonAmount:addon,
       sundayAddonVersionId:addonVersionId,sundayCount,discountAmount:discount,
@@ -449,7 +474,13 @@ async function handleBills(request, env, userId, url) {
     };
     const statements=[
       env.DB.prepare("INSERT INTO cloud_bills (user_id,id,customer_id,booking_id,invoice_number,idempotency_key,billing_period_start,billing_period_end,invoice_date,due_date,billing_status,payment_status,original_amount_rupees,sunday_addon_rupees,discount_rupees,final_amount_rupees,received_amount_rupees,outstanding_amount_rupees,pricing_version_id,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-        .bind(userId,id,customerId,bookingId,invoiceNumber,idempotencyKey,start.toISOString().slice(0,10),end.toISOString().slice(0,10),invoiceDate.toISOString(),dueDate?.toISOString().slice(0,10)??null,billingStatus,payment,original,addon,discount,finalAmount,0,finalAmount,versionId,JSON.stringify(snapshot),created,created),
+        .bind(userId,id,customerId,bookingId,invoiceNumber,idempotencyKey,start.toISOString().slice(0,10),end.toISOString().slice(0,10),invoiceDate.toISOString(),dueDate?.toISOString().slice(0,10)??null,billingStatus,payment,original,addon,discount,finalAmount,receivedAmount,outstandingAmount,versionId,JSON.stringify(snapshot),created,created),
+      ...(initialPayment?[
+        env.DB.prepare("INSERT INTO cloud_billing_payments (user_id,id,bill_id,customer_id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,idempotency_key,payload,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+          .bind(userId,initialPayment.id,id,customerId,initialPayment.paidAmount,initialPayment.method,initialPayment.cash,initialPayment.upi,valueOrNull(body.initialPayment.reference),initialPayment.paidAt,initialPayment.idempotencyKey,JSON.stringify(initialPayment.payload),created),
+        env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+          .bind(userId,safeId("audit"),"bill",id,"initial_payment_recorded",null,JSON.stringify({received:0,outstanding:finalAmount}),JSON.stringify({paymentId:initialPayment.id,amount:initialPayment.paidAmount,method:initialPayment.method}),created),
+      ]:[]),
       env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
         .bind(userId,safeId("audit"),"bill",id,"bill_generated",null,null,JSON.stringify(snapshot),created),
     ];
@@ -472,7 +503,7 @@ async function handleBills(request, env, userId, url) {
         .bind(userId,safeId("audit"),"billing_profile",profileId,monthlyProfile?"renewal_advanced":"billing_profile_created",null,monthlyProfile?JSON.stringify({nextBillingDate:monthlyProfile.next_billing_date}):null,JSON.stringify({joiningDate:joiningDate.toISOString().slice(0,10),anchorDay,nextBillingDate:nextRenewalDate.toISOString().slice(0,10),sundayAddon:addonSnapshot}),created));
     }
     try{await env.DB.batch(statements);}catch(error){return json({error:error instanceof Error?error.message:"Bill could not be created"},409);}
-    return json({ok:true,id,invoiceNumber,billingStatus,paymentStatus:payment,originalAmount:original,sundayAddonAmount:addon,discountAmount:discount,finalAmount,receivedAmount:0,outstandingAmount:finalAmount,billableDays},201);
+    return json({ok:true,id,invoiceNumber,billingStatus,paymentStatus:payment,originalAmount:original,sundayAddonAmount:addon,discountAmount:discount,finalAmount,receivedAmount,outstandingAmount,billableDays,initialPaymentId:initialPayment?.id??null},201);
   }
   return null;
 }
