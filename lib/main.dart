@@ -458,12 +458,77 @@ class _HomeShellState extends State<HomeShell> {
         final pages = [
           PremiumDashboardPage(data: widget.data, start: _start),
           CustomersPage(data: widget.data),
-          null,
+          BookingsPage(data: widget.data),
           WalkHistoryPage(data: widget.data, start: _start),
-          _buildManagePage(context),
         ];
+        final pageIndex = index == 0 ? 0 : index == 1 ? 1 : index == 3 ? 2 : 3;
         final active = widget.data.activeWalk;
         return Scaffold(
+          drawerEnableOpenDragGesture: true,
+          drawer: Drawer(
+            child: SafeArea(
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+                    color: brandOrange,
+                    child: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.pets_rounded, color: Colors.white, size: 30),
+                        SizedBox(height: 10),
+                        Text('DOJO WALK', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                        Text('Menu', style: TextStyle(color: Colors.white70)),
+                      ],
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.sell_outlined),
+                    title: Text(t.locale.languageCode == 'hi' ? 'Pricing & Plans' : 'Pricing & Plans'),
+                    subtitle: Text(t.locale.languageCode == 'hi' ? 'Plans, rates और Sunday Add-on' : 'Plans, rates and Sunday Add-on'),
+                    onTap: () { Navigator.pop(context); _openManageDestination(context, 'billing'); },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.receipt_long_outlined),
+                    title: Text(t.locale.languageCode == 'hi' ? 'Billing & Invoices' : 'Billing & Invoices'),
+                    onTap: () { Navigator.pop(context); _openManageDestination(context, 'billing'); },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.account_balance_wallet_outlined),
+                    title: Text(t.locale.languageCode == 'hi' ? 'Payments & Collections' : 'Payments & Collections'),
+                    onTap: () { Navigator.pop(context); _openManageDestination(context, 'finance'); },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.local_offer_outlined),
+                    title: Text(t.locale.languageCode == 'hi' ? 'Discounts & Coupons' : 'Discounts & Coupons'),
+                    onTap: () { Navigator.pop(context); _openManageDestination(context, 'billing'); },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.event_busy_outlined),
+                    title: Text(t.locale.languageCode == 'hi' ? 'Holidays & Service Settings' : 'Holidays & Service Settings'),
+                    onTap: () { Navigator.pop(context); _openManageDestination(context, 'billing'); },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.analytics_outlined),
+                    title: Text(t.locale.languageCode == 'hi' ? 'Reports & Analytics' : 'Reports & Analytics'),
+                    onTap: () { Navigator.pop(context); _openManageDestination(context, 'reports'); },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.settings_outlined),
+                    title: Text(t.locale.languageCode == 'hi' ? 'General Settings' : 'General Settings'),
+                    onTap: () { Navigator.pop(context); _openManageDestination(context, 'settings'); },
+                  ),
+                  if (AuthService.instance.isConfigured)
+                    ListTile(
+                      leading: const Icon(Icons.logout_rounded),
+                      title: Text(t.locale.languageCode == 'hi' ? 'लॉगआउट' : 'Log out'),
+                      onTap: () { Navigator.pop(context); _confirmManageLogout(); },
+                    ),
+                ],
+              ),
+            ),
+          ),
           appBar: AppBar(
             title: const Text('DOJO WALK', style: TextStyle(fontWeight: FontWeight.w800)),
             actions: [
@@ -478,8 +543,8 @@ class _HomeShellState extends State<HomeShell> {
           ),
           body: Column(children: [
             Expanded(child: IndexedStack(
-              index: index,
-              children: pages.map((page) => page ?? const SizedBox.shrink()).toList(),
+              index: pageIndex,
+              children: pages,
             )),
             if (active != null)
               Material(
@@ -537,12 +602,8 @@ class _HomeShellState extends State<HomeShell> {
                 label: t.locale.languageCode == 'hi' ? 'जोड़ें' : 'Add',
                 tooltip: t.locale.languageCode == 'hi' ? 'ग्राहक जोड़ें' : 'Add Customer',
               ),
+              NavigationDestination(icon: const Icon(Icons.event_note_outlined), selectedIcon: const Icon(Icons.event_note), label: t.locale.languageCode == 'hi' ? 'बुकिंग्स' : 'Bookings'),
               NavigationDestination(icon: const Icon(Icons.pets_outlined), selectedIcon: const Icon(Icons.pets), label: t.locale.languageCode == 'hi' ? 'वॉक हिस्ट्री' : 'Walk History'),
-              NavigationDestination(
-                icon: const Icon(Icons.dashboard_customize_rounded, color: brandSlate),
-                selectedIcon: const Icon(Icons.dashboard_customize_rounded, color: brandSlate),
-                label: t.locale.languageCode == 'hi' ? 'मैनेज' : 'Manage',
-              ),
             ],
           ),
         );
