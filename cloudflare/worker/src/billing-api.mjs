@@ -263,7 +263,7 @@ async function handleBillingSummary(request,env,userId,url){
   ]);
   return json({ok:true,summary:{billCount:bills.bill_count,billedAmount:bills.billed,receivedAmount:bills.received,refundedAmount:bills.refunded,outstandingAmount:bills.outstanding,overdueAmount:bills.overdue,unpaidBills:bills.unpaid_count,partiallyPaidBills:bills.partial_count,cashReceived:payments.cash,upiReceived:payments.upi,otherReceived:payments.other}});
 }
-async function pricingAppliesToBooking(env,userId,version,customerId,bookingId,periodStart){
+async function pricingAppliesToBooking(env,userId,version,customerId,bookingId,periodStart,candidateCustomer=null){
   const applies=JSON.parse(version.applies_to??"{}");
   const mode=applies.customers??"future_date";
   const effective=new Date(version.effective_at);
@@ -272,14 +272,17 @@ async function pricingAppliesToBooking(env,userId,version,customerId,bookingId,p
     return Array.isArray(applies.customerIds)&&applies.customerIds.includes(customerId)&&periodStart>=effective;
   }
   if(mode==="new_only"){
-    const customer=await env.DB.prepare("SELECT payload FROM cloud_customers WHERE user_id=? AND id=?").bind(userId,customerId).first();
-    if(!customer)return false;
-    let payload;try{payload=JSON.parse(customer.payload);}catch{return false;}
+    let payload=candidateCustomer;
+    if(!payload){
+      const customer=await env.DB.prepare("SELECT payload FROM cloud_customers WHERE user_id=? AND id=?").bind(userId,customerId).first();
+      if(!customer)return false;
+      try{payload=JSON.parse(customer.payload);}catch{return false;}
+    }
     const createdAt=Date.parse(payload.createdAt??"");
     return Number.isFinite(createdAt)&&createdAt>=effective.getTime();
   }
   if(mode==="next_renewal"){
-    if(!bookingId)return false;
+    if(!bookingId||candidateCustomer)return false;
     const profile=await env.DB.prepare("SELECT next_billing_date FROM cloud_billing_profiles WHERE user_id=? AND booking_id=? AND status='active'").bind(userId,bookingId).first();
     if(!profile?.next_billing_date)return false;
     const renewal=new Date(profile.next_billing_date+"T00:00:00.000Z");
@@ -292,9 +295,10 @@ export function buildBillWriteStatements({
   start,end,invoiceDate,dueDate,billingStatus,payment,original,addon,discount,
   finalAmount,receivedAmount,outstandingAmount,versionId,snapshot,created,
   initialPayment,discountResult,bookingType,monthlyProfile,nextRenewalDate,
-  joiningDate,anchorDay,addonVersionId,
+  joiningDate,anchorDay,addonVersionId,prefixStatements=[],
 }) {
   const statements=[
+      ...prefixStatements,
       env.DB.prepare("INSERT INTO cloud_bills (user_id,id,customer_id,booking_id,invoice_number,idempotency_key,billing_period_start,billing_period_end,invoice_date,due_date,billing_status,payment_status,original_amount_rupees,sunday_addon_rupees,discount_rupees,final_amount_rupees,received_amount_rupees,outstanding_amount_rupees,pricing_version_id,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
         .bind(userId,id,customerId,bookingId,invoiceNumber,idempotencyKey,start.toISOString().slice(0,10),end.toISOString().slice(0,10),invoiceDate.toISOString(),dueDate?.toISOString().slice(0,10)??null,billingStatus,payment,original,addon,discount,finalAmount,receivedAmount,outstandingAmount,versionId,JSON.stringify(snapshot),created,created),
       ...(initialPayment?[
@@ -389,12 +393,50 @@ async function handleBills(request, env, userId, url) {
   if(request.method==="POST"&&url.pathname==="/v1/billing/bills"){
     const body=await bodyJson(request);
     const customerId=required(body.customerId,"customer id"),bookingId=body.bookingId==null?null:required(body.bookingId,"booking id");
-    const customerRow=await env.DB.prepare("SELECT id FROM cloud_customers WHERE user_id=? AND id=?").bind(userId,customerId).first();
-    if(!customerRow)return json({error:"Customer not found in this owner account"},404);
     if(!bookingId)return json({error:"A bill must be linked to a booking"},400);
-    const bookingRow=await env.DB.prepare("SELECT id,payload FROM cloud_bookings WHERE user_id=? AND id=? AND customer_id=?").bind(userId,bookingId,customerId).first();
-    if(!bookingRow)return json({error:"Booking does not belong to this customer"},404);
-    var bookingPayload={};try{bookingPayload=JSON.parse(bookingRow.payload);}catch{}
+    let candidateCustomer=null,candidateBooking=null,prefixStatements=[];
+    const onboarding=body.onboardingBundle==null?null:object(body.onboardingBundle,"onboarding bundle");
+    let customerRow,bookingRow,bookingPayload={};
+    if(onboarding){
+      candidateCustomer=object(onboarding.customer,"onboarding customer");
+      candidateBooking=object(onboarding.booking,"onboarding booking");
+      if(required(candidateCustomer.id,"onboarding customer id")!==customerId||
+         required(candidateBooking.id,"onboarding booking id")!==bookingId||
+         required(candidateBooking.customerId,"onboarding booking customer id")!==customerId){
+        return json({error:"Onboarding customer and booking IDs must match the bill"},400);
+      }
+      if(!Number.isFinite(Date.parse(candidateCustomer.createdAt??"")))return json({error:"New customer creation date is required for onboarding billing"},400);
+      const [existingCustomer,existingBooking]=await Promise.all([
+        env.DB.prepare("SELECT id,payload FROM cloud_customers WHERE user_id=? AND id=?").bind(userId,customerId).first(),
+        env.DB.prepare("SELECT id,customer_id,payload FROM cloud_bookings WHERE user_id=? AND id=?").bind(userId,bookingId).first(),
+      ]);
+      if(Boolean(existingCustomer)!==Boolean(existingBooking))return json({error:"Onboarding records are incomplete; reconcile customer and booking before retrying"},409);
+      if(existingCustomer){
+        let storedCustomer,storedBooking;
+        try{storedCustomer=JSON.parse(existingCustomer.payload);storedBooking=JSON.parse(existingBooking.payload);}catch{return json({error:"Existing onboarding records are invalid"},409);}
+        if(existingBooking.customer_id!==customerId||
+           JSON.stringify(storedCustomer)!==JSON.stringify(candidateCustomer)||
+           JSON.stringify(storedBooking)!==JSON.stringify(candidateBooking)){
+          return json({error:"Onboarding IDs already belong to different customer or booking data"},409);
+        }
+        customerRow=existingCustomer;bookingRow=existingBooking;bookingPayload=storedBooking;
+      }else{
+        if(candidateBooking.closedAt!=null)return json({error:"A new onboarding booking must be open"},400);
+        prefixStatements=[
+          env.DB.prepare("INSERT INTO cloud_customers (user_id,id,payload,updated_at) VALUES (?,?,?,?)").bind(userId,customerId,JSON.stringify(candidateCustomer),nowIso()),
+          env.DB.prepare("DELETE FROM cloud_deletions WHERE user_id=? AND entity_type='customer' AND record_id=?").bind(userId,customerId),
+          env.DB.prepare("INSERT INTO cloud_bookings (user_id,id,customer_id,payload,updated_at) VALUES (?,?,?,?,?)").bind(userId,bookingId,customerId,JSON.stringify(candidateBooking),nowIso()),
+          env.DB.prepare("DELETE FROM cloud_deletions WHERE user_id=? AND entity_type='booking' AND record_id=?").bind(userId,bookingId),
+        ];
+        bookingPayload=candidateBooking;
+      }
+    }else{
+      customerRow=await env.DB.prepare("SELECT id FROM cloud_customers WHERE user_id=? AND id=?").bind(userId,customerId).first();
+      if(!customerRow)return json({error:"Customer not found in this owner account"},404);
+      bookingRow=await env.DB.prepare("SELECT id,payload FROM cloud_bookings WHERE user_id=? AND id=? AND customer_id=?").bind(userId,bookingId,customerId).first();
+      if(!bookingRow)return json({error:"Booking does not belong to this customer"},404);
+      try{bookingPayload=JSON.parse(bookingRow.payload);}catch{}
+    }
     const bookingType=required(body.bookingType,"booking type");
     if(!["monthly","temporary"].includes(bookingType))return json({error:"Unsupported booking type"},400);
     const idempotencyKey=required(body.idempotencyKey??`bill:${bookingId}:${body.billingPeriodStart}:${body.billingPeriodEnd}`,"bill idempotency key",180);
@@ -427,7 +469,7 @@ async function handleBills(request, env, userId, url) {
     const version=await env.DB.prepare("SELECT id,pricing_scope,status,effective_at,applies_to,payload FROM cloud_pricing_versions WHERE user_id=? AND id=?").bind(userId,versionId).first();
     if(!version||!["published","scheduled"].includes(version.status)||Date.parse(version.effective_at)>Date.now()||version.pricing_scope!==bookingType)return json({error:"An effective published pricing version for this booking type is required"},409);
     const pricing=JSON.parse(version.payload),planId=required(body.planId,"plan id");
-    if(!await pricingAppliesToBooking(env,userId,version,customerId,bookingId,new Date(body.billingPeriodStart)))return json({error:"This pricing version is not effective for this customer or billing cycle"},409);
+    if(!await pricingAppliesToBooking(env,userId,version,customerId,bookingId,new Date(body.billingPeriodStart),candidateCustomer))return json({error:"This pricing version is not effective for this customer or billing cycle"},409);
     const plan=(Array.isArray(pricing.plans)?pricing.plans:[]).find(item=>item&&item.id===planId);
     if(!plan)return json({error:"Plan is not present in the selected published pricing version"},400);
     if(plan.active===false)return json({error:"Selected plan is inactive"},409);
@@ -550,7 +592,7 @@ async function handleBills(request, env, userId, url) {
       start,end,invoiceDate,dueDate,billingStatus,payment,original,addon,discount,
       finalAmount,receivedAmount,outstandingAmount,versionId,snapshot,created,
       initialPayment,discountResult,bookingType,monthlyProfile,nextRenewalDate,
-      joiningDate,anchorDay,addonVersionId,
+      joiningDate,anchorDay,addonVersionId,prefixStatements,
     });
     try{await env.DB.batch(statements);}catch(error){return json({error:error instanceof Error?error.message:"Bill could not be created"},409);}
     return json({ok:true,id,invoiceNumber,billingStatus,paymentStatus:payment,originalAmount:original,sundayAddonAmount:addon,discountAmount:discount,finalAmount,receivedAmount,outstandingAmount,billableDays,initialPaymentId:initialPayment?.id??null},201);
