@@ -1865,6 +1865,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   String initialPaymentMethod = 'cash';
   bool manualPaymentAmount = false;
   final initialPaidAmount = TextEditingController();
+  final initialPaymentReference = TextEditingController();
   String selectedSundaySession = old?.sundaySession ?? (old?.billingPlan == 'temporary' ? 'both' : 'off');
   final time = TextEditingController(text: old?.time ?? '07:00');
   // Evening-only customers store their selected evening clock in the time field.
@@ -2476,6 +2477,17 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                         border: const OutlineInputBorder(),
                       ),
                     ),
+                    if (initialPaymentMethod == 'upi') ...[
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: initialPaymentReference,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: InputDecoration(
+                          labelText: hi ? 'UPI Reference (वैकल्पिक)' : 'UPI Reference (optional)',
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                    ],
                   ] else
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
@@ -2771,6 +2783,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
           initialPaymentMethod: initialPaymentMethod,
           couponCode: onboardingCouponCode.text.trim(),
           discountConfigId: selectedOnboardingDiscountId,
+          paymentReference: initialPaymentReference.text.trim(),
         );
       } else {
         await AppRepository.instance.saveCustomerBundle(
@@ -2837,7 +2850,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
 
   for (final c in [name, phone, addressFlat, addressSociety, addressCity, addressPin, pet, breed, age, time,
     eveningTime, thirdWalkTime, fourthWalkTime, fee, duration, notes, initialPaidAmount,
-    onboardingCouponCode, ...extraPetNames]) { c.dispose(); }
+    onboardingCouponCode, initialPaymentReference, ...extraPetNames]) { c.dispose(); }
 }
 
 
