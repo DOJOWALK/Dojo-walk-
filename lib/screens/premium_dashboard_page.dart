@@ -74,10 +74,17 @@ class PremiumDashboardPage extends StatelessWidget {
         else ...today.map((item) => Card(
           child: ListTile(
             leading: const CircleAvatar(backgroundColor: Color(0x1FF47B20), child: Icon(Icons.pets, color: _orange)),
-            title: Text(item.customer.petName, style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text('${item.customer.name} • ${formatClock(item.at)}'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(customer: item.customer, at: item.at, data: data, start: start))),
+            title: Text(item.customer.petName.isEmpty ? item.customer.name : item.customer.petName,
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text('${item.customer.name} • ${formatClock(item.at)} • ${item.customer.durationMinutes} min'),
+            trailing: TextButton.icon(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
+                customer: item.customer, at: item.at, data: data, start: start))),
+              icon: const Icon(Icons.open_in_new_rounded, size: 16),
+              label: Text(hi ? 'चुनें' : 'Select'),
+            ),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WalkDetailsPage.scheduled(
+              customer: item.customer, at: item.at, data: data, start: start))),
           ),
         )),
 
