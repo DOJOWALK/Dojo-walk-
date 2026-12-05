@@ -553,6 +553,7 @@ class CustomerProfilePage extends StatelessWidget {
         const SizedBox(height: 12),
         Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
           child: Text(hi ? 'पेमेंट हिस्ट्री' : 'Payment history', style: Theme.of(context).textTheme.titleLarge)),
+        _CloudBillingHistory(customerId: c.id, hi: hi),
         _CustomerPaymentHistory(customerId: c.id, bookingIds: customerBookings.map((b) => b.id).toSet(), hi: hi),
       ]),
     );
