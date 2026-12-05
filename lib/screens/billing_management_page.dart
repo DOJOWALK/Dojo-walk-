@@ -4,13 +4,15 @@ import 'package:file_picker/file_picker.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
+import '../data/app_data.dart';
 import '../services/auth_service.dart';
 
 const _orange = Color(0xFFF47B20);
 const _slate = Color(0xFF475569);
 
 class BillingManagementPage extends StatefulWidget {
-  const BillingManagementPage({super.key});
+  const BillingManagementPage({super.key, required this.data});
+  final AppData data;
 
   @override
   State<BillingManagementPage> createState() => _BillingManagementPageState();
@@ -93,8 +95,13 @@ class _BillingManagementPageState extends State<BillingManagementPage>
   }
 
   Map<String, dynamic>? _latestVersion(String scope) {
-    final rows = _versions.where((item) =>
-      item['pricing_scope'] == scope || item['pricingScope'] == scope).toList();
+    final now=DateTime.now();
+    final rows = _versions.where((item) {
+      final matches=item['pricing_scope']==scope||item['pricingScope']==scope;
+      final status=item['status'];
+      final effective=DateTime.tryParse((item['effective_at']??item['effectiveAt']??'').toString());
+      return matches&&(status=='published'||status=='scheduled')&&effective!=null&&!effective.isAfter(now);
+    }).toList();
     rows.sort((a,b) => (b['version_number'] as num? ?? 0).compareTo(a['version_number'] as num? ?? 0));
     return rows.isEmpty ? null : rows.first;
   }
