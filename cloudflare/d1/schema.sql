@@ -200,6 +200,7 @@ CREATE TABLE IF NOT EXISTS cloud_bills (
   customer_id TEXT NOT NULL,
   booking_id TEXT,
   invoice_number TEXT NOT NULL,
+  idempotency_key TEXT NOT NULL,
   billing_period_start TEXT NOT NULL,
   billing_period_end TEXT NOT NULL,
   invoice_date TEXT NOT NULL,
@@ -230,6 +231,9 @@ CREATE TABLE IF NOT EXISTS cloud_bills (
   FOREIGN KEY (user_id, pricing_version_id)
     REFERENCES cloud_pricing_versions(user_id, id)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_cloud_bills_idempotency
+  ON cloud_bills(user_id, idempotency_key);
 
 CREATE INDEX IF NOT EXISTS idx_cloud_bills_customer_period
   ON cloud_bills(user_id, customer_id, billing_period_start, billing_period_end);
