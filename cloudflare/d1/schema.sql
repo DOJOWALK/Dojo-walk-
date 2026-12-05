@@ -403,31 +403,6 @@ BEGIN
   SELECT RAISE(ABORT, 'Historical bills cannot be deleted');
 END;
 
-  SELECT CASE WHEN (
-    SELECT c.usage_limit FROM cloud_coupons c
-    WHERE c.user_id=NEW.user_id AND c.code=NEW.coupon_code
-  ) IS NOT NULL AND (
-    SELECT COUNT(*) FROM cloud_coupon_redemptions r
-    WHERE r.user_id=NEW.user_id AND r.coupon_code=NEW.coupon_code
-  ) >= (
-    SELECT c.usage_limit FROM cloud_coupons c
-    WHERE c.user_id=NEW.user_id AND c.code=NEW.coupon_code
-  ) THEN RAISE(ABORT, 'Coupon usage limit reached') END;
-
-  SELECT CASE WHEN (
-    SELECT c.per_customer_limit FROM cloud_coupons c
-    WHERE c.user_id=NEW.user_id AND c.code=NEW.coupon_code
-  ) IS NOT NULL AND (
-    SELECT COUNT(*) FROM cloud_coupon_redemptions r
-    WHERE r.user_id=NEW.user_id
-      AND r.coupon_code=NEW.coupon_code
-      AND r.customer_id=NEW.customer_id
-  ) >= (
-    SELECT c.per_customer_limit FROM cloud_coupons c
-    WHERE c.user_id=NEW.user_id AND c.code=NEW.coupon_code
-  ) THEN RAISE(ABORT, 'Customer coupon usage limit reached') END;
-END;
-
 CREATE TRIGGER IF NOT EXISTS trg_admin_audit_no_update
 BEFORE UPDATE ON cloud_admin_audit_events
 BEGIN
