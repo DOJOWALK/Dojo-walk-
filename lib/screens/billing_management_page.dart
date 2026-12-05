@@ -773,7 +773,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
               const Divider(),
               Text(_hi?'Adjustments':'Adjustments',style:const TextStyle(fontWeight:FontWeight.bold)),
               for(final adjustment in _maps(invoice['adjustments']))
-                Text('${adjustment['type']} • ${_money(adjustment['amount'])} • ${adjustment['reason']}'),
+                Text('${adjustment['type']} • ${_money(adjustment['amount'])} • ID: ${adjustment['id']} • ${adjustment['reason']}'),
             ],
           ],
         )),
