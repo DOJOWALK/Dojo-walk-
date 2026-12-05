@@ -80,7 +80,7 @@ function countSundays(start,end){
 function discountValue(base, config){
   const value=integer(config.discountValue,"discount value",1);
   let result=config.discountType==="percentage"
-    ? Math.floor((base*value+5000)/10000)
+    ? Number((BigInt(base)*BigInt(value)+5000n)/10000n)
     : config.discountType==="fixed" ? value : 0;
   if(config.discountType!=="percentage"&&config.discountType!=="fixed")throw new Error("Unsupported discount type");
   if(config.maximumDiscount!=null)result=Math.min(result,integer(config.maximumDiscount,"maximum discount"));
@@ -308,11 +308,23 @@ async function handleBills(request, env, userId, url) {
     const invoiceNumber=body.invoiceNumber?required(body.invoiceNumber,"invoice number",80):"DW-"+invoiceDate.toISOString().slice(0,10).replaceAll("-","")+"-"+id.slice(-8).toUpperCase();
     const billingStatus=body.billingStatus??"generated";
     if(!["draft","generated","pending"].includes(billingStatus))return json({error:"New bills must start as Draft, Generated or Pending"},400);
+    let standardRateSnapshot=null,standardDailyValue=null,packageSavingsPerDay=0;
+    if(bookingType==="temporary"){
+      const standardVersion=await latestPricing(env,userId,"standard_rate");
+      standardRateSnapshot=standardVersion?JSON.parse(standardVersion.payload):{perWalkRate:100,walkDurationMinutes:30};
+      const rate=integer(standardRateSnapshot.perWalkRate,"standard per-walk rate");
+      if(standardRateSnapshot.walkDurationMinutes===plan.walkDurationMinutes){
+        standardDailyValue=rate*integer(plan.walksPerDay,"walks per day",1);
+        packageSavingsPerDay=Math.max(0,standardDailyValue-unitPrice);
+      }
+    }
     const payment="unpaid",created=nowIso(),snapshot={
       ...object(body.snapshot??{},"bill snapshot"),bookingType,planId,planName:plan.name??planId,
       unitPrice,billableDays,originalAmount:original,sundayAddonAmount:addon,
       sundayAddonVersionId:addonVersionId,sundayCount,discountAmount:discount,
       discountConfigId:body.discountConfigId??null,couponCode:discountResult.code,
+      standardRateSnapshot,standardDailyValue,packageSavingsPerDay,
+      packageSavingsTotal:billableDays==null?0:packageSavingsPerDay*billableDays,
       finalAmount,pricingVersionId:versionId,
       additionalHolidayDates:bookingType==="temporary"?Array.from(holidays):[],
     };
@@ -352,7 +364,7 @@ async function handlePayments(request, env, userId, url) {
     const statements = [
       env.DB.prepare("INSERT INTO cloud_billing_payments (user_id,id,bill_id,customer_id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,idempotency_key,payload,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
         .bind(userId,id,billId,bill.customer_id,valid.paidAmount,valid.method,valid.cash,valid.upi,body.reference??null,valid.paidAt,idem,JSON.stringify(valid.payload),updated),
-      env.DB.prepare("UPDATE cloud_bills SET received_amount_rupees=received_amount_rupees+?,outstanding_amount_rupees=MAX(0,final_amount_rupees-(received_amount_rupees+?)+refunded_amount_rupees-adjustment_delta_rupees),payment_status=CASE WHEN refunded_amount_rupees>0 AND refunded_amount_rupees>=received_amount_rupees+? THEN 'refunded' WHEN refunded_amount_rupees>0 THEN 'partially_refunded' WHEN received_amount_rupees+?>final_amount_rupees-adjustment_delta_rupees THEN 'overpaid_review' WHEN received_amount_rupees+?=final_amount_rupees-adjustment_delta_rupees THEN 'paid' WHEN received_amount_rupees+?>0 THEN 'partially_paid' ELSE 'unpaid' END,billing_status=CASE WHEN billing_status IN ('generated','pending','partially_paid','paid','overdue') THEN CASE WHEN MAX(0,final_amount_rupees-(received_amount_rupees+?)+refunded_amount_rupees-adjustment_delta_rupees)=0 THEN 'paid' WHEN received_amount_rupees+?>0 THEN 'partially_paid' ELSE 'pending' END ELSE billing_status END,updated_at=? WHERE user_id=? AND id=?")
+      env.DB.prepare("UPDATE cloud_bills SET received_amount_rupees=received_amount_rupees+?,outstanding_amount_rupees=CASE WHEN refunded_amount_rupees>=final_amount_rupees THEN 0 ELSE MAX(0,final_amount_rupees-(received_amount_rupees+?)+refunded_amount_rupees-adjustment_delta_rupees) END,payment_status=CASE WHEN refunded_amount_rupees>=final_amount_rupees THEN 'refunded' WHEN refunded_amount_rupees>0 THEN 'partially_refunded' WHEN received_amount_rupees+?>final_amount_rupees-adjustment_delta_rupees THEN 'overpaid_review' WHEN received_amount_rupees+?=final_amount_rupees-adjustment_delta_rupees THEN 'paid' WHEN received_amount_rupees+?>0 THEN 'partially_paid' ELSE 'unpaid' END,billing_status=CASE WHEN billing_status IN ('generated','pending','partially_paid','paid','overdue') THEN CASE WHEN (refunded_amount_rupees>=final_amount_rupees OR MAX(0,final_amount_rupees-(received_amount_rupees+?)+refunded_amount_rupees-adjustment_delta_rupees)=0) THEN 'paid' WHEN received_amount_rupees+?>0 THEN 'partially_paid' ELSE 'pending' END ELSE billing_status END,updated_at=? WHERE user_id=? AND id=?")
         .bind(valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,updated,userId,billId),
       env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
         .bind(userId,safeId("audit"),"bill",billId,"payment_recorded",null,JSON.stringify({received:bill.received_amount_rupees,outstanding:bill.outstanding_amount_rupees}),JSON.stringify({paymentId:id,amount:valid.paidAmount,method:valid.method}),updated),
@@ -407,11 +419,12 @@ async function handleAdjustments(request,env,userId,url){
   const newAdjustment=bill.adjustment_delta_rupees+adjustmentDelta;
   const netReceived=bill.received_amount_rupees-newRefund;
   const effectiveDue=bill.final_amount_rupees-newAdjustment;
-  const outstanding=Math.max(0,effectiveDue-netReceived);
+  const fullyRefunded=newRefund>=bill.final_amount_rupees;
+  const outstanding=fullyRefunded?0:Math.max(0,effectiveDue-netReceived);
   const payStatus=refundDelta>0
-    ? (newRefund>=bill.received_amount_rupees?"refunded":"partially_refunded")
+    ? (fullyRefunded?"refunded":"partially_refunded")
     : (netReceived>effectiveDue?"overpaid_review":netReceived===effectiveDue?"paid":netReceived===0?"unpaid":"partially_paid");
-  const billStatus=outstanding===0?"paid":netReceived>0?"partially_paid":"pending";
+  const billStatus=fullyRefunded?"refunded":outstanding===0?"paid":netReceived>0?"partially_paid":"pending";
   const created=nowIso();
   const statements=[
     env.DB.prepare("INSERT INTO cloud_billing_adjustments (user_id,id,bill_id,adjustment_type,amount_rupees,reason,idempotency_key,payload,created_at) VALUES (?,?,?,?,?,?,?,?,?)")
