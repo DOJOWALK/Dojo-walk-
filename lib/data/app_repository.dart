@@ -125,6 +125,9 @@ class AppRepository {
         !const {'cash', 'upi'}.contains(initialPaymentMethod)) {
       throw ArgumentError('Initial payment details are invalid.');
     }
+    if (couponCode.trim().isNotEmpty && discountConfigId.trim().isNotEmpty) {
+      throw ArgumentError('Coupon और Discount एक साथ लागू नहीं हो सकते।');
+    }
 
     String dateKey(DateTime value) =>
         '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
