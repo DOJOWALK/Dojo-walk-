@@ -53,7 +53,8 @@ function validatePricingPayload(scope, payload) {
       if(ids.has(id))throw new Error("Duplicate plan id");
       ids.add(id);
       integer(plan.price,"plan price");
-      integer(plan.walksPerDay,"walks per day",1);
+      const walks=integer(plan.walksPerDay,"walks per day",1);
+      if(walks>4)throw new Error("Walks per day cannot exceed four");
       integer(plan.walkDurationMinutes,"walk duration",1);
     }
   }else if(scope==="standard_rate"){
@@ -296,6 +297,7 @@ async function handleBills(request, env, userId, url) {
     const start=new Date(body.billingPeriodStart),end=new Date(body.billingPeriodEnd);
     const invoiceDate=new Date(body.invoiceDate??nowIso()),dueDate=body.dueDate?new Date(body.dueDate):null;
     if([start,end,invoiceDate,...(dueDate?[dueDate]:[])].some(date=>Number.isNaN(date.getTime()))||end<start)return json({error:"Invalid billing dates"},400);
+    if(bookingType==="temporary"&&Math.ceil((Date.UTC(end.getUTCFullYear(),end.getUTCMonth(),end.getUTCDate())-Date.UTC(start.getUTCFullYear(),start.getUTCMonth(),start.getUTCDate()))/86400000)>366)return json({error:"Temporary booking cannot exceed 367 calendar days"},400);
     let billableDays=null,original=unitPrice;
     if(bookingType==="temporary"){
       const holidayRows=await env.DB.prepare("SELECT holiday_date FROM cloud_billing_holidays WHERE user_id=? AND active=1 AND holiday_type='additional' AND is_service_day=0 AND applicable_booking_types LIKE ? AND holiday_date>=? AND holiday_date<=?")
@@ -325,6 +327,7 @@ async function handleBills(request, env, userId, url) {
     }else if(body.sundayAddonSelected===true&&bookingType!=="monthly"){
       return json({error:"Sunday Add-on applies only to Monthly Membership"},400);
     }
+    if(!Number.isSafeInteger(original+addon))return json({error:"Bill exceeds supported amount"},400);
     const discountResult=await resolveDiscount(env,userId,body,customerId,planId,bookingType,original+addon);
     const discount=discountResult.amount;
     const finalAmount=original+addon-discount;
@@ -340,6 +343,7 @@ async function handleBills(request, env, userId, url) {
       const rate=integer(standardRateSnapshot.perWalkRate,"standard per-walk rate");
       if(standardRateSnapshot.walkDurationMinutes===plan.walkDurationMinutes){
         standardDailyValue=rate*integer(plan.walksPerDay,"walks per day",1);
+        if(!Number.isSafeInteger(standardDailyValue))return json({error:"Standard daily value exceeds supported amount"},400);
         packageSavingsPerDay=Math.max(0,standardDailyValue-unitPrice);
       }
     }
