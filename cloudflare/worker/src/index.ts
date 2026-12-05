@@ -430,6 +430,26 @@ export default {
         return json({ok:true,profile:{email,ownerName,phone}});
       }catch(error){return json({error:error instanceof Error?error.message:"Profile update failed"},400);}
     }
+    if(request.method==="POST"&&url.pathname==="/v1/auth/change-password"){
+      const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
+      try{
+        const body=await request.json();if(!isRecord(body))return json({error:"Invalid payload"},400);
+        const currentPassword=requiredString(body.currentPassword,"current password",128);
+        const newPassword=requiredString(body.newPassword,"new password",128);
+        if(newPassword.length<12)return json({error:"New password must contain at least 12 characters"},400);
+        const user=await env.DB.prepare("SELECT password_salt,password_hash FROM auth_users WHERE id=?").bind(session.user_id).first();
+        if(!user)return json({error:"Owner account not found"},404);
+        const computed=await passwordHash(currentPassword,fromHex(user.password_salt));
+        const a=new TextEncoder().encode(computed),b=new TextEncoder().encode(user.password_hash);
+        let diff=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)diff|=(a[i]??0)^(b[i]??0);
+        if(diff!==0)return json({error:"Current password is incorrect"},403);
+        const salt=crypto.getRandomValues(new Uint8Array(16));
+        const hash=await passwordHash(newPassword,salt);
+        await env.DB.prepare("UPDATE auth_users SET password_salt=?,password_hash=? WHERE id=?")
+          .bind(toHex(salt),hash,session.user_id).run();
+        return json({ok:true,message:"Password changed"});
+      }catch(error){return json({error:error instanceof Error?error.message:"Password change failed"},400);}
+    }
     if(request.method==="POST"&&url.pathname==="/v1/auth/logout"){
       const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
       await env.DB.prepare("UPDATE auth_sessions SET revoked_at=? WHERE id=?").bind(new Date().toISOString(),session.session_id).run();
