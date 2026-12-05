@@ -941,6 +941,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
             _metric(_hi?'प्राप्त राशि':'Received',_summary['receivedAmount']),
             _metric(_hi?'बकाया':'Outstanding',_summary['outstandingAmount']),
             _metric(_hi?'Overdue':'Overdue',_summary['overdueAmount']),
+            _metric(_hi?'Refunded':'Refunded',_summary['refundedAmount']),
           ],
         ),
         Card(child:ListTile(
