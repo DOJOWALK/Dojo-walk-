@@ -283,6 +283,26 @@ async function pricingAppliesToBooking(env,userId,version,customerId,bookingId,p
   return false;
 }
 async function handleBills(request, env, userId, url) {
+  const duePrefix="/v1/billing/bills/";
+  if(request.method==="POST"&&url.pathname.startsWith(duePrefix)&&url.pathname.endsWith("/due-date")){
+    const id=decodeURIComponent(url.pathname.slice(duePrefix.length,-"/due-date".length));
+    if(!id||id.includes("/"))return json({error:"Invalid bill id"},400);
+    const body=await bodyJson(request);
+    let dueDate=null;
+    try{dueDate=body.dueDate?dateOnly(body.dueDate,"payment due date"):null;}
+    catch(error){return json({error:error instanceof Error?error.message:"Invalid due date"},400);}
+    const bill=await env.DB.prepare("SELECT * FROM cloud_bills WHERE user_id=? AND id=?").bind(userId,id).first();
+    if(!bill)return json({error:"Bill not found"},404);
+    if(["cancelled","refunded"].includes(bill.billing_status))return json({error:"Cannot change due date for cancelled or refunded bills"},409);
+    const updated=nowIso();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE cloud_bills SET due_date=?,updated_at=? WHERE user_id=? AND id=?").bind(dueDate?.toISOString().slice(0,10)??null,updated,userId,id),
+      env.DB.prepare("UPDATE cloud_billing_profiles SET due_date=?,updated_at=? WHERE user_id=? AND booking_id=?").bind(dueDate?.toISOString().slice(0,10)??null,updated,userId,bill.booking_id),
+      env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .bind(userId,safeId("audit"),"bill",id,"due_date_changed",body.reason??null,JSON.stringify({dueDate:bill.due_date}),JSON.stringify({dueDate:dueDate?.toISOString().slice(0,10)??null}),updated),
+    ]);
+    return json({ok:true,id,dueDate:dueDate?.toISOString().slice(0,10)??null});
+  }
   if (request.method === "GET" && url.pathname === "/v1/billing/bills") {
     await env.DB.prepare("UPDATE cloud_bills SET billing_status='overdue',updated_at=? WHERE user_id=? AND billing_status IN ('generated','pending','partially_paid') AND outstanding_amount_rupees>0 AND due_date IS NOT NULL AND due_date<?")
       .bind(nowIso(),userId,todayInDojo()).run();
@@ -410,7 +430,7 @@ async function handleBills(request, env, userId, url) {
     };
     const statements=[
       env.DB.prepare("INSERT INTO cloud_bills (user_id,id,customer_id,booking_id,invoice_number,billing_period_start,billing_period_end,invoice_date,due_date,billing_status,payment_status,original_amount_rupees,sunday_addon_rupees,discount_rupees,final_amount_rupees,received_amount_rupees,outstanding_amount_rupees,pricing_version_id,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-        .bind(userId,id,customerId,bookingId,invoiceNumber,start.toISOString(),end.toISOString(),invoiceDate.toISOString(),dueDate?.toISOString()??null,billingStatus,payment,original,addon,discount,finalAmount,0,finalAmount,versionId,JSON.stringify(snapshot),created,created),
+        .bind(userId,id,customerId,bookingId,invoiceNumber,start.toISOString(),end.toISOString(),invoiceDate.toISOString(),dueDate?.toISOString().slice(0,10)??null,billingStatus,payment,original,addon,discount,finalAmount,0,finalAmount,versionId,JSON.stringify(snapshot),created,created),
       env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
         .bind(userId,safeId("audit"),"bill",id,"bill_generated",null,null,JSON.stringify(snapshot),created),
     ];
