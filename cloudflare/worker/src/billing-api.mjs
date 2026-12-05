@@ -288,7 +288,7 @@ async function pricingAppliesToBooking(env,userId,version,customerId,bookingId,p
   return false;
 }
 function buildBillWriteStatements({
-  env,userId,body,id,customerId,bookingId,invoiceNumber,idempotencyKey,
+  env,userId,body,id,customerId,bookingId,planId,invoiceNumber,idempotencyKey,
   start,end,invoiceDate,dueDate,billingStatus,payment,original,addon,discount,
   finalAmount,receivedAmount,outstandingAmount,versionId,snapshot,created,
   initialPayment,discountResult,bookingType,monthlyProfile,nextRenewalDate,
@@ -534,7 +534,7 @@ async function handleBills(request, env, userId, url) {
       additionalHolidayDates:bookingType==="temporary"?Array.from(holidays):[],
     };
     const statements=buildBillWriteStatements({
-      env,userId,body,id,customerId,bookingId,invoiceNumber,idempotencyKey,
+      env,userId,body,id,customerId,bookingId,planId,invoiceNumber,idempotencyKey,
       start,end,invoiceDate,dueDate,billingStatus,payment,original,addon,discount,
       finalAmount,receivedAmount,outstandingAmount,versionId,snapshot,created,
       initialPayment,discountResult,bookingType,monthlyProfile,nextRenewalDate,
