@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { buildBillWriteStatements, onboardingPayloadMatches, stampOnboardingCustomer, billReplayMatches, paymentReplayMatches, adjustmentReplayMatches, onboardingBookingMatchesPlan } from "../src/billing-api.mjs";
 
 function makeDb() {
@@ -242,4 +243,18 @@ test("adjustment replay requires the same bill, type, amount, reason and payload
   assert.equal(adjustmentReplayMatches(existing, { ...request, billId: "bill-2" }), false);
   assert.equal(adjustmentReplayMatches(existing, { ...request, amount: 250 }), false);
   assert.equal(adjustmentReplayMatches(existing, { ...request, type: "credit" }), false);
+});
+
+test("coupon redemption trigger enforces active dates and both usage limits", () => {
+  const migration = readFileSync(
+    new URL("../../d1/migrations/0009_coupon_redemption_limits.sql", import.meta.url),
+    "utf8",
+  );
+  assert.match(migration, /BEFORE INSERT ON cloud_coupon_redemptions/);
+  assert.match(migration, /c\.usage_limit/);
+  assert.match(migration, /c\.per_customer_limit/);
+  assert.match(migration, /c\.starts_at<=NEW\.redeemed_at/);
+  assert.match(migration, /c\.expires_at>=NEW\.redeemed_at/);
+  assert.match(migration, /RAISE\(ABORT, 'Coupon usage limit reached'\)/);
+  assert.match(migration, /RAISE\(ABORT, 'Customer coupon usage limit reached'\)/);
 });
