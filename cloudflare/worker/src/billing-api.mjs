@@ -1,0 +1,256 @@
+import {
+  validatePricingVersion,
+  validateBillRecord,
+  validateBillingPayment,
+  validateBillingAdjustment,
+  validateCoupon,
+} from "./billing-validation.mjs";
+
+const json = (value, status = 200) => new Response(JSON.stringify(value), {
+  status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+});
+const nowIso = () => new Date().toISOString();
+const required = (value, label, max = 200) => {
+  if (typeof value !== "string" || !value.trim() || value.length > max) throw new Error(`Invalid ${label}`);
+  return value.trim();
+};
+const safeId = (prefix) => `${prefix}_${crypto.randomUUID().replaceAll("-", "")}`;
+const object = (value, label) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`Invalid ${label}`);
+  return value;
+};
+const integer = (value, label, min = 0) => {
+  if (!Number.isSafeInteger(value) || value < min) throw new Error(`Invalid ${label}`);
+  return value;
+};
+async function bodyJson(request) {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 128 * 1024) throw new Error("Payload too large");
+  return object(JSON.parse(raw), "request body");
+}
+async function audit(env, userId, entityType, entityId, action, before, after, reason = null) {
+  await env.DB.prepare(
+    "INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)"
+  ).bind(userId,safeId("audit"),entityType,entityId,action,reason,
+    before == null ? null : JSON.stringify(before),after == null ? null : JSON.stringify(after),nowIso()).run();
+}
+function paymentStatus(finalAmount, receivedAmount, refundedAmount = 0) {
+  if (refundedAmount >= finalAmount && finalAmount > 0) return "refunded";
+  if (refundedAmount > 0) return "partially_refunded";
+  if (receivedAmount > finalAmount) return "overpaid_review";
+  if (receivedAmount === 0) return "unpaid";
+  if (receivedAmount < finalAmount) return "partially_paid";
+  return "paid";
+}
+async function latestPricing(env, userId, scope) {
+  return env.DB.prepare(
+    "SELECT id,version_number,pricing_scope,status,effective_at,applies_to,payload FROM cloud_pricing_versions WHERE user_id=? AND pricing_scope=? AND status='published' AND effective_at<=? ORDER BY effective_at DESC,version_number DESC LIMIT 1"
+  ).bind(userId,scope,nowIso()).first();
+}
+async function handlePricing(request, env, userId, url) {
+  if (request.method === "GET" && url.pathname === "/v1/pricing") {
+    const scope = url.searchParams.get("scope");
+    const rows = scope
+      ? await env.DB.prepare("SELECT id,version_number,pricing_scope,status,effective_at,applies_to,payload,created_at,published_at FROM cloud_pricing_versions WHERE user_id=? AND pricing_scope=? ORDER BY version_number DESC LIMIT 100").bind(userId,scope).all()
+      : await env.DB.prepare("SELECT id,version_number,pricing_scope,status,effective_at,applies_to,payload,created_at,published_at FROM cloud_pricing_versions WHERE user_id=? ORDER BY pricing_scope,version_number DESC LIMIT 200").bind(userId).all();
+    return json({ok:true,versions:(rows.results??[]).map(row=>({...row,appliesTo:JSON.parse(row.applies_to),payload:JSON.parse(row.payload)}))});
+  }
+  if (request.method === "POST" && url.pathname === "/v1/pricing/drafts") {
+    const body = await bodyJson(request);
+    const item = validatePricingVersion({
+      id: body.id ?? safeId("price"), pricingScope: body.pricingScope,
+      versionNumber: body.versionNumber, status: "draft",
+      effectiveAt: body.effectiveAt, appliesTo: body.appliesTo, payload: body.payload,
+    });
+    const duplicate = await env.DB.prepare("SELECT 1 FROM cloud_pricing_versions WHERE user_id=? AND pricing_scope=? AND version_number=?")
+      .bind(userId,item.scope,item.versionNumber).first();
+    if (duplicate) return json({error:"Pricing version number already exists"},409);
+    const created = nowIso();
+    await env.DB.prepare(
+      "INSERT INTO cloud_pricing_versions (user_id,id,version_number,pricing_scope,status,effective_at,applies_to,payload,created_at,published_at) VALUES (?,?,?,?,?,?,?,?,?,NULL)"
+    ).bind(userId,item.id,item.versionNumber,item.scope,"draft",item.effectiveAt,JSON.stringify(item.appliesTo),JSON.stringify(item.payload),created).run();
+    await audit(env,userId,"pricing_version",item.id,"draft_created",null,item);
+    return json({ok:true,id:item.id,status:"draft"},201);
+  }
+  const publishMatch = /^\/v1\/pricing\/([^/]+)\/publish$/.exec(url.pathname);
+  if (request.method === "POST" && publishMatch) {
+    const id = decodeURIComponent(publishMatch[1]);
+    const draft = await env.DB.prepare("SELECT * FROM cloud_pricing_versions WHERE user_id=? AND id=?").bind(userId,id).first();
+    if (!draft) return json({error:"Pricing draft not found"},404);
+    if (draft.status !== "draft" && draft.status !== "scheduled") return json({error:"Only draft or scheduled pricing can be published"},409);
+    const body = await bodyJson(request);
+    const effectiveAt = body.effectiveAt ? new Date(body.effectiveAt).toISOString() : draft.effective_at;
+    if (Number.isNaN(Date.parse(effectiveAt))) return json({error:"Invalid effective date"},400);
+    const payload = JSON.parse(draft.payload);
+    const appliesTo = JSON.parse(draft.applies_to);
+    const published = nowIso();
+    const nextStatus = Date.parse(effectiveAt) > Date.now() ? "scheduled" : "published";
+    const statements = [
+      env.DB.prepare("UPDATE cloud_pricing_versions SET status=?,effective_at=?,published_at=? WHERE user_id=? AND id=? AND status IN ('draft','scheduled')")
+        .bind(nextStatus,effectiveAt,published,userId,id),
+      env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .bind(userId,safeId("audit"),"pricing_version",id,"pricing_"+nextStatus,body.reason??null,JSON.stringify({status:draft.status,effectiveAt:draft.effective_at}),JSON.stringify({status:nextStatus,effectiveAt,payload,appliesTo}),published),
+    ];
+    await env.DB.batch(statements);
+    return json({ok:true,id,status:nextStatus,effectiveAt});
+  }
+  return null;
+}
+async function handleBills(request, env, userId, url) {
+  if (request.method === "GET" && url.pathname === "/v1/billing/bills") {
+    const customerId = url.searchParams.get("customerId");
+    const status = url.searchParams.get("billingStatus");
+    let query = "SELECT * FROM cloud_bills WHERE user_id=?";
+    const args = [userId];
+    if (customerId) { query += " AND customer_id=?"; args.push(customerId); }
+    if (status) { query += " AND billing_status=?"; args.push(status); }
+    query += " ORDER BY invoice_date DESC LIMIT 250";
+    const rows = await env.DB.prepare(query).bind(...args).all();
+    return json({ok:true,bills:(rows.results??[]).map(row=>({
+      id:row.id,customerId:row.customer_id,bookingId:row.booking_id,invoiceNumber:row.invoice_number,
+      billingPeriodStart:row.billing_period_start,billingPeriodEnd:row.billing_period_end,
+      invoiceDate:row.invoice_date,dueDate:row.due_date,billingStatus:row.billing_status,
+      paymentStatus:row.payment_status,originalAmount:row.original_amount_rupees,
+      sundayAddonAmount:row.sunday_addon_rupees,discountAmount:row.discount_rupees,
+      finalAmount:row.final_amount_rupees,receivedAmount:row.received_amount_rupees,
+      outstandingAmount:row.outstanding_amount_rupees,pricingVersionId:row.pricing_version_id,
+      snapshot:JSON.parse(row.payload),
+    }))});
+  }
+  if (request.method === "POST" && url.pathname === "/v1/billing/bills") {
+    const body = await bodyJson(request);
+    const customerId = required(body.customerId,"customer id");
+    const bookingId = body.bookingId == null ? null : required(body.bookingId,"booking id");
+    const versionId = required(body.pricingVersionId,"pricing version id");
+    const version = await env.DB.prepare("SELECT id,pricing_scope,status,effective_at,payload FROM cloud_pricing_versions WHERE user_id=? AND id=?")
+      .bind(userId,versionId).first();
+    if (!version || version.status !== "published" || Date.parse(version.effective_at) > Date.now()) return json({error:"An effective published pricing version is required"},409);
+    const pricing = JSON.parse(version.payload);
+    const planId = required(body.planId,"plan id");
+    const plans = Array.isArray(pricing.plans) ? pricing.plans : [];
+    const plan = plans.find(item => item && item.id === planId);
+    if (!plan) return json({error:"Plan is not present in the selected published pricing version"},400);
+    const original = integer(plan.price,"published plan price");
+    const addon = integer(body.sundayAddonAmount ?? 0,"Sunday add-on amount");
+    const discount = integer(body.discountAmount ?? 0,"discount amount");
+    if (discount > original + addon) return json({error:"Discount exceeds bill value"},400);
+    const finalAmount = original + addon - discount;
+    const received = integer(body.receivedAmount ?? 0,"received amount");
+    const outstanding = Math.max(0,finalAmount-received);
+    const id = required(body.id ?? safeId("bill"),"bill id");
+    const invoiceNumber = required(body.invoiceNumber,"invoice number",80);
+    const periodStart = new Date(body.billingPeriodStart);
+    const periodEnd = new Date(body.billingPeriodEnd);
+    const invoiceDate = new Date(body.invoiceDate ?? nowIso());
+    const dueDate = body.dueDate ? new Date(body.dueDate) : null;
+    if ([periodStart,periodEnd,invoiceDate,...(dueDate?[dueDate]:[])].some(date=>Number.isNaN(date.getTime())) || periodEnd < periodStart) {
+      return json({error:"Invalid billing dates"},400);
+    }
+    const billingStatus = body.billingStatus ?? "generated";
+    if (!["draft","generated","pending","partially_paid","paid","overdue","cancelled","refunded"].includes(billingStatus)) return json({error:"Invalid billing status"},400);
+    const payStatus = paymentStatus(finalAmount,received);
+    const snapshot = { ...object(body.snapshot ?? {},"bill snapshot"), planId, planName:plan.name ?? planId, planPrice:original, sundayAddon:addon, discount, finalAmount, pricingVersionId:versionId };
+    const created = nowIso();
+    const invoicePrefix = invoiceNumber;
+    const stmt = env.DB.prepare(
+      "INSERT INTO cloud_bills (user_id,id,customer_id,booking_id,invoice_number,billing_period_start,billing_period_end,invoice_date,due_date,billing_status,payment_status,original_amount_rupees,sunday_addon_rupees,discount_rupees,final_amount_rupees,received_amount_rupees,outstanding_amount_rupees,pricing_version_id,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).bind(userId,id,customerId,bookingId,invoicePrefix,periodStart.toISOString(),periodEnd.toISOString(),invoiceDate.toISOString(),dueDate?.toISOString()??null,billingStatus,payStatus,original,addon,discount,finalAmount,received,outstanding,versionId,JSON.stringify(snapshot),created,created);
+    const auditStmt = env.DB.prepare(
+      "INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)"
+    ).bind(userId,safeId("audit"),"bill",id,"bill_generated",null,null,JSON.stringify(snapshot),created);
+    try { await env.DB.batch([stmt,auditStmt]); } catch(error) { return json({error:error instanceof Error?error.message:"Bill could not be created"},409); }
+    return json({ok:true,id,invoiceNumber,billingStatus,paymentStatus:payStatus,finalAmount,receivedAmount:received,outstandingAmount:outstanding},201);
+  }
+  return null;
+}
+async function handlePayments(request, env, userId, url) {
+  if (request.method === "POST" && url.pathname === "/v1/billing/payments") {
+    const body = await bodyJson(request);
+    const billId = required(body.billId,"bill id");
+    const bill = await env.DB.prepare("SELECT * FROM cloud_bills WHERE user_id=? AND id=?").bind(userId,billId).first();
+    if (!bill) return json({error:"Bill not found"},404);
+    if (["cancelled","refunded"].includes(bill.billing_status)) return json({error:"Cannot collect payment for a cancelled or refunded bill"},409);
+    const id = required(body.id ?? safeId("payment"),"payment id");
+    const idem = required(body.idempotencyKey,"payment idempotency key",160);
+    const existing = await env.DB.prepare("SELECT id FROM cloud_billing_payments WHERE user_id=? AND idempotency_key=?").bind(userId,idem).first();
+    if (existing) return json({ok:true,id:existing.id,idempotentReplay:true});
+    const payment = {
+      id,billId,customerId:bill.customer_id,amount:body.amount,paymentMethod:body.paymentMethod,
+      cashAmount:body.cashAmount??0,upiAmount:body.upiAmount??0,
+      paidAt:body.paidAt??nowIso(),idempotencyKey:idem,payload:body.snapshot??{},
+    };
+    const valid = validateBillingPayment(payment);
+    const received = bill.received_amount_rupees + valid.paidAmount;
+    const outstanding = Math.max(0,bill.final_amount_rupees-received);
+    const status = paymentStatus(bill.final_amount_rupees,received);
+    const updated = nowIso();
+    const statements = [
+      env.DB.prepare("INSERT INTO cloud_billing_payments (user_id,id,bill_id,customer_id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,idempotency_key,payload,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(userId,id,billId,bill.customer_id,valid.paidAmount,valid.method,valid.cash,valid.upi,body.reference??null,valid.paidAt,idem,JSON.stringify(valid.payload),updated),
+      env.DB.prepare("UPDATE cloud_bills SET received_amount_rupees=?,outstanding_amount_rupees=?,payment_status=?,billing_status=CASE WHEN billing_status IN ('generated','pending','partially_paid','paid','overdue') THEN CASE WHEN ?=0 THEN 'paid' WHEN ?>0 THEN 'partially_paid' ELSE 'pending' END ELSE billing_status END,updated_at=? WHERE user_id=? AND id=?")
+        .bind(received,outstanding,status,outstanding,received,updated,userId,billId),
+      env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .bind(userId,safeId("audit"),"bill",billId,"payment_recorded",null,JSON.stringify({received:bill.received_amount_rupees,outstanding:bill.outstanding_amount_rupees}),JSON.stringify({paymentId:id,received,outstanding,status}),updated),
+    ];
+    try { await env.DB.batch(statements); } catch(error) { return json({error:error instanceof Error?error.message:"Payment could not be recorded"},409); }
+    return json({ok:true,id,billId,receivedAmount:received,outstandingAmount:outstanding,paymentStatus:status},201);
+  }
+  if (request.method === "GET" && url.pathname === "/v1/billing/payments") {
+    const billId = url.searchParams.get("billId");
+    if (!billId) return json({error:"billId is required"},400);
+    const rows = await env.DB.prepare("SELECT id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,payload FROM cloud_billing_payments WHERE user_id=? AND bill_id=? ORDER BY paid_at")
+      .bind(userId,billId).all();
+    return json({ok:true,payments:(rows.results??[]).map(row=>({...row,amount:row.amount_rupees,paymentMethod:row.payment_method,cashAmount:row.cash_amount_rupees,upiAmount:row.upi_amount_rupees,paidAt:row.paid_at,snapshot:JSON.parse(row.payload)}))});
+  }
+  return null;
+}
+async function handleAdjustments(request, env, userId, url) {
+  if (request.method !== "POST" || url.pathname !== "/v1/billing/adjustments") return null;
+  const body = await bodyJson(request);
+  const valid = validateBillingAdjustment(body);
+  const bill = await env.DB.prepare("SELECT * FROM cloud_bills WHERE user_id=? AND id=?").bind(userId,valid.billId).first();
+  if (!bill) return json({error:"Bill not found"},404);
+  const prior = await env.DB.prepare("SELECT id FROM cloud_billing_adjustments WHERE user_id=? AND idempotency_key=?").bind(userId,valid.idempotencyKey).first();
+  if (prior) return json({ok:true,id:prior.id,idempotentReplay:true});
+  const created=nowIso();
+  const stmt=env.DB.prepare("INSERT INTO cloud_billing_adjustments (user_id,id,bill_id,adjustment_type,amount_rupees,reason,idempotency_key,payload,created_at) VALUES (?,?,?,?,?,?,?,?,?)")
+    .bind(userId,valid.id,valid.billId,valid.type,valid.amount,valid.reason,valid.idempotencyKey,JSON.stringify(valid.payload),created);
+  const auditStmt=env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+    .bind(userId,safeId("audit"),"bill",valid.billId,"adjustment_"+valid.type,valid.reason,JSON.stringify({finalAmount:bill.final_amount_rupees,outstanding:bill.outstanding_amount_rupees}),JSON.stringify({adjustmentId:valid.id,amount:valid.amount}),created);
+  try { await env.DB.batch([stmt,auditStmt]); } catch(error) { return json({error:error instanceof Error?error.message:"Adjustment could not be recorded"},409); }
+  return json({ok:true,id:valid.id,billId:valid.billId,recorded:true},201);
+}
+async function handleCoupons(request, env, userId, url) {
+  if (request.method === "GET" && url.pathname === "/v1/billing/coupons") {
+    const rows=await env.DB.prepare("SELECT * FROM cloud_coupons WHERE user_id=? ORDER BY created_at DESC LIMIT 200").bind(userId).all();
+    return json({ok:true,coupons:(rows.results??[]).map(row=>({id:row.id,code:row.code,discountType:row.discount_type,discountValue:row.discount_value,maximumDiscount:row.maximum_discount_rupees,minimumBill:row.minimum_bill_rupees,startsAt:row.starts_at,expiresAt:row.expires_at,usageLimit:row.usage_limit,perCustomerLimit:row.per_customer_limit,status:row.status,eligibility:JSON.parse(row.eligibility_payload)}))});
+  }
+  if (request.method === "POST" && url.pathname === "/v1/billing/coupons") {
+    const body=await bodyJson(request);
+    const valid=validateCoupon(body);
+    const created=nowIso();
+    try {
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO cloud_coupons (user_id,id,code,discount_type,discount_value,maximum_discount_rupees,minimum_bill_rupees,starts_at,expires_at,usage_limit,per_customer_limit,status,eligibility_payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+          .bind(userId,valid.id,valid.code,valid.type,valid.discountValue,valid.maximumDiscount,valid.minimumBill,valid.startsAt,valid.expiresAt,valid.usageLimit,valid.perCustomerLimit,valid.status,JSON.stringify(valid.eligibility),created,created),
+        env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+          .bind(userId,safeId("audit"),"coupon",valid.id,"coupon_created",null,null,JSON.stringify(valid),created),
+      ]);
+    } catch(error) { return json({error:error instanceof Error?error.message:"Coupon could not be saved"},409); }
+    return json({ok:true,id:valid.id,code:valid.code,status:valid.status},201);
+  }
+  return null;
+}
+export async function handleBillingRequest(request, env, session, url) {
+  const userId = session.user_id;
+  try {
+    const handlers=[handlePricing,handleBills,handlePayments,handleAdjustments,handleCoupons];
+    for(const handler of handlers) {
+      const response=await handler(request,env,userId,url);
+      if(response) return response;
+    }
+    return null;
+  } catch(error) {
+    return json({error:error instanceof Error?error.message:"Billing request failed"},400);
+  }
+}
