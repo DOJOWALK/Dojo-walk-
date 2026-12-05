@@ -118,7 +118,9 @@ abstract final class CustomerBookingEngine {
         : walkSession == 'both'
             ? [time, eveningTime]
             : [time];
-    if (requiredTimes.isEmpty || requiredTimes.any((value) => !_isValidTime(value))) {
+    if (requiredTimes.isEmpty ||
+        requiredTimes.any((value) => !_isValidTime(value)) ||
+        requiredTimes.toSet().length != requiredTimes.length) {
       return 'booking_time_invalid';
     }
     return null;
