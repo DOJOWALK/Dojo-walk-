@@ -67,10 +67,30 @@ abstract final class BookingLifecycleEngine {
     return null;
   }
 
+  /// Canonical published monthly plan prices (fixed regardless of month length).
+  static int monthlyPlanPrice(String plan) => switch (plan) {
+    'monthly_once' => 1999,
+    'monthly_both' => 2999,
+    'monthly_triple' => 3999,
+    'monthly_quad' => 4999,
+    _ => throw ArgumentError('Unsupported monthly booking plan.'),
+  };
+
+  /// Number of scheduled walks per service day for a monthly plan.
+  static int monthlyPlanWalksPerDay(String plan) => switch (plan) {
+    'monthly_once' => 1,
+    'monthly_both' => 2,
+    'monthly_triple' => 3,
+    'monthly_quad' => 4,
+    _ => throw ArgumentError('Unsupported monthly booking plan.'),
+  };
+
   /// Canonical plan fee stored on an upgraded booking.
   static int upgradePlanFee(String plan) => switch (plan) {
     'monthly_both' => 2999,
     'monthly_once' => 1999,
+    'monthly_triple' => 3999,
+    'monthly_quad' => 4999,
     'temporary' => 75,
     _ => throw ArgumentError('Unsupported booking upgrade plan.'),
   };
@@ -79,6 +99,8 @@ abstract final class BookingLifecycleEngine {
   static int upgradePlanMonthlyCharge(String plan) => switch (plan) {
     'monthly_both' => 2999,
     'monthly_once' => 1999,
+    'monthly_triple' => 3999,
+    'monthly_quad' => 4999,
     'temporary' => 0,
     _ => throw ArgumentError('Unsupported booking upgrade plan.'),
   };
