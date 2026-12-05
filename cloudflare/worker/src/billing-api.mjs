@@ -454,7 +454,19 @@ async function handleBills(request, env, userId, url) {
     }
     const calendarDays=Math.floor((end-start)/86400000)+1;
     if(bookingType==="monthly"&&calendarDays>40)return json({error:"Monthly billing period exceeds the expected cycle length"},400);
-    if(bookingType==="temporary"&&calendarDays>367)return json({error:"Temporary booking cannot exceed 367 calendar days"},400);
+    if(bookingType==="temporary"){
+      if(calendarDays>367)return json({error:"Temporary booking cannot exceed 367 calendar days"},400);
+      const bookingStartValue=typeof bookingPayload.startDate==="string"?bookingPayload.startDate.slice(0,10):null;
+      const bookingEndValue=typeof bookingPayload.endDate==="string"?bookingPayload.endDate.slice(0,10):null;
+      if(bookingStartValue){
+        const bookingStart=dateOnly(bookingStartValue,"temporary booking start date");
+        if(start<bookingStart)return json({error:"Temporary bill cannot start before the booking start date"},409);
+      }
+      if(bookingEndValue){
+        const bookingEnd=dateOnly(bookingEndValue,"temporary booking end date");
+        if(end>bookingEnd)return json({error:"Temporary bill cannot end after the booking end date"},409);
+      }
+    }
     let billableDays=null,original=unitPrice,holidays=new Set();
     if(bookingType==="temporary"){
       const holidayRows=await env.DB.prepare("SELECT holiday_date FROM cloud_billing_holidays WHERE user_id=? AND active=1 AND holiday_type='additional' AND is_service_day=0 AND applicable_booking_types LIKE ? AND holiday_date>=? AND holiday_date<=?")
