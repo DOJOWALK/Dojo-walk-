@@ -333,7 +333,9 @@ export function billReplayMatches(replay, request) {
     (snapshot?.couponCode ?? null) === requestedCoupon &&
     (snapshot?.discountConfigId ?? null) === (request.discountConfigId ?? null) &&
     ((snapshot?.sundayAddonSelected === true) ||
-      (snapshot?.sundayAddonSelected == null && (snapshot?.sundayAddonVersionId != null || Number(snapshot?.sundayAddonAmount ?? 0) > 0))) === (request.sundayAddonSelected === true);
+      (snapshot?.sundayAddonSelected == null && (snapshot?.sundayAddonVersionId != null || Number(snapshot?.sundayAddonAmount ?? 0) > 0))) === (request.sundayAddonSelected === true) &&
+    (request.sundayAddonVersionId === undefined || (snapshot?.sundayAddonVersionId ?? null) === (request.sundayAddonVersionId ?? null)) &&
+    (request.expectedFinalAmount === undefined || snapshot?.finalAmount === request.expectedFinalAmount);
 }
 export function paymentReplayMatches(existing, request) {
   let payload;
@@ -548,6 +550,8 @@ async function handleBills(request, env, userId, url) {
         billingPeriodStart:body.billingPeriodStart,billingPeriodEnd:body.billingPeriodEnd,bookingType,
         couponCode:body.couponCode,discountConfigId:body.discountConfigId,
         sundayAddonSelected:body.sundayAddonSelected===true,
+        sundayAddonVersionId:body.sundayAddonVersionId,
+        expectedFinalAmount:body.expectedFinalAmount,
       }))return json({error:"Bill idempotency key was already used with different customer, booking, pricing, dates, coupon or Sunday Add-on details"},409);
       if(body.initialPayment!=null){
         const requestedPayment=object(body.initialPayment,"initial payment");
@@ -645,8 +649,13 @@ async function handleBills(request, env, userId, url) {
     }
     let addon=0,addonVersionId=null,sundayCount=0;
     if(bookingType==="monthly"&&body.sundayAddonSelected===true){
-      const sundayVersion=await latestPricing(env,userId,"sunday_addon");
-      if(!sundayVersion)return json({error:"Sunday Add-on has no active published price"},409);
+      const sundayVersion=body.sundayAddonVersionId
+        ? await env.DB.prepare("SELECT id,version_number,pricing_scope,status,effective_at,applies_to,payload FROM cloud_pricing_versions WHERE user_id=? AND id=?")
+            .bind(userId,required(body.sundayAddonVersionId,"Sunday Add-on pricing version id")).first()
+        : await latestPricing(env,userId,"sunday_addon");
+      if(!sundayVersion||sundayVersion.pricing_scope!=="sunday_addon"||
+        !["published","scheduled"].includes(sundayVersion.status)||Date.parse(sundayVersion.effective_at)>Date.now())
+        return json({error:"The quoted Sunday Add-on price version is no longer effective"},409);
       const config=JSON.parse(sundayVersion.payload);
       if(config.enabled!==true||!Array.isArray(config.eligiblePlans)||!config.eligiblePlans.includes(planId))return json({error:"Sunday Add-on is not available for this plan"},409);
       sundayCount=countSundays(start,end);
@@ -662,6 +671,12 @@ async function handleBills(request, env, userId, url) {
     const discountResult=await resolveDiscount(env,userId,body,customerId,planId,bookingType,original+addon);
     const discount=discountResult.amount;
     const finalAmount=original+addon-discount;
+    if(body.expectedFinalAmount!=null){
+      try{
+        if(integer(body.expectedFinalAmount,"quoted final amount")!==finalAmount)
+          return json({error:"The quote has changed. Refresh the quote before saving this bill."},409);
+      }catch(error){return json({error:error instanceof Error?error.message:"Invalid quoted final amount"},400);}
+    }
     if((body.receivedAmount??0)!==0)return json({error:"Use initialPayment to atomically record an initial payment"},400);
     const id=required(body.id??safeId("bill"),"bill id");
     let initialPayment=null;
