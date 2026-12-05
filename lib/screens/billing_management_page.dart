@@ -965,6 +965,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     final max=TextEditingController();
     final minimum=TextEditingController();
     final expiry=TextEditingController();
+    final startDate=TextEditingController(text:DateTime.now().toIso8601String().substring(0,10));
     final id='discount-${DateTime.now().microsecondsSinceEpoch}';
     String type='percentage',scope='temporary',plan='all';
     bool firstTimeOnly=false;
@@ -987,6 +988,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
           TextField(controller:value,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:type=='percentage'?'Discount %':'Discount amount ₹')),
           TextField(controller:max,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Maximum discount ₹ (optional)')),
           TextField(controller:minimum,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Minimum bill ₹ (optional)')),
+          TextField(controller:startDate,decoration:const InputDecoration(labelText:'Start date YYYY-MM-DD')),
           TextField(controller:expiry,decoration:const InputDecoration(labelText:'Expiry date YYYY-MM-DD (optional)')),
           CheckboxListTile(
             contentPadding:EdgeInsets.zero,
@@ -1005,8 +1007,9 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     final entered=int.tryParse(value.text.trim());
     final maximum=max.text.trim().isEmpty?null:int.tryParse(max.text.trim());
     final minimumBill=minimum.text.trim().isEmpty?null:int.tryParse(minimum.text.trim());
+    final startsAt=DateTime.tryParse(startDate.text.trim());
     final expiresAt=expiry.text.trim().isEmpty?null:DateTime.tryParse(expiry.text.trim());
-    if(entered==null||entered<=0||(type=='percentage'&&entered>100)||
+    if(entered==null||entered<=0||startsAt==null||(type=='percentage'&&entered>100)||
       (max.text.trim().isNotEmpty&&(maximum==null||maximum<0))||
       (minimum.text.trim().isNotEmpty&&(minimumBill==null||minimumBill<0))||
       (expiry.text.trim().isNotEmpty&&expiresAt==null)){
@@ -1015,8 +1018,8 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     }
     await _save(() async {
       await _api.postAuthenticatedJson('/v1/billing/discounts',{
-        'id':id,'status':'active',
-        'effectiveAt':DateTime.now().toIso8601String(),
+        'id':id,'status':startsAt.isAfter(DateTime.now())?'scheduled':'active',
+        'effectiveAt':'${_dateOnly(startsAt)}T00:00:00+05:30',
         if(expiresAt!=null)'expiresAt':'${_dateOnly(expiresAt)}T23:59:59+05:30',
         'config':{
           'discountType':type,
