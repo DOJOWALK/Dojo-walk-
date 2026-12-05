@@ -423,12 +423,14 @@ async function handlePayments(request, env, userId, url) {
     if(!billId||billId.includes("/"))return json({error:"Invalid invoice id"},400);
     const bill=await env.DB.prepare("SELECT * FROM cloud_bills WHERE user_id=? AND id=?").bind(userId,billId).first();
     if(!bill)return json({error:"Invoice not found"},404);
+    const customerRow=await env.DB.prepare("SELECT payload FROM cloud_customers WHERE user_id=? AND id=?").bind(userId,bill.customer_id).first();
+    let customer={};try{customer=customerRow?JSON.parse(customerRow.payload):{};}catch{}
     const [payments,adjustments]=await Promise.all([
       env.DB.prepare("SELECT id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,payload FROM cloud_billing_payments WHERE user_id=? AND bill_id=? ORDER BY paid_at").bind(userId,billId).all(),
       env.DB.prepare("SELECT id,adjustment_type,amount_rupees,reason,created_at,payload FROM cloud_billing_adjustments WHERE user_id=? AND bill_id=? ORDER BY created_at").bind(userId,billId).all(),
     ]);
     return json({ok:true,invoice:{
-      id:bill.id,invoiceNumber:bill.invoice_number,customerId:bill.customer_id,bookingId:bill.booking_id,
+      id:bill.id,invoiceNumber:bill.invoice_number,customerId:bill.customer_id,customerName:customer.name??"",customerPhone:customer.phone??"",petName:customer.petName??"",bookingId:bill.booking_id,
       billingPeriodStart:bill.billing_period_start,billingPeriodEnd:bill.billing_period_end,
       invoiceDate:bill.invoice_date,dueDate:bill.due_date,billingStatus:bill.billing_status,
       paymentStatus:bill.payment_status,originalAmount:bill.original_amount_rupees,
