@@ -87,6 +87,26 @@ function countSundays(start,end){
   }
   return count;
 }
+export function compareDiscountPriority(left,right){
+  const payload = row => {
+    if (typeof row.payload === "string") {
+      try { return JSON.parse(row.payload); } catch { return {}; }
+    }
+    return row.payload && typeof row.payload === "object" ? row.payload : {};
+  };
+  const a=payload(left),b=payload(right);
+  const planSpecificity = config => Array.isArray(config.planIds)&&config.planIds.length>0 ? 1 : 0;
+  const bookingSpecificity = config => Array.isArray(config.bookingTypes)&&config.bookingTypes.length>0 ? 1 : 0;
+  const planOrder=planSpecificity(b)-planSpecificity(a);
+  if(planOrder!==0)return planOrder;
+  const bookingOrder=bookingSpecificity(b)-bookingSpecificity(a);
+  if(bookingOrder!==0)return bookingOrder;
+  const effectiveOrder=String(right.effective_at??"").localeCompare(String(left.effective_at??""));
+  if(effectiveOrder!==0)return effectiveOrder;
+  const createdOrder=String(right.created_at??"").localeCompare(String(left.created_at??""));
+  if(createdOrder!==0)return createdOrder;
+  return String(left.id??"").localeCompare(String(right.id??""));
+}
 function discountValue(base, config){
   const value=integer(config.discountValue,"discount value",1);
   let result=config.discountType==="percentage"
@@ -100,7 +120,8 @@ async function resolveDiscount(env,userId,_body,customerId,planId,bookingType,ba
   const rows=await env.DB.prepare(
     "SELECT id,status,effective_at,expires_at,payload FROM cloud_discount_configs WHERE user_id=? AND status IN ('active','scheduled') AND effective_at<=? AND (expires_at IS NULL OR expires_at>=?) ORDER BY effective_at DESC,created_at DESC LIMIT 100"
   ).bind(userId,nowIso(),nowIso()).all();
-  for(const row of rows.results??[]){
+  const prioritized=[...(rows.results??[])].sort(compareDiscountPriority);
+  for(const row of prioritized){
     const config=JSON.parse(row.payload);
     if(Array.isArray(config.bookingTypes)&&!config.bookingTypes.includes(bookingType))continue;
     if(Array.isArray(config.planIds)&&!config.planIds.includes(planId))continue;
