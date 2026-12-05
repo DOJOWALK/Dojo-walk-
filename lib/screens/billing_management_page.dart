@@ -75,6 +75,10 @@ class _BillingManagementPageState extends State<BillingManagementPage>
   }
 
   String _money(dynamic value) => '₹${(value is num ? value.toInt() : 0)}';
+  String _customerName(String id){
+    for(final customer in widget.data.customers){if(customer.id==id)return customer.name;}
+    return id;
+  }
   String _discountLabel(dynamic type,dynamic value){
     final amount=value is num?value.toInt():0;
     if(type=='percentage')return '${(amount/100).toStringAsFixed(amount%100==0?0:2)}%';
@@ -1201,7 +1205,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
       Text(_hi?'Membership Renewal & Billing Cycle':'Membership renewal & billing cycle',style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)),
       for(final profile in _profiles)
         Card(child:ListTile(
-          title:Text(widget.data.customers.where((customer)=>customer.id==profile['customerId']).map((customer)=>customer.name).firstOrNull??profile['customerId'].toString()),
+          title:Text(_customerName(profile['customerId'].toString())),
           subtitle:Text('Joining: ${_date(profile['joiningDate'])} • Next: ${_date(profile['nextBillingDate'])}\nDue: ${_date(profile['dueDate'])} • ${profile['billingCycle']}'),
           isThreeLine:true,
           trailing:IconButton(icon:const Icon(Icons.edit_calendar_outlined,color:_orange),onPressed:()=>_editBillingProfile(profile)),
