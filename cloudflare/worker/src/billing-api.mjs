@@ -287,7 +287,7 @@ async function pricingAppliesToBooking(env,userId,version,customerId,bookingId,p
   }
   return false;
 }
-function buildBillWriteStatements({
+export function buildBillWriteStatements({
   env,userId,body,id,customerId,bookingId,planId,invoiceNumber,idempotencyKey,
   start,end,invoiceDate,dueDate,billingStatus,payment,original,addon,discount,
   finalAmount,receivedAmount,outstandingAmount,versionId,snapshot,created,
