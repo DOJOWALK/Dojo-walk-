@@ -691,16 +691,35 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     final customer=widget.data.customers.firstWhere((item)=>item.id==customerId);
     final selectedPlan=plans.firstWhere((item)=>item['id'].toString()==planId);
     await _save(()async{
+      final quote=await _api.postAuthenticatedJson('/v1/billing/quotes',{
+        'customerId':customerId,
+        'bookingId':bookingId,
+        'bookingType':bookingType,
+        'walksPerDay':selectedPlan['walksPerDay'],
+        'walkDurationMinutes':selectedPlan['walkDurationMinutes'],
+        'billingPeriodStart':_dateOnly(startDate),
+        if(bookingType=='temporary')'billingPeriodEnd':_dateOnly(endDate),
+        'sundayAddonSelected':bookingType=='monthly'&&sundayAddon,
+      });
+      final quotedStart=quote['periodStart']?.toString();
+      final quotedEnd=quote['periodEnd']?.toString();
+      if(quotedStart!=_dateOnly(startDate)||quotedEnd!=_dateOnly(endDate)){
+        throw Exception(_hi
+          ?'Quote की Billing अवधि बदली है। सही अवधि देखकर दोबारा Bill बनाएं।'
+          :'The quoted billing period changed. Review the updated dates and generate the bill again.');
+      }
       final result=await _api.postAuthenticatedJson('/v1/billing/bills',{
         'customerId':customerId,
-        if(bookingId.isNotEmpty)'bookingId':bookingId,
+        'bookingId':bookingId,
         'bookingType':bookingType,
-        'pricingVersionId':pricingVersionId,
-        'planId':planId,
-        'billingPeriodStart':_dateOnly(startDate),
-        'billingPeriodEnd':_dateOnly(endDate),
+        'pricingVersionId':quote['pricingVersionId'],
+        'planId':quote['planId'],
+        'billingPeriodStart':quotedStart,
+        'billingPeriodEnd':quotedEnd,
+        'expectedFinalAmount':quote['finalAmount'],
+        if(quote['sundayAddonVersionId']!=null)'sundayAddonVersionId':quote['sundayAddonVersionId'],
         if(dueDate!=null)'dueDate':_dateOnly(dueDate),
-        'sundayAddonSelected':sundayAddon,
+        'sundayAddonSelected':bookingType=='monthly'&&sundayAddon,
         if(collectInitialPayment)'initialPayment':{
           'id':'payment-$bookingId-${_dateOnly(startDate)}',
           'amount':receivedAmount,
@@ -715,7 +734,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
           'customerName':customer.name,
           'customerPhone':customer.phone,
           'petName':customer.petName,
-          'planName':selectedPlan['name']??planId,
+          'planName':quote['planName']??selectedPlan['name']??planId,
         },
       });
       if(!mounted)return;
