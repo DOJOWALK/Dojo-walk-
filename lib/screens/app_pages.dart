@@ -2249,7 +2249,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                       )).toList(),
                       onChanged: existingCustomerBooking == null ? (value) => refresh(() {
                         temporaryWalkCount = value ?? 2;
-                        if (temporaryWalkCount >= 2) selectedSession = 'both';
+                        selectedSession = temporaryWalkCount >= 2 ? 'both' : 'morning';
                         error = null;
                       }) : null,
                     ),
