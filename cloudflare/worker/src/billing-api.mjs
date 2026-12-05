@@ -174,14 +174,12 @@ async function handlePricing(request, env, userId, url) {
 }
 async function handleBills(request, env, userId, url) {
   if (request.method === "GET" && url.pathname === "/v1/billing/bills") {
-    const customerId = url.searchParams.get("customerId");
-    const status = url.searchParams.get("billingStatus");
-    let query = "SELECT * FROM cloud_bills WHERE user_id=?";
-    const args = [userId];
-    if (customerId) { query += " AND customer_id=?"; args.push(customerId); }
-    if (status) { query += " AND billing_status=?"; args.push(status); }
-    query += " ORDER BY invoice_date DESC LIMIT 250";
-    const rows = await env.DB.prepare(query).bind(...args).all();
+    const customerId=url.searchParams.get("customerId"),status=url.searchParams.get("billingStatus");
+    let query="SELECT * FROM cloud_bills WHERE user_id=?",args=[userId];
+    if(customerId){query+=" AND customer_id=?";args.push(customerId);}
+    if(status){query+=" AND billing_status=?";args.push(status);}
+    query+=" ORDER BY invoice_date DESC LIMIT 250";
+    const rows=await env.DB.prepare(query).bind(...args).all();
     return json({ok:true,bills:(rows.results??[]).map(row=>({
       id:row.id,customerId:row.customer_id,bookingId:row.booking_id,invoiceNumber:row.invoice_number,
       billingPeriodStart:row.billing_period_start,billingPeriodEnd:row.billing_period_end,
@@ -193,49 +191,84 @@ async function handleBills(request, env, userId, url) {
       snapshot:JSON.parse(row.payload),
     }))});
   }
-  if (request.method === "POST" && url.pathname === "/v1/billing/bills") {
-    const body = await bodyJson(request);
-    const customerId = required(body.customerId,"customer id");
-    const bookingId = body.bookingId == null ? null : required(body.bookingId,"booking id");
-    const versionId = required(body.pricingVersionId,"pricing version id");
-    const version = await env.DB.prepare("SELECT id,pricing_scope,status,effective_at,payload FROM cloud_pricing_versions WHERE user_id=? AND id=?")
-      .bind(userId,versionId).first();
-    if (!version || version.status !== "published" || Date.parse(version.effective_at) > Date.now()) return json({error:"An effective published pricing version is required"},409);
-    const pricing = JSON.parse(version.payload);
-    const planId = required(body.planId,"plan id");
-    const plans = Array.isArray(pricing.plans) ? pricing.plans : [];
-    const plan = plans.find(item => item && item.id === planId);
-    if (!plan) return json({error:"Plan is not present in the selected published pricing version"},400);
-    const original = integer(plan.price,"published plan price");
-    const addon = integer(body.sundayAddonAmount ?? 0,"Sunday add-on amount");
-    const discount = integer(body.discountAmount ?? 0,"discount amount");
-    if (discount > original + addon) return json({error:"Discount exceeds bill value"},400);
-    const finalAmount = original + addon - discount;
-    const received = integer(body.receivedAmount ?? 0,"received amount");
-    const outstanding = Math.max(0,finalAmount-received);
-    const id = required(body.id ?? safeId("bill"),"bill id");
-    const invoiceNumber = required(body.invoiceNumber,"invoice number",80);
-    const periodStart = new Date(body.billingPeriodStart);
-    const periodEnd = new Date(body.billingPeriodEnd);
-    const invoiceDate = new Date(body.invoiceDate ?? nowIso());
-    const dueDate = body.dueDate ? new Date(body.dueDate) : null;
-    if ([periodStart,periodEnd,invoiceDate,...(dueDate?[dueDate]:[])].some(date=>Number.isNaN(date.getTime())) || periodEnd < periodStart) {
-      return json({error:"Invalid billing dates"},400);
+  if(request.method==="POST"&&url.pathname==="/v1/billing/bills"){
+    const body=await bodyJson(request);
+    const customerId=required(body.customerId,"customer id"),bookingId=body.bookingId==null?null:required(body.bookingId,"booking id");
+    const bookingType=required(body.bookingType,"booking type");
+    if(!["monthly","temporary"].includes(bookingType))return json({error:"Unsupported booking type"},400);
+    const versionId=required(body.pricingVersionId,"pricing version id");
+    const version=await env.DB.prepare("SELECT id,pricing_scope,status,effective_at,payload FROM cloud_pricing_versions WHERE user_id=? AND id=?").bind(userId,versionId).first();
+    if(!version||version.status!=="published"||Date.parse(version.effective_at)>Date.now()||version.pricing_scope!==bookingType)return json({error:"An effective published pricing version for this booking type is required"},409);
+    const pricing=JSON.parse(version.payload),planId=required(body.planId,"plan id");
+    const plan=(Array.isArray(pricing.plans)?pricing.plans:[]).find(item=>item&&item.id===planId);
+    if(!plan)return json({error:"Plan is not present in the selected published pricing version"},400);
+    const unitPrice=integer(plan.price,"published plan price");
+    const start=new Date(body.billingPeriodStart),end=new Date(body.billingPeriodEnd);
+    const invoiceDate=new Date(body.invoiceDate??nowIso()),dueDate=body.dueDate?new Date(body.dueDate):null;
+    if([start,end,invoiceDate,...(dueDate?[dueDate]:[])].some(date=>Number.isNaN(date.getTime()))||end<start)return json({error:"Invalid billing dates"},400);
+    let billableDays=null,original=unitPrice;
+    if(bookingType==="temporary"){
+      const holidayInput=Array.isArray(body.additionalHolidayDates)?body.additionalHolidayDates:[];
+      if(holidayInput.length>100) return json({error:"Too many holiday dates"},400);
+      const holidays=new Set();
+      for(const value of holidayInput){
+        if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return json({error:"Invalid holiday date"},400);
+        const date=new Date(value+"T00:00:00.000Z");
+        if(Number.isNaN(date.getTime())||date<new Date(start.toISOString().slice(0,10)+"T00:00:00.000Z")||date>new Date(end.toISOString().slice(0,10)+"T00:00:00.000Z"))return json({error:"Holiday date is outside the billing period"},400);
+        holidays.add(value);
+      }
+      billableDays=0;
+      for(let day=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth(),start.getUTCDate()));day<=new Date(Date.UTC(end.getUTCFullYear(),end.getUTCMonth(),end.getUTCDate()));day.setUTCDate(day.getUTCDate()+1)){
+        const key=day.toISOString().slice(0,10);
+        // Sundays are always billable, even when a holiday is also declared.
+        if(day.getUTCDay()===0||!holidays.has(key))billableDays++;
+      }
+      original=unitPrice*billableDays;
+      if(!Number.isSafeInteger(original))return json({error:"Temporary bill exceeds supported amount"},400);
     }
-    const billingStatus = body.billingStatus ?? "generated";
-    if (!["draft","generated","pending","partially_paid","paid","overdue","cancelled","refunded"].includes(billingStatus)) return json({error:"Invalid billing status"},400);
-    const payStatus = paymentStatus(finalAmount,received);
-    const snapshot = { ...object(body.snapshot ?? {},"bill snapshot"), planId, planName:plan.name ?? planId, planPrice:original, sundayAddon:addon, discount, finalAmount, pricingVersionId:versionId };
-    const created = nowIso();
-    const invoicePrefix = invoiceNumber;
-    const stmt = env.DB.prepare(
-      "INSERT INTO cloud_bills (user_id,id,customer_id,booking_id,invoice_number,billing_period_start,billing_period_end,invoice_date,due_date,billing_status,payment_status,original_amount_rupees,sunday_addon_rupees,discount_rupees,final_amount_rupees,received_amount_rupees,outstanding_amount_rupees,pricing_version_id,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
-    ).bind(userId,id,customerId,bookingId,invoicePrefix,periodStart.toISOString(),periodEnd.toISOString(),invoiceDate.toISOString(),dueDate?.toISOString()??null,billingStatus,payStatus,original,addon,discount,finalAmount,received,outstanding,versionId,JSON.stringify(snapshot),created,created);
-    const auditStmt = env.DB.prepare(
-      "INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)"
-    ).bind(userId,safeId("audit"),"bill",id,"bill_generated",null,null,JSON.stringify(snapshot),created);
-    try { await env.DB.batch([stmt,auditStmt]); } catch(error) { return json({error:error instanceof Error?error.message:"Bill could not be created"},409); }
-    return json({ok:true,id,invoiceNumber,billingStatus,paymentStatus:payStatus,finalAmount,receivedAmount:received,outstandingAmount:outstanding},201);
+    let addon=0,addonVersionId=null,sundayCount=0;
+    if(bookingType==="monthly"&&body.sundayAddonSelected===true){
+      const sundayVersion=await latestPricing(env,userId,"sunday_addon");
+      if(!sundayVersion)return json({error:"Sunday Add-on has no active published price"},409);
+      const config=JSON.parse(sundayVersion.payload);
+      if(config.enabled!==true||!Array.isArray(config.eligiblePlans)||!config.eligiblePlans.includes(planId))return json({error:"Sunday Add-on is not available for this plan"},409);
+      sundayCount=countSundays(start,end);
+      addon=config.pricingMethod==="per_sunday"
+        ? integer(config.perSundayPrice,"per-Sunday price")*sundayCount
+        : integer(config.fixedMonthlyPrice,"fixed monthly price");
+      if(!Number.isSafeInteger(addon))return json({error:"Sunday Add-on exceeds supported amount"},400);
+      addonVersionId=sundayVersion.id;
+    }else if(body.sundayAddonSelected===true&&bookingType!=="monthly"){
+      return json({error:"Sunday Add-on applies only to Monthly Membership"},400);
+    }
+    const discountResult=await resolveDiscount(env,userId,body,customerId,planId,bookingType,original+addon);
+    const discount=discountResult.amount;
+    const finalAmount=original+addon-discount;
+    if((body.receivedAmount??0)!==0)return json({error:"Create the bill first, then record every payment as a separate transaction"},400);
+    const id=required(body.id??safeId("bill"),"bill id");
+    const invoiceNumber=body.invoiceNumber?required(body.invoiceNumber,"invoice number",80):"DW-"+invoiceDate.toISOString().slice(0,10).replaceAll("-","")+"-"+id.slice(-8).toUpperCase();
+    const billingStatus=body.billingStatus??"generated";
+    if(!["draft","generated","pending"].includes(billingStatus))return json({error:"New bills must start as Draft, Generated or Pending"},400);
+    const payment="unpaid",created=nowIso(),snapshot={
+      ...object(body.snapshot??{},"bill snapshot"),bookingType,planId,planName:plan.name??planId,
+      unitPrice,billableDays,originalAmount:original,sundayAddonAmount:addon,
+      sundayAddonVersionId:addonVersionId,sundayCount,discountAmount:discount,
+      discountConfigId:body.discountConfigId??null,couponCode:discountResult.code,
+      finalAmount,pricingVersionId:versionId,
+      additionalHolidayDates:bookingType==="temporary"?(body.additionalHolidayDates??[]):[],
+    };
+    const statements=[
+      env.DB.prepare("INSERT INTO cloud_bills (user_id,id,customer_id,booking_id,invoice_number,billing_period_start,billing_period_end,invoice_date,due_date,billing_status,payment_status,original_amount_rupees,sunday_addon_rupees,discount_rupees,final_amount_rupees,received_amount_rupees,outstanding_amount_rupees,pricing_version_id,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(userId,id,customerId,bookingId,invoiceNumber,start.toISOString(),end.toISOString(),invoiceDate.toISOString(),dueDate?.toISOString()??null,billingStatus,payment,original,addon,discount,finalAmount,0,finalAmount,versionId,JSON.stringify(snapshot),created,created),
+      env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .bind(userId,safeId("audit"),"bill",id,"bill_generated",null,null,JSON.stringify(snapshot),created),
+    ];
+    if(discountResult.code){
+      statements.push(env.DB.prepare("INSERT INTO cloud_coupon_redemptions (user_id,id,coupon_code,customer_id,bill_id,discount_rupees,redeemed_at) VALUES (?,?,?,?,?,?,?)")
+        .bind(userId,safeId("redeem"),discountResult.code,customerId,id,discount,created));
+    }
+    try{await env.DB.batch(statements);}catch(error){return json({error:error instanceof Error?error.message:"Bill could not be created"},409);}
+    return json({ok:true,id,invoiceNumber,billingStatus,paymentStatus:payment,originalAmount:original,sundayAddonAmount:addon,discountAmount:discount,finalAmount,receivedAmount:0,outstandingAmount:finalAmount,billableDays},201);
   }
   return null;
 }
