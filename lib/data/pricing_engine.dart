@@ -52,7 +52,9 @@ abstract final class PricingEngine {
     }
     final perWalk = rate ?? standardPerWalkRate;
     if (perWalk < 0) throw ArgumentError('Per-walk rate cannot be negative.');
-    return walksPerDay * perWalk;
+    final total=walksPerDay*perWalk;
+    if(!total.isFinite||total>0x1fffffffffffff)throw ArgumentError('Standard daily value exceeds supported amount.');
+    return total;
   }
 
   /// Returns the eligible discount, rounded to the nearest whole rupee.
@@ -68,7 +70,7 @@ abstract final class PricingEngine {
         maximumDiscount < 0) {
       throw ArgumentError('Invalid discount configuration.');
     }
-    final percentage = (originalAmount * percentageBasisPoints + 5000) ~/ 10000;
+    final percentage = ((BigInt.from(originalAmount) * BigInt.from(percentageBasisPoints) + BigInt.from(5000)) ~/ BigInt.from(10000)).toInt();
     final configured = fixedAmount > percentage ? fixedAmount : percentage;
     final capped = maximumDiscount > 0 && configured > maximumDiscount
         ? maximumDiscount
@@ -88,6 +90,7 @@ abstract final class PricingEngine {
       throw ArgumentError('Invalid monthly bill amounts.');
     }
     final finalBill = planPrice + sundayAddon - discount;
+    if(finalBill>0x1fffffffffffff)throw ArgumentError('Monthly bill exceeds supported amount.');
     return {
       'planPrice': planPrice,
       'sundayAddon': sundayAddon,
@@ -127,6 +130,7 @@ abstract final class PricingEngine {
       throw ArgumentError('Invalid temporary bill amounts.');
     }
     final gross = billableDays * daily;
+    if(!gross.isFinite||gross>0x1fffffffffffff)throw ArgumentError('Temporary bill exceeds supported amount.');
     if (discount > gross) throw ArgumentError('Discount exceeds temporary bill.');
     return gross - discount;
   }
