@@ -1938,6 +1938,10 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       ? (old?.durationMinutes ?? 30)
       : customDurationValue;
 
+  Map<String, dynamic>? onboardingQuote;
+  bool onboardingQuoteLoading = false;
+  String? onboardingQuoteError;
+
   String? validate() {
     final customerIssue = CustomerBookingEngine.customerValidationIssue(
       name: name.text,
@@ -2010,9 +2014,22 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       if (receivedAmount == null || receivedAmount <= 0) {
         return hi ? 'मिली हुई रकम सही दर्ज करें।' : 'Enter a valid amount received.';
       }
-      final expectedCharge = selectedBillingPlan == 'temporary'
-          ? 0
-          : BookingLifecycleEngine.upgradePlanMonthlyCharge(selectedBillingPlan);
+      if (selectedBillingPlan == 'temporary') {
+        final quotedTotal = (onboardingQuote?['finalAmount'] as num?)?.toInt();
+        if (quotedTotal == null) {
+          return hi
+              ? 'पहले प्रकाशित Temporary कीमत निकालें, फिर पेमेंट दर्ज करें।'
+              : 'Calculate the published temporary price before entering payment.';
+        }
+        if (receivedAmount > quotedTotal ||
+            (initialPaymentStatus == 'paid' && receivedAmount != quotedTotal) ||
+            (initialPaymentStatus == 'advance' && receivedAmount >= quotedTotal)) {
+          return initialPaymentStatus == 'paid'
+              ? (hi ? 'Paid के लिए पूरी बिल राशि दर्ज करें।' : 'For Paid, enter the exact final bill amount.')
+              : (hi ? 'Advance राशि अंतिम बिल से कम होनी चाहिए।' : 'Advance must be less than the final bill amount.');
+        }
+      }
+      final expectedCharge = BookingLifecycleEngine.upgradePlanMonthlyCharge(selectedBillingPlan);
       if (old != null && expectedCharge > 0 && !manualPaymentAmount &&
           !AppRepository.instance.isValidBookingPayment(
             amount: receivedAmount, due: expectedCharge,
@@ -2051,10 +2068,6 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
 
   final onboardingCustomerId = old?.id ??
       nextNumericId(NumericIdCategory.customer, AppRepository.instance.customerIds(data));
-  Map<String, dynamic>? onboardingQuote;
-  bool onboardingQuoteLoading = false;
-  String? onboardingQuoteError;
-
   final result = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
