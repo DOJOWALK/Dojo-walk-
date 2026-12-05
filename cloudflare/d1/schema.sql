@@ -422,6 +422,7 @@ BEFORE UPDATE ON cloud_bills
 WHEN OLD.customer_id IS NOT NEW.customer_id
   OR OLD.booking_id IS NOT NEW.booking_id
   OR OLD.invoice_number IS NOT NEW.invoice_number
+  OR OLD.idempotency_key IS NOT NEW.idempotency_key
   OR OLD.billing_period_start IS NOT NEW.billing_period_start
   OR OLD.billing_period_end IS NOT NEW.billing_period_end
   OR OLD.invoice_date IS NOT NEW.invoice_date
