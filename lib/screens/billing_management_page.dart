@@ -123,7 +123,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     final effective = TextEditingController(
       text: DateTime.now().toIso8601String().substring(0, 10),
     );
-    String applyTo = 'new_only';
+    String applyTo = latest==null?'future_date':'new_only';
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(builder: (context, setDialog) {
@@ -180,6 +180,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
               items: [
                 DropdownMenuItem(value:'new_only',child:Text(_hi?'नए ग्राहक':'New customers only')),
                 DropdownMenuItem(value:'next_renewal',child:Text(_hi?'अगले Renewal पर':'Existing customers at next renewal')),
+                DropdownMenuItem(value:'future_date',child:Text(_hi?'चुनी तारीख से सभी नई Billing':'All future billing from effective date')),
               ],
               onChanged: (value) { if(value!=null)setDialog(()=>applyTo=value); },
             ),
