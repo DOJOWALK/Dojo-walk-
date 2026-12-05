@@ -7,6 +7,7 @@ import 'walk_analytics_engine.dart';
 import 'walk_status_engine.dart';
 import 'finance_data.dart';
 import '../utils/business_time.dart';
+import '../services/auth_service.dart';
 /// Application data gateway.
 ///
 /// Screens and app lifecycle code should use this facade for coordinated
@@ -86,6 +87,147 @@ class AppRepository {
       paymentMethod: payment['paymentMethod']?.toString() ?? 'cash',
       paymentStatus: payment['paymentStatus']?.toString() ?? 'advance',
     );
+  }
+
+  /// Creates a new customer, first booking, bill, billing profile and any
+  /// actually received initial payment in the Worker-owned atomic D1 batch.
+  /// Published pricing is resolved by walk count and duration; client prices
+  /// are never sent as billing authority.
+  Future<Map<String, dynamic>> createCustomerOnboardingBundle(
+    AppData store,
+    WalkCustomer customer, {
+    required WalkBooking booking,
+    int initialPaymentAmount = 0,
+    String initialPaymentMethod = 'cash',
+  }) async {
+    if (!AuthService.instance.isConfigured) {
+      throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
+    }
+    CustomerBookingEngine.validateCustomer(
+      name: customer.name, phone: customer.phone,
+      flat: customer.addressFlat, society: customer.addressSociety,
+      area: customer.addressArea, city: customer.addressCity,
+      pin: customer.addressPin,
+      petNames: customer.customerPets.map((pet) => pet.name),
+    );
+    if (booking.customerId != customer.id) {
+      throw ArgumentError('Booking customer does not match the customer record.');
+    }
+    CustomerBookingEngine.validateBooking(
+      customerId: booking.customerId, bookingId: booking.id,
+      fee: booking.fee, days: booking.days, time: booking.time,
+      eveningTime: booking.eveningTime, walkSession: booking.walkSession,
+      durationMinutes: booking.durationMinutes, customTimes: booking.customTimes,
+    );
+    if (initialPaymentAmount < 0 ||
+        !const {'cash', 'upi'}.contains(initialPaymentMethod)) {
+      throw ArgumentError('Initial payment details are invalid.');
+    }
+
+    String dateKey(DateTime value) =>
+        '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
+    final start = DateTime(booking.startDate.year, booking.startDate.month, booking.startDate.day);
+    late final DateTime end;
+    if (booking.billingPlan == 'temporary') {
+      if (booking.endDate == null) {
+        throw ArgumentError('Temporary booking end date is required.');
+      }
+      end = DateTime(booking.endDate!.year, booking.endDate!.month, booking.endDate!.day);
+      if (end.isBefore(start)) throw ArgumentError('Temporary booking dates are invalid.');
+    } else {
+      final nextMonth = DateTime(start.year, start.month + 1, 1);
+      final lastDay = DateTime(nextMonth.year, nextMonth.month + 1, 0).day;
+      final renewal = DateTime(nextMonth.year, nextMonth.month, start.day.clamp(1, lastDay));
+      end = renewal.subtract(const Duration(days: 1));
+    }
+
+    final bookingType = booking.billingPlan == 'temporary' ? 'temporary' : 'monthly';
+    final pricingResponse = await AuthService.instance.getAuthenticatedJson('/v1/pricing');
+    final versions = (pricingResponse['versions'] as List? ?? const [])
+        .whereType<Map>().map((item) => Map<String, dynamic>.from(item))
+        .where((item) => item['pricing_scope'] == bookingType &&
+            ['published', 'scheduled'].contains(item['status']) &&
+            DateTime.tryParse(item['effective_at']?.toString() ?? '') != null &&
+            !DateTime.parse(item['effective_at'].toString()).isAfter(BusinessTime.now()))
+        .toList();
+    versions.sort((a, b) {
+      final byDate = DateTime.parse(b['effective_at'].toString())
+          .compareTo(DateTime.parse(a['effective_at'].toString()));
+      if (byDate != 0) return byDate;
+      return ((b['version_number'] as num?)?.toInt() ?? 0)
+          .compareTo((a['version_number'] as num?)?.toInt() ?? 0);
+    });
+    Map<String, dynamic>? selectedVersion;
+    Map<String, dynamic>? selectedPlan;
+    for (final version in versions) {
+      final applies = version['appliesTo'] is Map
+          ? Map<String, dynamic>.from(version['appliesTo'] as Map)
+          : <String, dynamic>{};
+      final scope = applies['customers']?.toString() ?? 'future_date';
+      final eligible = scope == 'future_date' || scope == 'new_only' ||
+          (scope == 'selected_customers' &&
+           (applies['customerIds'] as List? ?? const []).contains(customer.id));
+      if (!eligible) continue;
+      final payload = version['payload'] is Map
+          ? Map<String, dynamic>.from(version['payload'] as Map)
+          : <String, dynamic>{};
+      final matching = (payload['plans'] as List? ?? const [])
+          .whereType<Map>().map((item) => Map<String, dynamic>.from(item))
+          .where((plan) => plan['active'] != false &&
+              (plan['walksPerDay'] as num?)?.toInt() == booking.customTimes.isNotEmpty
+                  ? false : true)
+          .toList();
+      final candidates = matching.where((plan) =>
+          (plan['walksPerDay'] as num?)?.toInt() == booking.days.length &&
+          (plan['walkDurationMinutes'] as num?)?.toInt() == booking.durationMinutes).toList();
+      if (candidates.length == 1) {
+        selectedVersion = version;
+        selectedPlan = candidates.single;
+        break;
+      }
+      if (candidates.length > 1) {
+        throw StateError('Published pricing has multiple matching plans; resolve the plan configuration first.');
+      }
+    }
+    if (selectedVersion == null || selectedPlan == null) {
+      throw StateError('No effective published $bookingType plan matches this booking’s walk count and duration. Configure and publish Pricing & Plans first.');
+    }
+
+    final now = BusinessTime.now();
+    final payment = initialPaymentAmount > 0 ? <String, dynamic>{
+      'id': 'initial-payment-${booking.id}',
+      'idempotencyKey': 'payment:${booking.id}:initial',
+      'amount': initialPaymentAmount,
+      'paymentMethod': initialPaymentMethod,
+      'cashAmount': initialPaymentMethod == 'cash' ? initialPaymentAmount : 0,
+      'upiAmount': initialPaymentMethod == 'upi' ? initialPaymentAmount : 0,
+      'paidAt': now.toIso8601String(),
+    } : null;
+    final response = await AuthService.instance.postAuthenticatedJson(
+      '/v1/billing/bills',
+      {
+        'customerId': customer.id,
+        'bookingId': booking.id,
+        'bookingType': bookingType,
+        'pricingVersionId': selectedVersion['id'],
+        'planId': selectedPlan['id'],
+        'billingPeriodStart': dateKey(start),
+        'billingPeriodEnd': dateKey(end),
+        'idempotencyKey': 'onboarding:${booking.id}:${dateKey(start)}:${dateKey(end)}',
+        'onboardingBundle': {
+          'customer': customer.toJson(),
+          'booking': booking.toJson(),
+        },
+        if (payment != null) 'initialPayment': payment,
+      },
+    );
+    // The bill API has already committed the complete bundle atomically.
+    // Refresh local state from Cloud; a refresh failure must not misreport the
+    // committed onboarding as failed or trigger a second legacy payment write.
+    try {
+      await store.load();
+    } catch (_) {}
+    return response;
   }
 
   // Customer and booking writes remain implemented by AppData so existing
