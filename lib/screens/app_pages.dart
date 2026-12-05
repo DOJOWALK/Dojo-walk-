@@ -1821,12 +1821,17 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   final age = TextEditingController(text: old == null ? '' : old.age.toString());
   String selectedSession = old?.walkSession ?? 'both';
   String selectedBillingPlan = ['monthly_once', 'monthly_triple', 'monthly_quad', 'temporary'].contains(old?.billingPlan) ? old!.billingPlan : 'monthly_both';
-  DateTime temporaryStartDate = old?.bookingId.isNotEmpty == true
-      ? (AppRepository.instance.bookingsForCustomer(data, old!.id).where((item) => item.id == old.bookingId).firstOrNull?.startDate ?? BusinessTime.now())
-      : BusinessTime.now();
-  DateTime? temporaryEndDate = old?.bookingId.isNotEmpty == true
-      ? AppRepository.instance.bookingsForCustomer(data, old!.id).where((item) => item.id == old.bookingId).firstOrNull?.endDate
-      : null;
+  WalkBooking? existingCustomerBooking;
+  if (old != null && old.bookingId.isNotEmpty) {
+    for (final booking in AppRepository.instance.bookingsForCustomer(data, old.id)) {
+      if (booking.id == old.bookingId) {
+        existingCustomerBooking = booking;
+        break;
+      }
+    }
+  }
+  DateTime temporaryStartDate = existingCustomerBooking?.startDate ?? BusinessTime.now();
+  DateTime? temporaryEndDate = existingCustomerBooking?.endDate;
   String initialPaymentStatus = 'pay_later';
   String initialPaymentMethod = 'cash';
   bool manualPaymentAmount = false;
