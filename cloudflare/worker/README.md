@@ -84,3 +84,8 @@ These tests cover required identifiers and titles, positive safe-integer amounts
 ## GPS route quality safeguards
 
 The Flutter tracker accepts GPS fixes with accuracy up to 25 metres and filters duplicate/out-of-order timestamps and implausible movement jumps before Cloud writes. The app validates coordinates and accuracy again at the data boundary. The Worker validates coordinate ranges and, when supplied, requires GPS accuracy to be a finite value from 0 to 100 metres. Accuracy remains optional for older clients.
+
+## Versioned pricing and billing foundation (migration 0007)
+Migration `0007_billing_pricing.sql` adds account-scoped pricing versions, discount configuration, billing records, immutable payment transactions, immutable adjustment entries and coupon-redemption tracking. Monetary values are stored as integer whole rupees; SQLite REAL is not used for money. Payment transactions and adjustment entries have database triggers preventing update/delete. Bills keep separate billing and payment status fields.
+
+**Rollout status:** this migration is committed in source but has not been applied to the live D1 database. The Worker does not yet expose the pricing publication, bill generation, payment posting, adjustment or invoice endpoints; the new tables are groundwork only. Do not treat the new billing workflow as live until the Worker routes, Flutter integration and an explicitly approved D1 migration/deployment are completed.
