@@ -6,6 +6,7 @@ import '../data/app_repository.dart';
 import '../data/billing_engine.dart';
 import '../utils/numeric_ids.dart';
 import '../utils/business_time.dart';
+import '../services/auth_service.dart';
 
 class FinancePage extends StatefulWidget {
   const FinancePage({super.key, required this.appData});
@@ -24,12 +25,15 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
   String selectedPaymentStatus = 'advance';
   bool loading = true;
   String? loadError;
+  Map<String, dynamic>? cloudBillingSummary;
+  bool cloudBillingLoading = true;
 
   @override
   void initState() {
     super.initState();
     tabs = TabController(length: 2, vsync: this);
     tabs.addListener(_handleTabChanged);
+    _loadCloudBillingSummary();
     AppRepository.instance.loadFinance(data).then((_) { if (mounted) setState(() { loading = false; loadError = null; }); }).catchError((error) { if (mounted) setState(() { loading = false; loadError = error.toString().replaceFirst('Exception: ', ''); }); });
   }
 
@@ -53,6 +57,91 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
       });
     }
   }
+
+  Future<void> _loadCloudBillingSummary() async {
+    try {
+      final response = await AuthService.instance.getAuthenticatedJson('/v1/billing/summary');
+      final raw = response['summary'];
+      if (raw is! Map) throw const FormatException('Invalid billing summary');
+      if (!mounted) return;
+      setState(() {
+        cloudBillingSummary = Map<String, dynamic>.from(raw);
+        cloudBillingLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        cloudBillingSummary = null;
+        cloudBillingLoading = false;
+      });
+    }
+  }
+
+  int _cloudAmount(String key) =>
+      (cloudBillingSummary?[key] as num?)?.toInt() ?? 0;
+
+  Widget _cloudBillingSummaryCard(bool hi) {
+    final summary = cloudBillingSummary;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+      child: ExpansionTile(
+        initiallyExpanded: true,
+        leading: const Icon(Icons.receipt_long_outlined, color: Color(0xFFF47B20)),
+        title: Text(hi ? 'Cloud Billing Ledger' : 'Cloud billing ledger'),
+        subtitle: Text(cloudBillingLoading
+            ? (hi ? 'Billing Summary लोड हो रहा है…' : 'Loading billing summary…')
+            : summary == null
+                ? (hi ? 'Ledger अभी उपलब्ध नहीं है' : 'Ledger is not available yet')
+                : '${hi ? 'बिल' : 'Billed'} ₹${_cloudAmount('billedAmount')}  •  ${hi ? 'मिला' : 'Received'} ₹${_cloudAmount('receivedAmount')}  •  ${hi ? 'बाकी' : 'Outstanding'} ₹${_cloudAmount('outstandingAmount')}'),
+        children: [
+          if (cloudBillingLoading)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: LinearProgressIndicator(),
+            )
+          else if (summary == null)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(hi
+                  ? 'Cloud Billing API उपलब्ध होने पर नए Bills यहाँ दिखेंगे। पुराना Finance हिसाब अलग है।'
+                  : 'New bills will appear here when the Cloud Billing API is available. Legacy Finance remains separate.'),
+            )
+          else ...[
+            _cloudLedgerLine(hi ? 'कुल बिल' : 'Gross billed', _cloudAmount('billedAmount')),
+            _cloudLedgerLine(hi ? 'प्राप्त रकम' : 'Net received', _cloudAmount('receivedAmount')),
+            _cloudLedgerLine(hi ? 'बाकी रकम' : 'Outstanding', _cloudAmount('outstandingAmount')),
+            _cloudLedgerLine(hi ? 'Overdue' : 'Overdue', _cloudAmount('overdueAmount')),
+            _cloudLedgerLine(hi ? 'Refund' : 'Refunds', _cloudAmount('refundedAmount')),
+            const Divider(height: 12),
+            _cloudLedgerLine('Cash', _cloudAmount('cashReceived')),
+            _cloudLedgerLine('UPI', _cloudAmount('upiReceived')),
+            _cloudLedgerLine(hi ? 'अन्य माध्यम' : 'Other methods', _cloudAmount('otherReceived')),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _loadCloudBillingSummary,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: Text(hi ? 'Refresh' : 'Refresh'),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _cloudLedgerLine(String label, int amount) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    child: Row(
+      children: [
+        Expanded(child: Text(label)),
+        Text('₹$amount', style: const TextStyle(fontWeight: FontWeight.w700)),
+      ],
+    ),
+  );
 
   void _handleTabChanged() {
     if (mounted) setState(() {});
@@ -332,6 +421,7 @@ class _FinancePageState extends State<FinancePage> with SingleTickerProviderStat
                   trailing: Text('₹${AppRepository.instance.netFinanceBalance(data)}', style: const TextStyle(fontWeight: FontWeight.w800)),
                 ),
               ),
+              _cloudBillingSummaryCard(hi),
               _customerDuesCard(hi),
               Expanded(child: TabBarView(controller: tabs, children: [
                 Column(children: [
