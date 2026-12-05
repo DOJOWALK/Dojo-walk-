@@ -18,6 +18,7 @@ import 'screens/login_page.dart';
 import 'screens/premium_dashboard_page.dart';
 import 'screens/walk_history_page.dart';
 import 'screens/finance_page.dart';
+import 'screens/billing_management_page.dart';
 import 'services/device_lock_service.dart';
 import 'utils/business_time.dart';
 
@@ -342,6 +343,9 @@ class _HomeShellState extends State<HomeShell> {
           body: BookingsPage(data: widget.data),
         );
         break;
+      case 'billing':
+        page = const BillingManagementPage();
+        break;
       case 'reports':
         page = ReportsPage(data: widget.data);
         break;
@@ -419,6 +423,11 @@ class _HomeShellState extends State<HomeShell> {
           hi ? 'फाइनेंस' : 'Finance',
           hi ? 'कमाई, पेमेंट और बकाया देखें' : 'View earnings, payments and dues',
           () => _openManageDestination(context, 'finance')),
+        const SizedBox(height: 10),
+        _manageTile(context, Icons.receipt_long_outlined,
+          hi ? 'बिलिंग और प्राइसिंग' : 'Billing & Pricing',
+          hi ? 'Plans, discounts, invoices और बकाया मैनेज करें' : 'Manage plans, discounts, invoices and dues',
+          () => _openManageDestination(context, 'billing')),
         const SizedBox(height: 10),
         _manageTile(context, Icons.analytics_outlined,
           hi ? 'रिपोर्ट' : 'Reports',
