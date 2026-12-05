@@ -965,14 +965,16 @@ async function handleAdjustments(request,env,userId,url){
   const billStatus=fullyRefunded?"refunded":outstanding===0?"paid":netReceived>0?"partially_paid":"pending";
   const created=nowIso();
   const statements=[
-    env.DB.prepare("INSERT INTO cloud_billing_adjustments (user_id,id,bill_id,adjustment_type,amount_rupees,reason,idempotency_key,payload,created_at) VALUES (?,?,?,?,?,?,?,?,?)")
-      .bind(userId,valid.id,valid.billId,valid.type,valid.amount,valid.reason,valid.idempotencyKey,JSON.stringify(valid.payload),created),
-    env.DB.prepare("UPDATE cloud_bills SET adjustment_delta_rupees=?,refunded_amount_rupees=?,outstanding_amount_rupees=?,payment_status=?,billing_status=CASE WHEN billing_status IN ('generated','pending','partially_paid','paid','overdue') THEN ? ELSE billing_status END,updated_at=? WHERE user_id=? AND id=?")
-      .bind(newAdjustment,newRefund,outstanding,payStatus,billStatus,created,userId,valid.billId),
-    env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
-      .bind(userId,safeId("audit"),"bill",valid.billId,"adjustment_"+valid.type,valid.reason,JSON.stringify({outstanding:bill.outstanding_amount_rupees,paymentStatus:bill.payment_status}),JSON.stringify({adjustmentId:valid.id,amount:valid.amount,outstanding,paymentStatus:payStatus}),created),
+    env.DB.prepare("UPDATE cloud_bills SET adjustment_delta_rupees=?,refunded_amount_rupees=?,outstanding_amount_rupees=?,payment_status=?,billing_status=CASE WHEN billing_status IN ('generated','pending','partially_paid','paid','overdue') THEN ? ELSE billing_status END,updated_at=? WHERE user_id=? AND id=? AND updated_at=? AND adjustment_delta_rupees=? AND refunded_amount_rupees=? AND received_amount_rupees=? AND outstanding_amount_rupees=?")
+      .bind(newAdjustment,newRefund,outstanding,payStatus,billStatus,created,userId,valid.billId,bill.updated_at,bill.adjustment_delta_rupees,bill.refunded_amount_rupees,bill.received_amount_rupees,bill.outstanding_amount_rupees),
+    env.DB.prepare("INSERT INTO cloud_billing_adjustments (user_id,id,bill_id,adjustment_type,amount_rupees,reason,idempotency_key,payload,created_at) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM cloud_bills WHERE user_id=? AND id=? AND updated_at=?)")
+      .bind(userId,valid.id,valid.billId,valid.type,valid.amount,valid.reason,valid.idempotencyKey,JSON.stringify(valid.payload),created,userId,valid.billId,created),
+    env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM cloud_bills WHERE user_id=? AND id=? AND updated_at=?)")
+      .bind(userId,safeId("audit"),"bill",valid.billId,"adjustment_"+valid.type,valid.reason,JSON.stringify({outstanding:bill.outstanding_amount_rupees,paymentStatus:bill.payment_status}),JSON.stringify({adjustmentId:valid.id,amount:valid.amount,outstanding,paymentStatus:payStatus}),created,userId,valid.billId,created),
   ];
   try{await env.DB.batch(statements);}catch(error){return json({error:error instanceof Error?error.message:"Adjustment could not be recorded"},409);}
+  const recorded=await env.DB.prepare("SELECT id FROM cloud_billing_adjustments WHERE user_id=? AND id=?").bind(userId,valid.id).first();
+  if(!recorded)return json({error:"Bill changed during this adjustment. Refresh the invoice and retry."},409);
   return json({ok:true,id:valid.id,billId:valid.billId,adjustmentType:valid.type,outstandingAmount:outstanding,paymentStatus:payStatus},201);
 }
 async function handleHolidays(request,env,userId,url){
