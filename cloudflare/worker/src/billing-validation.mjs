@@ -53,6 +53,7 @@ export function validateBillingAdjustment(value){
  const item=record(value,"billing adjustment"),id=string(item.id,"adjustment id"),billId=string(item.billId,"adjustment bill id"),type=string(item.adjustmentType,"adjustment type");
  if(!["credit","debit","refund","reversal"].includes(type))throw new Error("Unsupported billing adjustment type");
  const adjustmentAmount=amount(item.amount,"adjustment amount",{allowZero:false}),reason=string(item.reason,"adjustment reason",1000),idempotencyKey=string(item.idempotencyKey,"adjustment idempotency key",160),payload=record(item.payload,"adjustment snapshot");
+ if(type==="reversal"&&typeof payload.reversesAdjustmentId!=="string"||type==="reversal"&&!payload.reversesAdjustmentId.trim())throw new Error("Reversal must identify the original adjustment");
  return {id,billId,type,amount:adjustmentAmount,reason,idempotencyKey,payload};
 }
 
