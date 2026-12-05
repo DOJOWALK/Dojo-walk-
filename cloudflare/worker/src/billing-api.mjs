@@ -116,10 +116,10 @@ function discountValue(base, config){
   if(config.maximumDiscount!=null)result=Math.min(result,integer(config.maximumDiscount,"maximum discount"));
   return Math.min(base,result);
 }
-async function resolveDiscount(env,userId,_body,customerId,planId,bookingType,base){
+async function resolveDiscount(env,userId,_body,customerId,planId,bookingType,base,asOf=nowIso()){
   const rows=await env.DB.prepare(
     "SELECT id,status,effective_at,expires_at,payload,created_at FROM cloud_discount_configs WHERE user_id=? AND status IN ('active','scheduled') AND effective_at<=? AND (expires_at IS NULL OR expires_at>=?) ORDER BY effective_at DESC,created_at DESC"
-  ).bind(userId,nowIso(),nowIso()).all();
+  ).bind(userId,asOf,asOf).all();
   const prioritized=[...(rows.results??[])].sort(compareDiscountPriority);
   for(const row of prioritized){
     const config=JSON.parse(row.payload);
@@ -134,10 +134,10 @@ async function resolveDiscount(env,userId,_body,customerId,planId,bookingType,ba
   }
   return {amount:0,configId:null};
 }
-async function latestPricing(env, userId, scope) {
+async function latestPricing(env, userId, scope, asOf=nowIso()) {
   return env.DB.prepare(
     "SELECT id,version_number,pricing_scope,status,effective_at,applies_to,payload FROM cloud_pricing_versions WHERE user_id=? AND pricing_scope=? AND status IN ('published','scheduled') AND effective_at<=? ORDER BY effective_at DESC,version_number DESC LIMIT 1"
-  ).bind(userId,scope,nowIso()).first();
+  ).bind(userId,scope,asOf).first();
 }
 async function handlePricing(request, env, userId, url) {
   if (request.method === "GET" && url.pathname === "/v1/pricing") {
@@ -656,7 +656,7 @@ async function handleBills(request, env, userId, url) {
             .bind(userId,required(body.sundayAddonVersionId,"Sunday Add-on pricing version id")).first()
         : await latestPricing(env,userId,"sunday_addon");
       if(!sundayVersion||sundayVersion.pricing_scope!=="sunday_addon"||
-        !["published","scheduled"].includes(sundayVersion.status)||Date.parse(sundayVersion.effective_at)>Date.now())
+        !["published","scheduled"].includes(sundayVersion.status)||Date.parse(sundayVersion.effective_at)>start.getTime())
         return json({error:"The quoted Sunday Add-on price version is no longer effective"},409);
       const config=JSON.parse(sundayVersion.payload);
       if(config.enabled!==true||!Array.isArray(config.eligiblePlans)||!config.eligiblePlans.includes(planId))return json({error:"Sunday Add-on is not available for this plan"},409);
@@ -670,7 +670,7 @@ async function handleBills(request, env, userId, url) {
       return json({error:"Sunday Add-on applies only to Monthly Membership"},400);
     }
     if(!Number.isSafeInteger(original+addon))return json({error:"Bill exceeds supported amount"},400);
-    const discountResult=await resolveDiscount(env,userId,body,customerId,planId,bookingType,original+addon);
+    const discountResult=await resolveDiscount(env,userId,body,customerId,planId,bookingType,original+addon,start.toISOString());
     const discount=discountResult.amount;
     const finalAmount=original+addon-discount;
     if(body.expectedFinalAmount!=null){
@@ -816,7 +816,7 @@ async function handleBillQuote(request,env,userId,url){
   }
   let sundayAddonAmount=0,sundayCount=0,sundayAddonVersionId=null;
   if(bookingType==="monthly"&&body.sundayAddonSelected===true){
-    const sundayVersion=await latestPricing(env,userId,"sunday_addon");
+    const sundayVersion=await latestPricing(env,userId,"sunday_addon",start.toISOString());
     if(!sundayVersion)return json({error:"Sunday Add-on has no active published price"},409);
     const config=JSON.parse(sundayVersion.payload);
     if(config.enabled!==true||!Array.isArray(config.eligiblePlans)||!config.eligiblePlans.includes(selectedPlan.id))return json({error:"Sunday Add-on is not available for this plan"},409);
@@ -829,7 +829,7 @@ async function handleBillQuote(request,env,userId,url){
     return json({error:"Sunday Add-on applies only to Monthly Membership"},400);
   }
   if(!Number.isSafeInteger(originalAmount+sundayAddonAmount))return json({error:"Quoted amount exceeds supported range"},400);
-  const discountResult=await resolveDiscount(env,userId,body,customerId,selectedPlan.id,bookingType,originalAmount+sundayAddonAmount);
+  const discountResult=await resolveDiscount(env,userId,body,customerId,selectedPlan.id,bookingType,originalAmount+sundayAddonAmount,start.toISOString());
   const finalAmount=originalAmount+sundayAddonAmount-discountResult.amount;
   return json({ok:true,bookingType,pricingVersionId:selectedVersion.id,versionNumber:selectedVersion.version_number,planId:selectedPlan.id,planName:selectedPlan.name??selectedPlan.id,walksPerDay,duration,periodStart:start.toISOString().slice(0,10),periodEnd:end.toISOString().slice(0,10),unitPrice,billableDays,holidayDates,originalAmount,sundayAddonAmount,sundayCount,sundayAddonVersionId,discountAmount:discountResult.amount,finalAmount});
 }
