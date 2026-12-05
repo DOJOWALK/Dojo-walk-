@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildBillWriteStatements } from "../src/billing-api.mjs";
+import { buildBillWriteStatements, onboardingPayloadMatches } from "../src/billing-api.mjs";
 
 function makeDb() {
   const prepared = [];
@@ -61,4 +61,54 @@ test("builds bill, initial payment, coupon, monthly profile and audit writes tog
   assert.match(statements[6].sql, /billing_profile_created/);
   assert.equal(statements[1].args[8], "upi-ref-1");
   assert.equal(statements[5].args[12], "active");
+});
+
+
+test("onboarding replay ignores audit timestamps but compares business data", () => {
+  const storedCustomer = {
+    id: "customer-1",
+    name: "Rex Owner",
+    createdAt: "2026-12-05T10:00:00.000Z",
+    updatedAt: "2026-12-05T10:00:00.000Z",
+    pets: [{ id: "pet-1", name: "Rex" }],
+  };
+  const retryCustomer = {
+    ...storedCustomer,
+    createdAt: "2026-12-05T10:01:00.000Z",
+    updatedAt: "2026-12-05T10:01:00.000Z",
+  };
+  assert.equal(onboardingPayloadMatches(storedCustomer, retryCustomer), true);
+  assert.equal(onboardingPayloadMatches(storedCustomer, {
+    ...retryCustomer,
+    phone: "9999999999",
+  }), false);
+  assert.equal(onboardingPayloadMatches(storedCustomer, {
+    ...retryCustomer,
+    pets: [{ id: "pet-1", name: "Different pet" }],
+  }), false);
+});
+
+test("onboarding replay preserves booking schedule and dates as business data", () => {
+  const storedBooking = {
+    id: "booking-1",
+    customerId: "customer-1",
+    startDate: "2026-12-05",
+    endDate: "2026-12-31",
+    customTimes: ["07:00", "12:00"],
+    createdAt: "2026-12-05T10:00:00.000Z",
+    updatedAt: "2026-12-05T10:00:00.000Z",
+  };
+  assert.equal(onboardingPayloadMatches(storedBooking, {
+    ...storedBooking,
+    createdAt: "2026-12-05T10:02:00.000Z",
+    updatedAt: "2026-12-05T10:02:00.000Z",
+  }), true);
+  assert.equal(onboardingPayloadMatches(storedBooking, {
+    ...storedBooking,
+    endDate: "2027-01-01",
+  }), false);
+  assert.equal(onboardingPayloadMatches(storedBooking, {
+    ...storedBooking,
+    customTimes: ["07:00", "13:00"],
+  }), false);
 });
