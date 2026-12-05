@@ -290,7 +290,7 @@ class AppRepository {
       'paymentMethod': initialPaymentMethod,
       'cashAmount': initialPaymentMethod == 'cash' ? initialPaymentAmount : 0,
       'upiAmount': initialPaymentMethod == 'upi' ? initialPaymentAmount : 0,
-      'paidAt': BusinessTime.now().toIso8601String(),
+      'paidAt': (booking.createdAt ?? BusinessTime.now()).toIso8601String(),
       if (initialPaymentMethod == 'upi' && paymentReference.trim().isNotEmpty)
         'reference': paymentReference.trim(),
     } : null;
