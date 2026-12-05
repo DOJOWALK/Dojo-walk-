@@ -485,7 +485,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
       final version=bookingType=='monthly'?monthlyVersion:temporaryVersion;
       pricingVersionId=version?['id']?.toString();
       final payload=version?['payload'];
-      plans=payload is Map&&payload['plans'] is List?_maps(payload['plans']):[];
+      plans=payload is Map&&payload['plans'] is List?_maps(payload['plans']).where((item)=>item['active']!=false).toList():[];
       if(plans.isNotEmpty){
         planId=plans.first['id'].toString();
       }else{
