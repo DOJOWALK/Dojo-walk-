@@ -2174,7 +2174,17 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                 selectedBillingPlan = value ?? 'monthly_both';
                 if (['monthly_both', 'monthly_triple', 'monthly_quad'].contains(selectedBillingPlan)) { selectedSession = 'both'; fee.text = BookingLifecycleEngine.upgradePlanFee(selectedBillingPlan).toString(); selectedDuration = 30; duration.text = '30'; }
                 if (selectedBillingPlan == 'monthly_once') { selectedSession = 'morning'; fee.text = BookingLifecycleEngine.upgradePlanFee(selectedBillingPlan).toString(); selectedDuration = 30; duration.text = '30'; }
-                if (selectedBillingPlan == 'temporary') { fee.text = BookingLifecycleEngine.upgradePlanFee(selectedBillingPlan).toString(); days.add(7); if (selectedSundaySession == 'off') selectedSundaySession = selectedSession; }
+                if (selectedBillingPlan == 'temporary') {
+                  if (selectedSession == 'both' && temporaryWalkCount < 2) {
+                    temporaryWalkCount = 2;
+                  } else if (selectedSession != 'both') {
+                    temporaryWalkCount = 1;
+                  }
+                  if (temporaryWalkCount >= 2) selectedSession = 'both';
+                  fee.text = BookingLifecycleEngine.upgradePlanFee(selectedBillingPlan).toString();
+                  days.add(7);
+                  if (selectedSundaySession == 'off') selectedSundaySession = selectedSession;
+                }
                 if (initialPaymentStatus == 'paid') {
                   initialPaidAmount.text = BookingLifecycleEngine.upgradePlanFee(selectedBillingPlan).toString();
                 } else if (initialPaymentStatus == 'advance') { initialPaidAmount.clear(); }
