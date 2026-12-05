@@ -343,8 +343,14 @@ class _HomeShellState extends State<HomeShell> {
           body: BookingsPage(data: widget.data),
         );
         break;
+      case 'pricing':
+        page = BillingManagementPage(data: widget.data, initialTab: 1);
+        break;
       case 'billing':
-        page = BillingManagementPage(data: widget.data);
+        page = BillingManagementPage(data: widget.data, initialTab: 2);
+        break;
+      case 'rules':
+        page = BillingManagementPage(data: widget.data, initialTab: 4);
         break;
       case 'reports':
         page = ReportsPage(data: widget.data);
@@ -487,7 +493,7 @@ class _HomeShellState extends State<HomeShell> {
                     leading: const Icon(Icons.sell_outlined),
                     title: Text(t.locale.languageCode == 'hi' ? 'Pricing & Plans' : 'Pricing & Plans'),
                     subtitle: Text(t.locale.languageCode == 'hi' ? 'Plans, rates और Sunday Add-on' : 'Plans, rates and Sunday Add-on'),
-                    onTap: () { Navigator.pop(context); _openManageDestination(context, 'billing'); },
+                    onTap: () { Navigator.pop(context); _openManageDestination(context, 'pricing'); },
                   ),
                   ListTile(
                     leading: const Icon(Icons.receipt_long_outlined),
@@ -502,12 +508,12 @@ class _HomeShellState extends State<HomeShell> {
                   ListTile(
                     leading: const Icon(Icons.local_offer_outlined),
                     title: Text(t.locale.languageCode == 'hi' ? 'Discounts & Coupons' : 'Discounts & Coupons'),
-                    onTap: () { Navigator.pop(context); _openManageDestination(context, 'billing'); },
+                    onTap: () { Navigator.pop(context); _openManageDestination(context, 'rules'); },
                   ),
                   ListTile(
                     leading: const Icon(Icons.event_busy_outlined),
                     title: Text(t.locale.languageCode == 'hi' ? 'Holidays & Service Settings' : 'Holidays & Service Settings'),
-                    onTap: () { Navigator.pop(context); _openManageDestination(context, 'billing'); },
+                    onTap: () { Navigator.pop(context); _openManageDestination(context, 'rules'); },
                   ),
                   ListTile(
                     leading: const Icon(Icons.analytics_outlined),
