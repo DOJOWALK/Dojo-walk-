@@ -294,7 +294,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     final latest=_latestVersion('sunday_addon');
     final payload=latest?['payload'];
     String method=payload is Map&&payload['pricingMethod']=='fixed_monthly'?'fixed_monthly':'per_sunday';
-    bool enabled=payload is Map?payload['enabled']!=false:true;
+    bool enabled=payload is Map?payload['enabled']==true:false;
     final initial=payload is Map?(payload[method=='per_sunday'?'perSundayPrice':'fixedMonthlyPrice']??0):0;
     final price=TextEditingController(text:'$initial');
     final effective=TextEditingController(text:DateTime.now().toIso8601String().substring(0,10));
