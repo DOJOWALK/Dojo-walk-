@@ -1919,6 +1919,13 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       case 'customer_pet_name_required':
         return hi ? 'हर पेट का नाम भरें।' : 'Enter each pet name.';
     }
+    if (selectedBillingPlan == 'temporary' &&
+        existingCustomerBooking != null &&
+        existingCustomerBooking!.billingPlan != 'temporary') {
+      return hi
+          ? 'इस ग्राहक की मौजूदा Monthly Booking को यहाँ Temporary में नहीं बदल सकते। Add Booking से नई Temporary Booking बनाएँ।'
+          : 'This customer has an existing Monthly Booking. Create a new Temporary Booking from Add Booking instead of changing this booking.';
+    }
     if (selectedBillingPlan == 'temporary' && existingCustomerBooking == null) {
       if (temporaryEndDate == null) {
         return hi ? 'टेम्पररी बुकिंग की अंतिम तारीख चुनें।' : 'Choose the temporary booking end date.';
