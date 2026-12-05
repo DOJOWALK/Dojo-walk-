@@ -637,6 +637,71 @@ async function handleBills(request, env, userId, url) {
   }
   return null;
 }
+async function handleBillQuote(request,env,userId,url){
+  if(request.method!=="POST"||url.pathname!=="/v1/billing/quotes")return null;
+  const body=await bodyJson(request);
+  const customerId=required(body.customerId,"customer id");
+  const bookingType=required(body.bookingType,"booking type");
+  if(!["monthly","temporary"].includes(bookingType))return json({error:"Unsupported booking type"},400);
+  const walksPerDay=integer(body.walksPerDay,"walks per day",1);
+  if(walksPerDay>4)return json({error:"Walks per day cannot exceed four"},400);
+  const duration=integer(body.walkDurationMinutes,"walk duration",1);
+  const start=dateOnly(body.billingPeriodStart,"billing period start");
+  let end;
+  if(bookingType==="temporary")end=dateOnly(body.billingPeriodEnd,"billing period end");
+  else{
+    const nextMonth=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,1));
+    end=new Date(anchoredCycleDate(start.getUTCDate(),nextMonth.getUTCFullYear(),nextMonth.getUTCMonth()).getTime()-86400000);
+  }
+  if(end<start)return json({error:"Invalid billing period"},400);
+  const calendarDays=Math.floor((end-start)/86400000)+1;
+  if((bookingType==="monthly"&&calendarDays>40)||(bookingType==="temporary"&&calendarDays>367))return json({error:"Billing period is outside the supported range"},400);
+  const rows=await env.DB.prepare("SELECT id,version_number,pricing_scope,status,effective_at,applies_to,payload FROM cloud_pricing_versions WHERE user_id=? AND pricing_scope=? AND status IN ('published','scheduled') AND effective_at<=? ORDER BY effective_at DESC,version_number DESC LIMIT 100")
+    .bind(userId,bookingType,nowIso()).all();
+  const candidateCustomer={createdAt:nowIso()};
+  let selectedVersion=null,selectedPlan=null;
+  for(const version of rows.results??[]){
+    if(!await pricingAppliesToBooking(env,userId,version,customerId,null,start,candidateCustomer))continue;
+    const payload=JSON.parse(version.payload);
+    const matches=(Array.isArray(payload.plans)?payload.plans:[]).filter(plan=>plan&&plan.active!==false&&Number(plan.walksPerDay)===walksPerDay&&Number(plan.walkDurationMinutes)===duration);
+    if(matches.length>1)return json({error:"Published pricing has multiple matching plans; resolve Pricing & Plans first"},409);
+    if(matches.length===1){selectedVersion=version;selectedPlan=matches[0];break;}
+  }
+  if(!selectedVersion||!selectedPlan)return json({error:"No effective published plan matches this walk count and duration. Configure and publish Pricing & Plans first."},409);
+  const unitPrice=integer(selectedPlan.price,"published plan price");
+  let billableDays=null,originalAmount=unitPrice,holidayDates=[];
+  if(bookingType==="temporary"){
+    const holidayRows=await env.DB.prepare("SELECT holiday_date FROM cloud_billing_holidays WHERE user_id=? AND active=1 AND holiday_type='additional' AND is_service_day=0 AND applicable_booking_types LIKE ? AND holiday_date>=? AND holiday_date<=?")
+      .bind(userId,'%"temporary"%',start.toISOString().slice(0,10),end.toISOString().slice(0,10)).all();
+    const holidays=new Set((holidayRows.results??[]).map(row=>row.holiday_date));
+    holidayDates=Array.from(holidays);
+    billableDays=0;
+    for(let day=new Date(start);day<=end;day.setUTCDate(day.getUTCDate()+1)){
+      const key=day.toISOString().slice(0,10);
+      if(day.getUTCDay()===0||!holidays.has(key))billableDays++;
+    }
+    originalAmount=unitPrice*billableDays;
+  }
+  let sundayAddonAmount=0,sundayCount=0,sundayAddonVersionId=null;
+  if(bookingType==="monthly"&&body.sundayAddonSelected===true){
+    const sundayVersion=await latestPricing(env,userId,"sunday_addon");
+    if(!sundayVersion)return json({error:"Sunday Add-on has no active published price"},409);
+    const config=JSON.parse(sundayVersion.payload);
+    if(config.enabled!==true||!Array.isArray(config.eligiblePlans)||!config.eligiblePlans.includes(selectedPlan.id))return json({error:"Sunday Add-on is not available for this plan"},409);
+    sundayCount=countSundays(start,end);
+    sundayAddonAmount=config.pricingMethod==="per_sunday"
+      ? integer(config.perSundayPrice,"per-Sunday price")*sundayCount
+      : integer(config.fixedMonthlyPrice,"fixed monthly price");
+    sundayAddonVersionId=sundayVersion.id;
+  }else if(body.sundayAddonSelected===true&&bookingType!=="monthly"){
+    return json({error:"Sunday Add-on applies only to Monthly Membership"},400);
+  }
+  if(!Number.isSafeInteger(originalAmount+sundayAddonAmount))return json({error:"Quoted amount exceeds supported range"},400);
+  const discountResult=await resolveDiscount(env,userId,body,customerId,selectedPlan.id,bookingType,originalAmount+sundayAddonAmount);
+  const finalAmount=originalAmount+sundayAddonAmount-discountResult.amount;
+  return json({ok:true,bookingType,pricingVersionId:selectedVersion.id,versionNumber:selectedVersion.version_number,planId:selectedPlan.id,planName:selectedPlan.name??selectedPlan.id,walksPerDay,duration,periodStart:start.toISOString().slice(0,10),periodEnd:end.toISOString().slice(0,10),unitPrice,billableDays,holidayDates,originalAmount,sundayAddonAmount,sundayCount,sundayAddonVersionId,discountAmount:discountResult.amount,couponCode:discountResult.code,finalAmount});
+}
+
 async function handlePayments(request, env, userId, url) {
   if (request.method === "POST" && url.pathname === "/v1/billing/payments") {
     const body = await bodyJson(request);
@@ -879,7 +944,7 @@ async function handleCoupons(request, env, userId, url) {
 export async function handleBillingRequest(request, env, session, url) {
   const userId = session.user_id;
   try {
-    const handlers=[handlePricing,handleBillingProfiles,handleBillingSummary,handleBills,handlePayments,handleAdjustments,handleHolidays,handleDiscounts,handleCoupons];
+    const handlers=[handlePricing,handleBillingProfiles,handleBillingSummary,handleBillQuote,handleBills,handlePayments,handleAdjustments,handleHolidays,handleDiscounts,handleCoupons];
     for(const handler of handlers) {
       const response=await handler(request,env,userId,url);
       if(response) return response;
