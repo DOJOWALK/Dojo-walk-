@@ -30,6 +30,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
   List<Map<String, dynamic>> _discounts = [];
   List<Map<String, dynamic>> _coupons = [];
   List<Map<String, dynamic>> _holidays = [];
+  List<Map<String, dynamic>> _profiles = [];
 
   bool get _hi => Localizations.localeOf(context).languageCode == 'hi';
 
@@ -49,6 +50,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
         _api.getAuthenticatedJson('/v1/billing/discounts'),
         _api.getAuthenticatedJson('/v1/billing/coupons'),
         _api.getAuthenticatedJson('/v1/billing/holidays'),
+        _api.getAuthenticatedJson('/v1/billing/profiles'),
       ]);
       if (!mounted) return;
       setState(() {
@@ -58,6 +60,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
         _discounts = _maps(results[3]['discounts']);
         _coupons = _maps(results[4]['coupons']);
         _holidays = _maps(results[5]['holidays']);
+        _profiles = _maps(results[6]['profiles']);
         _loading = false;
       });
     } catch (error) {
@@ -360,6 +363,52 @@ class _BillingManagementPageState extends State<BillingManagementPage>
   }
 
   String _dateOnly(DateTime value)=>'${value.year.toString().padLeft(4,'0')}-${value.month.toString().padLeft(2,'0')}-${value.day.toString().padLeft(2,'0')}';
+
+  Future<void> _editBillingProfile(Map<String,dynamic> profile) async {
+    final next=TextEditingController(text:profile['nextBillingDate']?.toString()??'');
+    final due=TextEditingController(text:profile['dueDate']?.toString()??'');
+    String arrangement=profile['dueArrangement']?.toString()??'custom';
+    final arrangements=['fully_paid','partial_later','month_end','after_completion','specific_date','installments','custom'];
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(
+      builder:(context,setDialog)=>AlertDialog(
+        title:Text(_hi?'Billing Cycle अपडेट करें':'Update billing cycle'),
+        content:Column(mainAxisSize:MainAxisSize.min,children:[
+          TextField(controller:next,decoration:const InputDecoration(labelText:'Next billing date YYYY-MM-DD')),
+          TextField(controller:due,decoration:const InputDecoration(labelText:'Payment due date YYYY-MM-DD')),
+          DropdownButtonFormField<String>(
+            value:arrangements.contains(arrangement)?arrangement:'custom',
+            items:arrangements.map((item)=>DropdownMenuItem(value:item,child:Text(item.replaceAll('_',' ')))).toList(),
+            onChanged:(value){if(value!=null)setDialog(()=>arrangement=value);},
+          ),
+        ]),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(_hi?'रद्द':'Cancel')),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(_hi?'Save':'Save')),
+        ],
+      ),
+    ));
+    if(confirmed!=true)return;
+    final nextDate=DateTime.tryParse(next.text.trim()),dueDate=due.text.trim().isEmpty?null:DateTime.tryParse(due.text.trim());
+    if(nextDate==null||(due.text.trim().isNotEmpty&&dueDate==null)){_message(_hi?'तारीख सही भरें।':'Enter valid billing dates.');return;}
+    await _save(()async{
+      await _api.postAuthenticatedJson('/v1/billing/profiles',{
+        'id':profile['id'],
+        'customerId':profile['customerId'],
+        'bookingId':profile['bookingId'],
+        'joiningDate':profile['joiningDate'],
+        'anchorDay':profile['anchorDay'],
+        'billingCycle':profile['billingCycle'],
+        'nextBillingDate':_dateOnly(nextDate),
+        'dueArrangement':arrangement,
+        'dueDate':dueDate==null?null:_dateOnly(dueDate),
+        'sundayAddonEnabled':profile['sundayAddonEnabled']==true,
+        'sundayAddonSnapshot':profile['sundayAddonSnapshot']??{},
+        'status':profile['status'],
+        'details':profile['details']??{},
+        'reason':'Admin renewal date update',
+      });
+    });
+  }
 
   Future<void> _createBill() async {
     if(widget.data.customers.isEmpty){_message(_hi?'पहले ग्राहक जोड़ें।':'Add a customer first.');return;}
@@ -1147,6 +1196,20 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     ]));
   }
 
+  Widget _cycles(){
+    return RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:[
+      Text(_hi?'Membership Renewal & Billing Cycle':'Membership renewal & billing cycle',style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)),
+      for(final profile in _profiles)
+        Card(child:ListTile(
+          title:Text(widget.data.customers.where((customer)=>customer.id==profile['customerId']).map((customer)=>customer.name).firstOrNull??profile['customerId'].toString()),
+          subtitle:Text('Joining: ${_date(profile['joiningDate'])} • Next: ${_date(profile['nextBillingDate'])}\nDue: ${_date(profile['dueDate'])} • ${profile['billingCycle']}'),
+          isThreeLine:true,
+          trailing:IconButton(icon:const Icon(Icons.edit_calendar_outlined,color:_orange),onPressed:()=>_editBillingProfile(profile)),
+        )),
+      if(_profiles.isEmpty)Padding(padding:const EdgeInsets.all(16),child:Text(_hi?'अभी कोई Billing Profile नहीं है।':'No billing profiles found.')),
+    ]));
+  }
+
   Widget _rules(){
     return ListView(padding:const EdgeInsets.all(16),children:[
       FilledButton.icon(onPressed:_saving?null:_createDiscount,icon:const Icon(Icons.percent),label:Text(_hi?'Discount Rate जोड़ें':'Add discount rate')),
@@ -1196,7 +1259,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
   @override
   Widget build(BuildContext context){
     return DefaultTabController(
-      length:4,
+      length:5,
       child:Scaffold(
         appBar:AppBar(
           title:Text(_hi?'Billing & Pricing':'Billing & Pricing'),
@@ -1204,6 +1267,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
             Tab(text:_hi?'Overview':'Overview'),
             Tab(text:_hi?'Plans':'Plans'),
             Tab(text:_hi?'Bills':'Bills'),
+            Tab(text:_hi?'Cycles':'Cycles'),
             Tab(text:_hi?'Rules':'Rules'),
           ]),
           actions:[IconButton(onPressed:_loading?null:_load,icon:const Icon(Icons.refresh))],
@@ -1221,7 +1285,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
                 ],
               )))
             : Stack(children:[
-                TabBarView(children:[_overview(),_pricing(),_bills(),_rules()]),
+                TabBarView(children:[_overview(),_pricing(),_bills(),_cycles(),_rules()]),
                 if(_saving)const Align(alignment:Alignment.topCenter,child:LinearProgressIndicator(color:_orange)),
               ]),
       ),
