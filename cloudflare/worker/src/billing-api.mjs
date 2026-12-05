@@ -3,7 +3,6 @@ import {
   validateBillRecord,
   validateBillingPayment,
   validateBillingAdjustment,
-  validateCoupon,
 } from "./billing-validation.mjs";
 
 const json = (value, status = 200) => new Response(JSON.stringify(value), {
@@ -97,40 +96,22 @@ function discountValue(base, config){
   if(config.maximumDiscount!=null)result=Math.min(result,integer(config.maximumDiscount,"maximum discount"));
   return Math.min(base,result);
 }
-async function resolveDiscount(env,userId,body,customerId,planId,bookingType,base){
-  if(body.discountConfigId&&body.couponCode)throw new Error("Discount stacking is disabled");
-  if(body.discountConfigId){
-    const row=await env.DB.prepare("SELECT status,effective_at,expires_at,payload FROM cloud_discount_configs WHERE user_id=? AND id=?").bind(userId,body.discountConfigId).first();
-    if(!row||!["active","scheduled"].includes(row.status)||Date.parse(row.effective_at)>Date.now()||(row.expires_at&&Date.parse(row.expires_at)<Date.now()))throw new Error("Discount is not active");
+async function resolveDiscount(env,userId,_body,customerId,planId,bookingType,base){
+  const rows=await env.DB.prepare(
+    "SELECT id,status,effective_at,expires_at,payload FROM cloud_discount_configs WHERE user_id=? AND status IN ('active','scheduled') AND effective_at<=? AND (expires_at IS NULL OR expires_at>=?) ORDER BY effective_at DESC,created_at DESC LIMIT 100"
+  ).bind(userId,nowIso(),nowIso()).all();
+  for(const row of rows.results??[]){
     const config=JSON.parse(row.payload);
-    if(Array.isArray(config.bookingTypes)&&!config.bookingTypes.includes(bookingType))throw new Error("Discount is not eligible for this booking type");
-    if(Array.isArray(config.planIds)&&!config.planIds.includes(planId))throw new Error("Discount is not eligible for this plan");
-    if(config.minimumBill!=null&&base<integer(config.minimumBill,"minimum bill"))throw new Error("Bill does not meet discount minimum");
+    if(Array.isArray(config.bookingTypes)&&!config.bookingTypes.includes(bookingType))continue;
+    if(Array.isArray(config.planIds)&&!config.planIds.includes(planId))continue;
+    if(config.minimumBill!=null&&base<integer(config.minimumBill,"minimum bill"))continue;
     if(config.firstTimeOnly===true){
       const priorBills=await env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_bills WHERE user_id=? AND customer_id=? AND billing_status!='cancelled'").bind(userId,customerId).first();
-      if((priorBills?.count??0)>0)throw new Error("Discount is for first-time customers only");
+      if((priorBills?.count??0)>0)continue;
     }
-    return {amount:discountValue(base,config),code:null};
+    return {amount:discountValue(base,config),configId:row.id};
   }
-  if(body.couponCode){
-    const code=required(body.couponCode,"coupon code",48).toUpperCase();
-    const row=await env.DB.prepare("SELECT * FROM cloud_coupons WHERE user_id=? AND code=?").bind(userId,code).first();
-    const now=Date.now();
-    if(!row||!["active","scheduled"].includes(row.status)||Date.parse(row.starts_at)>now||(row.expires_at&&Date.parse(row.expires_at)<now))throw new Error("Coupon is not active");
-    if(base<row.minimum_bill_rupees)throw new Error("Bill does not meet coupon minimum");
-    const eligibility=JSON.parse(row.eligibility_payload);
-    if(Array.isArray(eligibility.bookingTypes)&&!eligibility.bookingTypes.includes(bookingType))throw new Error("Coupon is not eligible for this booking type");
-    if(Array.isArray(eligibility.planIds)&&!eligibility.planIds.includes(planId))throw new Error("Coupon is not eligible for this plan");
-    const usage=await env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_coupon_redemptions WHERE user_id=? AND coupon_code=?").bind(userId,code).first();
-    if(row.usage_limit!=null&&usage.count>=row.usage_limit)throw new Error("Coupon usage limit reached");
-    if(row.per_customer_limit!=null){
-      const perCustomer=await env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_coupon_redemptions WHERE user_id=? AND coupon_code=? AND customer_id=?").bind(userId,code,customerId).first();
-      if(perCustomer.count>=row.per_customer_limit)throw new Error("Customer coupon usage limit reached");
-    }
-    const config={discountType:row.discount_type,discountValue:row.discount_value,maximumDiscount:row.maximum_discount_rupees};
-    return {amount:discountValue(base,config),code};
-  }
-  return {amount:0,code:null};
+  return {amount:0,configId:null};
 }
 async function latestPricing(env, userId, scope) {
   return env.DB.prepare(
@@ -321,8 +302,6 @@ export function billReplayMatches(replay, request) {
   let snapshot;
   try { snapshot = typeof replay.payload === "string" ? JSON.parse(replay.payload) : replay.payload; }
   catch { return false; }
-  const requestedCoupon = typeof request.couponCode === "string" && request.couponCode.trim()
-    ? request.couponCode.trim().toUpperCase() : null;
   return replay.customer_id === request.customerId &&
     replay.booking_id === request.bookingId &&
     replay.pricing_version_id === request.pricingVersionId &&
@@ -330,8 +309,6 @@ export function billReplayMatches(replay, request) {
     replay.billing_period_end === String(request.billingPeriodEnd ?? "").slice(0, 10) &&
     snapshot?.bookingType === request.bookingType &&
     snapshot?.planId === request.planId &&
-    (snapshot?.couponCode ?? null) === requestedCoupon &&
-    (snapshot?.discountConfigId ?? null) === (request.discountConfigId ?? null) &&
     ((snapshot?.sundayAddonSelected === true) ||
       (snapshot?.sundayAddonSelected == null && (snapshot?.sundayAddonVersionId != null || Number(snapshot?.sundayAddonAmount ?? 0) > 0))) === (request.sundayAddonSelected === true) &&
     (request.sundayAddonVersionId === undefined || (snapshot?.sundayAddonVersionId ?? null) === (request.sundayAddonVersionId ?? null)) &&
@@ -360,7 +337,7 @@ export function buildBillWriteStatements({
   env,userId,body,id,customerId,bookingId,planId,invoiceNumber,idempotencyKey,
   start,end,invoiceDate,dueDate,billingStatus,payment,original,addon,discount,
   finalAmount,receivedAmount,outstandingAmount,versionId,snapshot,created,
-  initialPayment,discountResult,bookingType,monthlyProfile,nextRenewalDate,
+  initialPayment,bookingType,monthlyProfile,nextRenewalDate,
   joiningDate,anchorDay,addonVersionId,prefixStatements=[],
 }) {
   const statements=[
@@ -376,10 +353,6 @@ export function buildBillWriteStatements({
       env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
         .bind(userId,safeId("audit"),"bill",id,"bill_generated",null,null,JSON.stringify(snapshot),created),
     ];
-    if(discountResult.code){
-      statements.push(env.DB.prepare("INSERT INTO cloud_coupon_redemptions (user_id,id,coupon_code,customer_id,bill_id,discount_rupees,redeemed_at) VALUES (?,?,?,?,?,?,?)")
-        .bind(userId,safeId("redeem"),discountResult.code,customerId,id,discount,created));
-    }
     if(bookingType==="monthly"&&bookingId){
       const profileId=monthlyProfile?.id??safeId("billing_profile");
       const profilePayload={pricingVersionId:versionId,planId,sundayAddonSelected:body.sundayAddonSelected===true};
@@ -548,11 +521,10 @@ async function handleBills(request, env, userId, url) {
       if(!billReplayMatches(replay,{
         customerId,bookingId,pricingVersionId:body.pricingVersionId,planId:body.planId,
         billingPeriodStart:body.billingPeriodStart,billingPeriodEnd:body.billingPeriodEnd,bookingType,
-        couponCode:body.couponCode,discountConfigId:body.discountConfigId,
         sundayAddonSelected:body.sundayAddonSelected===true,
         sundayAddonVersionId:body.sundayAddonVersionId,
         expectedFinalAmount:body.expectedFinalAmount,
-      }))return json({error:"Bill idempotency key was already used with different customer, booking, pricing, dates, coupon or Sunday Add-on details"},409);
+      }))return json({error:"Bill idempotency key was already used with different customer, booking, pricing, dates or Sunday Add-on details"},409);
       if(body.initialPayment!=null){
         const requestedPayment=object(body.initialPayment,"initial payment");
         const requestedKey=required(requestedPayment.idempotencyKey,"payment idempotency key",160);
@@ -716,7 +688,7 @@ async function handleBills(request, env, userId, url) {
       ...object(body.snapshot??{},"bill snapshot"),bookingType,planId,planName:plan.name??planId,
       unitPrice,billableDays,originalAmount:original,sundayAddonAmount:addon,
       sundayAddonVersionId:addonVersionId,sundayCount,discountAmount:discount,
-      discountConfigId:body.discountConfigId??null,couponCode:discountResult.code,
+      discountConfigId:discountResult.configId,
       sundayAddonSelected:body.sundayAddonSelected===true,
       standardRateSnapshot,standardDailyValue,packageSavingsPerDay,
       packageSavingsTotal:billableDays==null?0:packageSavingsPerDay*billableDays,
@@ -727,7 +699,7 @@ async function handleBills(request, env, userId, url) {
       env,userId,body,id,customerId,bookingId,planId,invoiceNumber,idempotencyKey,
       start,end,invoiceDate,dueDate,billingStatus,payment,original,addon,discount,
       finalAmount,receivedAmount,outstandingAmount,versionId,snapshot,created,
-      initialPayment,discountResult,bookingType,monthlyProfile,nextRenewalDate,
+      initialPayment,bookingType,monthlyProfile,nextRenewalDate,
       joiningDate,anchorDay,addonVersionId,prefixStatements,
     });
     try{await env.DB.batch(statements);}catch(error){return json({error:error instanceof Error?error.message:"Bill could not be created"},409);}
@@ -738,6 +710,7 @@ async function handleBills(request, env, userId, url) {
 async function handleBillQuote(request,env,userId,url){
   if(request.method!=="POST"||url.pathname!=="/v1/billing/quotes")return null;
   const body=await bodyJson(request);
+  if(Object.hasOwn(body,"couponCode")||Object.hasOwn(body,"discountConfigId"))return json({error:"Discount is configured in Pricing settings and cannot be selected during booking"},400);
   const customerId=required(body.customerId,"customer id");
   const bookingType=required(body.bookingType,"booking type");
   if(!["monthly","temporary"].includes(bookingType))return json({error:"Unsupported booking type"},400);
@@ -802,7 +775,7 @@ async function handleBillQuote(request,env,userId,url){
   if(!Number.isSafeInteger(originalAmount+sundayAddonAmount))return json({error:"Quoted amount exceeds supported range"},400);
   const discountResult=await resolveDiscount(env,userId,body,customerId,selectedPlan.id,bookingType,originalAmount+sundayAddonAmount);
   const finalAmount=originalAmount+sundayAddonAmount-discountResult.amount;
-  return json({ok:true,bookingType,pricingVersionId:selectedVersion.id,versionNumber:selectedVersion.version_number,planId:selectedPlan.id,planName:selectedPlan.name??selectedPlan.id,walksPerDay,duration,periodStart:start.toISOString().slice(0,10),periodEnd:end.toISOString().slice(0,10),unitPrice,billableDays,holidayDates,originalAmount,sundayAddonAmount,sundayCount,sundayAddonVersionId,discountAmount:discountResult.amount,couponCode:discountResult.code,finalAmount});
+  return json({ok:true,bookingType,pricingVersionId:selectedVersion.id,versionNumber:selectedVersion.version_number,planId:selectedPlan.id,planName:selectedPlan.name??selectedPlan.id,walksPerDay,duration,periodStart:start.toISOString().slice(0,10),periodEnd:end.toISOString().slice(0,10),unitPrice,billableDays,holidayDates,originalAmount,sundayAddonAmount,sundayCount,sundayAddonVersionId,discountAmount:discountResult.amount,finalAmount});
 }
 
 async function handlePayments(request, env, userId, url) {
@@ -1017,47 +990,10 @@ async function handleDiscounts(request,env,userId,url){
   }
   return null;
 }
-async function handleCoupons(request, env, userId, url) {
-  if (request.method === "GET" && url.pathname === "/v1/billing/coupons") {
-    const rows=await env.DB.prepare("SELECT * FROM cloud_coupons WHERE user_id=? ORDER BY created_at DESC LIMIT 200").bind(userId).all();
-    return json({ok:true,coupons:(rows.results??[]).map(row=>({id:row.id,code:row.code,discountType:row.discount_type,discountValue:row.discount_value,maximumDiscount:row.maximum_discount_rupees,minimumBill:row.minimum_bill_rupees,startsAt:row.starts_at,expiresAt:row.expires_at,usageLimit:row.usage_limit,perCustomerLimit:row.per_customer_limit,status:row.status,eligibility:JSON.parse(row.eligibility_payload)}))});
-  }
-  const statusPrefix="/v1/billing/coupons/";
-  if(request.method==="POST"&&url.pathname.startsWith(statusPrefix)){
-    const id=decodeURIComponent(url.pathname.slice(statusPrefix.length));
-    if(!id||id.includes("/"))return json({error:"Invalid coupon id"},400);
-    const body=await bodyJson(request),status=required(body.status,"coupon status");
-    if(!["draft","active","inactive","scheduled","expired"].includes(status))return json({error:"Invalid coupon status"},400);
-    const prior=await env.DB.prepare("SELECT status FROM cloud_coupons WHERE user_id=? AND id=?").bind(userId,id).first();
-    if(!prior)return json({error:"Coupon not found"},404);
-    const updated=nowIso();
-    await env.DB.batch([
-      env.DB.prepare("UPDATE cloud_coupons SET status=?,updated_at=? WHERE user_id=? AND id=?").bind(status,updated,userId,id),
-      env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
-        .bind(userId,safeId("audit"),"coupon",id,"coupon_status_changed",body.reason??null,JSON.stringify({status:prior.status}),JSON.stringify({status}),updated),
-    ]);
-    return json({ok:true,id,status});
-  }
-  if (request.method === "POST" && url.pathname === "/v1/billing/coupons") {
-    const body=await bodyJson(request);
-    const valid=validateCoupon(body);
-    const created=nowIso();
-    try {
-      await env.DB.batch([
-        env.DB.prepare("INSERT INTO cloud_coupons (user_id,id,code,discount_type,discount_value,maximum_discount_rupees,minimum_bill_rupees,starts_at,expires_at,usage_limit,per_customer_limit,status,eligibility_payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-          .bind(userId,valid.id,valid.code,valid.type,valid.discountValue,valid.maximumDiscount,valid.minimumBill,valid.startsAt,valid.expiresAt,valid.usageLimit,valid.perCustomerLimit,valid.status,JSON.stringify(valid.eligibility),created,created),
-        env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
-          .bind(userId,safeId("audit"),"coupon",valid.id,"coupon_created",null,null,JSON.stringify(valid),created),
-      ]);
-    } catch(error) { return json({error:error instanceof Error?error.message:"Coupon could not be saved"},409); }
-    return json({ok:true,id:valid.id,code:valid.code,status:valid.status},201);
-  }
-  return null;
-}
 export async function handleBillingRequest(request, env, session, url) {
   const userId = session.user_id;
   try {
-    const handlers=[handlePricing,handleBillingProfiles,handleBillingSummary,handleBillQuote,handleBills,handlePayments,handleAdjustments,handleHolidays,handleDiscounts,handleCoupons];
+    const handlers=[handlePricing,handleBillingProfiles,handleBillingSummary,handleBillQuote,handleBills,handlePayments,handleAdjustments,handleHolidays,handleDiscounts];
     for(const handler of handlers) {
       const response=await handler(request,env,userId,url);
       if(response) return response;
