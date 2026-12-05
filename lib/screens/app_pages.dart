@@ -1483,6 +1483,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
   String bookingPaymentStatus = 'pay_later';
   String bookingPaymentMethod = 'cash';
   final TextEditingController bookingPaidAmount = TextEditingController();
+  final TextEditingController rebookingCouponCode = TextEditingController();
   Map<String, dynamic>? publishedQuote;
   String? quoteError;
   String? pendingBookingId;
@@ -1506,6 +1507,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
   @override
   void dispose() {
     bookingPaidAmount.dispose();
+    rebookingCouponCode.dispose();
     firstWalkTime.dispose();
     secondWalkTime.dispose();
     thirdWalkTime.dispose();
@@ -1556,6 +1558,8 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
           'billingPeriodStart': _dateKey(start),
           if (temporary) 'billingPeriodEnd': _dateKey(end),
           'sundayAddonSelected': !temporary && sundayEnabled,
+          if (rebookingCouponCode.text.trim().isNotEmpty)
+            'couponCode': rebookingCouponCode.text.trim(),
         },
       );
       if (!mounted) return;
@@ -1686,6 +1690,16 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
           ListTile(leading: const Icon(Icons.check_circle, color: Colors.green),
             title: Text(hi ? 'रविवार बिल योग्य दिन में शामिल है' : 'Sundays remain billable service days')),
         const SizedBox(height: 10),
+        TextField(
+          controller: rebookingCouponCode,
+          textCapitalization: TextCapitalization.characters,
+          onChanged: (_) => setState(_invalidateQuote),
+          decoration: InputDecoration(
+            labelText: hi ? 'कूपन कोड (वैकल्पिक)' : 'Coupon code (optional)',
+            helperText: hi ? 'कूपन की पात्रता सर्वर जाँचेगा।' : 'Coupon eligibility is verified by the server.',
+          ),
+        ),
+        const SizedBox(height: 10),
         OutlinedButton.icon(
           onPressed: quoteLoading ? null : () => _calculateQuote(
             walks: walks, duration: duration, temporary: temporary,
@@ -1713,6 +1727,8 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
                 if ((quote['sundayAddonAmount'] as num? ?? 0) > 0)
                   Text('${hi ? 'Sunday Add-on' : 'Sunday Add-on'}: ₹${quote['sundayAddonAmount']}'),
                 Text('${hi ? 'छूट' : 'Discount'}: ₹${quote['discountAmount'] ?? 0}'),
+                if ((quote['couponCode'] as String?)?.isNotEmpty == true)
+                  Text('${hi ? 'कूपन लागू' : 'Coupon applied'}: ${quote['couponCode']}'),
                 const Divider(),
                 Text('${hi ? 'कुल देय' : 'Total payable'}: ₹${quote['finalAmount']}',
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
@@ -1817,6 +1833,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
                 billingPeriodEnd: periodEnd,
                 initialPaymentAmount: received,
                 initialPaymentMethod: bookingPaymentMethod,
+                couponCode: rebookingCouponCode.text.trim(),
               );
               if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? '${selectedPet.name} की नई Booking और Bill सेव हो गए।' : 'New booking and bill for ${selectedPet.name} were saved.')));
