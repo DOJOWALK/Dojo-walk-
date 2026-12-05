@@ -290,6 +290,19 @@ async function pricingAppliesToBooking(env,userId,version,customerId,bookingId,p
   }
   return false;
 }
+export function billReplayMatches(replay, request) {
+  let snapshot;
+  try { snapshot = typeof replay.payload === "string" ? JSON.parse(replay.payload) : replay.payload; }
+  catch { return false; }
+  return replay.customer_id === request.customerId &&
+    replay.booking_id === request.bookingId &&
+    replay.pricing_version_id === request.pricingVersionId &&
+    replay.billing_period_start === String(request.billingPeriodStart ?? "").slice(0, 10) &&
+    replay.billing_period_end === String(request.billingPeriodEnd ?? "").slice(0, 10) &&
+    snapshot?.bookingType === request.bookingType &&
+    snapshot?.planId === request.planId;
+}
+
 export function buildBillWriteStatements({
   env,userId,body,id,customerId,bookingId,planId,invoiceNumber,idempotencyKey,
   start,end,invoiceDate,dueDate,billingStatus,payment,original,addon,discount,
@@ -461,8 +474,12 @@ async function handleBills(request, env, userId, url) {
     const bookingType=required(body.bookingType,"booking type");
     if(!["monthly","temporary"].includes(bookingType))return json({error:"Unsupported booking type"},400);
     const idempotencyKey=required(body.idempotencyKey??`bill:${bookingId}:${body.billingPeriodStart}:${body.billingPeriodEnd}`,"bill idempotency key",180);
-    const replay=await env.DB.prepare("SELECT id,invoice_number,billing_status,payment_status,final_amount_rupees,received_amount_rupees,outstanding_amount_rupees FROM cloud_bills WHERE user_id=? AND idempotency_key=?").bind(userId,idempotencyKey).first();
+    const replay=await env.DB.prepare("SELECT id,customer_id,booking_id,pricing_version_id,billing_period_start,billing_period_end,payload,invoice_number,billing_status,payment_status,final_amount_rupees,received_amount_rupees,outstanding_amount_rupees FROM cloud_bills WHERE user_id=? AND idempotency_key=?").bind(userId,idempotencyKey).first();
     if(replay){
+      if(!billReplayMatches(replay,{
+        customerId,bookingId,pricingVersionId:body.pricingVersionId,planId:body.planId,
+        billingPeriodStart:body.billingPeriodStart,billingPeriodEnd:body.billingPeriodEnd,bookingType,
+      }))return json({error:"Bill idempotency key was already used for different customer, booking, plan or billing period"},409);
       if(body.initialPayment!=null){
         const requestedPayment=object(body.initialPayment,"initial payment");
         const requestedKey=required(requestedPayment.idempotencyKey,"payment idempotency key",160);
