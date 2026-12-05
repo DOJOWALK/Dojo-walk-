@@ -2957,6 +2957,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
           initialPaymentAmount: received,
           initialPaymentMethod: initialPaymentMethod,
           paymentReference: initialPaymentReference.text.trim(),
+          expectedFinalAmount: (onboardingQuote?['finalAmount'] as num?)?.toInt(),
         );
       } else {
         await AppRepository.instance.saveCustomerBundle(
