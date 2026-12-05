@@ -202,6 +202,11 @@ async function handleBillingProfiles(request,env,userId,url){
     const body=await bodyJson(request);
     const id=required(body.id??safeId("billing_profile"),"billing profile id");
     const customerId=required(body.customerId,"customer id"),bookingId=required(body.bookingId,"booking id");
+    const [customerRow,bookingRow]=await Promise.all([
+      env.DB.prepare("SELECT id FROM cloud_customers WHERE user_id=? AND id=?").bind(userId,customerId).first(),
+      env.DB.prepare("SELECT id FROM cloud_bookings WHERE user_id=? AND id=? AND customer_id=?").bind(userId,bookingId,customerId).first(),
+    ]);
+    if(!customerRow||!bookingRow)return json({error:"Customer or booking not found in this owner account"},404);
     const joiningDate=dateOnly(body.joiningDate,"joining date"),cycle=required(body.billingCycle,"billing cycle");
     if(!["monthly","one_time"].includes(cycle))return json({error:"Invalid billing cycle"},400);
     const anchorDay=integer(body.anchorDay??joiningDate.getUTCDate(),"billing anchor day",1);
@@ -283,6 +288,12 @@ async function handleBills(request, env, userId, url) {
   if(request.method==="POST"&&url.pathname==="/v1/billing/bills"){
     const body=await bodyJson(request);
     const customerId=required(body.customerId,"customer id"),bookingId=body.bookingId==null?null:required(body.bookingId,"booking id");
+    const customerRow=await env.DB.prepare("SELECT id FROM cloud_customers WHERE user_id=? AND id=?").bind(userId,customerId).first();
+    if(!customerRow)return json({error:"Customer not found in this owner account"},404);
+    if(bookingId){
+      const bookingRow=await env.DB.prepare("SELECT id FROM cloud_bookings WHERE user_id=? AND id=? AND customer_id=?").bind(userId,bookingId,customerId).first();
+      if(!bookingRow)return json({error:"Booking does not belong to this customer"},404);
+    }
     const bookingType=required(body.bookingType,"booking type");
     if(!["monthly","temporary"].includes(bookingType))return json({error:"Unsupported booking type"},400);
     const versionId=required(body.pricingVersionId,"pricing version id");
