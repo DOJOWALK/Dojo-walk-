@@ -86,7 +86,7 @@ CREATE TABLE IF NOT EXISTS cloud_billing_payments (
   bill_id TEXT NOT NULL,
   customer_id TEXT NOT NULL,
   amount_rupees INTEGER NOT NULL CHECK (amount_rupees > 0),
-  payment_method TEXT NOT NULL CHECK (payment_method IN ('cash', 'upi', 'other')),
+  payment_method TEXT NOT NULL CHECK (payment_method IN ('cash', 'upi', 'cash_upi', 'other')),
   cash_amount_rupees INTEGER NOT NULL DEFAULT 0 CHECK (cash_amount_rupees >= 0),
   upi_amount_rupees INTEGER NOT NULL DEFAULT 0 CHECK (upi_amount_rupees >= 0),
   reference TEXT,
