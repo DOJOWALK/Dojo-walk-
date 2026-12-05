@@ -482,11 +482,11 @@ async function handlePayments(request, env, userId, url) {
     const billId = required(body.billId,"bill id");
     const bill = await env.DB.prepare("SELECT * FROM cloud_bills WHERE user_id=? AND id=?").bind(userId,billId).first();
     if (!bill) return json({error:"Bill not found"},404);
-    if (["draft","cancelled","refunded"].includes(bill.billing_status)) return json({error:"Bill must be generated and not cancelled or refunded before collecting payment"},409);
     const id = required(body.id ?? safeId("payment"),"payment id");
     const idem = required(body.idempotencyKey,"payment idempotency key",160);
     const existing = await env.DB.prepare("SELECT id FROM cloud_billing_payments WHERE user_id=? AND idempotency_key=?").bind(userId,idem).first();
     if (existing) return json({ok:true,id:existing.id,idempotentReplay:true});
+    if (["draft","cancelled","refunded"].includes(bill.billing_status)) return json({error:"Bill must be generated and not cancelled or refunded before collecting payment"},409);
     const payment = {
       id,billId,customerId:bill.customer_id,amount:body.amount,paymentMethod:body.paymentMethod,
       cashAmount:body.cashAmount??0,upiAmount:body.upiAmount??0,
