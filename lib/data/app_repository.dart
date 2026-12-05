@@ -171,9 +171,15 @@ class AppRepository {
       final payload = version['payload'] is Map
           ? Map<String, dynamic>.from(version['payload'] as Map)
           : <String, dynamic>{};
-      final walksPerDay = booking.customTimes.length >= 3
-          ? booking.customTimes.length
-          : booking.walkSession == 'both' ? 2 : 1;
+      final walksPerDay = switch (booking.billingPlan) {
+        'monthly_once' => 1,
+        'monthly_both' => 2,
+        'monthly_triple' => 3,
+        'monthly_quad' => 4,
+        _ => booking.customTimes.length >= 3
+            ? booking.customTimes.length
+            : booking.walkSession == 'both' ? 2 : 1,
+      };
       final candidates = (payload['plans'] as List? ?? const [])
           .whereType<Map>().map((item) => Map<String, dynamic>.from(item))
           .where((plan) => plan['active'] != false &&
@@ -213,6 +219,7 @@ class AppRepository {
         'planId': selectedPlan['id'],
         'billingPeriodStart': dateKey(start),
         'billingPeriodEnd': dateKey(end),
+        'sundayAddonSelected': bookingType == 'monthly' && customer.sundaySession != 'off',
         'idempotencyKey': 'onboarding:${booking.id}:${dateKey(start)}:${dateKey(end)}',
         'onboardingBundle': {
           'customer': customer.toJson(),
