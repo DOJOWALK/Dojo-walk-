@@ -19,7 +19,7 @@ function makeDb() {
   };
 }
 
-test("builds bill, initial payment, coupon, monthly profile and audit writes together", () => {
+test("builds bill, initial payment, monthly profile and audit writes together", () => {
   const DB = makeDb();
   const start = new Date("2026-12-05T00:00:00.000Z");
   const end = new Date("2027-01-04T00:00:00.000Z");
@@ -45,21 +45,19 @@ test("builds bill, initial payment, coupon, monthly profile and audit writes tog
       paidAt: "2026-12-05T10:00:00.000Z",
       idempotencyKey: "payment-request-1", payload: {},
     },
-    discountResult: { amount: 100, code: "SAVE100" },
     bookingType: "monthly", monthlyProfile: null,
     nextRenewalDate: new Date("2027-01-05T00:00:00.000Z"),
     joiningDate: start, anchorDay: 5, addonVersionId: null,
   });
 
-  assert.equal(statements.length, 7);
+  assert.equal(statements.length, 6);
   assert.equal(statements, DB.prepared);
   assert.match(statements[0].sql, /INSERT INTO cloud_bills/);
   assert.match(statements[1].sql, /INSERT INTO cloud_billing_payments/);
   assert.match(statements[2].sql, /initial_payment_recorded/);
   assert.match(statements[3].sql, /bill_generated/);
-  assert.match(statements[4].sql, /INSERT INTO cloud_coupon_redemptions/);
-  assert.match(statements[5].sql, /INSERT INTO cloud_billing_profiles/);
-  assert.match(statements[6].sql, /billing_profile_created/);
+  assert.match(statements[4].sql, /INSERT INTO cloud_billing_profiles/);
+  assert.match(statements[5].sql, /billing_profile_created/);
   assert.equal(statements[1].args[8], "upi-ref-1");
   assert.equal(statements[5].args[12], "active");
 });
@@ -194,24 +192,23 @@ test("temporary rebooking supports one to four explicitly configured walk slots"
 });
 
 
-test("bill replay rejects changed coupon, discount and Sunday Add-on selection", () => {
+test("bill replay guards pricing version, Sunday Add-on and quoted total", () => {
   const replay = {
     customer_id: "customer-1", booking_id: "booking-1", pricing_version_id: "price-v1",
     billing_period_start: "2026-12-05", billing_period_end: "2027-01-04",
-    payload: JSON.stringify({ bookingType: "temporary", planId: "temporary_double", couponCode: "SAVE10", discountConfigId: null, sundayAddonSelected: false }),
+    payload: JSON.stringify({ bookingType: "temporary", planId: "temporary_double", sundayAddonSelected: false, finalAmount: 5040 }),
   };
   const request = {
     customerId: "customer-1", bookingId: "booking-1", pricingVersionId: "price-v1",
     planId: "temporary_double", billingPeriodStart: "2026-12-05", billingPeriodEnd: "2027-01-04",
-    bookingType: "temporary", couponCode: "save10", discountConfigId: null, sundayAddonSelected: false,
+    bookingType: "temporary", sundayAddonSelected: false,
   };
   assert.equal(billReplayMatches(replay, request), true);
-  assert.equal(billReplayMatches(replay, { ...request, couponCode: "SAVE20" }), false);
-  assert.equal(billReplayMatches(replay, { ...request, discountConfigId: "discount-2", couponCode: null }), false);
   assert.equal(billReplayMatches(replay, { ...request, sundayAddonSelected: true }), false);
-  assert.equal(billReplayMatches(replay, { ...request, sundayAddonVersionId: "addon-v2" }), false);
-  assert.equal(billReplayMatches(replay, { ...request, expectedFinalAmount: 1234 }), false);
+  assert.equal(billReplayMatches(replay, { ...request, expectedFinalAmount: 6000 }), false);
+  assert.equal(billReplayMatches(replay, { ...request, pricingVersionId: "price-v2" }), false);
 });
+
 
 test("payment replay requires the same bill and immutable payment details", () => {
   const existing = {
@@ -245,16 +242,12 @@ test("adjustment replay requires the same bill, type, amount, reason and payload
   assert.equal(adjustmentReplayMatches(existing, { ...request, type: "credit" }), false);
 });
 
-test("coupon redemption trigger enforces active dates and both usage limits", () => {
+test("coupon cleanup migration drops legacy coupon storage", () => {
   const migration = readFileSync(
-    new URL("../../d1/migrations/0009_coupon_redemption_limits.sql", import.meta.url),
+    new URL("../../d1/migrations/0010_remove_coupons.sql", import.meta.url),
     "utf8",
   );
-  assert.match(migration, /BEFORE INSERT ON cloud_coupon_redemptions/);
-  assert.match(migration, /c\.usage_limit/);
-  assert.match(migration, /c\.per_customer_limit/);
-  assert.match(migration, /c\.starts_at<=NEW\.redeemed_at/);
-  assert.match(migration, /c\.expires_at>=NEW\.redeemed_at/);
-  assert.match(migration, /RAISE\(ABORT, 'Coupon usage limit reached'\)/);
-  assert.match(migration, /RAISE\(ABORT, 'Customer coupon usage limit reached'\)/);
+  assert.match(migration, /DROP TABLE IF EXISTS cloud_coupon_redemptions/);
+  assert.match(migration, /DROP TABLE IF EXISTS cloud_coupons/);
+  assert.match(migration, /DROP TRIGGER IF EXISTS trg_coupon_redemptions_enforce_limits/);
 });
