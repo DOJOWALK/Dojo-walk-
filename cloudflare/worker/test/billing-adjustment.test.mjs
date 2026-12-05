@@ -15,3 +15,16 @@ test("only valid positive credit or debit adjustments can be reversed", () => {
   assert.throws(() => adjustmentReversalDelta("credit", 0), /Invalid reversal amount/);
   assert.throws(() => adjustmentReversalDelta("debit", 1.5), /Invalid reversal amount/);
 });
+
+import { validateAdjustmentAgainstBill } from "../src/billing-api.mjs";
+
+test("closed bills reject every new adjustment", () => {
+  assert.throws(() => validateAdjustmentAgainstBill({billing_status:"cancelled",outstanding_amount_rupees:500},"debit",100), /cannot be adjusted/);
+  assert.throws(() => validateAdjustmentAgainstBill({billing_status:"refunded",outstanding_amount_rupees:0},"refund",100), /cannot be adjusted/);
+});
+
+test("credit adjustments cannot exceed the outstanding bill balance", () => {
+  assert.doesNotThrow(() => validateAdjustmentAgainstBill({billing_status:"pending",outstanding_amount_rupees:250},"credit",250));
+  assert.throws(() => validateAdjustmentAgainstBill({billing_status:"pending",outstanding_amount_rupees:250},"credit",251), /cannot exceed/);
+  assert.doesNotThrow(() => validateAdjustmentAgainstBill({billing_status:"pending",outstanding_amount_rupees:0},"debit",500));
+});
