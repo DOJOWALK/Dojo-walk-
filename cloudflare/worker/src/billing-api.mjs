@@ -578,9 +578,10 @@ async function handleBills(request, env, userId, url) {
       }
       return json({ok:true,id:replay.id,invoiceNumber:replay.invoice_number,billingStatus:replay.billing_status,paymentStatus:replay.payment_status,finalAmount:replay.final_amount_rupees,receivedAmount:replay.received_amount_rupees,outstandingAmount:replay.outstanding_amount_rupees,idempotentReplay:true});
     }
+    const requestedPeriodStart=dateOnly(body.billingPeriodStart,"billing period start");
     const versionId=required(body.pricingVersionId,"pricing version id");
     const version=await env.DB.prepare("SELECT id,pricing_scope,status,effective_at,applies_to,payload FROM cloud_pricing_versions WHERE user_id=? AND id=?").bind(userId,versionId).first();
-    if(!version||!["published","scheduled"].includes(version.status)||Date.parse(version.effective_at)>Date.now()||version.pricing_scope!==bookingType)return json({error:"An effective published pricing version for this booking type is required"},409);
+    if(!version||!["published","scheduled"].includes(version.status)||Date.parse(version.effective_at)>requestedPeriodStart.getTime()||version.pricing_scope!==bookingType)return json({error:"A pricing version effective for this billing period is required"},409);
     const pricing=JSON.parse(version.payload),planId=required(body.planId,"plan id");
     if(!await pricingAppliesToBooking(env,userId,version,customerId,bookingId,new Date(body.billingPeriodStart),candidateCustomer))return json({error:"This pricing version is not effective for this customer or billing cycle"},409);
     const plan=(Array.isArray(pricing.plans)?pricing.plans:[]).find(item=>item&&item.id===planId);
@@ -588,7 +589,7 @@ async function handleBills(request, env, userId, url) {
     if(plan.active===false)return json({error:"Selected plan is inactive"},409);
     const unitPrice=integer(plan.price,"published plan price");
     let start,end;
-    try{start=dateOnly(body.billingPeriodStart,"billing period start");end=dateOnly(body.billingPeriodEnd,"billing period end");}
+    try{start=requestedPeriodStart;end=dateOnly(body.billingPeriodEnd,"billing period end");}
     catch(error){return json({error:error instanceof Error?error.message:"Invalid billing dates"},400);}
     if(onboarding){
       if(!onboardingBookingMatchesPlan(bookingPayload,bookingType,plan)){
@@ -742,9 +743,13 @@ async function handleBillQuote(request,env,userId,url){
   if(Object.hasOwn(body,"couponCode")||Object.hasOwn(body,"discountConfigId"))return json({error:"Discount is configured in Pricing settings and cannot be selected during booking"},400);
   const customerId=required(body.customerId,"customer id");
   const bookingId=body.bookingId==null?null:required(body.bookingId,"booking id");
+  let quoteBooking=null,monthlyProfile=null;
   if(bookingId){
-    const booking=await env.DB.prepare("SELECT id FROM cloud_bookings WHERE user_id=? AND id=? AND customer_id=?").bind(userId,bookingId,customerId).first();
-    if(!booking)return json({error:"Booking does not belong to this customer"},404);
+    quoteBooking=await env.DB.prepare("SELECT id,payload FROM cloud_bookings WHERE user_id=? AND id=? AND customer_id=?").bind(userId,bookingId,customerId).first();
+    if(!quoteBooking)return json({error:"Booking does not belong to this customer"},404);
+    if(body.bookingType==="monthly"){
+      monthlyProfile=await env.DB.prepare("SELECT joining_date,anchor_day,next_billing_date,status FROM cloud_billing_profiles WHERE user_id=? AND booking_id=?").bind(userId,bookingId).first();
+    }
   }
   const bookingType=required(body.bookingType,"booking type");
   if(!["monthly","temporary"].includes(bookingType))return json({error:"Unsupported booking type"},400);
@@ -755,8 +760,24 @@ async function handleBillQuote(request,env,userId,url){
   let end;
   if(bookingType==="temporary")end=dateOnly(body.billingPeriodEnd,"billing period end");
   else{
+    let anchorDay=start.getUTCDate();
+    if(monthlyProfile){
+      if(monthlyProfile.status!=="active")return json({error:"Billing profile is not active"},409);
+      anchorDay=monthlyProfile.anchor_day;
+      const expectedStart=dateOnly(monthlyProfile.next_billing_date??monthlyProfile.joining_date,"monthly billing start");
+      if(start.getTime()!==expectedStart.getTime())return json({error:"Monthly quote must start on the joining date or next renewal date"},409);
+    }else if(quoteBooking){
+      try{
+        const bookingPayload=JSON.parse(quoteBooking.payload);
+        if(bookingPayload.startDate) {
+          const joiningDate=dateOnly(String(bookingPayload.startDate).slice(0,10),"booking joining date");
+          anchorDay=joiningDate.getUTCDate();
+          if(start.getTime()!==joiningDate.getTime())return json({error:"Monthly quote must start on the booking joining date"},409);
+        }
+      }catch(error){if(String(error?.message??"").includes("Invalid"))return json({error:"Booking joining date is invalid"},409);throw error;}
+    }
     const nextMonth=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,1));
-    end=new Date(anchoredCycleDate(start.getUTCDate(),nextMonth.getUTCFullYear(),nextMonth.getUTCMonth()).getTime()-86400000);
+    end=new Date(anchoredCycleDate(anchorDay,nextMonth.getUTCFullYear(),nextMonth.getUTCMonth()).getTime()-86400000);
   }
   if(end<start)return json({error:"Invalid billing period"},400);
   const calendarDays=Math.floor((end-start)/86400000)+1;
@@ -773,7 +794,8 @@ async function handleBillQuote(request,env,userId,url){
   for(const version of rows.results??[]){
     if(!await pricingAppliesToBooking(env,userId,version,customerId,bookingId,start,existingCustomer?null:candidateCustomer))continue;
     const payload=JSON.parse(version.payload);
-    const matches=(Array.isArray(payload.plans)?payload.plans:[]).filter(plan=>plan&&plan.active!==false&&Number(plan.walksPerDay)===walksPerDay&&Number(plan.walkDurationMinutes)===duration);
+    const requestedPlanId=body.planId==null?null:required(body.planId,"plan id");
+    const matches=(Array.isArray(payload.plans)?payload.plans:[]).filter(plan=>plan&&plan.active!==false&&Number(plan.walksPerDay)===walksPerDay&&Number(plan.walkDurationMinutes)===duration&&(!requestedPlanId||plan.id===requestedPlanId));
     if(matches.length>1)return json({error:"Published pricing has multiple matching plans; resolve Pricing & Plans first"},409);
     if(matches.length===1){selectedVersion=version;selectedPlan=matches[0];break;}
   }
