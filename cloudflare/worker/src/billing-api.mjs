@@ -462,6 +462,8 @@ async function handleBills(request, env, userId, url) {
         prefixStatements=[
           env.DB.prepare("INSERT INTO cloud_bookings (user_id,id,customer_id,payload,updated_at) VALUES (?,?,?,?,?)").bind(userId,bookingId,customerId,JSON.stringify(candidateBooking),createdAt),
           env.DB.prepare("DELETE FROM cloud_deletions WHERE user_id=? AND entity_type='booking' AND record_id=?").bind(userId,bookingId),
+          env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+            .bind(userId,safeId("audit"),"booking",bookingId,"booking_created_with_bill",null,null,JSON.stringify(candidateBooking),createdAt),
         ];
         customerRow=existingCustomer;candidateCustomer=storedCustomer;bookingPayload=candidateBooking;
       }else if(!existingCustomer&&existingBooking){
@@ -672,7 +674,12 @@ async function handleBillQuote(request,env,userId,url){
   if((bookingType==="monthly"&&calendarDays>40)||(bookingType==="temporary"&&calendarDays>367))return json({error:"Billing period is outside the supported range"},400);
   const rows=await env.DB.prepare("SELECT id,version_number,pricing_scope,status,effective_at,applies_to,payload FROM cloud_pricing_versions WHERE user_id=? AND pricing_scope=? AND status IN ('published','scheduled') AND effective_at<=? ORDER BY effective_at DESC,version_number DESC LIMIT 100")
     .bind(userId,bookingType,nowIso()).all();
-  const candidateCustomer={createdAt:nowIso()};
+  const existingCustomer=await env.DB.prepare("SELECT payload FROM cloud_customers WHERE user_id=? AND id=?").bind(userId,customerId).first();
+  let candidateCustomer={createdAt:nowIso()};
+  if(existingCustomer){
+    try{candidateCustomer=JSON.parse(existingCustomer.payload);}
+    catch{return json({error:"Customer record is invalid"},409);}
+  }
   let selectedVersion=null,selectedPlan=null;
   for(const version of rows.results??[]){
     if(!await pricingAppliesToBooking(env,userId,version,customerId,null,start,candidateCustomer))continue;
