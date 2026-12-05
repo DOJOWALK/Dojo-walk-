@@ -61,6 +61,8 @@ CREATE TABLE IF NOT EXISTS cloud_bills (
   final_amount_rupees INTEGER NOT NULL CHECK (final_amount_rupees >= 0),
   received_amount_rupees INTEGER NOT NULL DEFAULT 0 CHECK (received_amount_rupees >= 0),
   outstanding_amount_rupees INTEGER NOT NULL DEFAULT 0 CHECK (outstanding_amount_rupees >= 0),
+  adjustment_delta_rupees INTEGER NOT NULL DEFAULT 0,
+  refunded_amount_rupees INTEGER NOT NULL DEFAULT 0 CHECK (refunded_amount_rupees >= 0),
   pricing_version_id TEXT NOT NULL,
   payload TEXT NOT NULL,
   created_at TEXT NOT NULL,
