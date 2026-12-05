@@ -517,11 +517,6 @@ class _HomeShellState extends State<HomeShell> {
                     onTap: () { Navigator.pop(context); _openManageDestination(context, 'finance'); },
                   ),
                   ListTile(
-                    leading: const Icon(Icons.local_offer_outlined),
-                    title: Text(t.locale.languageCode == 'hi' ? 'Discounts & Coupons' : 'Discounts & Coupons'),
-                    onTap: () { Navigator.pop(context); _openManageDestination(context, 'rules'); },
-                  ),
-                  ListTile(
                     leading: const Icon(Icons.event_busy_outlined),
                     title: Text(t.locale.languageCode == 'hi' ? 'Holidays & Service Settings' : 'Holidays & Service Settings'),
                     onTap: () { Navigator.pop(context); _openManageDestination(context, 'rules'); },
