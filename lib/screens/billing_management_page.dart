@@ -695,6 +695,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
         'customerId':customerId,
         'bookingId':bookingId,
         'bookingType':bookingType,
+        'planId':planId,
         'walksPerDay':selectedPlan['walksPerDay'],
         'walkDurationMinutes':selectedPlan['walkDurationMinutes'],
         'billingPeriodStart':_dateOnly(startDate),
