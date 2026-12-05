@@ -346,10 +346,11 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     });
   }
 
-  DateTime _monthlyPeriodEnd(DateTime start){
+  DateTime _monthlyPeriodEnd(DateTime start,{int? anchorDay}){
     final nextMonth=DateTime(start.year,start.month+1,1);
     final lastDay=DateTime(nextMonth.year,nextMonth.month+1,0).day;
-    final nextCycle=DateTime(nextMonth.year,nextMonth.month,start.day>lastDay?lastDay:start.day);
+    final anchor=anchorDay??start.day;
+    final nextCycle=DateTime(nextMonth.year,nextMonth.month,anchor>lastDay?lastDay:anchor);
     return nextCycle.subtract(const Duration(days:1));
   }
 
@@ -432,7 +433,35 @@ class _BillingManagementPageState extends State<BillingManagementPage>
                 DropdownMenuItem(value:'',child:Text(_hi?'Booking लिंक न करें':'No booking link')),
                 ...customerBookings.map((item)=>DropdownMenuItem(value:item.id,child:Text('${item.billingPlan} • ${_dateOnly(item.startDate)}'))),
               ],
-              onChanged:(value)=>setDialog(()=>bookingId=value??''),
+              onChanged:(value) async {
+                final selectedId=value??'';
+                setDialog(()=>bookingId=selectedId);
+                if(selectedId.isEmpty)return;
+                final selectedBooking=customerBookings.firstWhere((item)=>item.id==selectedId);
+                var cycleStart=selectedBooking.startDate;
+                var anchorDay=cycleStart.day;
+                if(bookingType=='monthly'){
+                  try{
+                    final profileResult=await _api.getAuthenticatedJson('/v1/billing/profiles?customerId=${Uri.encodeComponent(customerId)}');
+                    final profiles=_maps(profileResult['profiles']);
+                    final profile=profiles.where((item)=>item['bookingId']==selectedId).firstOrNull;
+                    if(profile!=null){
+                      final nextDate=DateTime.tryParse(profile['nextBillingDate']?.toString()??'');
+                      if(nextDate!=null)cycleStart=nextDate;
+                      if(profile['anchorDay'] is num)anchorDay=(profile['anchorDay'] as num).toInt();
+                    }
+                  }catch(_){}
+                  setDialog((){
+                    start.text=_dateOnly(cycleStart);
+                    end.text=_dateOnly(_monthlyPeriodEnd(cycleStart,anchorDay:anchorDay));
+                  });
+                }else{
+                  setDialog((){
+                    start.text=_dateOnly(cycleStart);
+                    end.text=_dateOnly(cycleStart);
+                  });
+                }
+              },
             ),
             const SizedBox(height:8),
             DropdownButtonFormField<String>(
