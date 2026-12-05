@@ -1627,7 +1627,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
             onChanged: (v) => setState(() { temporaryDuration = v ?? 30; _invalidateQuote(); }),
           ),
         ],
-        if (once || (temporary && walks == 1)) ...[
+        if (once) ...[
           const Divider(),
           Text(hi ? 'रोज़ का समय' : 'Daily session'),
           RadioListTile<String>(value: 'morning', groupValue: session, onChanged: (v) => setState(() { session = v!; _invalidateQuote(); }), title: Text(hi ? 'सुबह' : 'Morning')),
@@ -1636,7 +1636,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
         if (temporary || triple || quad) ...[
           const Divider(),
           Text(hi ? 'हर वॉक का अलग समय (24 घंटे)' : 'Set each walk time (24-hour format)'),
-          if (temporary || walks >= 1)
+          if (temporary)
             TextField(controller: firstWalkTime, onChanged: (_) => setState(_invalidateQuote), decoration: InputDecoration(labelText: hi ? 'पहली वॉक (HH:mm)' : 'First walk (HH:mm)')),
           if (temporary && walks >= 2)
             TextField(controller: secondWalkTime, onChanged: (_) => setState(_invalidateQuote), decoration: InputDecoration(labelText: hi ? 'दूसरी वॉक (HH:mm)' : 'Second walk (HH:mm)')),
