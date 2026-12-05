@@ -1832,6 +1832,11 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   }
   DateTime temporaryStartDate = existingCustomerBooking?.startDate ?? BusinessTime.now();
   DateTime? temporaryEndDate = existingCustomerBooking?.endDate;
+  int temporaryWalkCount = existingCustomerBooking?.customTimes.length == 4
+      ? 4 : existingCustomerBooking?.customTimes.length == 3
+          ? 3 : existingCustomerBooking?.walkSession == 'both' ? 2 : 1;
+  final onboardingCouponCode = TextEditingController();
+  final onboardingDiscountId = TextEditingController();
   String initialPaymentStatus = 'pay_later';
   String initialPaymentMethod = 'cash';
   bool manualPaymentAmount = false;
@@ -1934,7 +1939,12 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
         return hi ? 'अंतिम तारीख, शुरू होने की तारीख के बाद रखें।' : 'End date must be on or after the start date.';
       }
     }
-    final walkCount = selectedBillingPlan == 'monthly_triple' ? 3 : selectedBillingPlan == 'monthly_quad' ? 4 : selectedBillingPlan == 'monthly_both' ? 2 : selectedBillingPlan == 'monthly_once' ? 1 : 0;
+    final walkCount = selectedBillingPlan == 'temporary'
+        ? temporaryWalkCount
+        : selectedBillingPlan == 'monthly_triple' ? 3
+        : selectedBillingPlan == 'monthly_quad' ? 4
+        : selectedBillingPlan == 'monthly_both' ? 2
+        : selectedBillingPlan == 'monthly_once' ? 1 : 0;
     if (walkCount >= 3) {
       final slots = <String>[time.text.trim(), eveningTime.text.trim(), thirdWalkTime.text.trim(), if (walkCount == 4) fourthWalkTime.text.trim()];
       bool validTime(String value) {
@@ -2216,6 +2226,44 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                         });
                       } : null,
                     ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<int>(
+                      value: temporaryWalkCount,
+                      decoration: InputDecoration(
+                        labelText: hi ? 'रोज़ कितनी वॉक' : 'Walks per day',
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [1, 2, 3, 4].map((count) => DropdownMenuItem(
+                        value: count,
+                        child: Text('$count ${hi ? 'वॉक प्रतिदिन' : count == 1 ? 'walk per day' : 'walks per day'}'),
+                      )).toList(),
+                      onChanged: existingCustomerBooking == null ? (value) => refresh(() {
+                        temporaryWalkCount = value ?? 2;
+                        if (temporaryWalkCount >= 2) selectedSession = 'both';
+                        error = null;
+                      }) : null,
+                    ),
+                    if (temporaryWalkCount == 1)
+                      DropdownButtonFormField<String>(
+                        value: selectedSession == 'evening' ? 'evening' : 'morning',
+                        decoration: InputDecoration(labelText: hi ? 'वॉक का समय' : 'Walk session'),
+                        items: [
+                          DropdownMenuItem(value: 'morning', child: Text(hi ? 'सुबह' : 'Morning')),
+                          DropdownMenuItem(value: 'evening', child: Text(hi ? 'शाम' : 'Evening')),
+                        ],
+                        onChanged: existingCustomerBooking == null ? (value) => refresh(() {
+                          selectedSession = value ?? 'morning';
+                          error = null;
+                        }) : null,
+                      ),
+                    if (temporaryWalkCount >= 3) ...[
+                      Text(hi ? 'हर वॉक का अलग समय (24 घंटे)' : 'Set each walk time (24-hour format)'),
+                      _timePickerField(context, thirdWalkTime, hi ? 'तीसरी वॉक' : 'Third walk',
+                        allowEmpty: false, onChanged: () => refresh(() => error = null)),
+                      if (temporaryWalkCount == 4)
+                        _timePickerField(context, fourthWalkTime, hi ? 'चौथी वॉक' : 'Fourth walk',
+                          allowEmpty: false, onChanged: () => refresh(() => error = null)),
+                    ],
                     Text(hi
                       ? 'रविवार बिल योग्य रहेंगे; अतिरिक्त छुट्टियाँ बिल बनाते समय अलग से घटेंगी।'
                       : 'Sundays remain billable; additional holidays are excluded when the bill is calculated.',
@@ -2241,6 +2289,27 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                     Text(hi ? 'पेमेंट विवरण' : 'Payment Details',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                   ]),
+                  if (old == null) ...[
+                    TextField(
+                      controller: onboardingCouponCode,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: InputDecoration(
+                        labelText: hi ? 'कूपन कोड (वैकल्पिक)' : 'Coupon code (optional)',
+                        helperText: hi ? 'कूपन की पात्रता और छूट Cloud पर जाँची जाएगी।' : 'Coupon eligibility and discount are validated by Cloud.',
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: onboardingDiscountId,
+                      decoration: InputDecoration(
+                        labelText: hi ? 'Discount Config ID (वैकल्पिक)' : 'Discount Config ID (optional)',
+                        helperText: hi ? 'Discounts & Coupons में बने discount का ID डालें। Coupon और Discount साथ लागू नहीं होंगे।' : 'Enter an ID created in Discounts & Coupons. Coupon and discount cannot be stacked.',
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
               menuMaxHeight: 320,
@@ -2563,7 +2632,11 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       eveningTime: savedEvening, walkSession: selectedSession,
       billingPlan: selectedBillingPlan,
       sundaySession: selectedSundaySession,
-      customTimes: selectedBillingPlan == 'monthly_triple' ? [savedMorning, savedEvening, thirdWalkTime.text.trim()] : selectedBillingPlan == 'monthly_quad' ? [savedMorning, savedEvening, thirdWalkTime.text.trim(), fourthWalkTime.text.trim()] : const [],
+      customTimes: selectedBillingPlan == 'monthly_triple' || (selectedBillingPlan == 'temporary' && temporaryWalkCount == 3)
+          ? [savedMorning, savedEvening, thirdWalkTime.text.trim()]
+          : selectedBillingPlan == 'monthly_quad' || (selectedBillingPlan == 'temporary' && temporaryWalkCount == 4)
+              ? [savedMorning, savedEvening, thirdWalkTime.text.trim(), fourthWalkTime.text.trim()]
+              : const [],
       bookingId: initialBookingId,
       durationMinutes: int.tryParse(duration.text.trim().isEmpty ? '30' : duration.text.trim()) ?? 30,
       active: old?.active ?? true,
@@ -2614,6 +2687,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
           booking: initialBooking,
           initialPaymentAmount: received,
           initialPaymentMethod: initialPaymentMethod,
+          couponCode: onboardingCouponCode.text.trim(),
+          discountConfigId: onboardingDiscountId.text.trim(),
         );
       } else {
         await AppRepository.instance.saveCustomerBundle(
@@ -2679,7 +2754,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   }
 
   for (final c in [name, phone, addressFlat, addressSociety, addressCity, addressPin, pet, breed, age, time,
-    eveningTime, thirdWalkTime, fourthWalkTime, fee, duration, notes, initialPaidAmount, ...extraPetNames]) { c.dispose(); }
+    eveningTime, thirdWalkTime, fourthWalkTime, fee, duration, notes, initialPaidAmount,
+    onboardingCouponCode, onboardingDiscountId, ...extraPetNames]) { c.dispose(); }
 }
 
 
