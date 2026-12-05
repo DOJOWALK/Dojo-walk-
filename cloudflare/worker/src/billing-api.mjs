@@ -118,7 +118,7 @@ function discountValue(base, config){
 }
 async function resolveDiscount(env,userId,_body,customerId,planId,bookingType,base){
   const rows=await env.DB.prepare(
-    "SELECT id,status,effective_at,expires_at,payload FROM cloud_discount_configs WHERE user_id=? AND status IN ('active','scheduled') AND effective_at<=? AND (expires_at IS NULL OR expires_at>=?) ORDER BY effective_at DESC,created_at DESC LIMIT 100"
+    "SELECT id,status,effective_at,expires_at,payload,created_at FROM cloud_discount_configs WHERE user_id=? AND status IN ('active','scheduled') AND effective_at<=? AND (expires_at IS NULL OR expires_at>=?) ORDER BY effective_at DESC,created_at DESC"
   ).bind(userId,nowIso(),nowIso()).all();
   const prioritized=[...(rows.results??[])].sort(compareDiscountPriority);
   for(const row of prioritized){
@@ -996,7 +996,17 @@ async function handleDiscounts(request,env,userId,url){
     if(config.minimumBill!=null)integer(config.minimumBill,"minimum bill");
     if(config.planIds!=null&&(!Array.isArray(config.planIds)||config.planIds.some(id=>typeof id!=="string")))return json({error:"Invalid eligible plans"},400);
     if(config.bookingTypes!=null&&(!Array.isArray(config.bookingTypes)||config.bookingTypes.some(type=>!["monthly","temporary"].includes(type))))return json({error:"Invalid eligible booking types"},400);
-    const effectiveAt=new Date(body.effectiveAt??nowIso()),expiresAt=body.expiresAt?new Date(body.expiresAt):null;
+    const effectiveRaw=required(body.effectiveAt??nowIso(),"discount effective date",80);
+    const expiresRaw=body.expiresAt==null?null:required(body.expiresAt,"discount expiry date",80);
+    let effectiveAt,expiresAt;
+    try{
+      dateOnly(effectiveRaw.slice(0,10),"discount effective date");
+      effectiveAt=new Date(effectiveRaw);
+      if(expiresRaw!=null){
+        dateOnly(expiresRaw.slice(0,10),"discount expiry date");
+        expiresAt=new Date(expiresRaw);
+      }
+    }catch{return json({error:"Invalid discount dates"},400);}
     if(Number.isNaN(effectiveAt.getTime())||(expiresAt&&Number.isNaN(expiresAt.getTime()))||(expiresAt&&expiresAt<effectiveAt))return json({error:"Invalid discount dates"},400);
     const created=nowIso();
     const payload={...config};
