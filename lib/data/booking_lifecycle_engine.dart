@@ -54,6 +54,8 @@ abstract final class BookingLifecycleEngine {
   static const List<String> upgradePlans = [
     'monthly_both',
     'monthly_once',
+    'monthly_triple',
+    'monthly_quad',
     'temporary',
   ];
 
@@ -108,7 +110,7 @@ abstract final class BookingLifecycleEngine {
   /// Preserves the selected session for one-walk and temporary plans.
   static String upgradePlanSession(String plan, String currentSession) =>
       switch (plan) {
-        'monthly_both' => 'both',
+        'monthly_both' || 'monthly_triple' || 'monthly_quad' => 'both',
         'monthly_once' => currentSession == 'evening' ? 'evening' : 'morning',
         'temporary' => currentSession,
         _ => throw ArgumentError('Unsupported booking upgrade plan.'),
