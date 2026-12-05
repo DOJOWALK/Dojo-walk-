@@ -233,3 +233,68 @@ CREATE TABLE IF NOT EXISTS cloud_admin_audit_events (
 
 CREATE INDEX IF NOT EXISTS idx_cloud_admin_audit_entity
   ON cloud_admin_audit_events(user_id, entity_type, entity_id, occurred_at);
+
+-- Published price versions cannot be edited or removed; a new version supersedes them.
+CREATE TRIGGER IF NOT EXISTS trg_published_pricing_no_update
+BEFORE UPDATE ON cloud_pricing_versions
+WHEN OLD.status IN ('published', 'inactive')
+BEGIN
+  SELECT RAISE(ABORT, 'Published pricing versions are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_published_pricing_no_delete
+BEFORE DELETE ON cloud_pricing_versions
+WHEN OLD.status IN ('published', 'inactive')
+BEGIN
+  SELECT RAISE(ABORT, 'Published pricing versions are immutable');
+END;
+
+-- Bill identity and pricing snapshot are immutable after insertion.
+-- Status, received/outstanding totals and updated_at may change through audited Worker actions.
+CREATE TRIGGER IF NOT EXISTS trg_cloud_bills_snapshot_immutable
+BEFORE UPDATE ON cloud_bills
+WHEN OLD.customer_id IS NOT NEW.customer_id
+  OR OLD.booking_id IS NOT NEW.booking_id
+  OR OLD.invoice_number IS NOT NEW.invoice_number
+  OR OLD.billing_period_start IS NOT NEW.billing_period_start
+  OR OLD.billing_period_end IS NOT NEW.billing_period_end
+  OR OLD.invoice_date IS NOT NEW.invoice_date
+  OR OLD.original_amount_rupees IS NOT NEW.original_amount_rupees
+  OR OLD.sunday_addon_rupees IS NOT NEW.sunday_addon_rupees
+  OR OLD.discount_rupees IS NOT NEW.discount_rupees
+  OR OLD.final_amount_rupees IS NOT NEW.final_amount_rupees
+  OR OLD.pricing_version_id IS NOT NEW.pricing_version_id
+  OR OLD.payload IS NOT NEW.payload
+BEGIN
+  SELECT RAISE(ABORT, 'Historical bill pricing snapshot is immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_cloud_bills_no_delete
+BEFORE DELETE ON cloud_bills
+BEGIN
+  SELECT RAISE(ABORT, 'Historical bills cannot be deleted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_coupon_redemptions_no_update
+BEFORE UPDATE ON cloud_coupon_redemptions
+BEGIN
+  SELECT RAISE(ABORT, 'Coupon redemption records are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_coupon_redemptions_no_delete
+BEFORE DELETE ON cloud_coupon_redemptions
+BEGIN
+  SELECT RAISE(ABORT, 'Coupon redemption records are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_admin_audit_no_update
+BEFORE UPDATE ON cloud_admin_audit_events
+BEGIN
+  SELECT RAISE(ABORT, 'Admin audit records are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_admin_audit_no_delete
+BEFORE DELETE ON cloud_admin_audit_events
+BEGIN
+  SELECT RAISE(ABORT, 'Admin audit records are immutable');
+END;
