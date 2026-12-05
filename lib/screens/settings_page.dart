@@ -376,10 +376,7 @@ class _OwnerProfileCardState extends State<OwnerProfileCard> {
   Widget build(BuildContext context) => Card(
     margin: EdgeInsets.zero,
     child: ListTile(
-      leading: const CircleAvatar(
-        backgroundColor: Color(0xFF475569),
-        child: Icon(Icons.person, color: Colors.white),
-      ),
+      leading: const OwnerAvatar(radius: 22),
       title: const Text('Owner Profile'),
       subtitle: Text(_loading
           ? _name
@@ -486,11 +483,7 @@ class _OwnerProfilePageState extends State<OwnerProfilePage> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const CircleAvatar(
-                  radius: 34,
-                  backgroundColor: Color(0xFF475569),
-                  child: Icon(Icons.person, color: Colors.white, size: 34),
-                ),
+                const Center(child: OwnerAvatar(radius: 54)),
                 const SizedBox(height: 12),
                 Text(hi ? 'आपकी Owner जानकारी' : 'Your owner account details',
                     textAlign: TextAlign.center,
@@ -554,4 +547,80 @@ class _OwnerProfilePageState extends State<OwnerProfilePage> {
             ),
     );
   }
+}
+
+
+class OwnerAvatar extends StatelessWidget {
+  const OwnerAvatar({super.key, this.radius = 24});
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: radius * 2,
+    height: radius * 2,
+    child: ClipOval(
+      child: CustomPaint(
+        painter: _OwnerAvatarPainter(),
+        size: Size.square(radius * 2),
+      ),
+    ),
+  );
+}
+
+class _OwnerAvatarPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / 100;
+    canvas.save();
+    canvas.scale(scale);
+    final yellow = Paint()..color = const Color(0xFFF5E91B);
+    final hair = Paint()..color = const Color(0xFF382A25);
+    final skin = Paint()..color = const Color(0xFFFFC17D);
+    final ear = Paint()..color = const Color(0xFFFFA65C);
+    final orange = Paint()..color = const Color(0xFFF47719);
+    final collar = Paint()..color = const Color(0xFFFF9662);
+    final white = Paint()..color = const Color(0xFFF8F8FC);
+    final dark = Paint()..color = const Color(0xFF252525);
+
+    canvas.drawCircle(const Offset(50, 50), 50, yellow);
+    // Orange jacket and white shirt.
+    final jacket = Path()
+      ..moveTo(8, 100)..lineTo(13, 82)..quadraticBezierTo(20, 72, 36, 71)
+      ..lineTo(64, 71)..quadraticBezierTo(82, 72, 88, 82)..lineTo(94, 100)..close();
+    canvas.drawPath(jacket, orange);
+    canvas.drawPath(Path()..moveTo(39, 69)..lineTo(61, 69)..lineTo(62, 100)..lineTo(38, 100)..close(), white);
+    canvas.drawPath(Path()..moveTo(35, 69)..lineTo(43, 74)..lineTo(39, 87)..lineTo(30, 77)..close(), collar);
+    canvas.drawPath(Path()..moveTo(65, 69)..lineTo(57, 74)..lineTo(61, 87)..lineTo(70, 77)..close(), collar);
+
+    // Neck, ears and face.
+    canvas.drawRect(const Rect.fromLTRB(43, 62, 57, 79), skin);
+    canvas.drawOval(const Rect.fromLTRB(25, 37, 36, 57), ear);
+    canvas.drawOval(const Rect.fromLTRB(64, 37, 75, 57), ear);
+    canvas.drawOval(const Rect.fromLTRB(30, 20, 70, 72), skin);
+
+    // Hair silhouette and swept fringe.
+    final hairShape = Path()
+      ..moveTo(29, 44)..quadraticBezierTo(23, 28, 31, 18)
+      ..quadraticBezierTo(36, 5, 49, 12)
+      ..quadraticBezierTo(62, 5, 70, 19)
+      ..quadraticBezierTo(78, 29, 70, 47)
+      ..lineTo(67, 31)..quadraticBezierTo(57, 39, 47, 31)
+      ..quadraticBezierTo(38, 40, 31, 35)..close();
+    canvas.drawPath(hairShape, hair);
+
+    // Eyes, brows, nose and smile.
+    final brow = Paint()..color = hair..strokeWidth = 3.4..strokeCap = StrokeCap.round..style = PaintingStyle.stroke;
+    canvas.drawLine(const Offset(39, 42), const Offset(46, 41), brow);
+    canvas.drawLine(const Offset(55, 41), const Offset(62, 42), brow);
+    canvas.drawCircle(const Offset(41, 49), 2.1, dark);
+    canvas.drawCircle(const Offset(59, 49), 2.1, dark);
+    final nose = Paint()..color = const Color(0xFFED9747)..strokeWidth = 2.2..strokeCap = StrokeCap.round..style = PaintingStyle.stroke;
+    canvas.drawLine(const Offset(50, 49), const Offset(49, 55), nose);
+    final smile = Paint()..color = dark.color..strokeWidth = 2.2..strokeCap = StrokeCap.round..style = PaintingStyle.stroke;
+    canvas.drawArc(const Rect.fromLTRB(42, 54, 58, 64), 0.15, 2.85, false, smile);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _OwnerAvatarPainter oldDelegate) => false;
 }
