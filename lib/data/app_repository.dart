@@ -99,6 +99,8 @@ class AppRepository {
     required WalkBooking booking,
     int initialPaymentAmount = 0,
     String initialPaymentMethod = 'cash',
+    String couponCode = '',
+    String discountConfigId = '',
   }) async {
     if (!AuthService.instance.isConfigured) {
       throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
@@ -220,6 +222,8 @@ class AppRepository {
         'billingPeriodStart': dateKey(start),
         'billingPeriodEnd': dateKey(end),
         'sundayAddonSelected': bookingType == 'monthly' && customer.sundaySession != 'off',
+        if (couponCode.trim().isNotEmpty) 'couponCode': couponCode.trim().toUpperCase(),
+        if (discountConfigId.trim().isNotEmpty) 'discountConfigId': discountConfigId.trim(),
         'idempotencyKey': 'onboarding:${booking.id}:${dateKey(start)}:${dateKey(end)}',
         'onboardingBundle': {
           'customer': customer.toJson(),
