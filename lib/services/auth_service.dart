@@ -407,5 +407,15 @@ class AuthService {
         'currentPassword': currentPassword,
       }))['profile'] as Map<String, dynamic>;
 
+  Future<void> changeAccountPassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await postAuthenticatedJson('/v1/auth/change-password', {
+      'currentPassword': currentPassword,
+      'newPassword': newPassword,
+    });
+  }
+
   Future<String?> sessionToken() => _storage.read(key: _tokenKey);
 }
