@@ -172,6 +172,70 @@ async function handlePricing(request, env, userId, url) {
   }
   return null;
 }
+function dateOnly(value,label){
+  if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))throw new Error(`Invalid ${label}`);
+  const date=new Date(value+"T00:00:00.000Z");
+  if(Number.isNaN(date.getTime())||date.toISOString().slice(0,10)!==value)throw new Error(`Invalid ${label}`);
+  return date;
+}
+function nextAnchoredDate(joiningDate,afterDate){
+  const anchor=joiningDate.getUTCDate();
+  let year=afterDate.getUTCFullYear(),month=afterDate.getUTCMonth();
+  const make=(y,m)=>{
+    const last=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+    return new Date(Date.UTC(y,m,Math.min(anchor,last)));
+  };
+  let candidate=make(year,month);
+  if(candidate<=afterDate){month++;if(month>11){month=0;year++;}candidate=make(year,month);}
+  return candidate<joiningDate?joiningDate:candidate;
+}
+async function handleBillingProfiles(request,env,userId,url){
+  if(request.method==="GET"&&url.pathname==="/v1/billing/profiles"){
+    const customerId=url.searchParams.get("customerId");
+    const rows=customerId
+      ? await env.DB.prepare("SELECT * FROM cloud_billing_profiles WHERE user_id=? AND customer_id=? ORDER BY created_at DESC").bind(userId,customerId).all()
+      : await env.DB.prepare("SELECT * FROM cloud_billing_profiles WHERE user_id=? ORDER BY next_billing_date LIMIT 500").bind(userId).all();
+    return json({ok:true,profiles:(rows.results??[]).map(row=>({id:row.id,customerId:row.customer_id,bookingId:row.booking_id,joiningDate:row.joining_date,anchorDay:row.anchor_day,billingCycle:row.billing_cycle,nextBillingDate:row.next_billing_date,dueArrangement:row.due_arrangement,dueDate:row.due_date,sundayAddonEnabled:row.sunday_addon_enabled===1,sundayAddonSnapshot:JSON.parse(row.sunday_addon_snapshot),status:row.status,details:JSON.parse(row.payload)}))});
+  }
+  if(request.method==="POST"&&url.pathname==="/v1/billing/profiles"){
+    const body=await bodyJson(request);
+    const id=required(body.id??safeId("billing_profile"),"billing profile id");
+    const customerId=required(body.customerId,"customer id"),bookingId=required(body.bookingId,"booking id");
+    const joiningDate=dateOnly(body.joiningDate,"joining date"),cycle=required(body.billingCycle,"billing cycle");
+    if(!["monthly","one_time"].includes(cycle))return json({error:"Invalid billing cycle"},400);
+    const anchorDay=integer(body.anchorDay??joiningDate.getUTCDate(),"billing anchor day",1);
+    if(anchorDay>31)return json({error:"Invalid billing anchor day"},400);
+    const nowParts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+    const today=dateOnly(nowParts,"current local date");
+    const nextDate=cycle==="monthly"
+      ? (body.nextBillingDate?dateOnly(body.nextBillingDate,"next billing date"):nextAnchoredDate(joiningDate,today))
+      : null;
+    const dueDate=body.dueDate?dateOnly(body.dueDate,"payment due date"):null;
+    const dueArrangement=required(body.dueArrangement??"custom","due arrangement",60);
+    const addon=body.sundayAddonEnabled===true?1:0;
+    const addonSnapshot=object(body.sundayAddonSnapshot??{},"Sunday Add-on snapshot");
+    const status=required(body.status??"active","billing profile status");
+    if(!["active","paused","closed"].includes(status))return json({error:"Invalid billing profile status"},400);
+    const details=object(body.details??{},"billing profile details"),created=nowIso();
+    const prior=await env.DB.prepare("SELECT * FROM cloud_billing_profiles WHERE user_id=? AND booking_id=?").bind(userId,bookingId).first();
+    const sql="INSERT INTO cloud_billing_profiles (user_id,id,customer_id,booking_id,joining_date,anchor_day,billing_cycle,next_billing_date,due_arrangement,due_date,sunday_addon_enabled,sunday_addon_snapshot,status,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,booking_id) DO UPDATE SET customer_id=excluded.customer_id,joining_date=excluded.joining_date,anchor_day=excluded.anchor_day,billing_cycle=excluded.billing_cycle,next_billing_date=excluded.next_billing_date,due_arrangement=excluded.due_arrangement,due_date=excluded.due_date,sunday_addon_enabled=excluded.sunday_addon_enabled,sunday_addon_snapshot=excluded.sunday_addon_snapshot,status=excluded.status,payload=excluded.payload,updated_at=excluded.updated_at";
+    await env.DB.batch([
+      env.DB.prepare(sql).bind(userId,id,customerId,bookingId,joiningDate.toISOString().slice(0,10),anchorDay,cycle,nextDate?.toISOString().slice(0,10)??null,dueArrangement,dueDate?.toISOString().slice(0,10)??null,addon,JSON.stringify(addonSnapshot),status,JSON.stringify(details),prior?.created_at??created,created),
+      env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .bind(userId,safeId("audit"),"billing_profile",prior?.id??id,prior?"billing_profile_updated":"billing_profile_created",body.reason??null,prior?JSON.stringify(prior):null,JSON.stringify({customerId,bookingId,joiningDate:body.joiningDate,anchorDay,cycle,nextBillingDate:nextDate?.toISOString().slice(0,10)??null,dueArrangement,dueDate:dueDate?.toISOString().slice(0,10)??null,addon,addonSnapshot,status,details}),created),
+    ]);
+    return json({ok:true,id:prior?.id??id,bookingId,nextBillingDate:nextDate?.toISOString().slice(0,10)??null,status},prior?200:201);
+  }
+  return null;
+}
+async function handleBillingSummary(request,env,userId,url){
+  if(request.method!=="GET"||url.pathname!=="/v1/billing/summary")return null;
+  const [bills,payments]=await Promise.all([
+    env.DB.prepare("SELECT COUNT(*) AS bill_count,COALESCE(SUM(final_amount_rupees),0) AS billed,COALESCE(SUM(received_amount_rupees),0) AS received,COALESCE(SUM(outstanding_amount_rupees),0) AS outstanding,COALESCE(SUM(CASE WHEN billing_status='overdue' THEN outstanding_amount_rupees ELSE 0 END),0) AS overdue,COALESCE(SUM(CASE WHEN payment_status='unpaid' THEN 1 ELSE 0 END),0) AS unpaid_count,COALESCE(SUM(CASE WHEN payment_status='partially_paid' THEN 1 ELSE 0 END),0) AS partial_count FROM cloud_bills WHERE user_id=? AND billing_status NOT IN ('cancelled','refunded')").bind(userId).first(),
+    env.DB.prepare("SELECT COALESCE(SUM(cash_amount_rupees),0) AS cash,COALESCE(SUM(upi_amount_rupees),0) AS upi,COALESCE(SUM(CASE WHEN payment_method='other' THEN amount_rupees ELSE 0 END),0) AS other FROM cloud_billing_payments WHERE user_id=?").bind(userId).first(),
+  ]);
+  return json({ok:true,summary:{billCount:bills.bill_count,billedAmount:bills.billed,receivedAmount:bills.received,outstandingAmount:bills.outstanding,overdueAmount:bills.overdue,unpaidBills:bills.unpaid_count,partiallyPaidBills:bills.partial_count,cashReceived:payments.cash,upiReceived:payments.upi,otherReceived:payments.other}});
+}
 async function handleBills(request, env, userId, url) {
   if (request.method === "GET" && url.pathname === "/v1/billing/bills") {
     const customerId=url.searchParams.get("customerId"),status=url.searchParams.get("billingStatus");
@@ -412,7 +476,7 @@ async function handleCoupons(request, env, userId, url) {
 export async function handleBillingRequest(request, env, session, url) {
   const userId = session.user_id;
   try {
-    const handlers=[handlePricing,handleBills,handlePayments,handleAdjustments,handleHolidays,handleDiscounts,handleCoupons];
+    const handlers=[handlePricing,handleBillingProfiles,handleBillingSummary,handleBills,handlePayments,handleAdjustments,handleHolidays,handleDiscounts,handleCoupons];
     for(const handler of handlers) {
       const response=await handler(request,env,userId,url);
       if(response) return response;
