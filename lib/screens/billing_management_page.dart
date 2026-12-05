@@ -818,18 +818,33 @@ class _BillingManagementPageState extends State<BillingManagementPage>
   Future<void> _createCoupon() async {
     final code=TextEditingController();
     final value=TextEditingController(text:'10');
-    String type='percentage';
+    final maximum=TextEditingController();
+    final minimum=TextEditingController();
+    final expiry=TextEditingController();
+    final usage=TextEditingController();
+    final perCustomer=TextEditingController(text:'1');
+    String type='percentage',scope='all';
     final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>StatefulBuilder(
       builder:(context,setDialog)=>AlertDialog(
         title:Text(_hi?'Coupon जोड़ें':'Add coupon'),
-        content:Column(mainAxisSize:MainAxisSize.min,children:[
+        content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
           TextField(controller:code,decoration:const InputDecoration(labelText:'Coupon code')),
+          DropdownButtonFormField<String>(value:scope,items:const[
+            DropdownMenuItem(value:'all',child:Text('All booking types')),
+            DropdownMenuItem(value:'monthly',child:Text('Monthly')),
+            DropdownMenuItem(value:'temporary',child:Text('Temporary')),
+          ],onChanged:(v){if(v!=null)setDialog(()=>scope=v);}),
           DropdownButtonFormField<String>(value:type,items:const[
             DropdownMenuItem(value:'percentage',child:Text('Percentage')),
             DropdownMenuItem(value:'fixed',child:Text('Fixed amount')),
           ],onChanged:(v){if(v!=null)setDialog(()=>type=v);}),
           TextField(controller:value,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Discount value')),
-        ]),
+          TextField(controller:maximum,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Maximum discount ₹ (optional)')),
+          TextField(controller:minimum,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Minimum bill ₹ (optional)')),
+          TextField(controller:expiry,decoration:const InputDecoration(labelText:'Expiry date YYYY-MM-DD (optional)')),
+          TextField(controller:usage,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Total usage limit (optional)')),
+          TextField(controller:perCustomer,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Per-customer limit')),
+        ])),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:Text(_hi?'रद्द':'Cancel')),
           FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:Text(_hi?'Save':'Save')),
@@ -838,7 +853,17 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     ));
     if(confirmed!=true)return;
     final discount=int.tryParse(value.text.trim());
-    if(code.text.trim().isEmpty||discount==null||discount<=0||(type=='percentage'&&discount>100)){
+    final maxDiscount=maximum.text.trim().isEmpty?null:int.tryParse(maximum.text.trim());
+    final minBill=minimum.text.trim().isEmpty?null:int.tryParse(minimum.text.trim());
+    final expires=expiry.text.trim().isEmpty?null:DateTime.tryParse(expiry.text.trim());
+    final usageLimit=usage.text.trim().isEmpty?null:int.tryParse(usage.text.trim());
+    final customerLimit=perCustomer.text.trim().isEmpty?null:int.tryParse(perCustomer.text.trim());
+    if(code.text.trim().isEmpty||discount==null||discount<=0||(type=='percentage'&&discount>100)||
+      (maximum.text.trim().isNotEmpty&&(maxDiscount==null||maxDiscount<0))||
+      (minimum.text.trim().isNotEmpty&&(minBill==null||minBill<0))||
+      (expiry.text.trim().isNotEmpty&&expires==null)||
+      (usage.text.trim().isNotEmpty&&(usageLimit==null||usageLimit<1))||
+      (perCustomer.text.trim().isNotEmpty&&(customerLimit==null||customerLimit<1))){
       _message(_hi?'Coupon विवरण सही नहीं है।':'Enter valid coupon details.');
       return;
     }
@@ -848,9 +873,14 @@ class _BillingManagementPageState extends State<BillingManagementPage>
         'code':code.text.trim(),
         'discountType':type,
         'discountValue':type=='percentage'?discount*100:discount,
+        'maximumDiscount':maxDiscount,
+        'minimumBill':minBill??0,
         'startsAt':DateTime.now().toIso8601String(),
+        if(expires!=null)'expiresAt':'${_dateOnly(expires)}T23:59:59+05:30',
+        'usageLimit':usageLimit,
+        'perCustomerLimit':customerLimit,
         'status':'active',
-        'eligibility':{'bookingTypes':['monthly','temporary']},
+        'eligibility':{'bookingTypes':scope=='all'?['monthly','temporary']:[scope]},
       });
     });
   }
