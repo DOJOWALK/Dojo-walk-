@@ -10,6 +10,11 @@ const json = (value, status = 200) => new Response(JSON.stringify(value), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
 });
 const nowIso = () => new Date().toISOString();
+function todayInDojo(){
+  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+  const values=Object.fromEntries(parts.filter(part=>part.type!=="literal").map(part=>[part.type,part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
 const required = (value, label, max = 200) => {
   if (typeof value !== "string" || !value.trim() || value.length > max) throw new Error(`Invalid ${label}`);
   return value.trim();
@@ -240,11 +245,13 @@ async function handleBillingProfiles(request,env,userId,url){
 }
 async function handleBillingSummary(request,env,userId,url){
   if(request.method!=="GET"||url.pathname!=="/v1/billing/summary")return null;
+  await env.DB.prepare("UPDATE cloud_bills SET billing_status='overdue',updated_at=? WHERE user_id=? AND billing_status IN ('generated','pending','partially_paid') AND outstanding_amount_rupees>0 AND due_date IS NOT NULL AND due_date<?")
+    .bind(nowIso(),userId,todayInDojo()).run();
   const [bills,payments]=await Promise.all([
-    env.DB.prepare("SELECT COUNT(*) AS bill_count,COALESCE(SUM(final_amount_rupees),0) AS billed,COALESCE(SUM(received_amount_rupees-refunded_amount_rupees),0) AS received,COALESCE(SUM(outstanding_amount_rupees),0) AS outstanding,COALESCE(SUM(CASE WHEN billing_status='overdue' THEN outstanding_amount_rupees ELSE 0 END),0) AS overdue,COALESCE(SUM(CASE WHEN payment_status='unpaid' THEN 1 ELSE 0 END),0) AS unpaid_count,COALESCE(SUM(CASE WHEN payment_status='partially_paid' THEN 1 ELSE 0 END),0) AS partial_count FROM cloud_bills WHERE user_id=? AND billing_status NOT IN ('cancelled','refunded')").bind(userId).first(),
+    env.DB.prepare("SELECT COUNT(*) AS bill_count,COALESCE(SUM(final_amount_rupees),0) AS billed,COALESCE(SUM(received_amount_rupees-refunded_amount_rupees),0) AS received,COALESCE(SUM(refunded_amount_rupees),0) AS refunded,COALESCE(SUM(outstanding_amount_rupees),0) AS outstanding,COALESCE(SUM(CASE WHEN billing_status='overdue' THEN outstanding_amount_rupees ELSE 0 END),0) AS overdue,COALESCE(SUM(CASE WHEN payment_status='unpaid' THEN 1 ELSE 0 END),0) AS unpaid_count,COALESCE(SUM(CASE WHEN payment_status='partially_paid' THEN 1 ELSE 0 END),0) AS partial_count FROM cloud_bills WHERE user_id=? AND billing_status NOT IN ('cancelled','refunded')").bind(userId).first(),
     env.DB.prepare("SELECT COALESCE(SUM(cash_amount_rupees),0) AS cash,COALESCE(SUM(upi_amount_rupees),0) AS upi,COALESCE(SUM(CASE WHEN payment_method='other' THEN amount_rupees ELSE 0 END),0) AS other FROM cloud_billing_payments WHERE user_id=?").bind(userId).first(),
   ]);
-  return json({ok:true,summary:{billCount:bills.bill_count,billedAmount:bills.billed,receivedAmount:bills.received,outstandingAmount:bills.outstanding,overdueAmount:bills.overdue,unpaidBills:bills.unpaid_count,partiallyPaidBills:bills.partial_count,cashReceived:payments.cash,upiReceived:payments.upi,otherReceived:payments.other}});
+  return json({ok:true,summary:{billCount:bills.bill_count,billedAmount:bills.billed,receivedAmount:bills.received,refundedAmount:bills.refunded,outstandingAmount:bills.outstanding,overdueAmount:bills.overdue,unpaidBills:bills.unpaid_count,partiallyPaidBills:bills.partial_count,cashReceived:payments.cash,upiReceived:payments.upi,otherReceived:payments.other}});
 }
 async function pricingAppliesToBooking(env,userId,version,customerId,bookingId,periodStart){
   const applies=JSON.parse(version.applies_to??"{}");
@@ -272,6 +279,8 @@ async function pricingAppliesToBooking(env,userId,version,customerId,bookingId,p
 }
 async function handleBills(request, env, userId, url) {
   if (request.method === "GET" && url.pathname === "/v1/billing/bills") {
+    await env.DB.prepare("UPDATE cloud_bills SET billing_status='overdue',updated_at=? WHERE user_id=? AND billing_status IN ('generated','pending','partially_paid') AND outstanding_amount_rupees>0 AND due_date IS NOT NULL AND due_date<?")
+      .bind(nowIso(),userId,todayInDojo()).run();
     const customerId=url.searchParams.get("customerId"),status=url.searchParams.get("billingStatus");
     let query="SELECT b.*,c.payload AS customer_payload FROM cloud_bills b LEFT JOIN cloud_customers c ON c.user_id=b.user_id AND c.id=b.customer_id WHERE b.user_id=?",args=[userId];
     if(customerId){query+=" AND b.customer_id=?";args.push(customerId);}
