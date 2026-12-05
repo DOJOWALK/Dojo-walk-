@@ -494,6 +494,31 @@ async function handleHolidays(request,env,userId,url){
     const rows=await env.DB.prepare(query).bind(...args).all();
     return json({ok:true,holidays:(rows.results??[]).map(row=>({id:row.id,date:row.holiday_date,name:row.name,reason:row.reason,holidayType:row.holiday_type,applicableBookingTypes:JSON.parse(row.applicable_booking_types),isServiceDay:row.is_service_day===1,active:row.active===1}))});
   }
+  const holidayUpdatePrefix="/v1/billing/holidays/";
+  if(request.method==="POST"&&url.pathname.startsWith(holidayUpdatePrefix)){
+    const id=decodeURIComponent(url.pathname.slice(holidayUpdatePrefix.length));
+    if(!id||id.includes("/"))return json({error:"Invalid holiday id"},400);
+    const prior=await env.DB.prepare("SELECT * FROM cloud_billing_holidays WHERE user_id=? AND id=?").bind(userId,id).first();
+    if(!prior)return json({error:"Holiday not found"},404);
+    const body=await bodyJson(request);
+    const date=body.date??prior.holiday_date,name=body.name??prior.name,type=body.holidayType??prior.holiday_type;
+    if(typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date+"T00:00:00Z")))return json({error:"Invalid holiday date"},400);
+    if(!["additional","special_service"].includes(type))return json({error:"Invalid holiday type"},400);
+    const applicable=body.applicableBookingTypes??JSON.parse(prior.applicable_booking_types);
+    if(!Array.isArray(applicable)||!applicable.length||applicable.some(value=>!["monthly","temporary"].includes(value)))return json({error:"Select valid applicable booking types"},400);
+    const isServiceDay=body.isServiceDay===undefined?prior.is_service_day===1:body.isServiceDay===true;
+    const active=body.active===undefined?prior.active===1:body.active===true;
+    const updated=nowIso();
+    try{
+      await env.DB.batch([
+        env.DB.prepare("UPDATE cloud_billing_holidays SET holiday_date=?,name=?,reason=?,holiday_type=?,applicable_booking_types=?,is_service_day=?,active=?,updated_at=? WHERE user_id=? AND id=?")
+          .bind(date,required(name,"holiday name",120),body.reason??prior.reason,type,JSON.stringify([...new Set(applicable)]),isServiceDay?1:0,active?1:0,updated,userId,id),
+        env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+          .bind(userId,safeId("audit"),"holiday",id,"holiday_updated",body.reason??null,JSON.stringify(prior),JSON.stringify({date,name,type,applicable,isServiceDay,active}),updated),
+      ]);
+    }catch(error){return json({error:error instanceof Error?error.message:"Holiday update failed"},409);}
+    return json({ok:true,id,date,active},200);
+  }
   if(request.method==="POST"&&url.pathname==="/v1/billing/holidays"){
     const body=await bodyJson(request),id=required(body.id??safeId("holiday"),"holiday id");
     const date=required(body.date,"holiday date",10);
@@ -519,6 +544,22 @@ async function handleDiscounts(request,env,userId,url){
   if(request.method==="GET"&&url.pathname==="/v1/billing/discounts"){
     const rows=await env.DB.prepare("SELECT id,status,effective_at,expires_at,payload,created_at FROM cloud_discount_configs WHERE user_id=? ORDER BY created_at DESC LIMIT 200").bind(userId).all();
     return json({ok:true,discounts:(rows.results??[]).map(row=>({id:row.id,status:row.status,effectiveAt:row.effective_at,expiresAt:row.expires_at,config:JSON.parse(row.payload),createdAt:row.created_at}))});
+  }
+  const statusPrefix="/v1/billing/discounts/";
+  if(request.method==="POST"&&url.pathname.startsWith(statusPrefix)){
+    const id=decodeURIComponent(url.pathname.slice(statusPrefix.length));
+    if(!id||id.includes("/"))return json({error:"Invalid discount id"},400);
+    const body=await bodyJson(request),status=required(body.status,"discount status");
+    if(!["draft","active","inactive","scheduled"].includes(status))return json({error:"Invalid discount status"},400);
+    const prior=await env.DB.prepare("SELECT * FROM cloud_discount_configs WHERE user_id=? AND id=?").bind(userId,id).first();
+    if(!prior)return json({error:"Discount not found"},404);
+    const updated=nowIso();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE cloud_discount_configs SET status=?,updated_at=? WHERE user_id=? AND id=?").bind(status,updated,userId,id),
+      env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .bind(userId,safeId("audit"),"discount",id,"discount_status_changed",body.reason??null,JSON.stringify({status:prior.status}),JSON.stringify({status}),updated),
+    ]);
+    return json({ok:true,id,status});
   }
   if(request.method==="POST"&&url.pathname==="/v1/billing/discounts"){
     const body=await bodyJson(request);
@@ -552,6 +593,22 @@ async function handleCoupons(request, env, userId, url) {
   if (request.method === "GET" && url.pathname === "/v1/billing/coupons") {
     const rows=await env.DB.prepare("SELECT * FROM cloud_coupons WHERE user_id=? ORDER BY created_at DESC LIMIT 200").bind(userId).all();
     return json({ok:true,coupons:(rows.results??[]).map(row=>({id:row.id,code:row.code,discountType:row.discount_type,discountValue:row.discount_value,maximumDiscount:row.maximum_discount_rupees,minimumBill:row.minimum_bill_rupees,startsAt:row.starts_at,expiresAt:row.expires_at,usageLimit:row.usage_limit,perCustomerLimit:row.per_customer_limit,status:row.status,eligibility:JSON.parse(row.eligibility_payload)}))});
+  }
+  const statusPrefix="/v1/billing/coupons/";
+  if(request.method==="POST"&&url.pathname.startsWith(statusPrefix)){
+    const id=decodeURIComponent(url.pathname.slice(statusPrefix.length));
+    if(!id||id.includes("/"))return json({error:"Invalid coupon id"},400);
+    const body=await bodyJson(request),status=required(body.status,"coupon status");
+    if(!["draft","active","inactive","scheduled","expired"].includes(status))return json({error:"Invalid coupon status"},400);
+    const prior=await env.DB.prepare("SELECT status FROM cloud_coupons WHERE user_id=? AND id=?").bind(userId,id).first();
+    if(!prior)return json({error:"Coupon not found"},404);
+    const updated=nowIso();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE cloud_coupons SET status=?,updated_at=? WHERE user_id=? AND id=?").bind(status,updated,userId,id),
+      env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .bind(userId,safeId("audit"),"coupon",id,"coupon_status_changed",body.reason??null,JSON.stringify({status:prior.status}),JSON.stringify({status}),updated),
+    ]);
+    return json({ok:true,id,status});
   }
   if (request.method === "POST" && url.pathname === "/v1/billing/coupons") {
     const body=await bodyJson(request);
