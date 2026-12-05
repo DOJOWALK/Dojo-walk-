@@ -26,8 +26,12 @@ export function validateBillRecord(value){
  if(!PAYMENT_STATUSES.has(paymentStatus))throw new Error("Unsupported payment status");
  const original=amount(item.originalAmount,"original bill amount"),addon=amount(item.sundayAddonAmount??0,"Sunday add-on amount"),discount=amount(item.discountAmount??0,"bill discount");
  const finalAmount=amount(item.finalAmount,"final bill amount"),received=amount(item.receivedAmount??0,"received amount"),outstanding=amount(item.outstandingAmount??0,"outstanding amount");
+ const refunded=amount(item.refundedAmount??0,"refunded amount");
+ const adjustmentDelta=item.adjustmentDelta??0;
+ if(!Number.isSafeInteger(adjustmentDelta))throw new Error("Invalid adjustment delta");
  if(discount>original+addon||finalAmount!==original+addon-discount)throw new Error("Bill totals do not reconcile");
- if(outstanding!==Math.max(0,finalAmount-received))throw new Error("Bill outstanding amount does not reconcile");
+ const expectedOutstanding=refunded>=finalAmount&&finalAmount>0?0:Math.max(0,finalAmount-received+refunded-adjustmentDelta);
+ if(outstanding!==expectedOutstanding)throw new Error("Bill outstanding amount does not reconcile");
  const pricingVersionId=string(item.pricingVersionId,"bill pricing version id"),payload=record(item.payload,"bill snapshot");
  return {id,customerId,invoiceNumber,periodStart,periodEnd,invoiceDate,dueDate,billingStatus,paymentStatus,original,addon,discount,finalAmount,received,outstanding,pricingVersionId,payload};
 }
