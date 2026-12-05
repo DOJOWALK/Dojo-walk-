@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildBillWriteStatements, onboardingPayloadMatches, stampOnboardingCustomer } from "../src/billing-api.mjs";
+import { buildBillWriteStatements, onboardingPayloadMatches, stampOnboardingCustomer, billReplayMatches } from "../src/billing-api.mjs";
 
 function makeDb() {
   const prepared = [];
@@ -125,4 +125,29 @@ test("server onboarding timestamp overrides client-supplied creation dates", () 
   assert.equal(stamped.updatedAt, "2026-12-05T10:00:00.000Z");
   assert.equal(stamped.name, candidate.name);
   assert.equal(candidate.createdAt, "2000-01-01T00:00:00.000Z");
+});
+
+test("bill idempotency replay must match original customer, booking, plan and period", () => {
+  const replay = {
+    customer_id: "customer-1",
+    booking_id: "booking-1",
+    pricing_version_id: "price-v1",
+    billing_period_start: "2026-12-05",
+    billing_period_end: "2027-01-04",
+    payload: JSON.stringify({ bookingType: "monthly", planId: "monthly_double" }),
+  };
+  const request = {
+    customerId: "customer-1", bookingId: "booking-1",
+    pricingVersionId: "price-v1", planId: "monthly_double",
+    billingPeriodStart: "2026-12-05", billingPeriodEnd: "2027-01-04",
+    bookingType: "monthly",
+  };
+  assert.equal(billReplayMatches(replay, request), true);
+  for (const [key, value] of [
+    ["customerId", "customer-2"], ["bookingId", "booking-2"],
+    ["pricingVersionId", "price-v2"], ["planId", "monthly_quad"],
+    ["billingPeriodEnd", "2027-02-04"], ["bookingType", "temporary"],
+  ]) {
+    assert.equal(billReplayMatches(replay, { ...request, [key]: value }), false, key);
+  }
 });
