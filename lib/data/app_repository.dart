@@ -137,7 +137,7 @@ class AppRepository {
     } else {
       final nextMonth = DateTime(start.year, start.month + 1, 1);
       final lastDay = DateTime(nextMonth.year, nextMonth.month + 1, 0).day;
-      final renewal = DateTime(nextMonth.year, nextMonth.month, start.day.clamp(1, lastDay));
+      final renewal = DateTime(nextMonth.year, nextMonth.month, start.day.clamp(1, lastDay).toInt());
       end = renewal.subtract(const Duration(days: 1));
     }
 
