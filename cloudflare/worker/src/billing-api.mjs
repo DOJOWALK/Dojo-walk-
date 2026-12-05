@@ -371,7 +371,7 @@ async function handleBills(request, env, userId, url) {
     const id=required(body.id??safeId("bill"),"bill id");
     const invoiceNumber=body.invoiceNumber?required(body.invoiceNumber,"invoice number",80):"DW-"+invoiceDate.toISOString().slice(0,10).replaceAll("-","")+"-"+id.slice(-8).toUpperCase();
     const billingStatus=body.billingStatus??"generated";
-    if(!["draft","generated","pending"].includes(billingStatus))return json({error:"New bills must start as Draft, Generated or Pending"},400);
+    if(!["generated","pending"].includes(billingStatus))return json({error:"New bills must be Generated or Pending before payment collection"},400);
     let standardRateSnapshot=null,standardDailyValue=null,packageSavingsPerDay=0;
     if(bookingType==="temporary"){
       const standardVersion=await latestPricing(env,userId,"standard_rate");
