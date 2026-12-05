@@ -266,6 +266,7 @@ async function handleBills(request, env, userId, url) {
     const pricing=JSON.parse(version.payload),planId=required(body.planId,"plan id");
     const plan=(Array.isArray(pricing.plans)?pricing.plans:[]).find(item=>item&&item.id===planId);
     if(!plan)return json({error:"Plan is not present in the selected published pricing version"},400);
+    if(plan.active===false)return json({error:"Selected plan is inactive"},409);
     const unitPrice=integer(plan.price,"published plan price");
     const start=new Date(body.billingPeriodStart),end=new Date(body.billingPeriodEnd);
     const invoiceDate=new Date(body.invoiceDate??nowIso()),dueDate=body.dueDate?new Date(body.dueDate):null;
@@ -336,7 +337,7 @@ async function handlePayments(request, env, userId, url) {
     const billId = required(body.billId,"bill id");
     const bill = await env.DB.prepare("SELECT * FROM cloud_bills WHERE user_id=? AND id=?").bind(userId,billId).first();
     if (!bill) return json({error:"Bill not found"},404);
-    if (["cancelled","refunded"].includes(bill.billing_status)) return json({error:"Cannot collect payment for a cancelled or refunded bill"},409);
+    if (["draft","cancelled","refunded"].includes(bill.billing_status)) return json({error:"Bill must be generated and not cancelled or refunded before collecting payment"},409);
     const id = required(body.id ?? safeId("payment"),"payment id");
     const idem = required(body.idempotencyKey,"payment idempotency key",160);
     const existing = await env.DB.prepare("SELECT id FROM cloud_billing_payments WHERE user_id=? AND idempotency_key=?").bind(userId,idem).first();
@@ -347,9 +348,6 @@ async function handlePayments(request, env, userId, url) {
       paidAt:body.paidAt??nowIso(),idempotencyKey:idem,payload:body.snapshot??{},
     };
     const valid = validateBillingPayment(payment);
-    const received = bill.received_amount_rupees + valid.paidAmount;
-    const outstanding = Math.max(0,bill.final_amount_rupees-received);
-    const status = paymentStatus(bill.final_amount_rupees,received);
     const updated = nowIso();
     const statements = [
       env.DB.prepare("INSERT INTO cloud_billing_payments (user_id,id,bill_id,customer_id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,idempotency_key,payload,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
@@ -357,7 +355,7 @@ async function handlePayments(request, env, userId, url) {
       env.DB.prepare("UPDATE cloud_bills SET received_amount_rupees=received_amount_rupees+?,outstanding_amount_rupees=MAX(0,final_amount_rupees-(received_amount_rupees+?)+refunded_amount_rupees-adjustment_delta_rupees),payment_status=CASE WHEN refunded_amount_rupees>0 AND refunded_amount_rupees>=received_amount_rupees+? THEN 'refunded' WHEN refunded_amount_rupees>0 THEN 'partially_refunded' WHEN received_amount_rupees+?>final_amount_rupees-adjustment_delta_rupees THEN 'overpaid_review' WHEN received_amount_rupees+?=final_amount_rupees-adjustment_delta_rupees THEN 'paid' WHEN received_amount_rupees+?>0 THEN 'partially_paid' ELSE 'unpaid' END,billing_status=CASE WHEN billing_status IN ('generated','pending','partially_paid','paid','overdue') THEN CASE WHEN MAX(0,final_amount_rupees-(received_amount_rupees+?)+refunded_amount_rupees-adjustment_delta_rupees)=0 THEN 'paid' WHEN received_amount_rupees+?>0 THEN 'partially_paid' ELSE 'pending' END ELSE billing_status END,updated_at=? WHERE user_id=? AND id=?")
         .bind(valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,updated,userId,billId),
       env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
-        .bind(userId,safeId("audit"),"bill",billId,"payment_recorded",null,JSON.stringify({received:bill.received_amount_rupees,outstanding:bill.outstanding_amount_rupees}),JSON.stringify({paymentId:id,received,outstanding,status}),updated),
+        .bind(userId,safeId("audit"),"bill",billId,"payment_recorded",null,JSON.stringify({received:bill.received_amount_rupees,outstanding:bill.outstanding_amount_rupees}),JSON.stringify({paymentId:id,amount:valid.paidAmount,method:valid.method}),updated),
     ];
     try { await env.DB.batch(statements); } catch(error) { return json({error:error instanceof Error?error.message:"Payment could not be recorded"},409); }
     const current=await env.DB.prepare("SELECT received_amount_rupees,outstanding_amount_rupees,payment_status FROM cloud_bills WHERE user_id=? AND id=?").bind(userId,billId).first();
@@ -389,7 +387,7 @@ async function handleAdjustments(request,env,userId,url){
   const outstanding=Math.max(0,effectiveDue-netReceived);
   const payStatus=refundDelta>0
     ? (newRefund>=bill.received_amount_rupees?"refunded":"partially_refunded")
-    : (netReceived>effectiveDue?"overpaid_review":netReceived===0?"unpaid":netReceived===effectiveDue?"paid":"partially_paid");
+    : (netReceived>effectiveDue?"overpaid_review":netReceived===effectiveDue?"paid":netReceived===0?"unpaid":"partially_paid");
   const billStatus=outstanding===0?"paid":netReceived>0?"partially_paid":"pending";
   const created=nowIso();
   const statements=[
