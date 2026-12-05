@@ -171,15 +171,15 @@ class AppRepository {
       final payload = version['payload'] is Map
           ? Map<String, dynamic>.from(version['payload'] as Map)
           : <String, dynamic>{};
-      final matching = (payload['plans'] as List? ?? const [])
+      final walksPerDay = booking.customTimes.length >= 3
+          ? booking.customTimes.length
+          : booking.walkSession == 'both' ? 2 : 1;
+      final candidates = (payload['plans'] as List? ?? const [])
           .whereType<Map>().map((item) => Map<String, dynamic>.from(item))
           .where((plan) => plan['active'] != false &&
-              (plan['walksPerDay'] as num?)?.toInt() == booking.customTimes.isNotEmpty
-                  ? false : true)
+              (plan['walksPerDay'] as num?)?.toInt() == walksPerDay &&
+              (plan['walkDurationMinutes'] as num?)?.toInt() == booking.durationMinutes)
           .toList();
-      final candidates = matching.where((plan) =>
-          (plan['walksPerDay'] as num?)?.toInt() == booking.days.length &&
-          (plan['walkDurationMinutes'] as num?)?.toInt() == booking.durationMinutes).toList();
       if (candidates.length == 1) {
         selectedVersion = version;
         selectedPlan = candidates.single;
