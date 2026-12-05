@@ -2495,11 +2495,11 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                       ].join('\n')),
                       actions: [
                         TextButton(onPressed: () => Navigator.pop(confirmContext, false), child: Text(hi ? 'वापस जाएँ' : 'Go back')),
-                        FilledButton(onPressed: () => Navigator.pop(confirmContext, true), child: Text(hi ? 'पुष्टि करें और सेव करें' : 'Confirm & Save')),
+                        FilledButton(onPressed: () => Navigator.pop(confirmContext, true), child: Text(old == null ? (hi ? 'पुष्टि करें और बनाएँ' : 'Confirm & Create') : (hi ? 'पुष्टि करें और सेव करें' : 'Confirm & Save'))),
                       ],
                     )).then((confirmed) { if (confirmed == true) Navigator.pop(dialogContext, true); });
                   },
-                  child: Text(old == null ? (hi ? 'ग्राहक जोड़ें' : 'Add Customer') : (hi ? 'सेव करें' : 'Save')),
+                  child: Text(old == null ? (hi ? 'ग्राहक और बुकिंग बनाएँ' : 'Create Customer & Booking') : (hi ? 'सेव करें' : 'Save')),
                 )),
               ],
             ),
@@ -2610,8 +2610,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
           barrierDismissible: false,
           builder: (dialogContext) => AlertDialog(
             icon: const Icon(Icons.check_circle_rounded, color: Colors.green, size: 52),
-            title: Text(hi ? 'सफलतापूर्वक सेव हुआ!' : 'Saved Successfully!'),
-            content: Text(hi ? 'ग्राहक, बुकिंग और पेमेंट की जानकारी सेव हो गई है।' : 'Customer, booking and payment details have been saved successfully.'),
+            title: Text(hi ? 'ग्राहक प्रोफाइल तैयार है!' : 'Customer Profile Created!'),
+            content: Text(hi ? 'ग्राहक प्रोफाइल, शुरुआती बुकिंग और दर्ज किया गया पेमेंट सेव हो गया है।' : 'Customer profile, initial booking and any recorded payment have been saved successfully.'),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
             actions: [
               FilledButton(
@@ -2635,7 +2635,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
           barrierDismissible: false,
           builder: (dialogContext) => AlertDialog(
             icon: const Icon(Icons.error_rounded, color: Colors.red, size: 52),
-            title: Text(hi ? 'सेव नहीं हो पाया' : 'Save Failed'),
+            title: Text(hi ? 'ग्राहक प्रोफाइल नहीं बन पाई' : 'Customer Creation Failed'),
             content: Text((hi
               ? 'Cloud में डेटा सेव नहीं हुआ। इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।'
               : 'Your data could not be saved to Cloud. Check your internet connection and try again.') + '\\n\\n' + error.toString()),
