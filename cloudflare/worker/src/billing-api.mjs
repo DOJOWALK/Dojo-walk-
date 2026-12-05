@@ -330,6 +330,39 @@ async function handleAdjustments(request, env, userId, url) {
   try { await env.DB.batch([stmt,auditStmt]); } catch(error) { return json({error:error instanceof Error?error.message:"Adjustment could not be recorded"},409); }
   return json({ok:true,id:valid.id,billId:valid.billId,recorded:true},201);
 }
+async function handleDiscounts(request,env,userId,url){
+  if(request.method==="GET"&&url.pathname==="/v1/billing/discounts"){
+    const rows=await env.DB.prepare("SELECT id,status,effective_at,expires_at,payload,created_at FROM cloud_discount_configs WHERE user_id=? ORDER BY created_at DESC LIMIT 200").bind(userId).all();
+    return json({ok:true,discounts:(rows.results??[]).map(row=>({id:row.id,status:row.status,effectiveAt:row.effective_at,expiresAt:row.expires_at,config:JSON.parse(row.payload),createdAt:row.created_at}))});
+  }
+  if(request.method==="POST"&&url.pathname==="/v1/billing/discounts"){
+    const body=await bodyJson(request);
+    const id=required(body.id??safeId("discount"),"discount id");
+    const status=required(body.status??"draft","discount status");
+    if(!["draft","active","inactive","scheduled"].includes(status))return json({error:"Invalid discount status"},400);
+    const config=object(body.config,"discount configuration");
+    if(!["percentage","fixed"].includes(config.discountType))return json({error:"Invalid discount type"},400);
+    integer(config.discountValue,"discount value",1);
+    if(config.discountType==="percentage"&&config.discountValue>10000)return json({error:"Discount percentage exceeds 100%"},400);
+    if(config.maximumDiscount!=null)integer(config.maximumDiscount,"maximum discount");
+    if(config.planIds!=null&&(!Array.isArray(config.planIds)||config.planIds.some(id=>typeof id!=="string")))return json({error:"Invalid eligible plans"},400);
+    if(config.bookingTypes!=null&&(!Array.isArray(config.bookingTypes)||config.bookingTypes.some(type=>!["monthly","temporary"].includes(type))))return json({error:"Invalid eligible booking types"},400);
+    const effectiveAt=new Date(body.effectiveAt??nowIso()),expiresAt=body.expiresAt?new Date(body.expiresAt):null;
+    if(Number.isNaN(effectiveAt.getTime())||(expiresAt&&Number.isNaN(expiresAt.getTime()))||(expiresAt&&expiresAt<effectiveAt))return json({error:"Invalid discount dates"},400);
+    const created=nowIso();
+    const payload={...config};
+    try{
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO cloud_discount_configs (user_id,id,status,effective_at,expires_at,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)")
+          .bind(userId,id,status,effectiveAt.toISOString(),expiresAt?.toISOString()??null,JSON.stringify(payload),created,created),
+        env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+          .bind(userId,safeId("audit"),"discount",id,"discount_created",body.reason??null,null,JSON.stringify({status,effectiveAt:effectiveAt.toISOString(),expiresAt:expiresAt?.toISOString()??null,config:payload}),created),
+      ]);
+    }catch(error){return json({error:error instanceof Error?error.message:"Discount could not be saved"},409);}
+    return json({ok:true,id,status,effectiveAt:effectiveAt.toISOString()},201);
+  }
+  return null;
+}
 async function handleCoupons(request, env, userId, url) {
   if (request.method === "GET" && url.pathname === "/v1/billing/coupons") {
     const rows=await env.DB.prepare("SELECT * FROM cloud_coupons WHERE user_id=? ORDER BY created_at DESC LIMIT 200").bind(userId).all();
@@ -354,7 +387,7 @@ async function handleCoupons(request, env, userId, url) {
 export async function handleBillingRequest(request, env, session, url) {
   const userId = session.user_id;
   try {
-    const handlers=[handlePricing,handleBills,handlePayments,handleAdjustments,handleCoupons];
+    const handlers=[handlePricing,handleBills,handlePayments,handleAdjustments,handleDiscounts,handleCoupons];
     for(const handler of handlers) {
       const response=await handler(request,env,userId,url);
       if(response) return response;
