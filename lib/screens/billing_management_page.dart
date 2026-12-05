@@ -771,9 +771,18 @@ class _BillingManagementPageState extends State<BillingManagementPage>
               Text('${_date(payment['paidAt'])} • ${payment['method']} • ${_money(payment['amount'])}'),
             if(_maps(invoice['adjustments']).isNotEmpty) ...[
               const Divider(),
-              Text(_hi?'Adjustments':'Adjustments',style:const TextStyle(fontWeight:FontWeight.bold)),
+              Text(_hi?'Adjustments / Refunds':'Adjustments / refunds',style:const TextStyle(fontWeight:FontWeight.bold)),
               for(final adjustment in _maps(invoice['adjustments']))
-                Text('${adjustment['type']} • ${_money(adjustment['amount'])} • ID: ${adjustment['id']} • ${adjustment['reason']}'),
+                Text('${_date(adjustment['createdAt'])} • ${adjustment['type']} • ${_money(adjustment['amount'])} • ID: ${adjustment['id']} • ${adjustment['reason']}'),
+            ],
+            if(_maps(invoice['auditEvents']).isNotEmpty) ...[
+              const Divider(),
+              Text(_hi?'Audit History':'Audit history',style:const TextStyle(fontWeight:FontWeight.bold)),
+              for(final event in _maps(invoice['auditEvents']))
+                Padding(
+                  padding:const EdgeInsets.only(top:5),
+                  child:Text('${_date(event['occurredAt'])} • ${event['action']} ${(event['reason']??'').toString().isEmpty?'':'• ${event['reason']}'}'),
+                ),
             ],
           ],
         )),
@@ -795,6 +804,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
       final snapshot=invoice['snapshot'] is Map?Map<String,dynamic>.from(invoice['snapshot'] as Map):<String,dynamic>{};
       final payments=_maps(invoice['payments']);
       final adjustments=_maps(invoice['adjustments']);
+      final auditEvents=_maps(invoice['auditEvents']);
       pdf.addPage(pw.MultiPage(
         pageFormat:PdfPageFormat.a4,
         margin:const pw.EdgeInsets.all(30),
@@ -856,8 +866,18 @@ class _BillingManagementPageState extends State<BillingManagementPage>
             pw.SizedBox(height:16),
             pw.Text('ADJUSTMENTS / REFUNDS',style:pw.TextStyle(fontSize:12,fontWeight:pw.FontWeight.bold,color:PdfColor.fromHex('#F47B20'))),
             pw.Table.fromTextArray(
-              headers:['Type','Amount','Reason'],
-              data:adjustments.map((a)=>[a['type']?.toString()??'',_money(a['amount']),a['reason']?.toString()??'']).toList(),
+              headers:['Date','Type','Amount','Reason / ID'],
+              data:adjustments.map((a)=>[_date(a['createdAt']),a['type']?.toString()??'',_money(a['amount']),' ${a['reason']??''} / ${a['id']}']).toList(),
+              cellStyle:const pw.TextStyle(fontSize:9),
+              cellPadding:const pw.EdgeInsets.all(6),
+            ),
+          ],
+          if(auditEvents.isNotEmpty)...[
+            pw.SizedBox(height:16),
+            pw.Text('AUDIT HISTORY',style:pw.TextStyle(fontSize:12,fontWeight:pw.FontWeight.bold,color:PdfColor.fromHex('#F47B20'))),
+            pw.Table.fromTextArray(
+              headers:['Date','Action','Reason'],
+              data:auditEvents.map((e)=>[_date(e['occurredAt']),e['action']?.toString()??'',e['reason']?.toString()??'—']).toList(),
               cellStyle:const pw.TextStyle(fontSize:9),
               cellPadding:const pw.EdgeInsets.all(6),
             ),
