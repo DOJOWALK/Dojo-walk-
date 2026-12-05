@@ -102,6 +102,7 @@ class AppRepository {
     String initialPaymentMethod = 'cash',
     String couponCode = '',
     String discountConfigId = '',
+    String paymentReference = '',
   }) async {
     if (!AuthService.instance.isConfigured) {
       throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
@@ -214,6 +215,7 @@ class AppRepository {
       'cashAmount': initialPaymentMethod == 'cash' ? initialPaymentAmount : 0,
       'upiAmount': initialPaymentMethod == 'upi' ? initialPaymentAmount : 0,
       'paidAt': now.toIso8601String(),
+      if (paymentReference.trim().isNotEmpty) 'reference': paymentReference.trim(),
     } : null;
     final response = await AuthService.instance.postAuthenticatedJson(
       '/v1/billing/bills',
