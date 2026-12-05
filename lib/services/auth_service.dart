@@ -343,5 +343,53 @@ class AuthService {
     await _storage.delete(key: _tokenKey);
   }
 
+  /// Authenticated JSON GET for owner-only domain APIs.
+  Future<Map<String, dynamic>> getAuthenticatedJson(String path) async {
+    if (!path.startsWith('/') || path.startsWith('//')) {
+      throw ArgumentError('API path must be relative to the configured Worker.');
+    }
+    final token = await _requireToken();
+    final response = await http.get(
+      Uri.parse('$_baseUrl$path'),
+      headers: _headers(token),
+    ).timeout(const Duration(seconds: 25));
+    Map<String, dynamic> body;
+    try {
+      body = jsonDecode(response.body) as Map<String, dynamic>;
+    } catch (_) {
+      throw Exception('Cloud से सही जवाब नहीं मिला।');
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300 || body['ok'] != true) {
+      throw Exception(body['error'] ?? 'Cloud request असफल हुआ।');
+    }
+    return body;
+  }
+
+  /// Authenticated JSON POST for owner-only domain APIs.
+  Future<Map<String, dynamic>> postAuthenticatedJson(
+    String path,
+    Map<String, dynamic> payload,
+  ) async {
+    if (!path.startsWith('/') || path.startsWith('//')) {
+      throw ArgumentError('API path must be relative to the configured Worker.');
+    }
+    final token = await _requireToken();
+    final response = await http.post(
+      Uri.parse('$_baseUrl$path'),
+      headers: _headers(token),
+      body: jsonEncode(payload),
+    ).timeout(const Duration(seconds: 30));
+    Map<String, dynamic> body;
+    try {
+      body = jsonDecode(response.body) as Map<String, dynamic>;
+    } catch (_) {
+      throw Exception('Cloud से सही जवाब नहीं मिला।');
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300 || body['ok'] != true) {
+      throw Exception(body['error'] ?? 'Cloud request असफल हुआ।');
+    }
+    return body;
+  }
+
   Future<String?> sessionToken() => _storage.read(key: _tokenKey);
 }
