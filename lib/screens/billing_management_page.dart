@@ -760,6 +760,10 @@ class _BillingManagementPageState extends State<BillingManagementPage>
             headers:['Description','Amount'],
             data:[
               [snapshot['planName']?.toString()??'Plan',_money(invoice['originalAmount'])],
+              if(snapshot['bookingType']=='temporary') ['Billable days',snapshot['billableDays']?.toString()??'—'],
+              if(snapshot['bookingType']=='temporary') ['Daily package price',_money(snapshot['unitPrice'])],
+              if(snapshot['bookingType']=='temporary'&&(snapshot['standardDailyValue']??0)>0) ['Standard daily value',_money(snapshot['standardDailyValue'])],
+              if(snapshot['bookingType']=='temporary'&&(snapshot['packageSavingsTotal']??0)>0) ['Package savings',_money(snapshot['packageSavingsTotal'])],
               ['Sunday Add-on',_money(invoice['sundayAddonAmount'])],
               ['Discount','-${_money(invoice['discountAmount'])}'],
               ['Final Bill',_money(invoice['finalAmount'])],
