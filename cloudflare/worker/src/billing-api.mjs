@@ -928,7 +928,19 @@ async function handleAdjustments(request,env,userId,url){
   }
   const refundDelta=valid.type==="refund"?valid.amount:0;
   if(refundDelta>bill.received_amount_rupees-bill.refunded_amount_rupees)return json({error:"Refund exceeds net amount received"},409);
-  const adjustmentDelta=valid.type==="credit"?valid.amount:(valid.type==="debit"||valid.type==="reversal"?-valid.amount:0);
+  let adjustmentDelta=valid.type==="credit"?valid.amount:valid.type==="debit"?-valid.amount:0;
+  if(valid.type==="reversal"){
+    const originalId=required(valid.payload.reversesAdjustmentId,"adjustment to reverse",160);
+    const original=await env.DB.prepare("SELECT id,bill_id,adjustment_type,amount_rupees FROM cloud_billing_adjustments WHERE user_id=? AND id=? AND bill_id=?")
+      .bind(userId,originalId,valid.billId).first();
+    if(!original||!["credit","debit"].includes(original.adjustment_type))
+      return json({error:"A reversal must reference an existing credit or debit adjustment on this bill"},409);
+    const reversed=await env.DB.prepare("SELECT COALESCE(SUM(amount_rupees),0) AS amount FROM cloud_billing_adjustments WHERE user_id=? AND bill_id=? AND adjustment_type='reversal' AND json_extract(payload,'$.reversesAdjustmentId')=?")
+      .bind(userId,valid.billId,originalId).first();
+    if(valid.amount>original.amount_rupees-(reversed?.amount??0))
+      return json({error:"Reversal amount exceeds the remaining original adjustment"},409);
+    adjustmentDelta=original.adjustment_type==="credit"?-valid.amount:valid.amount;
+  }
   const newRefund=bill.refunded_amount_rupees+refundDelta;
   const newAdjustment=bill.adjustment_delta_rupees+adjustmentDelta;
   const netReceived=bill.received_amount_rupees-newRefund;
