@@ -121,6 +121,66 @@ async function latestPricing(env, userId, scope) {
     "SELECT id,version_number,pricing_scope,status,effective_at,applies_to,payload FROM cloud_pricing_versions WHERE user_id=? AND pricing_scope=? AND status IN ('published','scheduled') AND effective_at<=? ORDER BY effective_at DESC,version_number DESC LIMIT 1"
   ).bind(userId,scope,nowIso()).first();
 }
+export async function handlePublicPricingRequest(request, env, url) {
+  if (url.pathname !== "/v1/public/pricing") return null;
+  const headers = {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "public, max-age=30, stale-while-revalidate=60",
+    "access-control-allow-origin": "*",
+    "access-control-allow-methods": "GET, OPTIONS",
+    "access-control-allow-headers": "Accept, Content-Type",
+    "vary": "Origin",
+  };
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+  if (request.method !== "GET") return new Response(JSON.stringify({ error: "Method not allowed" }), { status: 405, headers });
+  try {
+    // This deployment is intentionally single-owner. Refuse to publish data if
+    // more than one account exists rather than risk exposing another tenant.
+    const owners = await env.DB.prepare("SELECT id FROM auth_users ORDER BY created_at LIMIT 2").all();
+    const ownerRows = owners.results ?? [];
+    if (ownerRows.length !== 1) {
+      return new Response(JSON.stringify({ ok: false, error: "Public pricing is not configured for a single owner account" }), { status: 503, headers });
+    }
+    const userId = ownerRows[0].id;
+    const scopes = ["monthly", "temporary", "standard_rate", "sunday_addon"];
+    const versions = [];
+    for (const scope of scopes) {
+      const row = await latestPricing(env, userId, scope);
+      if (!row) continue;
+      versions.push({
+        id: row.id,
+        versionNumber: row.version_number,
+        scope: row.pricing_scope,
+        effectiveAt: row.effective_at,
+        appliesTo: JSON.parse(row.applies_to),
+        payload: JSON.parse(row.payload),
+      });
+    }
+    const discountRows = await env.DB.prepare(
+      "SELECT id,payload FROM cloud_discount_configs " +
+      "WHERE user_id=? AND status='active' AND effective_at<=? AND (expires_at IS NULL OR expires_at>=?)"
+    ).bind(userId, nowIso(), nowIso()).all();
+    const discounts = (discountRows.results ?? []).flatMap(row => {
+      const payload = JSON.parse(row.payload);
+      if (payload.showOnWebsite !== true && payload.publiclyVisible !== true) return [];
+      const label = payload.websiteLabel ?? payload.label ?? payload.name;
+      if (typeof label !== "string" || !label.trim()) return [];
+      return [{
+        id: row.id,
+        label: label.trim(),
+        discountType: payload.discountType ?? null,
+        discountValue: payload.discountValue ?? null,
+        maximumDiscount: payload.maximumDiscount ?? null,
+        bookingTypes: Array.isArray(payload.bookingTypes) ? payload.bookingTypes : [],
+        planIds: Array.isArray(payload.planIds) ? payload.planIds : [],
+      }];
+    });
+    return new Response(JSON.stringify({ ok: true, versions, discounts, generatedAt: nowIso() }), { status: 200, headers });
+  } catch {
+    return new Response(JSON.stringify({ ok: false, error: "Published pricing is temporarily unavailable" }), { status: 503, headers });
+  }
+}
+
 async function handlePricing(request, env, userId, url) {
   if (request.method === "GET" && url.pathname === "/v1/pricing") {
     const scope = url.searchParams.get("scope");
