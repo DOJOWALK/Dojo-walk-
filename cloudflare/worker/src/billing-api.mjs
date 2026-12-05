@@ -39,6 +39,11 @@ async function audit(env, userId, entityType, entityId, action, before, after, r
   ).bind(userId,safeId("audit"),entityType,entityId,action,reason,
     before == null ? null : JSON.stringify(before),after == null ? null : JSON.stringify(after),nowIso()).run();
 }
+function valueOrNull(value) {
+  if (value == null) return null;
+  if (typeof value !== "string" || value.length > 160) throw new Error("Invalid payment reference");
+  return value.trim() || null;
+}
 function paymentStatus(finalAmount, receivedAmount, refundedAmount = 0) {
   if (refundedAmount >= finalAmount && finalAmount > 0) return "refunded";
   if (refundedAmount > 0) return "partially_refunded";
