@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildBillWriteStatements, onboardingPayloadMatches, stampOnboardingCustomer, billReplayMatches } from "../src/billing-api.mjs";
+import { buildBillWriteStatements, onboardingPayloadMatches, stampOnboardingCustomer, billReplayMatches, onboardingBookingMatchesPlan } from "../src/billing-api.mjs";
 
 function makeDb() {
   const prepared = [];
@@ -150,4 +150,44 @@ test("bill idempotency replay must match original customer, booking, plan and pe
   ]) {
     assert.equal(billReplayMatches(replay, { ...request, [key]: value }), false, key);
   }
+});
+
+
+test("existing-customer rebooking must match published plan walk count and duration", () => {
+  const monthly = {
+    billingPlan: "monthly_quad",
+    durationMinutes: 30,
+    walkSession: "both",
+    customTimes: ["06:00", "10:00", "14:00", "19:00"],
+  };
+  assert.equal(onboardingBookingMatchesPlan(monthly, "monthly", {
+    walksPerDay: 4, walkDurationMinutes: 30,
+  }), true);
+  assert.equal(onboardingBookingMatchesPlan(monthly, "monthly", {
+    walksPerDay: 3, walkDurationMinutes: 30,
+  }), false);
+  assert.equal(onboardingBookingMatchesPlan(monthly, "monthly", {
+    walksPerDay: 4, walkDurationMinutes: 45,
+  }), false);
+  assert.equal(onboardingBookingMatchesPlan(monthly, "temporary", {
+    walksPerDay: 4, walkDurationMinutes: 30,
+  }), false);
+});
+
+test("temporary rebooking supports one to four explicitly configured walk slots", () => {
+  for (let count = 1; count <= 4; count++) {
+    const booking = {
+      billingPlan: "temporary",
+      durationMinutes: 30,
+      walkSession: count === 1 ? "morning" : "both",
+      customTimes: Array.from({ length: count }, (_, index) =>
+        `${String(6 + index * 3).padStart(2, "0")}:00`),
+    };
+    assert.equal(onboardingBookingMatchesPlan(booking, "temporary", {
+      walksPerDay: count, walkDurationMinutes: 30,
+    }), true, `walk count ${count}`);
+  }
+  assert.equal(onboardingBookingMatchesPlan({
+    billingPlan: "monthly_once", durationMinutes: 30, customTimes: ["07:00"],
+  }, "temporary", { walksPerDay: 1, walkDurationMinutes: 30 }), false);
 });
