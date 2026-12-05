@@ -1213,7 +1213,8 @@ class _BillingManagementPageState extends State<BillingManagementPage>
           childAspectRatio:1.75,crossAxisSpacing:10,mainAxisSpacing:4,
           children:[
             _metric(_hi?'Total Bills':'Total billed',_summary['billedAmount']),
-            _metric(_hi?'प्राप्त राशि':'Received',_summary['receivedAmount']),
+            _metric(_hi?'कुल जमा':'Gross collected',_summary['grossCollectedAmount']),
+            _metric(_hi?'शुद्ध प्राप्त':'Net received',_summary['netReceivedAmount']??_summary['receivedAmount']),
             _metric(_hi?'बकाया':'Outstanding',_summary['outstandingAmount']),
             _metric(_hi?'Overdue':'Overdue',_summary['overdueAmount']),
             _metric(_hi?'Refunded':'Refunded',_summary['refundedAmount']),
