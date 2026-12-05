@@ -311,7 +311,11 @@ function stableJsonValue(value) {
   return value;
 }
 function sameJsonValue(left, right) {
-  return JSON.stringify(stableJsonValue(left ?? {})) === JSON.stringify(stableJsonValue(right ?? {}));
+  const parse = value => {
+    if (typeof value !== "string") return value;
+    try { return JSON.parse(value); } catch { return value; }
+  };
+  return JSON.stringify(stableJsonValue(parse(left ?? {}))) === JSON.stringify(stableJsonValue(parse(right ?? {})));
 }
 export function billReplayMatches(replay, request) {
   let snapshot;
@@ -793,7 +797,6 @@ async function handlePayments(request, env, userId, url) {
     if (!bill) return json({error:"Bill not found"},404);
     const id = required(body.id ?? safeId("payment"),"payment id");
     const idem = required(body.idempotencyKey,"payment idempotency key",160);
-    if (["draft","cancelled","refunded"].includes(bill.billing_status)) return json({error:"Bill must be generated and not cancelled or refunded before collecting payment"},409);
     const payment = {
       id,billId,customerId:bill.customer_id,amount:body.amount,paymentMethod:body.paymentMethod,
       cashAmount:body.cashAmount??0,upiAmount:body.upiAmount??0,
@@ -808,6 +811,7 @@ async function handlePayments(request, env, userId, url) {
         receivedAmount:bill.received_amount_rupees,outstandingAmount:bill.outstanding_amount_rupees,
         paymentStatus:bill.payment_status});
     }
+    if (["draft","cancelled","refunded"].includes(bill.billing_status)) return json({error:"Bill must be generated and not cancelled or refunded before collecting payment"},409);
     const updated = nowIso();
     const statements = [
       env.DB.prepare("INSERT INTO cloud_billing_payments (user_id,id,bill_id,customer_id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,idempotency_key,payload,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
