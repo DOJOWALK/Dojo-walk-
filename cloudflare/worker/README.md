@@ -92,13 +92,13 @@ Migration `0007_billing_pricing.sql` adds account-scoped pricing versions, disco
 Authenticated Worker routes now exist in source:
 - `GET /v1/pricing`, `POST /v1/pricing/drafts`, `POST /v1/pricing/:id/publish`
 - `GET|POST /v1/billing/bills`
-- `POST /v1/billing/bills/:billId/due-date`
+- `POST /v1/billing/bills/:billId/due-date`, `POST /v1/billing/bills/:billId/cancel`
 - `GET /v1/billing/invoices/:billId`
 - `GET|POST /v1/billing/payments`
 - `POST /v1/billing/adjustments`
-- `GET|POST /v1/billing/discounts`
-- `GET|POST /v1/billing/coupons`
-- `GET|POST /v1/billing/holidays`
+- `GET|POST /v1/billing/discounts`, `POST /v1/billing/discounts/:id` (status)
+- `GET|POST /v1/billing/coupons`, `POST /v1/billing/coupons/:id` (status)
+- `GET|POST /v1/billing/holidays`, `POST /v1/billing/holidays/:id` (update/deactivate)
 - `GET|POST /v1/billing/profiles`
 - `GET /v1/billing/summary`
 
