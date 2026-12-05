@@ -441,8 +441,7 @@ async function handleBills(request, env, userId, url) {
         env.DB.prepare("SELECT id,payload FROM cloud_customers WHERE user_id=? AND id=?").bind(userId,customerId).first(),
         env.DB.prepare("SELECT id,customer_id,payload FROM cloud_bookings WHERE user_id=? AND id=?").bind(userId,bookingId).first(),
       ]);
-      if(Boolean(existingCustomer)!==Boolean(existingBooking))return json({error:"Onboarding records are incomplete; reconcile customer and booking before retrying"},409);
-      if(existingCustomer){
+      if(existingCustomer&&existingBooking){
         let storedCustomer,storedBooking;
         try{storedCustomer=JSON.parse(existingCustomer.payload);storedBooking=JSON.parse(existingBooking.payload);}catch{return json({error:"Existing onboarding records are invalid"},409);}
         if(existingBooking.customer_id!==customerId||
@@ -452,6 +451,21 @@ async function handleBills(request, env, userId, url) {
         }
         customerRow=existingCustomer;bookingRow=existingBooking;bookingPayload=storedBooking;
         candidateCustomer=storedCustomer;
+      }else if(existingCustomer&&!existingBooking){
+        let storedCustomer;
+        try{storedCustomer=JSON.parse(existingCustomer.payload);}catch{return json({error:"Existing customer record is invalid"},409);}
+        if(!onboardingPayloadMatches(storedCustomer,candidateCustomer)){
+          return json({error:"Existing customer data does not match the supplied booking bundle"},409);
+        }
+        if(candidateBooking.closedAt!=null)return json({error:"A new booking must be open"},400);
+        const createdAt=nowIso();
+        prefixStatements=[
+          env.DB.prepare("INSERT INTO cloud_bookings (user_id,id,customer_id,payload,updated_at) VALUES (?,?,?,?,?)").bind(userId,bookingId,customerId,JSON.stringify(candidateBooking),createdAt),
+          env.DB.prepare("DELETE FROM cloud_deletions WHERE user_id=? AND entity_type='booking' AND record_id=?").bind(userId,bookingId),
+        ];
+        customerRow=existingCustomer;candidateCustomer=storedCustomer;bookingPayload=candidateBooking;
+      }else if(!existingCustomer&&existingBooking){
+        return json({error:"Booking ID already exists without its customer record"},409);
       }else{
         if(candidateBooking.closedAt!=null)return json({error:"A new onboarding booking must be open"},400);
         const createdAt=nowIso();
@@ -459,7 +473,7 @@ async function handleBills(request, env, userId, url) {
         prefixStatements=[
           env.DB.prepare("INSERT INTO cloud_customers (user_id,id,payload,updated_at) VALUES (?,?,?,?)").bind(userId,customerId,JSON.stringify(candidateCustomer),createdAt),
           env.DB.prepare("DELETE FROM cloud_deletions WHERE user_id=? AND entity_type='customer' AND record_id=?").bind(userId,customerId),
-          env.DB.prepare("INSERT INTO cloud_bookings (user_id,id,customer_id,payload,updated_at) VALUES (?,?,?,?,?)").bind(userId,bookingId,customerId,JSON.stringify(candidateBooking),nowIso()),
+          env.DB.prepare("INSERT INTO cloud_bookings (user_id,id,customer_id,payload,updated_at) VALUES (?,?,?,?,?)").bind(userId,bookingId,customerId,JSON.stringify(candidateBooking),createdAt),
           env.DB.prepare("DELETE FROM cloud_deletions WHERE user_id=? AND entity_type='booking' AND record_id=?").bind(userId,bookingId),
         ];
         bookingPayload=candidateBooking;
