@@ -361,6 +361,10 @@ export function adjustmentReplayMatches(existing, request) {
     existing.reason === request.reason && sameJsonValue(payload, request.payload);
 }
 
+export function validateAdjustmentAgainstBill(bill,type,amount){
+  if(["cancelled","refunded"].includes(bill.billing_status))throw new Error("Cancelled or refunded bills cannot be adjusted");
+  if(type==="credit"&&amount>bill.outstanding_amount_rupees)throw new Error("Credit adjustment cannot exceed the bill's outstanding amount");
+}
 export function adjustmentReversalDelta(originalType,amount){
   if(!["credit","debit"].includes(originalType))throw new Error("Only credit or debit adjustments can be reversed");
   if(!Number.isSafeInteger(amount)||amount<=0)throw new Error("Invalid reversal amount");
@@ -931,6 +935,8 @@ async function handleAdjustments(request,env,userId,url){
     if(!adjustmentReplayMatches(prior,valid))return json({error:"Adjustment idempotency key was already used with different bill or adjustment details"},409);
     return json({ok:true,id:prior.id,billId:prior.bill_id,idempotentReplay:true});
   }
+  try{validateAdjustmentAgainstBill(bill,valid.type,valid.amount);}
+  catch(error){return json({error:error instanceof Error?error.message:"Invalid adjustment for bill"},409);}
   const refundDelta=valid.type==="refund"?valid.amount:0;
   if(refundDelta>bill.received_amount_rupees-bill.refunded_amount_rupees)return json({error:"Refund exceeds net amount received"},409);
   let adjustmentDelta=valid.type==="credit"?valid.amount:valid.type==="debit"?-valid.amount:0;
