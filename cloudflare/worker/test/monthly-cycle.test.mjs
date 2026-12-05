@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { anchoredCycleDate, nextAnchoredDate } from "../src/billing-api.mjs";
+import { anchoredCycleDate, mergeBillingProfilePayload, nextAnchoredDate } from "../src/billing-api.mjs";
 
 const day = (value) => new Date(value + "T00:00:00.000Z");
 const key = (value) => value.toISOString().slice(0, 10);
@@ -25,4 +25,25 @@ test("billing period end preserves a day-31 anchor through February", () => {
   assert.equal(key(nextRenewal), "2026-03-31");
   assert.equal(key(new Date(nextRenewal.getTime() - 86400000)), "2026-03-30");
   assert.equal(key(februaryStart), "2026-02-28");
+});
+
+test("renewal updates preserve unrelated billing profile details", () => {
+  const merged = mergeBillingProfilePayload(JSON.stringify({
+    customerNote: "Call before arrival",
+    customDueArrangement: "weekly",
+    pricingVersionId: "old-version",
+  }), {
+    pricingVersionId: "new-version",
+    planId: "monthly-double",
+    sundayAddonSelected: true,
+  });
+  assert.equal(merged.customerNote, "Call before arrival");
+  assert.equal(merged.customDueArrangement, "weekly");
+  assert.equal(merged.pricingVersionId, "new-version");
+  assert.equal(merged.planId, "monthly-double");
+  assert.equal(merged.sundayAddonSelected, true);
+});
+
+test("invalid billing profile payload is rejected rather than discarded", () => {
+  assert.throws(() => mergeBillingProfilePayload("{invalid", { planId: "monthly-single" }));
 });
