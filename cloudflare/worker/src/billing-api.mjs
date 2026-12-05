@@ -236,6 +236,30 @@ async function handleBillingSummary(request,env,userId,url){
   ]);
   return json({ok:true,summary:{billCount:bills.bill_count,billedAmount:bills.billed,receivedAmount:bills.received,outstandingAmount:bills.outstanding,overdueAmount:bills.overdue,unpaidBills:bills.unpaid_count,partiallyPaidBills:bills.partial_count,cashReceived:payments.cash,upiReceived:payments.upi,otherReceived:payments.other}});
 }
+async function pricingAppliesToBooking(env,userId,version,customerId,bookingId,periodStart){
+  const applies=JSON.parse(version.applies_to??"{}");
+  const mode=applies.customers??"future_date";
+  const effective=new Date(version.effective_at);
+  if(mode==="future_date")return periodStart>=effective;
+  if(mode==="selected_customers"){
+    return Array.isArray(applies.customerIds)&&applies.customerIds.includes(customerId)&&periodStart>=effective;
+  }
+  if(mode==="new_only"){
+    const customer=await env.DB.prepare("SELECT payload FROM cloud_customers WHERE user_id=? AND id=?").bind(userId,customerId).first();
+    if(!customer)return false;
+    let payload;try{payload=JSON.parse(customer.payload);}catch{return false;}
+    const createdAt=Date.parse(payload.createdAt??"");
+    return Number.isFinite(createdAt)&&createdAt>=effective.getTime();
+  }
+  if(mode==="next_renewal"){
+    if(!bookingId)return false;
+    const profile=await env.DB.prepare("SELECT next_billing_date FROM cloud_billing_profiles WHERE user_id=? AND booking_id=? AND status='active'").bind(userId,bookingId).first();
+    if(!profile?.next_billing_date)return false;
+    const renewal=new Date(profile.next_billing_date+"T00:00:00.000Z");
+    return periodStart>=effective&&renewal>=effective;
+  }
+  return false;
+}
 async function handleBills(request, env, userId, url) {
   if (request.method === "GET" && url.pathname === "/v1/billing/bills") {
     const customerId=url.searchParams.get("customerId"),status=url.searchParams.get("billingStatus");
@@ -261,9 +285,10 @@ async function handleBills(request, env, userId, url) {
     const bookingType=required(body.bookingType,"booking type");
     if(!["monthly","temporary"].includes(bookingType))return json({error:"Unsupported booking type"},400);
     const versionId=required(body.pricingVersionId,"pricing version id");
-    const version=await env.DB.prepare("SELECT id,pricing_scope,status,effective_at,payload FROM cloud_pricing_versions WHERE user_id=? AND id=?").bind(userId,versionId).first();
+    const version=await env.DB.prepare("SELECT id,pricing_scope,status,effective_at,applies_to,payload FROM cloud_pricing_versions WHERE user_id=? AND id=?").bind(userId,versionId).first();
     if(!version||!["published","scheduled"].includes(version.status)||Date.parse(version.effective_at)>Date.now()||version.pricing_scope!==bookingType)return json({error:"An effective published pricing version for this booking type is required"},409);
     const pricing=JSON.parse(version.payload),planId=required(body.planId,"plan id");
+    if(!await pricingAppliesToBooking(env,userId,version,customerId,bookingId,new Date(body.billingPeriodStart)))return json({error:"This pricing version is not effective for this customer or billing cycle"},409);
     const plan=(Array.isArray(pricing.plans)?pricing.plans:[]).find(item=>item&&item.id===planId);
     if(!plan)return json({error:"Plan is not present in the selected published pricing version"},400);
     if(plan.active===false)return json({error:"Selected plan is inactive"},409);
