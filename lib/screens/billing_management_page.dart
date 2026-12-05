@@ -286,13 +286,20 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     final latest=_latestVersion('sunday_addon');
     final payload=latest?['payload'];
     String method=payload is Map&&payload['pricingMethod']=='fixed_monthly'?'fixed_monthly':'per_sunday';
+    bool enabled=payload is Map?payload['enabled']!=false:true;
     final initial=payload is Map?(payload[method=='per_sunday'?'perSundayPrice':'fixedMonthlyPrice']??0):0;
     final price=TextEditingController(text:'$initial');
     final effective=TextEditingController(text:DateTime.now().toIso8601String().substring(0,10));
     final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
       title:Text(_hi?'Sunday Add-on Price':'Sunday Add-on price'),
       content:Column(mainAxisSize:MainAxisSize.min,children:[
-        DropdownButtonFormField<String>(
+        CheckboxListTile(
+          contentPadding:EdgeInsets.zero,
+          value:enabled,
+          title:Text(_hi?'Sunday Add-on चालू':'Enable Sunday Add-on'),
+          onChanged:(value)=>setDialog(()=>enabled=value??false),
+        ),
+        if(enabled)DropdownButtonFormField<String>(
           value:method,
           items:const[
             DropdownMenuItem(value:'per_sunday',child:Text('Per Sunday')),
@@ -300,7 +307,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
           ],
           onChanged:(value){if(value!=null)setDialog(()=>method=value);},
         ),
-        TextField(controller:price,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:method=='per_sunday'?'Price per Sunday ₹':'Monthly add-on ₹')),
+        if(enabled)TextField(controller:price,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:method=='per_sunday'?'Price per Sunday ₹':'Monthly add-on ₹')),
         TextField(controller:effective,decoration:const InputDecoration(labelText:'Effective date YYYY-MM-DD')),
         const SizedBox(height:8),
         Text(_hi?'यह केवल opt-in Monthly Plans पर लागू होगा।':'This applies only to opted-in monthly plans.',style:Theme.of(ctx).textTheme.bodySmall),
@@ -312,7 +319,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     )));
     if(confirmed!=true)return;
     final amount=int.tryParse(price.text.trim()),date=DateTime.tryParse(effective.text.trim());
-    if(amount==null||amount<0||date==null){_message(_hi?'Add-on राशि या तारीख सही नहीं है।':'Enter a valid add-on amount and date.');return;}
+    if((enabled&&(amount==null||amount<0))||date==null){_message(_hi?'Add-on राशि या तारीख सही नहीं है।':'Enter a valid add-on amount and date.');return;}
     final next=(_versions.where((v)=>v['pricing_scope']=='sunday_addon').fold<int>(0,(m,v){final n=v['version_number'];return n is num&&n.toInt()>m?n.toInt():m;}))+1;
     await _save(()async{
       final draft=await _api.postAuthenticatedJson('/v1/pricing/drafts',{
@@ -320,10 +327,11 @@ class _BillingManagementPageState extends State<BillingManagementPage>
         'effectiveAt':'${effective.text.trim()}T00:00:00+05:30',
         'appliesTo':{'customers':'new_only'},
         'payload':{
-          'enabled':true,'pricingMethod':method,
-          if(method=='per_sunday')'perSundayPrice':amount,
-          if(method=='fixed_monthly')'fixedMonthlyPrice':amount,
-          'eligiblePlans':['monthly_once','monthly_both','monthly_triple','monthly_quad'],
+          'enabled':enabled,
+          if(enabled)'pricingMethod':method,
+          if(enabled&&method=='per_sunday')'perSundayPrice':amount,
+          if(enabled&&method=='fixed_monthly')'fixedMonthlyPrice':amount,
+          if(enabled)'eligiblePlans':['monthly_once','monthly_both','monthly_triple','monthly_quad'],
         },
       });
       await _api.postAuthenticatedJson('/v1/pricing/${draft['id']}/publish',{'effectiveAt':'${effective.text.trim()}T00:00:00+05:30','reason':'Sunday Add-on pricing update'});
