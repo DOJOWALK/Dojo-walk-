@@ -92,6 +92,7 @@ Migration `0007_billing_pricing.sql` adds account-scoped pricing versions, disco
 Authenticated Worker routes now exist in source:
 - `GET /v1/pricing`, `POST /v1/pricing/drafts`, `POST /v1/pricing/:id/publish`
 - `GET|POST /v1/billing/bills`
+- `POST /v1/billing/bills/:billId/due-date`
 - `GET /v1/billing/invoices/:billId`
 - `GET|POST /v1/billing/payments`
 - `POST /v1/billing/adjustments`
@@ -103,4 +104,6 @@ Authenticated Worker routes now exist in source:
 
 Bill generation resolves the selected plan from an effective published pricing version. Temporary billable days are calculated from the Admin-managed holiday calendar, retaining Sundays as billable days. Monthly Sunday Add-on prices are resolved from a separate published add-on version. Discount and coupon eligibility is checked server-side; discount stacking is disabled. Payments are posted as distinct idempotent records, including Cash+UPI split. Adjustments and refunds are recorded separately and update the outstanding/payment status without rewriting the original invoice price snapshot. Invoice detail includes the immutable bill snapshot, payment history and adjustment history.
 
-**Rollout status:** all of the above is source code only. Migration 0007 has NOT been applied to live D1; Worker routes have NOT been deployed; Flutter Admin screens have NOT yet been connected. Do not treat the new billing workflow as live. The next implementation step is Flutter integration, followed by explicit approval before applying D1 migration or deploying the Worker.
+Flutter source now includes an owner-only Billing & Pricing page reachable from Manage. It calls the authenticated billing APIs for summary, pricing versions, plan publication, standard rate, Sunday Add-on, bill generation from an existing booking, payment entry, invoice PDF save/share, discount rates, coupons, holiday calendar and due-date changes. The Add New Customer flow and existing Finance/Reports pages are not yet fully migrated to this new billing ledger.
+
+**Rollout status:** all of the above is source code only. Migration 0007 has NOT been applied to live D1 and Worker routes have NOT been deployed. The new page will not work against the currently deployed Worker until migration and Worker rollout are explicitly approved and completed. Do not treat the new billing workflow as live.
