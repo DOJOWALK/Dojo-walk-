@@ -305,17 +305,48 @@ export function onboardingBookingMatchesPlan(booking, bookingType, plan) {
   );
 }
 
+function stableJsonValue(value) {
+  if (Array.isArray(value)) return value.map(stableJsonValue);
+  if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map(key => [key, stableJsonValue(value[key])]));
+  return value;
+}
+function sameJsonValue(left, right) {
+  return JSON.stringify(stableJsonValue(left ?? {})) === JSON.stringify(stableJsonValue(right ?? {}));
+}
 export function billReplayMatches(replay, request) {
   let snapshot;
   try { snapshot = typeof replay.payload === "string" ? JSON.parse(replay.payload) : replay.payload; }
   catch { return false; }
+  const requestedCoupon = typeof request.couponCode === "string" && request.couponCode.trim()
+    ? request.couponCode.trim().toUpperCase() : null;
   return replay.customer_id === request.customerId &&
     replay.booking_id === request.bookingId &&
     replay.pricing_version_id === request.pricingVersionId &&
     replay.billing_period_start === String(request.billingPeriodStart ?? "").slice(0, 10) &&
     replay.billing_period_end === String(request.billingPeriodEnd ?? "").slice(0, 10) &&
     snapshot?.bookingType === request.bookingType &&
-    snapshot?.planId === request.planId;
+    snapshot?.planId === request.planId &&
+    (snapshot?.couponCode ?? null) === requestedCoupon &&
+    (snapshot?.discountConfigId ?? null) === (request.discountConfigId ?? null) &&
+    (snapshot?.sundayAddonSelected === true) === (request.sundayAddonSelected === true);
+}
+export function paymentReplayMatches(existing, request) {
+  let payload;
+  try { payload = typeof existing.payload === "string" ? JSON.parse(existing.payload) : existing.payload; }
+  catch { return false; }
+  return existing.id === request.id && existing.bill_id === request.billId &&
+    existing.customer_id === request.customerId && existing.amount_rupees === request.paidAmount &&
+    existing.payment_method === request.method && existing.cash_amount_rupees === request.cash &&
+    existing.upi_amount_rupees === request.upi && (existing.reference ?? null) === (request.reference ?? null) &&
+    existing.paid_at === request.paidAt && sameJsonValue(payload, request.payload);
+}
+export function adjustmentReplayMatches(existing, request) {
+  let payload;
+  try { payload = typeof existing.payload === "string" ? JSON.parse(existing.payload) : existing.payload; }
+  catch { return false; }
+  return existing.id === request.id && existing.bill_id === request.billId &&
+    existing.adjustment_type === request.type && existing.amount_rupees === request.amount &&
+    existing.reason === request.reason && sameJsonValue(payload, request.payload);
 }
 
 export function buildBillWriteStatements({
@@ -510,11 +541,13 @@ async function handleBills(request, env, userId, url) {
       if(!billReplayMatches(replay,{
         customerId,bookingId,pricingVersionId:body.pricingVersionId,planId:body.planId,
         billingPeriodStart:body.billingPeriodStart,billingPeriodEnd:body.billingPeriodEnd,bookingType,
-      }))return json({error:"Bill idempotency key was already used for different customer, booking, plan or billing period"},409);
+        couponCode:body.couponCode,discountConfigId:body.discountConfigId,
+        sundayAddonSelected:body.sundayAddonSelected===true,
+      }))return json({error:"Bill idempotency key was already used with different customer, booking, pricing, dates, coupon or Sunday Add-on details"},409);
       if(body.initialPayment!=null){
         const requestedPayment=object(body.initialPayment,"initial payment");
         const requestedKey=required(requestedPayment.idempotencyKey,"payment idempotency key",160);
-        const priorPayment=await env.DB.prepare("SELECT id,bill_id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at FROM cloud_billing_payments WHERE user_id=? AND idempotency_key=?").bind(userId,requestedKey).first();
+        const priorPayment=await env.DB.prepare("SELECT id,bill_id,customer_id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,payload FROM cloud_billing_payments WHERE user_id=? AND idempotency_key=?").bind(userId,requestedKey).first();
         if(!priorPayment||priorPayment.bill_id!==replay.id)return json({error:"Bill already exists without this initial payment; record the payment separately to avoid duplicate billing"},409);
         const requestedAmount=integer(requestedPayment.amount,"initial payment amount",1);
         const requestedMethod=required(requestedPayment.paymentMethod,"payment method",32);
@@ -528,7 +561,8 @@ async function handleBills(request, env, userId, url) {
           priorPayment.cash_amount_rupees!==requestedCash||
           priorPayment.upi_amount_rupees!==requestedUpi||
           priorPayment.paid_at!==requestedPaidAt||
-          priorPayment.reference!==requestedReference){
+          priorPayment.reference!==requestedReference||
+          !sameJsonValue(priorPayment.payload, requestedPayment.snapshot??{})){
           return json({error:"Initial payment idempotency key was reused with different payment details"},409);
         }
       }
@@ -663,6 +697,7 @@ async function handleBills(request, env, userId, url) {
       unitPrice,billableDays,originalAmount:original,sundayAddonAmount:addon,
       sundayAddonVersionId:addonVersionId,sundayCount,discountAmount:discount,
       discountConfigId:body.discountConfigId??null,couponCode:discountResult.code,
+      sundayAddonSelected:body.sundayAddonSelected===true,
       standardRateSnapshot,standardDailyValue,packageSavingsPerDay,
       packageSavingsTotal:billableDays==null?0:packageSavingsPerDay*billableDays,
       finalAmount,pricingVersionId:versionId,
@@ -758,8 +793,6 @@ async function handlePayments(request, env, userId, url) {
     if (!bill) return json({error:"Bill not found"},404);
     const id = required(body.id ?? safeId("payment"),"payment id");
     const idem = required(body.idempotencyKey,"payment idempotency key",160);
-    const existing = await env.DB.prepare("SELECT id FROM cloud_billing_payments WHERE user_id=? AND idempotency_key=?").bind(userId,idem).first();
-    if (existing) return json({ok:true,id:existing.id,idempotentReplay:true});
     if (["draft","cancelled","refunded"].includes(bill.billing_status)) return json({error:"Bill must be generated and not cancelled or refunded before collecting payment"},409);
     const payment = {
       id,billId,customerId:bill.customer_id,amount:body.amount,paymentMethod:body.paymentMethod,
@@ -767,10 +800,18 @@ async function handlePayments(request, env, userId, url) {
       paidAt:body.paidAt??nowIso(),idempotencyKey:idem,payload:body.snapshot??{},
     };
     const valid = validateBillingPayment(payment);
+    const reference = valueOrNull(body.reference);
+    const existing = await env.DB.prepare("SELECT id,bill_id,customer_id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,payload FROM cloud_billing_payments WHERE user_id=? AND idempotency_key=?").bind(userId,idem).first();
+    if (existing) {
+      if (!paymentReplayMatches(existing,{...valid,reference})) return json({error:"Payment idempotency key was already used with different bill or payment details"},409);
+      return json({ok:true,id:existing.id,billId:existing.bill_id,idempotentReplay:true,
+        receivedAmount:bill.received_amount_rupees,outstandingAmount:bill.outstanding_amount_rupees,
+        paymentStatus:bill.payment_status});
+    }
     const updated = nowIso();
     const statements = [
       env.DB.prepare("INSERT INTO cloud_billing_payments (user_id,id,bill_id,customer_id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,idempotency_key,payload,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
-        .bind(userId,id,billId,bill.customer_id,valid.paidAmount,valid.method,valid.cash,valid.upi,body.reference??null,valid.paidAt,idem,JSON.stringify(valid.payload),updated),
+        .bind(userId,id,billId,bill.customer_id,valid.paidAmount,valid.method,valid.cash,valid.upi,reference,valid.paidAt,idem,JSON.stringify(valid.payload),updated),
       env.DB.prepare("UPDATE cloud_bills SET received_amount_rupees=received_amount_rupees+?,outstanding_amount_rupees=CASE WHEN refunded_amount_rupees>=final_amount_rupees THEN 0 ELSE MAX(0,final_amount_rupees-(received_amount_rupees+?)+refunded_amount_rupees-adjustment_delta_rupees) END,payment_status=CASE WHEN refunded_amount_rupees>=final_amount_rupees THEN 'refunded' WHEN refunded_amount_rupees>0 THEN 'partially_refunded' WHEN received_amount_rupees+?>final_amount_rupees-adjustment_delta_rupees THEN 'overpaid_review' WHEN received_amount_rupees+?=final_amount_rupees-adjustment_delta_rupees THEN 'paid' WHEN received_amount_rupees+?>0 THEN 'partially_paid' ELSE 'unpaid' END,billing_status=CASE WHEN billing_status IN ('generated','pending','partially_paid','paid','overdue') THEN CASE WHEN refunded_amount_rupees>=final_amount_rupees THEN 'refunded' WHEN MAX(0,final_amount_rupees-(received_amount_rupees+?)+refunded_amount_rupees-adjustment_delta_rupees)=0 THEN 'paid' WHEN received_amount_rupees+?>0 THEN 'partially_paid' ELSE 'pending' END ELSE billing_status END,updated_at=? WHERE user_id=? AND id=?")
         .bind(valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,updated,userId,billId),
       env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
@@ -819,8 +860,11 @@ async function handleAdjustments(request,env,userId,url){
   const body=await bodyJson(request),valid=validateBillingAdjustment(body);
   const bill=await env.DB.prepare("SELECT * FROM cloud_bills WHERE user_id=? AND id=?").bind(userId,valid.billId).first();
   if(!bill)return json({error:"Bill not found"},404);
-  const prior=await env.DB.prepare("SELECT id FROM cloud_billing_adjustments WHERE user_id=? AND idempotency_key=?").bind(userId,valid.idempotencyKey).first();
-  if(prior)return json({ok:true,id:prior.id,idempotentReplay:true});
+  const prior=await env.DB.prepare("SELECT id,bill_id,adjustment_type,amount_rupees,reason,payload FROM cloud_billing_adjustments WHERE user_id=? AND idempotency_key=?").bind(userId,valid.idempotencyKey).first();
+  if(prior){
+    if(!adjustmentReplayMatches(prior,valid))return json({error:"Adjustment idempotency key was already used with different bill or adjustment details"},409);
+    return json({ok:true,id:prior.id,billId:prior.bill_id,idempotentReplay:true});
+  }
   const refundDelta=valid.type==="refund"?valid.amount:0;
   if(refundDelta>bill.received_amount_rupees-bill.refunded_amount_rupees)return json({error:"Refund exceeds net amount received"},409);
   const adjustmentDelta=valid.type==="credit"?valid.amount:(valid.type==="debit"||valid.type==="reversal"?-valid.amount:0);
@@ -864,7 +908,7 @@ async function handleHolidays(request,env,userId,url){
     if(!prior)return json({error:"Holiday not found"},404);
     const body=await bodyJson(request);
     const date=body.date??prior.holiday_date,name=body.name??prior.name,type=body.holidayType??prior.holiday_type;
-    if(typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date+"T00:00:00Z")))return json({error:"Invalid holiday date"},400);
+    try{dateOnly(date,"holiday date");}catch{return json({error:"Invalid holiday date"},400);}
     if(!["additional","special_service"].includes(type))return json({error:"Invalid holiday type"},400);
     const applicable=body.applicableBookingTypes??JSON.parse(prior.applicable_booking_types);
     if(!Array.isArray(applicable)||!applicable.length||applicable.some(value=>!["monthly","temporary"].includes(value)))return json({error:"Select valid applicable booking types"},400);
@@ -884,7 +928,7 @@ async function handleHolidays(request,env,userId,url){
   if(request.method==="POST"&&url.pathname==="/v1/billing/holidays"){
     const body=await bodyJson(request),id=required(body.id??safeId("holiday"),"holiday id");
     const date=required(body.date,"holiday date",10);
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date+"T00:00:00Z")))return json({error:"Invalid holiday date"},400);
+    try{dateOnly(date,"holiday date");}catch{return json({error:"Invalid holiday date"},400);}
     const name=required(body.name,"holiday name",120),type=required(body.holidayType,"holiday type");
     if(!["additional","special_service"].includes(type))return json({error:"Invalid holiday type"},400);
     const applicable=Array.isArray(body.applicableBookingTypes)?body.applicableBookingTypes:[];
