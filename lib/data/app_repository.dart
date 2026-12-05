@@ -261,6 +261,7 @@ class AppRepository {
     int initialPaymentAmount = 0,
     String initialPaymentMethod = 'cash',
     String paymentReference = '',
+    String couponCode = '',
   }) async {
     if (!AuthService.instance.isConfigured) {
       throw Exception('Cloud Server उपलब्ध नहीं है। डेटा सेव नहीं किया गया।');
@@ -305,6 +306,7 @@ class AppRepository {
         'billingPeriodStart': dateKey(billingPeriodStart),
         'billingPeriodEnd': dateKey(billingPeriodEnd),
         'idempotencyKey': 'booking-bill:${booking.id}:${dateKey(billingPeriodStart)}:${dateKey(billingPeriodEnd)}',
+        if (couponCode.trim().isNotEmpty) 'couponCode': couponCode.trim(),
         'onboardingBundle': {
           'customer': customer.toJson(),
           'booking': booking.toJson(),
