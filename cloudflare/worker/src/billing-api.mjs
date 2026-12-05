@@ -415,6 +415,8 @@ async function handleBills(request, env, userId, url) {
         statements.push(env.DB.prepare("INSERT INTO cloud_billing_profiles (user_id,id,customer_id,booking_id,joining_date,anchor_day,billing_cycle,next_billing_date,due_arrangement,due_date,sunday_addon_enabled,sunday_addon_snapshot,status,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
           .bind(userId,profileId,customerId,bookingId,joiningDate.toISOString().slice(0,10),anchorDay,"monthly",nextRenewalDate.toISOString().slice(0,10),"custom",dueDate?.toISOString().slice(0,10)??null,body.sundayAddonSelected===true?1:0,JSON.stringify(addonSnapshot),"active",JSON.stringify(profilePayload),created,created));
       }
+      statements.push(env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .bind(userId,safeId("audit"),"billing_profile",profileId,monthlyProfile?"renewal_advanced":"billing_profile_created",null,monthlyProfile?JSON.stringify({nextBillingDate:monthlyProfile.next_billing_date}):null,JSON.stringify({joiningDate:joiningDate.toISOString().slice(0,10),anchorDay,nextBillingDate:nextRenewalDate.toISOString().slice(0,10),sundayAddon:addonSnapshot}),created));
     }
     try{await env.DB.batch(statements);}catch(error){return json({error:error instanceof Error?error.message:"Bill could not be created"},409);}
     return json({ok:true,id,invoiceNumber,billingStatus,paymentStatus:payment,originalAmount:original,sundayAddonAmount:addon,discountAmount:discount,finalAmount,receivedAmount:0,outstandingAmount:finalAmount,billableDays},201);
