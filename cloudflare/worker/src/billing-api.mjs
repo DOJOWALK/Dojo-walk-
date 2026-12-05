@@ -269,13 +269,15 @@ async function pricingAppliesToBooking(env,userId,version,customerId,bookingId,p
 async function handleBills(request, env, userId, url) {
   if (request.method === "GET" && url.pathname === "/v1/billing/bills") {
     const customerId=url.searchParams.get("customerId"),status=url.searchParams.get("billingStatus");
-    let query="SELECT * FROM cloud_bills WHERE user_id=?",args=[userId];
-    if(customerId){query+=" AND customer_id=?";args.push(customerId);}
-    if(status){query+=" AND billing_status=?";args.push(status);}
-    query+=" ORDER BY invoice_date DESC LIMIT 250";
+    let query="SELECT b.*,c.payload AS customer_payload FROM cloud_bills b LEFT JOIN cloud_customers c ON c.user_id=b.user_id AND c.id=b.customer_id WHERE b.user_id=?",args=[userId];
+    if(customerId){query+=" AND b.customer_id=?";args.push(customerId);}
+    if(status){query+=" AND b.billing_status=?";args.push(status);}
+    query+=" ORDER BY b.invoice_date DESC LIMIT 250";
     const rows=await env.DB.prepare(query).bind(...args).all();
-    return json({ok:true,bills:(rows.results??[]).map(row=>({
-      id:row.id,customerId:row.customer_id,bookingId:row.booking_id,invoiceNumber:row.invoice_number,
+    return json({ok:true,bills:(rows.results??[]).map(row=>{
+      let customer={};try{customer=row.customer_payload?JSON.parse(row.customer_payload):{};}catch{}
+      return {
+      id:row.id,customerId:row.customer_id,customerName:customer.name??"",customerPhone:customer.phone??"",bookingId:row.booking_id,invoiceNumber:row.invoice_number,
       billingPeriodStart:row.billing_period_start,billingPeriodEnd:row.billing_period_end,
       invoiceDate:row.invoice_date,dueDate:row.due_date,billingStatus:row.billing_status,
       paymentStatus:row.payment_status,originalAmount:row.original_amount_rupees,
@@ -283,7 +285,7 @@ async function handleBills(request, env, userId, url) {
       finalAmount:row.final_amount_rupees,receivedAmount:row.received_amount_rupees,
       outstandingAmount:row.outstanding_amount_rupees,pricingVersionId:row.pricing_version_id,
       snapshot:JSON.parse(row.payload),
-    }))});
+    };})});
   }
   if(request.method==="POST"&&url.pathname==="/v1/billing/bills"){
     const body=await bodyJson(request);
