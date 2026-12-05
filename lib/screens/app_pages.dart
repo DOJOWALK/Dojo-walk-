@@ -1485,6 +1485,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
   final TextEditingController bookingPaidAmount = TextEditingController();
   Map<String, dynamic>? publishedQuote;
   String? quoteError;
+  String? pendingBookingId;
   bool quoteLoading = false;
   bool saving = false;
 
@@ -1514,6 +1515,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
   void _invalidateQuote() {
     publishedQuote = null;
     quoteError = null;
+    pendingBookingId = null;
   }
 
   String _dateKey(DateTime value) =>
@@ -1784,7 +1786,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
             final periodStart = DateTime(startDate.year, startDate.month, startDate.day);
             final periodEnd = DateTime.parse(quote['periodEnd'].toString());
             final booking = WalkBooking(
-              id: nextNumericId(NumericIdCategory.booking, widget.data.bookings.map((item) => item.id)),
+              id: pendingBookingId ??= nextNumericId(NumericIdCategory.booking, widget.data.bookings.map((item) => item.id)),
               customerId: c.id,
               billingPlan: temporary ? 'temporary' : plan,
               startDate: periodStart,
