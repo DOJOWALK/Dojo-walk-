@@ -237,6 +237,9 @@ CREATE INDEX IF NOT EXISTS idx_cloud_bills_status_due
   ON cloud_bills(user_id, billing_status, due_date);
 CREATE INDEX IF NOT EXISTS idx_cloud_bills_booking
   ON cloud_bills(user_id, booking_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_cloud_bills_booking_period_unique
+  ON cloud_bills(user_id, booking_id, billing_period_start, billing_period_end)
+  WHERE booking_id IS NOT NULL;
 
 -- A payment is a separate immutable transaction, never an editable balance field.
 CREATE TABLE IF NOT EXISTS cloud_billing_payments (
