@@ -346,6 +346,9 @@ export function onboardingPayloadMatches(stored, candidate) {
   };
   return JSON.stringify(normalize(stored)) === JSON.stringify(normalize(candidate));
 }
+export function stampOnboardingCustomer(candidate, timestamp) {
+  return { ...candidate, createdAt: timestamp, updatedAt: timestamp };
+}
 
 async function handleBills(request, env, userId, url) {
   const duePrefix="/v1/billing/bills/";
@@ -421,7 +424,6 @@ async function handleBills(request, env, userId, url) {
          required(candidateBooking.customerId,"onboarding booking customer id")!==customerId){
         return json({error:"Onboarding customer and booking IDs must match the bill"},400);
       }
-      if(!Number.isFinite(Date.parse(candidateCustomer.createdAt??"")))return json({error:"New customer creation date is required for onboarding billing"},400);
       const [existingCustomer,existingBooking]=await Promise.all([
         env.DB.prepare("SELECT id,payload FROM cloud_customers WHERE user_id=? AND id=?").bind(userId,customerId).first(),
         env.DB.prepare("SELECT id,customer_id,payload FROM cloud_bookings WHERE user_id=? AND id=?").bind(userId,bookingId).first(),
@@ -436,10 +438,13 @@ async function handleBills(request, env, userId, url) {
           return json({error:"Onboarding IDs already belong to different customer or booking data"},409);
         }
         customerRow=existingCustomer;bookingRow=existingBooking;bookingPayload=storedBooking;
+        candidateCustomer=storedCustomer;
       }else{
         if(candidateBooking.closedAt!=null)return json({error:"A new onboarding booking must be open"},400);
+        const createdAt=nowIso();
+        candidateCustomer=stampOnboardingCustomer(candidateCustomer,createdAt);
         prefixStatements=[
-          env.DB.prepare("INSERT INTO cloud_customers (user_id,id,payload,updated_at) VALUES (?,?,?,?)").bind(userId,customerId,JSON.stringify(candidateCustomer),nowIso()),
+          env.DB.prepare("INSERT INTO cloud_customers (user_id,id,payload,updated_at) VALUES (?,?,?,?)").bind(userId,customerId,JSON.stringify(candidateCustomer),createdAt),
           env.DB.prepare("DELETE FROM cloud_deletions WHERE user_id=? AND entity_type='customer' AND record_id=?").bind(userId,customerId),
           env.DB.prepare("INSERT INTO cloud_bookings (user_id,id,customer_id,payload,updated_at) VALUES (?,?,?,?,?)").bind(userId,bookingId,customerId,JSON.stringify(candidateBooking),nowIso()),
           env.DB.prepare("DELETE FROM cloud_deletions WHERE user_id=? AND entity_type='booking' AND record_id=?").bind(userId,bookingId),
