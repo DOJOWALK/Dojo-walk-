@@ -262,69 +262,222 @@ class OwnerProfileCard extends StatefulWidget {
 
 class _OwnerProfileCardState extends State<OwnerProfileCard> {
   String _name = AppRepository.defaultOwnerProfileName;
+  String _email = '';
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadName();
+    _load();
   }
 
-  Future<void> _loadName() async {
+  Future<void> _load() async {
     final name = await AppRepository.instance.loadOwnerProfileName();
+    String email = '';
+    try {
+      final profile = await AuthService.instance.ownerProfile();
+      email = (profile['email'] ?? '').toString();
+      final cloudName = (profile['ownerName'] ?? '').toString().trim();
+      if (cloudName.isNotEmpty) {
+        await AppRepository.instance.saveOwnerProfileName(cloudName);
+      }
+    } catch (_) {}
     if (!mounted) return;
-    setState(() => _name = name);
-  }
-
-  Future<void> _editName() async {
-    final field = TextEditingController(text: _name);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Owner / Admin Profile'),
-        content: TextField(
-          controller: field,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'आपका नाम',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, 'RESET_DEFAULT'),
-            child: const Text('Reset नाम'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('रद्द करें'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, field.text.trim()),
-            child: const Text('सेव करें'),
-          ),
-        ],
-      ),
-    );
-    field.dispose();
-    if (result == null) return;
-    final nextName = result == 'RESET_DEFAULT' ? AppRepository.defaultOwnerProfileName : result.trim();
-    if (nextName.isEmpty) return;
-    await AppRepository.instance.saveOwnerProfileName(nextName);
-    if (mounted) setState(() => _name = nextName);
+    setState(() {
+      _name = name;
+      _email = email;
+      _loading = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
     child: ListTile(
       leading: const CircleAvatar(
         backgroundColor: Color(0xFF475569),
         child: Icon(Icons.person, color: Colors.white),
       ),
-      title: const Text('Owner / Admin Profile'),
-      subtitle: Text(_name),
-      trailing: const Icon(Icons.edit_outlined),
-      onTap: _editName,
+      title: const Text('Owner Profile'),
+      subtitle: Text(_loading
+          ? _name
+          : _email.isEmpty ? _name : '$_name\\n$_email'),
+      isThreeLine: !_loading && _email.isNotEmpty,
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => const OwnerProfilePage(),
+      )),
     ),
   );
+}
+
+class OwnerProfilePage extends StatefulWidget {
+  const OwnerProfilePage({super.key});
+
+  @override
+  State<OwnerProfilePage> createState() => _OwnerProfilePageState();
+}
+
+class _OwnerProfilePageState extends State<OwnerProfilePage> {
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _loading = true;
+  bool _saving = false;
+  bool _obscurePassword = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final profile = await AuthService.instance.ownerProfile();
+      _name.text = (profile['ownerName'] ?? '').toString();
+      if (_name.text.trim().isEmpty) {
+        _name.text = await AppRepository.instance.loadOwnerProfileName();
+      }
+      _phone.text = (profile['phone'] ?? '').toString();
+      _email.text = (profile['email'] ?? '').toString();
+    } catch (error) {
+      _error = error.toString().replaceFirst('Exception: ', '');
+      _name.text = await AppRepository.instance.loadOwnerProfileName();
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    if (_name.text.trim().isEmpty || _email.text.trim().isEmpty) {
+      setState(() => _error = 'नाम और ईमेल जरूरी हैं।');
+      return;
+    }
+    if (_password.text.isEmpty) {
+      setState(() => _error = 'बदलाव सेव करने के लिए वर्तमान अकाउंट पासवर्ड डालें।');
+      return;
+    }
+    setState(() { _saving = true; _error = null; });
+    try {
+      final profile = await AuthService.instance.updateOwnerProfile(
+        ownerName: _name.text,
+        phone: _phone.text,
+        email: _email.text,
+        currentPassword: _password.text,
+      );
+      final savedName = (profile['ownerName'] ?? _name.text).toString();
+      await AppRepository.instance.saveOwnerProfileName(savedName);
+      _password.clear();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Owner Profile Cloud में सेव हो गई।'),
+      ));
+      setState(() => _saving = false);
+    } catch (error) {
+      if (mounted) setState(() {
+        _saving = false;
+        _error = error.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hi = Localizations.localeOf(context).languageCode == 'hi';
+    return Scaffold(
+      appBar: AppBar(title: Text(hi ? 'Owner Profile' : 'Owner Profile')),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                const CircleAvatar(
+                  radius: 34,
+                  backgroundColor: Color(0xFF475569),
+                  child: Icon(Icons.person, color: Colors.white, size: 34),
+                ),
+                const SizedBox(height: 12),
+                Text(hi ? 'आपकी Owner जानकारी' : 'Your owner account details',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: _name,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: InputDecoration(
+                    labelText: hi ? 'आपका नाम' : 'Owner name',
+                    prefixIcon: const Icon(Icons.person_outline),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(
+                    labelText: hi ? 'मोबाइल नंबर' : 'Mobile number',
+                    prefixIcon: const Icon(Icons.phone_outlined),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: InputDecoration(
+                    labelText: hi ? 'ईमेल आईडी' : 'Email address',
+                    prefixIcon: const Icon(Icons.email_outlined),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _password,
+                  obscureText: _obscurePassword,
+                  decoration: InputDecoration(
+                    labelText: hi ? 'वर्तमान अकाउंट पासवर्ड' : 'Current account password',
+                    helperText: hi ? 'मोबाइल/ईमेल बदलने या सेव करने के लिए पुष्टि जरूरी है।' : 'Required to confirm profile changes.',
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    suffixIcon: IconButton(
+                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                      icon: Icon(_obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                    ),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(_error!, style: const TextStyle(color: Colors.red)),
+                ],
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  onPressed: _saving ? null : _save,
+                  icon: _saving
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.save_outlined),
+                  label: Text(_saving ? (hi ? 'सेव हो रहा है…' : 'Saving…') : (hi ? 'Profile सेव करें' : 'Save Profile')),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  hi
+                      ? 'यह Owner प्रोफाइल आपके सुरक्षित Cloud अकाउंट से जुड़ी है। ईमेल बदलने पर अगली बार नए ईमेल से Login करें।'
+                      : 'This owner profile is linked to your secured Cloud account. If you change the email, use the new email next time you sign in.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+    );
+  }
 }
