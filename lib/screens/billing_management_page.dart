@@ -428,7 +428,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
             DropdownButtonFormField<String>(
               value:bookingId.isEmpty?'':bookingId,
               isExpanded:true,
-              decoration:InputDecoration(labelText:bookingType=='monthly'?(_hi?'Booking *':'Booking *'):'Booking (optional)'),
+              decoration:InputDecoration(labelText:_hi?'Booking *':'Booking *'),
               items:[
                 DropdownMenuItem(value:'',child:Text(_hi?'Booking लिंक न करें':'No booking link')),
                 ...customerBookings.map((item)=>DropdownMenuItem(value:item.id,child:Text('${item.billingPlan} • ${_dateOnly(item.startDate)}'))),
@@ -493,7 +493,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
           actions:[
             TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:Text(_hi?'रद्द':'Cancel')),
             FilledButton(
-              onPressed:pricingVersionId==null||planId.isEmpty||(bookingType=='monthly'&&bookingId.isEmpty)?null:()=>Navigator.pop(dialogContext,true),
+              onPressed:pricingVersionId==null||planId.isEmpty||bookingId.isEmpty?null:()=>Navigator.pop(dialogContext,true),
               child:Text(_hi?'Generate Bill':'Generate bill'),
             ),
           ],
