@@ -2189,11 +2189,11 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               isExpanded: true,
               decoration: InputDecoration(labelText: hi ? 'अपना प्लान चुनें' : 'Choose Plan', border: const OutlineInputBorder(), isDense: true),
               items: [
-                DropdownMenuItem(value: 'monthly_both', child: Text(hi ? 'मंथली – सुबह + शाम ₹2,999' : 'Monthly – Morning + Evening ₹2,999')),
-                DropdownMenuItem(value: 'monthly_once', child: Text(hi ? 'मंथली – 1 वॉक ₹1,999' : 'Monthly – Single Walk ₹1,999')),
-                DropdownMenuItem(value: 'monthly_triple', child: Text(hi ? 'मंथली – 3 वॉक ₹3,999' : 'Monthly – Triple Walk ₹3,999')),
-                DropdownMenuItem(value: 'monthly_quad', child: Text(hi ? 'मंथली – 4 वॉक ₹4,999' : 'Monthly – Quad Walk ₹4,999')),
-                DropdownMenuItem(value: 'temporary', child: Text(hi ? 'टेम्पररी – ₹75 प्रति वॉक' : 'Temporary – ₹75 per walk')),
+                DropdownMenuItem(value: 'monthly_both', child: Text(hi ? 'मंथली – Double Walk (सुबह + शाम)' : 'Monthly – Double Walk (Morning + Evening)')),
+                DropdownMenuItem(value: 'monthly_once', child: Text(hi ? 'मंथली – Single Walk' : 'Monthly – Single Walk')),
+                DropdownMenuItem(value: 'monthly_triple', child: Text(hi ? 'मंथली – Triple Walk' : 'Monthly – Triple Walk')),
+                DropdownMenuItem(value: 'monthly_quad', child: Text(hi ? 'मंथली – Quad Walk' : 'Monthly – Quad Walk')),
+                DropdownMenuItem(value: 'temporary', child: Text(hi ? 'टेम्पररी – 1 से 4 वॉक प्रतिदिन' : 'Temporary – 1–4 walks per day')),
               ],
               onChanged: (value) => refresh(() {
                 selectedBillingPlan = value ?? 'monthly_both';
@@ -2568,7 +2568,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
             ),
             if (selectedDuration == customDurationValue)
               _customerField(duration, hi ? 'अवधि मिनट में लिखें' : 'Enter duration in minutes', keyboard: TextInputType.number),
-            if (selectedBillingPlan == 'temporary') Text(hi ? 'हर पूरी हुई वॉक पर ₹75 जोड़े जाएंगे।' : '₹75 is charged for each completed walk.'),
+            if (selectedBillingPlan == 'temporary') Text(hi ? 'अंतिम पैकेज कीमत प्रकाशित Pricing & Plans और बिल योग्य दिनों के अनुसार तय होगी।' : 'Final package pricing is calculated from published Pricing & Plans and billable days.'),
             if (selectedBillingPlan.startsWith('monthly_')) Text(hi ? 'मासिक फीस तय है। रविवार की बुकिंग नीचे अलग से चुनें।' : 'Fixed monthly fee. Set Sunday booking separately below.'),
             _customerField(notes, hi ? 'नोट्स' : 'Notes'),
             Align(alignment: Alignment.centerLeft, child: Text(hi ? 'वॉक के दिन' : 'Walk days')),
