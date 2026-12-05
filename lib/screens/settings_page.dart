@@ -17,7 +17,7 @@ class SettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(t.settings)),
+      appBar: AppBar(title: Text(t.locale.languageCode == 'hi' ? 'Security & Privacy' : 'Security & Privacy')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -62,8 +62,22 @@ class SettingsPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
+          Text(t.locale.languageCode == 'hi' ? 'ऐप लॉक' : 'App Lock', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
           const DeviceLockCard(),
+          if (AuthService.instance.isConfigured) ...[
+            const SizedBox(height: 10),
+            Card(child: ListTile(
+              leading: const Icon(Icons.password_outlined, color: Color(0xFF475569)),
+              title: Text(t.locale.languageCode == 'hi' ? 'Account Password बदलें' : 'Change Account Password'),
+              subtitle: Text(t.locale.languageCode == 'hi' ? 'Owner Login पासवर्ड अपडेट करें' : 'Update the password for your owner login'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _changePassword(context, t.locale.languageCode == 'hi'),
+            )),
+          ],
           const SizedBox(height: 16),
+          Text(t.locale.languageCode == 'hi' ? 'डिवाइस और Login सुरक्षा' : 'Device & Login Security', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
           if (AuthService.instance.isConfigured)
             Card(
               child: ListTile(
@@ -82,6 +96,73 @@ class SettingsPage extends StatelessWidget {
   }
 
 
+
+  Future<void> _changePassword(BuildContext context, bool hindi) async {
+    final current = TextEditingController();
+    final next = TextEditingController();
+    final confirm = TextEditingController();
+    var saving = false;
+    String? error;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(hindi ? 'Account Password बदलें' : 'Change Account Password'),
+          content: SingleChildScrollView(child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: current, obscureText: true,
+                decoration: InputDecoration(labelText: hindi ? 'वर्तमान पासवर्ड' : 'Current password')),
+              const SizedBox(height: 10),
+              TextField(controller: next, obscureText: true,
+                decoration: InputDecoration(labelText: hindi ? 'नया पासवर्ड (कम से कम 12 अक्षर)' : 'New password (at least 12 characters)')),
+              const SizedBox(height: 10),
+              TextField(controller: confirm, obscureText: true,
+                decoration: InputDecoration(labelText: hindi ? 'नया पासवर्ड दोबारा लिखें' : 'Confirm new password')),
+              if (error != null) ...[
+                const SizedBox(height: 10),
+                Text(error!, style: const TextStyle(color: Colors.red)),
+              ],
+            ],
+          )),
+          actions: [
+            TextButton(onPressed: saving ? null : () => Navigator.pop(dialogContext),
+              child: Text(hindi ? 'रद्द करें' : 'Cancel')),
+            FilledButton(
+              onPressed: saving ? null : () async {
+                if (next.text.length < 12 || next.text != confirm.text) {
+                  setDialogState(() => error = hindi
+                      ? 'नया पासवर्ड कम से कम 12 अक्षर का हो और दोनों पासवर्ड एक जैसे हों।'
+                      : 'Use at least 12 characters and make sure both new passwords match.');
+                  return;
+                }
+                setDialogState(() { saving = true; error = null; });
+                try {
+                  await AuthService.instance.changeAccountPassword(
+                    currentPassword: current.text,
+                    newPassword: next.text,
+                  );
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(hindi ? 'Account Password बदल गया।' : 'Account password changed.'),
+                  ));
+                } catch (e) {
+                  setDialogState(() {
+                    saving = false;
+                    error = e.toString().replaceFirst('Exception: ', '');
+                  });
+                }
+              },
+              child: Text(saving ? (hindi ? 'सेव हो रहा है…' : 'Saving…') : (hindi ? 'अपडेट करें' : 'Update')),
+            ),
+          ],
+        ),
+      ),
+    );
+    current.dispose();
+    next.dispose();
+    confirm.dispose();
+  }
 
   Future<void> _showDevices(BuildContext context, bool hindi) async {
     Future<List<Map<String, dynamic>>> future = AuthService.instance.devices();
