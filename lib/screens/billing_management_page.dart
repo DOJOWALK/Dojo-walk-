@@ -691,6 +691,45 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     child:Row(children:[Expanded(child:Text(title)),Text(value,style:const TextStyle(fontWeight:FontWeight.w600))]),
   );
 
+  Future<void> _recordAdjustment(Map<String,dynamic> bill) async {
+    final amount=TextEditingController();
+    final reason=TextEditingController();
+    String type='refund';
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(
+      builder:(context,setDialog)=>AlertDialog(
+        title:Text(_hi?'Adjustment / Refund':'Adjustment / refund'),
+        content:Column(mainAxisSize:MainAxisSize.min,children:[
+          DropdownButtonFormField<String>(
+            value:type,
+            items:const[
+              DropdownMenuItem(value:'credit',child:Text('Credit adjustment')),
+              DropdownMenuItem(value:'debit',child:Text('Debit adjustment')),
+              DropdownMenuItem(value:'refund',child:Text('Refund')),
+              DropdownMenuItem(value:'reversal',child:Text('Reverse adjustment')),
+            ],
+            onChanged:(value){if(value!=null)setDialog(()=>type=value);},
+          ),
+          TextField(controller:amount,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:_hi?'राशि ₹':'Amount ₹')),
+          TextField(controller:reason,maxLines:2,decoration:InputDecoration(labelText:_hi?'कारण अनिवार्य':'Reason (required)')),
+        ]),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(_hi?'रद्द':'Cancel')),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(_hi?'Confirm':'Confirm')),
+        ],
+      ),
+    ));
+    if(confirmed!=true)return;
+    final value=int.tryParse(amount.text.trim());
+    if(value==null||value<=0||reason.text.trim().isEmpty){_message(_hi?'राशि और कारण दर्ज करें।':'Enter a valid amount and reason.');return;}
+    final id='adjustment-${DateTime.now().microsecondsSinceEpoch}';
+    await _save(()async{
+      await _api.postAuthenticatedJson('/v1/billing/adjustments',{
+        'id':id,'billId':bill['id'],'adjustmentType':type,'amount':value,
+        'reason':reason.text.trim(),'idempotencyKey':id,'payload':{'source':'billing_admin'},
+      });
+    });
+  }
+
   Future<void> _changeDueDate(Map<String,dynamic> bill) async {
     final due=TextEditingController(text:_date(bill['dueDate'])=='—'?'':_date(bill['dueDate']));
     final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
@@ -1069,11 +1108,12 @@ class _BillingManagementPageState extends State<BillingManagementPage>
           isThreeLine:true,
           onTap:()=>_showInvoice(bill),
           trailing:PopupMenuButton<String>(
-            onSelected:(value){if(value=='invoice')_showInvoice(bill);if(value=='payment')_recordPayment(bill);if(value=='due_date')_changeDueDate(bill);},
+            onSelected:(value){if(value=='invoice')_showInvoice(bill);if(value=='payment')_recordPayment(bill);if(value=='due_date')_changeDueDate(bill);if(value=='adjustment')_recordAdjustment(bill);},
             itemBuilder:(_)=>[
               PopupMenuItem(value:'invoice',child:Text(_hi?'Invoice देखें':'View invoice')),
               PopupMenuItem(value:'payment',child:Text(_hi?'Payment जोड़ें':'Record payment')),
               PopupMenuItem(value:'due_date',child:Text(_hi?'Due Date बदलें':'Change due date')),
+              PopupMenuItem(value:'adjustment',child:Text(_hi?'Adjustment / Refund':'Adjustment / refund')),
             ],
           ),
         )),
