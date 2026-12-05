@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildBillWriteStatements, onboardingPayloadMatches } from "../src/billing-api.mjs";
+import { buildBillWriteStatements, onboardingPayloadMatches, stampOnboardingCustomer } from "../src/billing-api.mjs";
 
 function makeDb() {
   const prepared = [];
@@ -111,4 +111,18 @@ test("onboarding replay preserves booking schedule and dates as business data", 
     ...storedBooking,
     customTimes: ["07:00", "13:00"],
   }), false);
+});
+
+test("server onboarding timestamp overrides client-supplied creation dates", () => {
+  const candidate = {
+    id: "customer-1",
+    createdAt: "2000-01-01T00:00:00.000Z",
+    updatedAt: "2000-01-01T00:00:00.000Z",
+    name: "Rex Owner",
+  };
+  const stamped = stampOnboardingCustomer(candidate, "2026-12-05T10:00:00.000Z");
+  assert.equal(stamped.createdAt, "2026-12-05T10:00:00.000Z");
+  assert.equal(stamped.updatedAt, "2026-12-05T10:00:00.000Z");
+  assert.equal(stamped.name, candidate.name);
+  assert.equal(candidate.createdAt, "2000-01-01T00:00:00.000Z");
 });
