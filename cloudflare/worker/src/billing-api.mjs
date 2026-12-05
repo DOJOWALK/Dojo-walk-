@@ -448,12 +448,13 @@ async function handleBills(request, env, userId, url) {
     if(["cancelled","refunded"].includes(bill.billing_status))return json({error:"Bill is already cancelled or refunded"},409);
     if(bill.received_amount_rupees>bill.refunded_amount_rupees)return json({error:"Refund received payments before cancelling this bill"},409);
     const updated=nowIso();
-    await env.DB.batch([
+    const results=await env.DB.batch([
       env.DB.prepare("UPDATE cloud_bills SET billing_status='cancelled',outstanding_amount_rupees=0,updated_at=? WHERE user_id=? AND id=? AND updated_at=? AND received_amount_rupees=? AND refunded_amount_rupees=? AND billing_status NOT IN ('cancelled','refunded') AND received_amount_rupees<=refunded_amount_rupees")
         .bind(updated,userId,id,bill.updated_at,bill.received_amount_rupees,bill.refunded_amount_rupees),
-      env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM cloud_bills WHERE user_id=? AND id=? AND billing_status='cancelled' AND updated_at=?)")
+      env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=1 AND EXISTS (SELECT 1 FROM cloud_bills WHERE user_id=? AND id=? AND billing_status='cancelled' AND updated_at=?)")
         .bind(userId,safeId("audit"),"bill",id,"bill_cancelled",reason,JSON.stringify({billingStatus:bill.billing_status,outstanding:bill.outstanding_amount_rupees}),JSON.stringify({billingStatus:"cancelled",outstanding:0}),updated,userId,id,updated),
     ]);
+    if((results?.[0]?.meta?.changes??0)!==1)return json({error:"Bill changed while cancelling. Refresh the invoice and retry."},409);
     const cancelled=await env.DB.prepare("SELECT id FROM cloud_bills WHERE user_id=? AND id=? AND billing_status='cancelled' AND updated_at=?").bind(userId,id,updated).first();
     if(!cancelled)return json({error:"Bill changed while cancelling. Refresh the invoice and retry."},409);
     return json({ok:true,id,billingStatus:"cancelled"});
@@ -887,12 +888,14 @@ async function handlePayments(request, env, userId, url) {
     const statements = [
       env.DB.prepare("UPDATE cloud_bills SET received_amount_rupees=received_amount_rupees+?,outstanding_amount_rupees=CASE WHEN refunded_amount_rupees>=final_amount_rupees THEN 0 ELSE MAX(0,final_amount_rupees-(received_amount_rupees+?)+refunded_amount_rupees-adjustment_delta_rupees) END,payment_status=CASE WHEN refunded_amount_rupees>=final_amount_rupees THEN 'refunded' WHEN refunded_amount_rupees>0 THEN 'partially_refunded' WHEN received_amount_rupees+?>final_amount_rupees-adjustment_delta_rupees THEN 'overpaid_review' WHEN received_amount_rupees+?=final_amount_rupees-adjustment_delta_rupees THEN 'paid' WHEN received_amount_rupees+?>0 THEN 'partially_paid' ELSE 'unpaid' END,billing_status=CASE WHEN billing_status IN ('generated','pending','partially_paid','paid','overdue') THEN CASE WHEN refunded_amount_rupees>=final_amount_rupees THEN 'refunded' WHEN MAX(0,final_amount_rupees-(received_amount_rupees+?)+refunded_amount_rupees-adjustment_delta_rupees)=0 THEN 'paid' WHEN received_amount_rupees+?>0 THEN 'partially_paid' ELSE 'pending' END ELSE billing_status END,updated_at=? WHERE user_id=? AND id=? AND updated_at=? AND received_amount_rupees=? AND refunded_amount_rupees=? AND outstanding_amount_rupees=? AND billing_status IN ('generated','pending','partially_paid','paid','overdue')")
         .bind(valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,updated,userId,billId,bill.updated_at,bill.received_amount_rupees,bill.refunded_amount_rupees,bill.outstanding_amount_rupees),
-      env.DB.prepare("INSERT INTO cloud_billing_payments (user_id,id,bill_id,customer_id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,idempotency_key,payload,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM cloud_bills WHERE user_id=? AND id=? AND updated_at=?)")
+      env.DB.prepare("INSERT INTO cloud_billing_payments (user_id,id,bill_id,customer_id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,idempotency_key,payload,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE changes()=1 AND EXISTS (SELECT 1 FROM cloud_bills WHERE user_id=? AND id=? AND updated_at=?)")
         .bind(userId,id,billId,bill.customer_id,valid.paidAmount,valid.method,valid.cash,valid.upi,reference,valid.paidAt,idem,JSON.stringify(valid.payload),updated,userId,billId,updated),
-      env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM cloud_bills WHERE user_id=? AND id=? AND updated_at=?)")
+      env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=1 AND EXISTS (SELECT 1 FROM cloud_bills WHERE user_id=? AND id=? AND updated_at=?)")
         .bind(userId,safeId("audit"),"bill",billId,"payment_recorded",null,JSON.stringify({received:bill.received_amount_rupees,outstanding:bill.outstanding_amount_rupees}),JSON.stringify({paymentId:id,amount:valid.paidAmount,method:valid.method}),updated,userId,billId,updated),
     ];
-    try { await env.DB.batch(statements); } catch(error) { return json({error:error instanceof Error?error.message:"Payment could not be recorded"},409); }
+    let results;
+    try { results=await env.DB.batch(statements); } catch(error) { return json({error:error instanceof Error?error.message:"Payment could not be recorded"},409); }
+    if((results?.[0]?.meta?.changes??0)!==1)return json({error:"Bill changed while recording payment. Refresh the invoice and retry."},409);
     const recorded=await env.DB.prepare("SELECT id FROM cloud_billing_payments WHERE user_id=? AND id=?").bind(userId,id).first();
     if(!recorded)return json({error:"Bill changed while recording payment. Refresh the invoice and retry."},409);
     const current=await env.DB.prepare("SELECT received_amount_rupees,outstanding_amount_rupees,payment_status FROM cloud_bills WHERE user_id=? AND id=?").bind(userId,billId).first();
@@ -974,12 +977,14 @@ async function handleAdjustments(request,env,userId,url){
   const statements=[
     env.DB.prepare("UPDATE cloud_bills SET adjustment_delta_rupees=?,refunded_amount_rupees=?,outstanding_amount_rupees=?,payment_status=?,billing_status=CASE WHEN billing_status IN ('generated','pending','partially_paid','paid','overdue') THEN ? ELSE billing_status END,updated_at=? WHERE user_id=? AND id=? AND updated_at=? AND adjustment_delta_rupees=? AND refunded_amount_rupees=? AND received_amount_rupees=? AND outstanding_amount_rupees=?")
       .bind(newAdjustment,newRefund,outstanding,payStatus,billStatus,created,userId,valid.billId,bill.updated_at,bill.adjustment_delta_rupees,bill.refunded_amount_rupees,bill.received_amount_rupees,bill.outstanding_amount_rupees),
-    env.DB.prepare("INSERT INTO cloud_billing_adjustments (user_id,id,bill_id,adjustment_type,amount_rupees,reason,idempotency_key,payload,created_at) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM cloud_bills WHERE user_id=? AND id=? AND updated_at=?)")
+    env.DB.prepare("INSERT INTO cloud_billing_adjustments (user_id,id,bill_id,adjustment_type,amount_rupees,reason,idempotency_key,payload,created_at) SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=1 AND EXISTS (SELECT 1 FROM cloud_bills WHERE user_id=? AND id=? AND updated_at=?)")
       .bind(userId,valid.id,valid.billId,valid.type,valid.amount,valid.reason,valid.idempotencyKey,JSON.stringify(valid.payload),created,userId,valid.billId,created),
-    env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM cloud_bills WHERE user_id=? AND id=? AND updated_at=?)")
+    env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=1 AND EXISTS (SELECT 1 FROM cloud_bills WHERE user_id=? AND id=? AND updated_at=?)")
       .bind(userId,safeId("audit"),"bill",valid.billId,"adjustment_"+valid.type,valid.reason,JSON.stringify({outstanding:bill.outstanding_amount_rupees,paymentStatus:bill.payment_status}),JSON.stringify({adjustmentId:valid.id,amount:valid.amount,outstanding,paymentStatus:payStatus}),created,userId,valid.billId,created),
   ];
-  try{await env.DB.batch(statements);}catch(error){return json({error:error instanceof Error?error.message:"Adjustment could not be recorded"},409);}
+  let results;
+  try{results=await env.DB.batch(statements);}catch(error){return json({error:error instanceof Error?error.message:"Adjustment could not be recorded"},409);}
+  if((results?.[0]?.meta?.changes??0)!==1)return json({error:"Bill changed during this adjustment. Refresh the invoice and retry."},409);
   const recorded=await env.DB.prepare("SELECT id FROM cloud_billing_adjustments WHERE user_id=? AND id=?").bind(userId,valid.id).first();
   if(!recorded)return json({error:"Bill changed during this adjustment. Refresh the invoice and retry."},409);
   return json({ok:true,id:valid.id,billId:valid.billId,adjustmentType:valid.type,outstandingAmount:outstanding,paymentStatus:payStatus},201);
