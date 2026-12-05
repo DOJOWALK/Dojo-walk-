@@ -109,3 +109,17 @@ test("validates adjusted balances and full or partial refunds without rewriting 
     outstandingAmount: 2199,
   }), /Bill outstanding amount does not reconcile/);
 });
+
+test("reversal requests must identify the original adjustment", () => {
+  assert.throws(() => validateBillingAdjustment({
+    id: "adjust-3", billId: "bill-1", adjustmentType: "reversal",
+    amount: 100, reason: "Undo prior credit", idempotencyKey: "reverse-3",
+    payload: { source: "billing_admin" },
+  }), /Reversal must identify the original adjustment/);
+  const valid = validateBillingAdjustment({
+    id: "adjust-4", billId: "bill-1", adjustmentType: "reversal",
+    amount: 100, reason: "Undo prior credit", idempotencyKey: "reverse-4",
+    payload: { reversesAdjustmentId: "adjust-1" },
+  });
+  assert.equal(valid.payload.reversesAdjustmentId, "adjust-1");
+});
