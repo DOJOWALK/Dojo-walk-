@@ -179,8 +179,7 @@ function dateOnly(value,label){
   if(Number.isNaN(date.getTime())||date.toISOString().slice(0,10)!==value)throw new Error(`Invalid ${label}`);
   return date;
 }
-function nextAnchoredDate(joiningDate,afterDate){
-  const anchor=joiningDate.getUTCDate();
+function nextAnchoredDate(joiningDate,afterDate,anchor=joiningDate.getUTCDate()){
   let year=afterDate.getUTCFullYear(),month=afterDate.getUTCMonth();
   const make=(y,m)=>{
     const last=new Date(Date.UTC(y,m+1,0)).getUTCDate();
@@ -211,10 +210,11 @@ async function handleBillingProfiles(request,env,userId,url){
     if(!["monthly","one_time"].includes(cycle))return json({error:"Invalid billing cycle"},400);
     const anchorDay=integer(body.anchorDay??joiningDate.getUTCDate(),"billing anchor day",1);
     if(anchorDay>31)return json({error:"Invalid billing anchor day"},400);
-    const nowParts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-    const today=dateOnly(nowParts,"current local date");
+    const localParts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+    const localValues=Object.fromEntries(localParts.filter(part=>part.type!=="literal").map(part=>[part.type,part.value]));
+    const today=dateOnly(`${localValues.year}-${localValues.month}-${localValues.day}`,"current local date");
     const nextDate=cycle==="monthly"
-      ? (body.nextBillingDate?dateOnly(body.nextBillingDate,"next billing date"):nextAnchoredDate(joiningDate,today))
+      ? (body.nextBillingDate?dateOnly(body.nextBillingDate,"next billing date"):nextAnchoredDate(joiningDate,today,anchorDay))
       : null;
     const dueDate=body.dueDate?dateOnly(body.dueDate,"payment due date"):null;
     const dueArrangement=required(body.dueArrangement??"custom","due arrangement",60);
