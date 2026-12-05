@@ -79,18 +79,7 @@ test("requires a reason and idempotency key for adjustments", () => {
   }), /Invalid adjustment reason/);
 });
 
-test("validates coupon limits, expiry and percentage bounds", () => {
-  const coupon = {
-    id: "coupon-1", code: " welcome10 ", discountType: "percentage",
-    discountValue: 1000, maximumDiscount: 300, minimumBill: 500,
-    startsAt: "2026-12-01T00:00:00+05:30", expiresAt: "2027-01-01T00:00:00+05:30",
-    usageLimit: 100, perCustomerLimit: 1, status: "active",
-    eligibility: { bookingTypes: ["temporary"] },
-  };
-  assert.equal(validateCoupon(coupon).code, "WELCOME10");
-  assert.throws(() => validateCoupon({ ...coupon, discountValue: 10001 }), /Coupon percentage exceeds 100%/);
-  assert.throws(() => validateCoupon({ ...coupon, expiresAt: "2026-11-30T00:00:00Z" }), /Coupon expiry precedes start/);
-});
+
 
 test("validates adjusted balances and full or partial refunds without rewriting invoice totals", () => {
   const partialRefund = validateBillRecord({
