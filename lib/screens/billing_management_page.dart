@@ -914,6 +914,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
   Future<void> _recordAdjustment(Map<String,dynamic> bill) async {
     final amount=TextEditingController();
     final reason=TextEditingController();
+    final originalAdjustment=TextEditingController();
     String type='refund';
     final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(
       builder:(context,setDialog)=>AlertDialog(
@@ -929,6 +930,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
             ],
             onChanged:(value){if(value!=null)setDialog(()=>type=value);},
           ),
+          if(type=='reversal')TextField(controller:originalAdjustment,decoration:InputDecoration(labelText:_hi?'जिस Adjustment को reverse करना है उसका ID':'Original adjustment ID to reverse')),
           TextField(controller:amount,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:_hi?'राशि ₹':'Amount ₹')),
           TextField(controller:reason,maxLines:2,decoration:InputDecoration(labelText:_hi?'कारण अनिवार्य':'Reason (required)')),
         ]),
@@ -945,7 +947,10 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     await _save(()async{
       await _api.postAuthenticatedJson('/v1/billing/adjustments',{
         'id':id,'billId':bill['id'],'adjustmentType':type,'amount':value,
-        'reason':reason.text.trim(),'idempotencyKey':id,'payload':{'source':'billing_admin'},
+        'reason':reason.text.trim(),'idempotencyKey':id,'payload':{
+          'source':'billing_admin',
+          if(type=='reversal')'reversesAdjustmentId':originalAdjustment.text.trim(),
+        },
       });
     });
   }
