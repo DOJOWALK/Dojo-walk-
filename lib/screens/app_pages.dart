@@ -2654,7 +2654,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               ],
               onChanged: selectedBillingPlan.startsWith('monthly_') ? null : (value) => refresh(() {
                 onboardingQuote = null;
-                        selectedDuration = value ?? 30;
+                selectedDuration = value ?? 30;
                 if (selectedDuration == customDurationValue) {
                   duration.clear();
                 } else {
@@ -2664,7 +2664,18 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
               }),
             ),
             if (selectedDuration == customDurationValue)
-              _customerField(duration, hi ? 'अवधि मिनट में लिखें' : 'Enter duration in minutes', keyboard: TextInputType.number),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: TextField(
+                  controller: duration,
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) => refresh(() => onboardingQuote = null),
+                  decoration: InputDecoration(
+                    labelText: hi ? 'अवधि मिनट में लिखें' : 'Enter duration in minutes',
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ),
             if (selectedBillingPlan == 'temporary') Text(hi ? 'अंतिम पैकेज कीमत प्रकाशित Pricing & Plans और बिल योग्य दिनों के अनुसार तय होगी।' : 'Final package pricing is calculated from published Pricing & Plans and billable days.'),
             if (selectedBillingPlan.startsWith('monthly_')) Text(hi ? 'मासिक फीस तय है। रविवार की बुकिंग नीचे अलग से चुनें।' : 'Fixed monthly fee. Set Sunday booking separately below.'),
             _customerField(notes, hi ? 'नोट्स' : 'Notes'),
@@ -2687,6 +2698,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                   : (hi ? 'चुनने पर Sunday का विकल्प खुलेगा।' : 'Choose this to set Sunday walks.')),
               value: days.contains(7),
               onChanged: selectedBillingPlan == 'temporary' ? null : (value) => refresh(() {
+                onboardingQuote = null;
                 if (value == true) {
                   days.add(7);
                   if (selectedSundaySession == 'off') selectedSundaySession = 'morning';
@@ -2717,7 +2729,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                 ],
                 onChanged: selectedBillingPlan == 'temporary' ? null : (value) => refresh(() {
                   onboardingQuote = null;
-                          selectedSundaySession = value ?? 'morning';
+                  selectedSundaySession = value ?? 'morning';
                   error = null;
                 }),
               ),
