@@ -344,7 +344,7 @@ class _HomeShellState extends State<HomeShell> {
         );
         break;
       case 'billing':
-        page = const BillingManagementPage();
+        page = BillingManagementPage(data: widget.data);
         break;
       case 'reports':
         page = ReportsPage(data: widget.data);
