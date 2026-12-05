@@ -2484,6 +2484,9 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                         textCapitalization: TextCapitalization.characters,
                         decoration: InputDecoration(
                           labelText: hi ? 'UPI Reference (वैकल्पिक)' : 'UPI Reference (optional)',
+                          helperText: hi
+                              ? 'इसे खाली छोड़ सकते हैं। UPI payment सेव करने के लिए Reference ज़रूरी नहीं है।'
+                              : 'You can leave this blank. A reference is not required to save a UPI payment.',
                           border: const OutlineInputBorder(),
                         ),
                       ),
