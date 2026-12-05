@@ -125,7 +125,7 @@ export async function handlePublicPricingRequest(request, env, url) {
   if (url.pathname !== "/v1/public/pricing") return null;
   const headers = {
     "content-type": "application/json; charset=utf-8",
-    "cache-control": "public, max-age=30, stale-while-revalidate=60",
+    "cache-control": "no-store",
     "access-control-allow-origin": "*",
     "access-control-allow-methods": "GET, OPTIONS",
     "access-control-allow-headers": "Accept, Content-Type",
