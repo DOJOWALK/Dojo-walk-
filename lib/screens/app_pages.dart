@@ -1486,6 +1486,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
   Map<String, dynamic>? publishedQuote;
   String? quoteError;
   String? pendingBookingId;
+  DateTime? pendingBookingCreatedAt;
   bool quoteLoading = false;
   bool saving = false;
 
@@ -1516,6 +1517,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
     publishedQuote = null;
     quoteError = null;
     pendingBookingId = null;
+    pendingBookingCreatedAt = null;
   }
 
   String _dateKey(DateTime value) =>
@@ -1785,6 +1787,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
             final effectiveSession = walks == 1 ? (session == 'evening' ? 'evening' : 'morning') : 'both';
             final periodStart = DateTime(startDate.year, startDate.month, startDate.day);
             final periodEnd = DateTime.parse(quote['periodEnd'].toString());
+            final bookingCreatedAt = pendingBookingCreatedAt ??= BusinessTime.now();
             final booking = WalkBooking(
               id: pendingBookingId ??= nextNumericId(NumericIdCategory.booking, widget.data.bookings.map((item) => item.id)),
               customerId: c.id,
@@ -1800,6 +1803,7 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
               sundaySession: temporary ? 'both' : sundayEnabled ? sundaySession : 'off',
               durationMinutes: duration,
               customTimes: configuredTimes,
+              createdAt: bookingCreatedAt,
             );
             try {
               await AppRepository.instance.createExistingCustomerBookingBillBundle(
