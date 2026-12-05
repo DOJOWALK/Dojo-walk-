@@ -766,6 +766,15 @@ class _BillingManagementPageState extends State<BillingManagementPage>
             _invoiceRow('Refunded',_money(invoice['refundedAmount'])),
             _invoiceRow('Outstanding',_money(invoice['outstandingAmount'])),
             const Divider(),
+            Text(_hi?'Ledger Reconciliation':'Ledger reconciliation',style:const TextStyle(fontWeight:FontWeight.bold)),
+            _invoiceRow(_hi?'Payment ledger':'Payment ledger',_money(invoice['reconciliation']?['paymentLedgerTotal'])),
+            _invoiceRow(_hi?'Refund ledger':'Refund ledger',_money(invoice['reconciliation']?['refundLedgerTotal'])),
+            Row(children:[
+              Icon(invoice['reconciliation']?['isBalanced']==true?Icons.check_circle:Icons.warning_amber_rounded,color:invoice['reconciliation']?['isBalanced']==true?Colors.green:Colors.red,size:18),
+              const SizedBox(width:6),
+              Expanded(child:Text(invoice['reconciliation']?['isBalanced']==true?(_hi?'Ledger मिलान सही':'Ledger balanced'):'Ledger mismatch • Payment ${_money(invoice['reconciliation']?['paymentLedgerDifference'])} • Refund ${_money(invoice['reconciliation']?['refundLedgerDifference'])}')),
+            ]),
+            const Divider(),
             Text(_hi?'Payment History':'Payment history',style:const TextStyle(fontWeight:FontWeight.bold)),
             for(final payment in _maps(invoice['payments']))
               Text('${_date(payment['paidAt'])} • ${payment['method']} • ${_money(payment['amount'])}'),
@@ -805,6 +814,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
       final payments=_maps(invoice['payments']);
       final adjustments=_maps(invoice['adjustments']);
       final auditEvents=_maps(invoice['auditEvents']);
+      final reconciliation=invoice['reconciliation'] is Map?Map<String,dynamic>.from(invoice['reconciliation'] as Map):<String,dynamic>{};
       pdf.addPage(pw.MultiPage(
         pageFormat:PdfPageFormat.a4,
         margin:const pw.EdgeInsets.all(30),
@@ -850,6 +860,20 @@ class _BillingManagementPageState extends State<BillingManagementPage>
             cellStyle:const pw.TextStyle(fontSize:10),
             cellPadding:const pw.EdgeInsets.all(7),
             border:pw.TableBorder.all(color:PdfColor.fromHex('#E5E5E5'),width:.5),
+          ),
+          pw.SizedBox(height:12),
+          pw.Text('LEDGER RECONCILIATION',style:pw.TextStyle(fontSize:12,fontWeight:pw.FontWeight.bold,color:PdfColor.fromHex('#F47B20'))),
+          pw.Table.fromTextArray(
+            headers:['Ledger','Amount'],
+            data:[
+              ['Payment ledger',_money(reconciliation['paymentLedgerTotal'])],
+              ['Refund ledger',_money(reconciliation['refundLedgerTotal'])],
+              ['Payment difference',_money(reconciliation['paymentLedgerDifference'])],
+              ['Refund difference',_money(reconciliation['refundLedgerDifference'])],
+              ['Status',reconciliation['isBalanced']==true?'Balanced':'MISMATCH'],
+            ],
+            cellStyle:const pw.TextStyle(fontSize:9),
+            cellPadding:const pw.EdgeInsets.all(6),
           ),
           pw.SizedBox(height:16),
           pw.Text('PAYMENT HISTORY',style:pw.TextStyle(fontSize:12,fontWeight:pw.FontWeight.bold,color:PdfColor.fromHex('#F47B20'))),
