@@ -495,9 +495,15 @@ class _HomeShellState extends State<HomeShell> {
                     ),
                   ),
                   ListTile(
+                    leading: const Icon(Icons.event_note_outlined),
+                    title: Text(t.locale.languageCode == 'hi' ? 'बुकिंग्स' : 'Bookings'),
+                    subtitle: Text(t.locale.languageCode == 'hi' ? 'सभी ग्राहक बुकिंग और प्लान देखें' : 'View all customer bookings and plans'),
+                    onTap: () { Navigator.pop(context); _openManageDestination(context, 'bookings'); },
+                  ),
+                  ListTile(
                     leading: const Icon(Icons.sell_outlined),
                     title: Text(t.locale.languageCode == 'hi' ? 'Pricing & Plans' : 'Pricing & Plans'),
-                    subtitle: Text(t.locale.languageCode == 'hi' ? 'मास्टर Owner प्रोफाइल और निजी सुरक्षा सेटिंग्स' : 'Owner profile and private security settings'),
+                    subtitle: Text(t.locale.languageCode == 'hi' ? 'मासिक और अस्थायी प्लान की कीमतें मैनेज करें' : 'Manage monthly and temporary plan pricing'),
                     onTap: () { Navigator.pop(context); _openManageDestination(context, 'pricing'); },
                   ),
                   ListTile(
@@ -549,6 +555,13 @@ class _HomeShellState extends State<HomeShell> {
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => NotificationsPage(data: widget.data),
                 )),
+              ),
+              Builder(
+                builder: (menuContext) => IconButton(
+                  tooltip: t.locale.languageCode == 'hi' ? 'मेनू खोलें' : 'Open menu',
+                  icon: const Icon(Icons.menu_rounded),
+                  onPressed: () => Scaffold.of(menuContext).openDrawer(),
+                ),
               ),
             ],
           ),
