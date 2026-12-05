@@ -5,7 +5,6 @@ import {
   validateBillRecord,
   validateBillingPayment,
   validateBillingAdjustment,
-  validateCoupon,
 } from "../src/billing-validation.mjs";
 
 const pricing = () => ({
