@@ -94,7 +94,7 @@ async function resolveDiscount(env,userId,body,customerId,planId,bookingType,bas
     const config=JSON.parse(row.payload);
     if(Array.isArray(config.bookingTypes)&&!config.bookingTypes.includes(bookingType))throw new Error("Discount is not eligible for this booking type");
     if(Array.isArray(config.planIds)&&!config.planIds.includes(planId))throw new Error("Discount is not eligible for this plan");
-    return discountValue(base,config);
+    return {amount:discountValue(base,config),code:null};
   }
   if(body.couponCode){
     const code=required(body.couponCode,"coupon code",48).toUpperCase();
@@ -118,7 +118,7 @@ async function resolveDiscount(env,userId,body,customerId,planId,bookingType,bas
 }
 async function latestPricing(env, userId, scope) {
   return env.DB.prepare(
-    "SELECT id,version_number,pricing_scope,status,effective_at,applies_to,payload FROM cloud_pricing_versions WHERE user_id=? AND pricing_scope=? AND status='published' AND effective_at<=? ORDER BY effective_at DESC,version_number DESC LIMIT 1"
+    "SELECT id,version_number,pricing_scope,status,effective_at,applies_to,payload FROM cloud_pricing_versions WHERE user_id=? AND pricing_scope=? AND status IN ('published','scheduled') AND effective_at<=? ORDER BY effective_at DESC,version_number DESC LIMIT 1"
   ).bind(userId,scope,nowIso()).first();
 }
 async function handlePricing(request, env, userId, url) {
@@ -198,7 +198,7 @@ async function handleBills(request, env, userId, url) {
     if(!["monthly","temporary"].includes(bookingType))return json({error:"Unsupported booking type"},400);
     const versionId=required(body.pricingVersionId,"pricing version id");
     const version=await env.DB.prepare("SELECT id,pricing_scope,status,effective_at,payload FROM cloud_pricing_versions WHERE user_id=? AND id=?").bind(userId,versionId).first();
-    if(!version||version.status!=="published"||Date.parse(version.effective_at)>Date.now()||version.pricing_scope!==bookingType)return json({error:"An effective published pricing version for this booking type is required"},409);
+    if(!version||!["published","scheduled"].includes(version.status)||Date.parse(version.effective_at)>Date.now()||version.pricing_scope!==bookingType)return json({error:"An effective published pricing version for this booking type is required"},409);
     const pricing=JSON.parse(version.payload),planId=required(body.planId,"plan id");
     const plan=(Array.isArray(pricing.plans)?pricing.plans:[]).find(item=>item&&item.id===planId);
     if(!plan)return json({error:"Plan is not present in the selected published pricing version"},400);
@@ -296,13 +296,14 @@ async function handlePayments(request, env, userId, url) {
     const statements = [
       env.DB.prepare("INSERT INTO cloud_billing_payments (user_id,id,bill_id,customer_id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,idempotency_key,payload,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
         .bind(userId,id,billId,bill.customer_id,valid.paidAmount,valid.method,valid.cash,valid.upi,body.reference??null,valid.paidAt,idem,JSON.stringify(valid.payload),updated),
-      env.DB.prepare("UPDATE cloud_bills SET received_amount_rupees=?,outstanding_amount_rupees=?,payment_status=?,billing_status=CASE WHEN billing_status IN ('generated','pending','partially_paid','paid','overdue') THEN CASE WHEN ?=0 THEN 'paid' WHEN ?>0 THEN 'partially_paid' ELSE 'pending' END ELSE billing_status END,updated_at=? WHERE user_id=? AND id=?")
-        .bind(received,outstanding,status,outstanding,received,updated,userId,billId),
+      env.DB.prepare("UPDATE cloud_bills SET received_amount_rupees=received_amount_rupees+?,outstanding_amount_rupees=MAX(0,final_amount_rupees-(received_amount_rupees+?)),payment_status=CASE WHEN received_amount_rupees+?>final_amount_rupees THEN 'overpaid_review' WHEN received_amount_rupees+?=final_amount_rupees THEN 'paid' WHEN received_amount_rupees+?>0 THEN 'partially_paid' ELSE 'unpaid' END,billing_status=CASE WHEN billing_status IN ('generated','pending','partially_paid','paid','overdue') THEN CASE WHEN received_amount_rupees+? >= final_amount_rupees THEN 'paid' WHEN received_amount_rupees+?>0 THEN 'partially_paid' ELSE 'pending' END ELSE billing_status END,updated_at=? WHERE user_id=? AND id=?")
+        .bind(valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,valid.paidAmount,updated,userId,billId),
       env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
         .bind(userId,safeId("audit"),"bill",billId,"payment_recorded",null,JSON.stringify({received:bill.received_amount_rupees,outstanding:bill.outstanding_amount_rupees}),JSON.stringify({paymentId:id,received,outstanding,status}),updated),
     ];
     try { await env.DB.batch(statements); } catch(error) { return json({error:error instanceof Error?error.message:"Payment could not be recorded"},409); }
-    return json({ok:true,id,billId,receivedAmount:received,outstandingAmount:outstanding,paymentStatus:status},201);
+    const current=await env.DB.prepare("SELECT received_amount_rupees,outstanding_amount_rupees,payment_status FROM cloud_bills WHERE user_id=? AND id=?").bind(userId,billId).first();
+    return json({ok:true,id,billId,receivedAmount:current.received_amount_rupees,outstandingAmount:current.outstanding_amount_rupees,paymentStatus:current.payment_status},201);
   }
   if (request.method === "GET" && url.pathname === "/v1/billing/payments") {
     const billId = url.searchParams.get("billId");
