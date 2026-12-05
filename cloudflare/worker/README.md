@@ -30,7 +30,7 @@ The live `dojo-walk-main` database has the base schema and migrations `0002_auth
 
 **Fresh database:** apply `cloudflare/d1/schema.sql` once. It is a complete schema snapshot and already includes the structures from migrations 0002–0008; do not run the numbered migrations on top of it.
 
-**Existing live database:** do not reapply `schema.sql`. Apply only migrations not yet present, in numeric order. For the currently documented live database, that means 0007 followed by 0008. Migration 0008 assumes `auth_users` already exists from migration 0002. The full `schema.sql` includes the `owner_name` and `phone` columns, so it is an alternative fresh-database setup path, not a pre-migration baseline.
+**Existing live database:** do not reapply `schema.sql`. Apply only migrations not yet present, in numeric order. For the currently documented live database, apply pending migrations in numeric order, including 0007–0010 (0009 is a legacy coupon-limit migration; 0010 removes that obsolete coupon storage). Migration 0008 assumes `auth_users` already exists from migration 0002. The full `schema.sql` includes the `owner_name` and `phone` columns, so it is an alternative fresh-database setup path, not a pre-migration baseline.
 
 ## Safe first-time setup (manual)
 1. The base schema and authentication migration have been applied to the live `dojo-walk-main` database; the auth tables were verified.
