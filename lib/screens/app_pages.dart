@@ -1473,11 +1473,17 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
   final thirdWalkTime = TextEditingController(text: '13:00');
   final fourthWalkTime = TextEditingController(text: '19:00');
   DateTime startDate = BusinessTime.now();
+  DateTime temporaryEndDate = BusinessTime.now().add(const Duration(days: 29));
+  int temporaryWalkCount = 1;
+  int temporaryDuration = 30;
   bool sundayEnabled = false;
   String sundaySession = 'morning';
   String bookingPaymentStatus = 'pay_later';
   String bookingPaymentMethod = 'cash';
   final TextEditingController bookingPaidAmount = TextEditingController();
+  Map<String, dynamic>? publishedQuote;
+  String? quoteError;
+  bool quoteLoading = false;
   bool saving = false;
 
   @override
@@ -1497,6 +1503,60 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
     super.dispose();
   }
 
+  void _invalidateQuote() {
+    publishedQuote = null;
+    quoteError = null;
+  }
+
+  String _dateKey(DateTime value) =>
+      '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
+
+  DateTime _monthlyEndDate(DateTime start) {
+    final nextMonth = DateTime(start.year, start.month + 1, 1);
+    final lastDay = DateTime(nextMonth.year, nextMonth.month + 1, 0).day;
+    final renewal = DateTime(nextMonth.year, nextMonth.month, start.day.clamp(1, lastDay).toInt());
+    return renewal.subtract(const Duration(days: 1));
+  }
+
+  Future<void> _calculateQuote({
+    required int walks,
+    required int duration,
+    required bool temporary,
+  }) async {
+    setState(() { quoteLoading = true; quoteError = null; publishedQuote = null; });
+    try {
+      final start = DateTime(startDate.year, startDate.month, startDate.day);
+      final end = temporary
+          ? DateTime(temporaryEndDate.year, temporaryEndDate.month, temporaryEndDate.day)
+          : _monthlyEndDate(start);
+      if (temporary && end.isBefore(start)) {
+        throw ArgumentError(Localizations.localeOf(context).languageCode == 'hi'
+            ? 'अंतिम तारीख, शुरू होने की तारीख के बाद रखें।'
+            : 'End date must be on or after the start date.');
+      }
+      final result = await AuthService.instance.postAuthenticatedJson(
+        '/v1/billing/quotes',
+        {
+          'customerId': widget.customer.id,
+          'bookingType': temporary ? 'temporary' : 'monthly',
+          'walksPerDay': walks,
+          'walkDurationMinutes': duration,
+          'billingPeriodStart': _dateKey(start),
+          if (temporary) 'billingPeriodEnd': _dateKey(end),
+          'sundayAddonSelected': !temporary && sundayEnabled,
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        publishedQuote = Map<String, dynamic>.from(result);
+        quoteLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { quoteError = error.toString(); quoteLoading = false; });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final hi = Localizations.localeOf(context).languageCode == 'hi';
@@ -1506,11 +1566,18 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
     final once = plan == 'monthly_once';
     final triple = plan == 'monthly_triple';
     final quad = plan == 'monthly_quad';
-    final fee = BookingLifecycleEngine.upgradePlanFee(plan);
+    final monthlyWalks = once ? 1 : plan == 'monthly_both' ? 2 : triple ? 3 : 4;
+    final walks = temporary ? temporaryWalkCount : monthlyWalks;
+    final duration = temporary ? temporaryDuration : 30;
     final days = temporary ? [1, 2, 3, 4, 5, 6, 7] : [
       ...c.days.where((day) => day != 7),
       if (sundayEnabled) 7,
     ]..sort();
+    final quote = publishedQuote;
+    final quotedTotal = (quote?['finalAmount'] as num?)?.toInt();
+    final received = bookingPaymentStatus == 'pay_later'
+        ? 0 : (int.tryParse(bookingPaidAmount.text.trim()) ?? 0);
+
     return Scaffold(
       appBar: AppBar(title: Text(hi ? 'नई Booking जोड़ें' : 'Add Booking')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -1522,52 +1589,74 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
           isExpanded: true,
           decoration: InputDecoration(labelText: hi ? 'इस Booking के लिए डॉग चुनें' : 'Choose dog for this booking'),
           items: c.customerPets.map((pet) => DropdownMenuItem(value: pet.id, child: Text(pet.name))).toList(),
-          onChanged: (value) => setState(() => selectedPetId = value ?? selectedPetId),
+          onChanged: (value) => setState(() { selectedPetId = value ?? selectedPetId; _invalidateQuote(); }),
         ),
         const SizedBox(height: 8),
         Text(
-          hi ? 'Booking सिर्फ़ आपके Save करने पर बनेगी। अपने आप कोई दूसरी Booking नहीं बनेगी।' : 'This booking is created only when you tap Save. No additional booking is created automatically.',
+          hi ? 'Booking सिर्फ़ Save करने पर बनेगी। ग्राहक का मौजूदा रिकॉर्ड नहीं बदलेगा।' : 'The new booking is created only when you save. The existing customer record is not replaced.',
           style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
         ),
         const SizedBox(height: 12),
         Text(hi ? 'नया प्लान चुनें' : 'Choose a new plan', style: Theme.of(context).textTheme.titleMedium),
-        RadioListTile<String>(value: 'monthly_both', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'सुबह + शाम – ₹2,999/माह' : 'Morning + Evening – ₹2,999/month')),
-        RadioListTile<String>(value: 'monthly_once', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'रोज़ एक वॉक – ₹1,999/माह' : 'One walk daily – ₹1,999/month')),
-        RadioListTile<String>(value: 'monthly_triple', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'रोज़ 3 वॉक – ₹3,999/माह' : 'Three walks daily – ₹3,999/month')),
-        RadioListTile<String>(value: 'monthly_quad', groupValue: plan, onChanged: (v) => setState(() => plan = v!), title: Text(hi ? 'रोज़ 4 वॉक – ₹4,999/माह' : 'Four walks daily – ₹4,999/month')),
-        ListTile(
-          leading: const Icon(Icons.info_outline, color: Color(0xFF64748B)),
-          title: Text(hi ? 'टेम्पररी Booking' : 'Temporary booking'),
-          subtitle: Text(hi
-              ? 'इस पुराने Rebooking फ़ॉर्म में Temporary पैकेज और बिलिंग अभी उपलब्ध नहीं हैं। गलत रेट से Booking सेव नहीं होगी।'
-              : 'Temporary packages and billing are not yet supported in this legacy rebooking form. No booking will be saved at an incorrect rate.'),
-          enabled: false,
-        ),
+        RadioListTile<String>(value: 'monthly_both', groupValue: plan, onChanged: (v) => setState(() { plan = v!; _invalidateQuote(); }), title: Text(hi ? 'सुबह + शाम' : 'Morning + Evening')),
+        RadioListTile<String>(value: 'monthly_once', groupValue: plan, onChanged: (v) => setState(() { plan = v!; _invalidateQuote(); }), title: Text(hi ? 'रोज़ एक वॉक' : 'One walk daily')),
+        RadioListTile<String>(value: 'monthly_triple', groupValue: plan, onChanged: (v) => setState(() { plan = v!; _invalidateQuote(); }), title: Text(hi ? 'रोज़ 3 वॉक' : 'Three walks daily')),
+        RadioListTile<String>(value: 'monthly_quad', groupValue: plan, onChanged: (v) => setState(() { plan = v!; _invalidateQuote(); }), title: Text(hi ? 'रोज़ 4 वॉक' : 'Four walks daily')),
+        RadioListTile<String>(value: 'temporary', groupValue: plan, onChanged: (v) => setState(() { plan = v!; _invalidateQuote(); }), title: Text(hi ? 'टेम्पररी पैकेज (एक बार)' : 'Temporary package (one-time)')),
+        if (temporary) ...[
+          const SizedBox(height: 8),
+          DropdownButtonFormField<int>(
+            value: temporaryWalkCount,
+            decoration: InputDecoration(labelText: hi ? 'रोज़ कितनी वॉक' : 'Walks per day'),
+            items: [1, 2, 3, 4].map((v) => DropdownMenuItem(value: v, child: Text('$v'))).toList(),
+            onChanged: (v) => setState(() { temporaryWalkCount = v ?? 1; _invalidateQuote(); }),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<int>(
+            value: temporaryDuration,
+            decoration: InputDecoration(labelText: hi ? 'हर वॉक की अवधि' : 'Duration per walk'),
+            items: [15, 20, 30, 45, 60, 90].map((v) => DropdownMenuItem(value: v, child: Text('$v min'))).toList(),
+            onChanged: (v) => setState(() { temporaryDuration = v ?? 30; _invalidateQuote(); }),
+          ),
+        ],
         if (once) ...[
           const Divider(),
           Text(hi ? 'रोज़ का समय' : 'Daily session'),
-          RadioListTile<String>(value: 'morning', groupValue: session, onChanged: (v) => setState(() => session = v!), title: Text(hi ? 'सुबह' : 'Morning')),
-          RadioListTile<String>(value: 'evening', groupValue: session, onChanged: (v) => setState(() => session = v!), title: Text(hi ? 'शाम' : 'Evening')),
+          RadioListTile<String>(value: 'morning', groupValue: session, onChanged: (v) => setState(() { session = v!; _invalidateQuote(); }), title: Text(hi ? 'सुबह' : 'Morning')),
+          RadioListTile<String>(value: 'evening', groupValue: session, onChanged: (v) => setState(() { session = v!; _invalidateQuote(); }), title: Text(hi ? 'शाम' : 'Evening')),
         ],
-        if (triple || quad) ...[
+        if (triple || quad || (temporary && walks >= 3)) ...[
           const Divider(),
           Text(hi ? 'हर वॉक का अलग समय (24 घंटे)' : 'Set each walk time (24-hour format)'),
-          TextField(controller: thirdWalkTime, decoration: InputDecoration(labelText: hi ? 'तीसरी वॉक (HH:mm)' : 'Third walk (HH:mm)')),
-          if (quad) TextField(controller: fourthWalkTime, decoration: InputDecoration(labelText: hi ? 'चौथी वॉक (HH:mm)' : 'Fourth walk (HH:mm)')),
+          TextField(controller: thirdWalkTime, onChanged: (_) => setState(_invalidateQuote), decoration: InputDecoration(labelText: hi ? 'तीसरी वॉक (HH:mm)' : 'Third walk (HH:mm)')),
+          if (quad || (temporary && walks >= 4))
+            TextField(controller: fourthWalkTime, onChanged: (_) => setState(_invalidateQuote), decoration: InputDecoration(labelText: hi ? 'चौथी वॉक (HH:mm)' : 'Fourth walk (HH:mm)')),
         ],
         ListTile(
           title: Text(hi ? 'शुरू होने की तारीख' : 'Start date'),
-          subtitle: Text('${startDate.day}/${startDate.month}/${startDate.year}'),
+          subtitle: Text(_dateKey(startDate)),
           trailing: const Icon(Icons.calendar_month),
           onTap: () async {
             final picked = await showDatePicker(context: context, initialDate: startDate,
               firstDate: DateTime(2020), lastDate: DateTime(2100));
-            if (picked != null) setState(() => startDate = DateTime(picked.year, picked.month, picked.day));
+            if (picked != null) setState(() { startDate = DateTime(picked.year, picked.month, picked.day); if (temporaryEndDate.isBefore(startDate)) temporaryEndDate = startDate.add(const Duration(days: 29)); _invalidateQuote(); });
           },
         ),
+        if (temporary)
+          ListTile(
+            title: Text(hi ? 'अंतिम तारीख' : 'End date'),
+            subtitle: Text(_dateKey(temporaryEndDate)),
+            trailing: const Icon(Icons.event),
+            onTap: () async {
+              final picked = await showDatePicker(context: context,
+                initialDate: temporaryEndDate.isBefore(startDate) ? startDate : temporaryEndDate,
+                firstDate: startDate, lastDate: startDate.add(const Duration(days: 366)));
+              if (picked != null) setState(() { temporaryEndDate = DateTime(picked.year, picked.month, picked.day); _invalidateQuote(); });
+            },
+          ),
         if (!temporary) ...[
-          CheckboxListTile(value: sundayEnabled, onChanged: (v) => setState(() => sundayEnabled = v ?? false),
-            title: Text(hi ? 'रविवार की वॉक भी रखें' : 'Include Sunday walks')),
+          CheckboxListTile(value: sundayEnabled, onChanged: (v) => setState(() { sundayEnabled = v ?? false; _invalidateQuote(); }),
+            title: Text(hi ? 'रविवार की वॉक भी रखें (Sunday Add-on)' : 'Include Sunday walks (Sunday Add-on)')),
           if (sundayEnabled)
             DropdownButtonFormField<String>(value: sundaySession,
               decoration: InputDecoration(labelText: hi ? 'रविवार का समय' : 'Sunday session'),
@@ -1575,10 +1664,45 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
                 DropdownMenuItem(value: 'morning', child: Text(hi ? 'केवल सुबह' : 'Morning only')),
                 DropdownMenuItem(value: 'evening', child: Text(hi ? 'केवल शाम' : 'Evening only')),
                 DropdownMenuItem(value: 'both', child: Text(hi ? 'सुबह + शाम' : 'Morning + Evening')),
-              ], onChanged: (v) => setState(() => sundaySession = v ?? 'morning')),
+              ], onChanged: (v) => setState(() { sundaySession = v ?? 'morning'; _invalidateQuote(); })),
         ] else
           ListTile(leading: const Icon(Icons.check_circle, color: Colors.green),
-            title: Text(hi ? 'टेम्पररी प्लान में रविवार शामिल है' : 'Sunday is included in temporary plan')),
+            title: Text(hi ? 'रविवार बिल योग्य दिन में शामिल है' : 'Sundays remain billable service days')),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: quoteLoading ? null : () => _calculateQuote(
+            walks: walks, duration: duration, temporary: temporary,
+          ),
+          icon: quoteLoading
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.calculate_outlined),
+          label: Text(quoteLoading ? (hi ? 'गणना हो रही है…' : 'Calculating…') : (hi ? 'प्रकाशित कीमत निकालें' : 'Calculate published price')),
+        ),
+        if (quoteError != null)
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text(quoteError!, style: const TextStyle(color: Colors.red))),
+        if (quote != null) ...[
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${quote['planName'] ?? ''} • ${quote['walksPerDay']} ${hi ? 'वॉक/दिन' : 'walks/day'} • ${quote['duration']} min',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                if (temporary) ...[
+                  Text('${hi ? 'पैकेज प्रति दिन' : 'Daily package'}: ₹${quote['unitPrice']}'),
+                  Text('${hi ? 'बिल योग्य दिन' : 'Billable days'}: ${quote['billableDays']}'),
+                  Text('${hi ? 'अतिरिक्त छुट्टियाँ हटाईं' : 'Additional holidays excluded'}: ${(quote['holidayDates'] as List? ?? const []).length}'),
+                ],
+                Text('${hi ? 'प्लान कीमत' : 'Plan amount'}: ₹${quote['originalAmount']}'),
+                if ((quote['sundayAddonAmount'] as num? ?? 0) > 0)
+                  Text('${hi ? 'Sunday Add-on' : 'Sunday Add-on'}: ₹${quote['sundayAddonAmount']}'),
+                Text('${hi ? 'छूट' : 'Discount'}: ₹${quote['discountAmount'] ?? 0}'),
+                const Divider(),
+                Text('${hi ? 'कुल देय' : 'Total payable'}: ₹${quote['finalAmount']}',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              ]),
+            ),
+          ),
+        ],
         const Divider(),
         Text(hi ? 'पेमेंट जानकारी' : 'Payment details', style: Theme.of(context).textTheme.titleMedium),
         DropdownButtonFormField<String>(
@@ -1586,9 +1710,10 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
           decoration: InputDecoration(labelText: hi ? 'पेमेंट स्थिति' : 'Payment status'),
           items: [
             DropdownMenuItem(value: 'pay_later', child: Text(hi ? 'Pay Later – बाद में देंगे' : 'Pay Later')),
+            DropdownMenuItem(value: 'partial', child: Text(hi ? 'Advance – कुछ रकम मिली' : 'Advance – partial amount received')),
             DropdownMenuItem(value: 'paid', child: Text(hi ? 'Paid – पूरी फीस मिली' : 'Paid – fully paid')),
           ],
-          onChanged: (v) => setState(() => bookingPaymentStatus = v ?? 'pay_later'),
+          onChanged: (v) => setState(() { bookingPaymentStatus = v ?? 'pay_later'; }),
         ),
         if (bookingPaymentStatus != 'pay_later') ...[
           DropdownButtonFormField<String>(
@@ -1601,101 +1726,81 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
             onChanged: (v) => setState(() => bookingPaymentMethod = v ?? 'cash'),
           ),
           TextField(controller: bookingPaidAmount, keyboardType: TextInputType.number,
+            onChanged: (_) => setState(() {}),
             decoration: InputDecoration(labelText: hi ? 'मिली हुई रकम (₹)' : 'Amount received (₹)')),
         ],
         const SizedBox(height: 16),
         FilledButton.icon(
-          onPressed: saving ? null : () async {
-            if (temporary) {
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text(hi
-                    ? 'इस फ़ॉर्म से Temporary Booking सेव नहीं की जा सकती।'
-                    : 'Temporary bookings cannot be saved from this form yet.'),
-              ));
+          onPressed: saving || quoteLoading || quote == null ? null : () async {
+            if (quotedTotal == null) return;
+            if (bookingPaymentStatus == 'paid' && received != quotedTotal) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'Paid के लिए पूरी उद्धृत रकम दर्ज करें।' : 'Enter the exact quoted total for Paid.')));
               return;
             }
-            final received = bookingPaymentStatus == 'pay_later' ? 0 : (int.tryParse(bookingPaidAmount.text.trim()) ?? 0);
-            if (triple || quad) {
-              final existingTimes = c.customTimes.length >= 2
-                  ? c.customTimes.take(2).toList()
-                  : <String>[
-                      c.time,
-                      c.eveningTime.isNotEmpty ? c.eveningTime : '18:00',
-                    ];
-              final slots = <String>[
-                ...existingTimes,
-                thirdWalkTime.text.trim(),
-                if (quad) fourthWalkTime.text.trim(),
-              ];
-              bool validTime(String value) {
-                final parts = value.split(':');
-                if (parts.length != 2) return false;
-                final hour = int.tryParse(parts[0]);
-                final minute = int.tryParse(parts[1]);
-                return hour != null && hour >= 0 && hour <= 23 &&
-                    minute != null && minute >= 0 && minute <= 59;
-              }
-              if (slots.any((slot) => !validTime(slot)) ||
-                  slots.toSet().length != slots.length) {
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text(hi
-                      ? 'हर वॉक के लिए सही और अलग समय दर्ज करें।'
-                      : 'Enter a valid, unique time for every walk.'),
-                ));
-                return;
-              }
+            if (bookingPaymentStatus == 'partial' && (received <= 0 || received >= quotedTotal)) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'Advance रकम कुल कीमत से कम और शून्य से अधिक होनी चाहिए।' : 'Advance must be greater than zero and less than the quoted total.')));
+              return;
             }
-            final paymentIssue =
-                CustomerBookingEngine.rejoiningBookingPaymentIssue(
-              paymentStatus: bookingPaymentStatus,
-              received: received,
-              fee: fee,
-              temporary: temporary,
-            );
-            if (paymentIssue != null) {
-              final message = paymentIssue == 'rejoining_paid_amount_mismatch'
-                  ? (hi ? 'Paid के लिए पूरी फीस दर्ज करें।' : 'Enter the full plan fee for Paid.')
-                  : (hi ? 'मिली हुई रकम दर्ज करें।' : 'Enter the amount received.');
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+            if (received > quotedTotal) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'मिली हुई रकम कुल कीमत से अधिक नहीं हो सकती।' : 'Received amount cannot exceed the quoted total.')));
+              return;
+            }
+            if (temporary && temporaryEndDate.isBefore(startDate)) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'अंतिम तारीख सही चुनें।' : 'Choose a valid end date.')));
+              return;
+            }
+            final configuredTimes = <String>[
+              if (walks >= 1) (session == 'evening' && (once || (temporary && walks == 1)) && c.eveningTime.isNotEmpty ? c.eveningTime : c.time),
+              if (walks >= 2) (c.eveningTime.isNotEmpty ? c.eveningTime : '18:00'),
+              if (walks >= 3) thirdWalkTime.text.trim(),
+              if (walks >= 4) fourthWalkTime.text.trim(),
+            ];
+            bool validTime(String value) {
+              final parts = value.split(':');
+              if (parts.length != 2) return false;
+              final hour = int.tryParse(parts[0]);
+              final minute = int.tryParse(parts[1]);
+              return hour != null && hour >= 0 && hour <= 23 && minute != null && minute >= 0 && minute <= 59;
+            }
+            if (configuredTimes.length != walks || configuredTimes.any((slot) => !validTime(slot)) || configuredTimes.toSet().length != configuredTimes.length) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? 'हर वॉक के लिए सही और अलग समय दर्ज करें।' : 'Enter a valid, unique time for every walk.')));
               return;
             }
             setState(() => saving = true);
-            final effectiveSession = once ? session : temporary ? c.walkSession : 'both';
-            final configuredTimes = triple || quad
-                ? <String>[
-                    ...(c.customTimes.length >= 2
-                        ? c.customTimes.take(2)
-                        : <String>[
-                            c.time,
-                            c.eveningTime.isNotEmpty ? c.eveningTime : '18:00',
-                          ]),
-                    thirdWalkTime.text.trim(),
-                    if (quad) fourthWalkTime.text.trim(),
-                  ]
-                : const <String>[];
+            final effectiveSession = walks == 1 ? (session == 'evening' ? 'evening' : 'morning') : 'both';
+            final periodStart = DateTime(startDate.year, startDate.month, startDate.day);
+            final periodEnd = DateTime.parse(quote['periodEnd'].toString());
             final booking = WalkBooking(
               id: nextNumericId(NumericIdCategory.booking, widget.data.bookings.map((item) => item.id)),
-              customerId: c.id, billingPlan: plan, startDate: startDate, fee: fee,
+              customerId: c.id,
+              billingPlan: temporary ? 'temporary' : plan,
+              startDate: periodStart,
+              endDate: temporary ? DateTime(temporaryEndDate.year, temporaryEndDate.month, temporaryEndDate.day) : null,
+              fee: (quote['unitPrice'] as num?)?.toInt() ?? quotedTotal,
               petId: selectedPet.id, petName: selectedPet.name,
               days: days,
-              time: effectiveSession == 'evening' ? (c.eveningTime.isNotEmpty ? c.eveningTime : c.time) : c.time,
-              eveningTime: effectiveSession == 'both' ? (c.eveningTime.isNotEmpty ? c.eveningTime : '18:00') : '',
+              time: configuredTimes.first,
+              eveningTime: walks >= 2 ? configuredTimes[1] : '',
               walkSession: effectiveSession,
-              sundaySession: temporary ? (c.walkSession == 'evening' ? 'evening' : 'both') : sundayEnabled ? sundaySession : 'off',
-              durationMinutes: !temporary ? 30 : c.durationMinutes,
+              sundaySession: temporary ? 'both' : sundayEnabled ? sundaySession : 'off',
+              durationMinutes: duration,
               customTimes: configuredTimes,
             );
-            final payment = received > 0 ? FinanceEntry(
-              id: nextNumericId(NumericIdCategory.finance, const []), title: c.name,
-              amount: received, date: BusinessTime.now(), note: 'Booking payment',
-              customerId: c.id, bookingId: booking.id,
-              paymentMethod: bookingPaymentMethod,
-              paymentStatus: bookingPaymentStatus == 'paid' ? 'paid' : 'advance',
-            ) : null;
             try {
-              await AppRepository.instance.saveBookingBundle(widget.data, booking, payment: payment?.toJson());
+              await AppRepository.instance.createExistingCustomerBookingBillBundle(
+                widget.data,
+                c,
+                booking: booking,
+                bookingType: temporary ? 'temporary' : 'monthly',
+                pricingVersionId: quote['pricingVersionId'].toString(),
+                planId: quote['planId'].toString(),
+                billingPeriodStart: periodStart,
+                billingPeriodEnd: periodEnd,
+                initialPaymentAmount: received,
+                initialPaymentMethod: bookingPaymentMethod,
+              );
               if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? '${selectedPet.name} की नई Booking सेव हो गई।' : 'New booking for ${selectedPet.name} saved.')));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hi ? '${selectedPet.name} की नई Booking और Bill सेव हो गए।' : 'New booking and bill for ${selectedPet.name} were saved.')));
               Navigator.pop(context);
             } catch (error) {
               if (!mounted) return;
@@ -1703,8 +1808,8 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
             }
           },
-          icon: const Icon(Icons.save),
-          label: Text(hi ? 'नई Booking सेव करें' : 'Save new booking'),
+          icon: saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save),
+          label: Text(saving ? (hi ? 'सेव हो रहा है…' : 'Saving…') : (hi ? 'नई Booking और Bill सेव करें' : 'Save booking and bill')),
         ),
       ]),
     );
