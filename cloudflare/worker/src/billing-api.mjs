@@ -287,6 +287,46 @@ async function pricingAppliesToBooking(env,userId,version,customerId,bookingId,p
   }
   return false;
 }
+function buildBillWriteStatements({
+  env,userId,body,id,customerId,bookingId,invoiceNumber,idempotencyKey,
+  start,end,invoiceDate,dueDate,billingStatus,payment,original,addon,discount,
+  finalAmount,receivedAmount,outstandingAmount,versionId,snapshot,created,
+  initialPayment,discountResult,bookingType,monthlyProfile,nextRenewalDate,
+  joiningDate,anchorDay,addonVersionId,
+}) {
+  const statements=[
+      env.DB.prepare("INSERT INTO cloud_bills (user_id,id,customer_id,booking_id,invoice_number,idempotency_key,billing_period_start,billing_period_end,invoice_date,due_date,billing_status,payment_status,original_amount_rupees,sunday_addon_rupees,discount_rupees,final_amount_rupees,received_amount_rupees,outstanding_amount_rupees,pricing_version_id,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(userId,id,customerId,bookingId,invoiceNumber,idempotencyKey,start.toISOString().slice(0,10),end.toISOString().slice(0,10),invoiceDate.toISOString(),dueDate?.toISOString().slice(0,10)??null,billingStatus,payment,original,addon,discount,finalAmount,receivedAmount,outstandingAmount,versionId,JSON.stringify(snapshot),created,created),
+      ...(initialPayment?[
+        env.DB.prepare("INSERT INTO cloud_billing_payments (user_id,id,bill_id,customer_id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,idempotency_key,payload,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+          .bind(userId,initialPayment.id,id,customerId,initialPayment.paidAmount,initialPayment.method,initialPayment.cash,initialPayment.upi,valueOrNull(body.initialPayment.reference),initialPayment.paidAt,initialPayment.idempotencyKey,JSON.stringify(initialPayment.payload),created),
+        env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+          .bind(userId,safeId("audit"),"bill",id,"initial_payment_recorded",null,JSON.stringify({received:0,outstanding:finalAmount}),JSON.stringify({paymentId:initialPayment.id,amount:initialPayment.paidAmount,method:initialPayment.method}),created),
+      ]:[]),
+      env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .bind(userId,safeId("audit"),"bill",id,"bill_generated",null,null,JSON.stringify(snapshot),created),
+    ];
+    if(discountResult.code){
+      statements.push(env.DB.prepare("INSERT INTO cloud_coupon_redemptions (user_id,id,coupon_code,customer_id,bill_id,discount_rupees,redeemed_at) VALUES (?,?,?,?,?,?,?)")
+        .bind(userId,safeId("redeem"),discountResult.code,customerId,id,discount,created));
+    }
+    if(bookingType==="monthly"&&bookingId){
+      const profileId=monthlyProfile?.id??safeId("billing_profile");
+      const profilePayload={pricingVersionId:versionId,planId,sundayAddonSelected:body.sundayAddonSelected===true};
+      const addonSnapshot={versionId:addonVersionId,amount:addon,selected:body.sundayAddonSelected===true};
+      if(monthlyProfile){
+        statements.push(env.DB.prepare("UPDATE cloud_billing_profiles SET next_billing_date=?,due_date=?,sunday_addon_enabled=?,sunday_addon_snapshot=?,payload=?,updated_at=? WHERE user_id=? AND booking_id=?")
+          .bind(nextRenewalDate.toISOString().slice(0,10),dueDate?.toISOString().slice(0,10)??monthlyProfile.due_date,body.sundayAddonSelected===true?1:0,JSON.stringify(addonSnapshot),JSON.stringify(profilePayload),created,userId,bookingId));
+      }else{
+        statements.push(env.DB.prepare("INSERT INTO cloud_billing_profiles (user_id,id,customer_id,booking_id,joining_date,anchor_day,billing_cycle,next_billing_date,due_arrangement,due_date,sunday_addon_enabled,sunday_addon_snapshot,status,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+          .bind(userId,profileId,customerId,bookingId,joiningDate.toISOString().slice(0,10),anchorDay,"monthly",nextRenewalDate.toISOString().slice(0,10),"custom",dueDate?.toISOString().slice(0,10)??null,body.sundayAddonSelected===true?1:0,JSON.stringify(addonSnapshot),"active",JSON.stringify(profilePayload),created,created));
+      }
+      statements.push(env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .bind(userId,safeId("audit"),"billing_profile",profileId,monthlyProfile?"renewal_advanced":"billing_profile_created",null,monthlyProfile?JSON.stringify({nextBillingDate:monthlyProfile.next_billing_date}):null,JSON.stringify({joiningDate:joiningDate.toISOString().slice(0,10),anchorDay,nextBillingDate:nextRenewalDate.toISOString().slice(0,10),sundayAddon:addonSnapshot}),created));
+    }
+
+  return statements;
+}
 async function handleBills(request, env, userId, url) {
   const duePrefix="/v1/billing/bills/";
   if(request.method==="POST"&&url.pathname.startsWith(duePrefix)&&url.pathname.endsWith("/cancel")){
@@ -493,36 +533,13 @@ async function handleBills(request, env, userId, url) {
       finalAmount,pricingVersionId:versionId,
       additionalHolidayDates:bookingType==="temporary"?Array.from(holidays):[],
     };
-    const statements=[
-      env.DB.prepare("INSERT INTO cloud_bills (user_id,id,customer_id,booking_id,invoice_number,idempotency_key,billing_period_start,billing_period_end,invoice_date,due_date,billing_status,payment_status,original_amount_rupees,sunday_addon_rupees,discount_rupees,final_amount_rupees,received_amount_rupees,outstanding_amount_rupees,pricing_version_id,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-        .bind(userId,id,customerId,bookingId,invoiceNumber,idempotencyKey,start.toISOString().slice(0,10),end.toISOString().slice(0,10),invoiceDate.toISOString(),dueDate?.toISOString().slice(0,10)??null,billingStatus,payment,original,addon,discount,finalAmount,receivedAmount,outstandingAmount,versionId,JSON.stringify(snapshot),created,created),
-      ...(initialPayment?[
-        env.DB.prepare("INSERT INTO cloud_billing_payments (user_id,id,bill_id,customer_id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,idempotency_key,payload,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
-          .bind(userId,initialPayment.id,id,customerId,initialPayment.paidAmount,initialPayment.method,initialPayment.cash,initialPayment.upi,valueOrNull(body.initialPayment.reference),initialPayment.paidAt,initialPayment.idempotencyKey,JSON.stringify(initialPayment.payload),created),
-        env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
-          .bind(userId,safeId("audit"),"bill",id,"initial_payment_recorded",null,JSON.stringify({received:0,outstanding:finalAmount}),JSON.stringify({paymentId:initialPayment.id,amount:initialPayment.paidAmount,method:initialPayment.method}),created),
-      ]:[]),
-      env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
-        .bind(userId,safeId("audit"),"bill",id,"bill_generated",null,null,JSON.stringify(snapshot),created),
-    ];
-    if(discountResult.code){
-      statements.push(env.DB.prepare("INSERT INTO cloud_coupon_redemptions (user_id,id,coupon_code,customer_id,bill_id,discount_rupees,redeemed_at) VALUES (?,?,?,?,?,?,?)")
-        .bind(userId,safeId("redeem"),discountResult.code,customerId,id,discount,created));
-    }
-    if(bookingType==="monthly"&&bookingId){
-      const profileId=monthlyProfile?.id??safeId("billing_profile");
-      const profilePayload={pricingVersionId:versionId,planId,sundayAddonSelected:body.sundayAddonSelected===true};
-      const addonSnapshot={versionId:addonVersionId,amount:addon,selected:body.sundayAddonSelected===true};
-      if(monthlyProfile){
-        statements.push(env.DB.prepare("UPDATE cloud_billing_profiles SET next_billing_date=?,due_date=?,sunday_addon_enabled=?,sunday_addon_snapshot=?,payload=?,updated_at=? WHERE user_id=? AND booking_id=?")
-          .bind(nextRenewalDate.toISOString().slice(0,10),dueDate?.toISOString().slice(0,10)??monthlyProfile.due_date,body.sundayAddonSelected===true?1:0,JSON.stringify(addonSnapshot),JSON.stringify(profilePayload),created,userId,bookingId));
-      }else{
-        statements.push(env.DB.prepare("INSERT INTO cloud_billing_profiles (user_id,id,customer_id,booking_id,joining_date,anchor_day,billing_cycle,next_billing_date,due_arrangement,due_date,sunday_addon_enabled,sunday_addon_snapshot,status,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-          .bind(userId,profileId,customerId,bookingId,joiningDate.toISOString().slice(0,10),anchorDay,"monthly",nextRenewalDate.toISOString().slice(0,10),"custom",dueDate?.toISOString().slice(0,10)??null,body.sundayAddonSelected===true?1:0,JSON.stringify(addonSnapshot),"active",JSON.stringify(profilePayload),created,created));
-      }
-      statements.push(env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
-        .bind(userId,safeId("audit"),"billing_profile",profileId,monthlyProfile?"renewal_advanced":"billing_profile_created",null,monthlyProfile?JSON.stringify({nextBillingDate:monthlyProfile.next_billing_date}):null,JSON.stringify({joiningDate:joiningDate.toISOString().slice(0,10),anchorDay,nextBillingDate:nextRenewalDate.toISOString().slice(0,10),sundayAddon:addonSnapshot}),created));
-    }
+    const statements=buildBillWriteStatements({
+      env,userId,body,id,customerId,bookingId,invoiceNumber,idempotencyKey,
+      start,end,invoiceDate,dueDate,billingStatus,payment,original,addon,discount,
+      finalAmount,receivedAmount,outstandingAmount,versionId,snapshot,created,
+      initialPayment,discountResult,bookingType,monthlyProfile,nextRenewalDate,
+      joiningDate,anchorDay,addonVersionId,
+    });
     try{await env.DB.batch(statements);}catch(error){return json({error:error instanceof Error?error.message:"Bill could not be created"},409);}
     return json({ok:true,id,invoiceNumber,billingStatus,paymentStatus:payment,originalAmount:original,sundayAddonAmount:addon,discountAmount:discount,finalAmount,receivedAmount,outstandingAmount,billableDays,initialPaymentId:initialPayment?.id??null},201);
   }
