@@ -606,6 +606,18 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     });
   }
 
+  Future<void> _changeStatus(String path,String id,String status) async {
+    await _save(()async{
+      await _api.postAuthenticatedJson('$path/${Uri.encodeComponent(id)}',{'status':status});
+    });
+  }
+
+  Future<void> _changeHolidayStatus(Map<String,dynamic> holiday,bool active) async {
+    await _save(()async{
+      await _api.postAuthenticatedJson('/v1/billing/holidays/${Uri.encodeComponent(holiday['id'].toString())}',{'active':active});
+    });
+  }
+
   Future<void> _save(Future<void> Function() action) async {
     if(mounted)setState(()=>_saving=true);
     try{
@@ -720,15 +732,42 @@ class _BillingManagementPageState extends State<BillingManagementPage>
         Card(child:ListTile(
           title:Text('${item['config']?['discountType']} • ${item['config']?['discountValue']}'),
           subtitle:Text('${item['status']} • ${_date(item['effectiveAt'])}'),
+          trailing:PopupMenuButton<String>(
+            onSelected:(value)=>_changeStatus('/v1/billing/discounts',item['id'].toString(),value),
+            itemBuilder:(_)=>[
+              const PopupMenuItem(value:'active',child:Text('Activate')),
+              const PopupMenuItem(value:'inactive',child:Text('Deactivate')),
+            ],
+          ),
         )),
       const Divider(height:28),
       FilledButton.icon(onPressed:_saving?null:_createCoupon,icon:const Icon(Icons.local_offer_outlined),label:Text(_hi?'Coupon जोड़ें':'Add coupon')),
       for(final item in _coupons)
-        Card(child:ListTile(title:Text(item['code'].toString()),subtitle:Text('${item['discountType']} • ${item['discountValue']} • ${item['status']}'))),
+        Card(child:ListTile(
+          title:Text(item['code'].toString()),
+          subtitle:Text('${item['discountType']} • ${item['discountValue']} • ${item['status']}'),
+          trailing:PopupMenuButton<String>(
+            onSelected:(value)=>_changeStatus('/v1/billing/coupons',item['id'].toString(),value),
+            itemBuilder:(_)=>[
+              const PopupMenuItem(value:'active',child:Text('Activate')),
+              const PopupMenuItem(value:'inactive',child:Text('Deactivate')),
+            ],
+          ),
+        )),
       const Divider(height:28),
       FilledButton.icon(onPressed:_saving?null:_createHoliday,icon:const Icon(Icons.event_busy_outlined),label:Text(_hi?'Temporary Holiday जोड़ें':'Add temporary holiday')),
       for(final item in _holidays)
-        Card(child:ListTile(title:Text('${item['name']}'),subtitle:Text('${_date(item['date'])} • ${item['holidayType']} • ${item['active']==true?'Active':'Inactive'}'))),
+        Card(child:ListTile(
+          title:Text('${item['name']}'),
+          subtitle:Text('${_date(item['date'])} • ${item['holidayType']} • ${item['active']==true?'Active':'Inactive'}'),
+          trailing:PopupMenuButton<String>(
+            onSelected:(value)=>_changeHolidayStatus(item,value=='active'),
+            itemBuilder:(_)=>[
+              const PopupMenuItem(value:'active',child:Text('Activate')),
+              const PopupMenuItem(value:'inactive',child:Text('Deactivate')),
+            ],
+          ),
+        )),
     ]);
   }
 
