@@ -243,8 +243,15 @@ async function handleBillingProfiles(request,env,userId,url){
     const addonSnapshot=object(body.sundayAddonSnapshot??{},"Sunday Add-on snapshot");
     const status=required(body.status??"active","billing profile status");
     if(!["active","paused","closed"].includes(status))return json({error:"Invalid billing profile status"},400);
-    const details=object(body.details??{},"billing profile details"),created=nowIso();
+    let details=object(body.details??{},"billing profile details");
+    const created=nowIso();
     const prior=await env.DB.prepare("SELECT * FROM cloud_billing_profiles WHERE user_id=? AND booking_id=?").bind(userId,bookingId).first();
+    if(prior&&(prior.joining_date!==joiningDate.toISOString().slice(0,10)||prior.anchor_day!==anchorDay||prior.billing_cycle!==cycle)){
+      return json({error:"A billing profile's original joining date, anchor day and billing cycle cannot be changed"},409);
+    }
+    if(prior&&body.details==null){
+      try{details=JSON.parse(prior.payload);}catch{return json({error:"Billing profile details are invalid"},409);}
+    }
     const sql="INSERT INTO cloud_billing_profiles (user_id,id,customer_id,booking_id,joining_date,anchor_day,billing_cycle,next_billing_date,due_arrangement,due_date,sunday_addon_enabled,sunday_addon_snapshot,status,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,booking_id) DO UPDATE SET customer_id=excluded.customer_id,joining_date=excluded.joining_date,anchor_day=excluded.anchor_day,billing_cycle=excluded.billing_cycle,next_billing_date=excluded.next_billing_date,due_arrangement=excluded.due_arrangement,due_date=excluded.due_date,sunday_addon_enabled=excluded.sunday_addon_enabled,sunday_addon_snapshot=excluded.sunday_addon_snapshot,status=excluded.status,payload=excluded.payload,updated_at=excluded.updated_at";
     await env.DB.batch([
       env.DB.prepare(sql).bind(userId,id,customerId,bookingId,joiningDate.toISOString().slice(0,10),anchorDay,cycle,nextDate?.toISOString().slice(0,10)??null,dueArrangement,dueDate?.toISOString().slice(0,10)??null,addon,JSON.stringify(addonSnapshot),status,JSON.stringify(details),prior?.created_at??created,created),
@@ -734,6 +741,11 @@ async function handleBillQuote(request,env,userId,url){
   const body=await bodyJson(request);
   if(Object.hasOwn(body,"couponCode")||Object.hasOwn(body,"discountConfigId"))return json({error:"Discount is configured in Pricing settings and cannot be selected during booking"},400);
   const customerId=required(body.customerId,"customer id");
+  const bookingId=body.bookingId==null?null:required(body.bookingId,"booking id");
+  if(bookingId){
+    const booking=await env.DB.prepare("SELECT id FROM cloud_bookings WHERE user_id=? AND id=? AND customer_id=?").bind(userId,bookingId,customerId).first();
+    if(!booking)return json({error:"Booking does not belong to this customer"},404);
+  }
   const bookingType=required(body.bookingType,"booking type");
   if(!["monthly","temporary"].includes(bookingType))return json({error:"Unsupported booking type"},400);
   const walksPerDay=integer(body.walksPerDay,"walks per day",1);
@@ -759,7 +771,7 @@ async function handleBillQuote(request,env,userId,url){
   }
   let selectedVersion=null,selectedPlan=null;
   for(const version of rows.results??[]){
-    if(!await pricingAppliesToBooking(env,userId,version,customerId,null,start,candidateCustomer))continue;
+    if(!await pricingAppliesToBooking(env,userId,version,customerId,bookingId,start,existingCustomer?null:candidateCustomer))continue;
     const payload=JSON.parse(version.payload);
     const matches=(Array.isArray(payload.plans)?payload.plans:[]).filter(plan=>plan&&plan.active!==false&&Number(plan.walksPerDay)===walksPerDay&&Number(plan.walkDurationMinutes)===duration);
     if(matches.length>1)return json({error:"Published pricing has multiple matching plans; resolve Pricing & Plans first"},409);
