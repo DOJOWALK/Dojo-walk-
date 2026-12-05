@@ -2186,8 +2186,15 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                   if (selectedSundaySession == 'off') selectedSundaySession = selectedSession;
                 }
                 if (initialPaymentStatus == 'paid') {
-                  initialPaidAmount.text = BookingLifecycleEngine.upgradePlanFee(selectedBillingPlan).toString();
-                } else if (initialPaymentStatus == 'advance') { initialPaidAmount.clear(); }
+                  if (old == null) {
+                    manualPaymentAmount = true;
+                    initialPaidAmount.clear();
+                  } else {
+                    initialPaidAmount.text = BookingLifecycleEngine.upgradePlanFee(selectedBillingPlan).toString();
+                  }
+                } else if (initialPaymentStatus == 'advance') {
+                  initialPaidAmount.clear();
+                }
                 error = null;
               }),
             ),
