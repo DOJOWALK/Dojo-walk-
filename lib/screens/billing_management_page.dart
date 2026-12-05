@@ -204,6 +204,94 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     });
   }
 
+  Future<void> _editStandardRate() async {
+    final latest=_latestVersion('standard_rate');
+    final payload=latest?['payload'];
+    final rate=TextEditingController(text:'${payload is Map ? payload['perWalkRate']??100 : 100}');
+    final duration=TextEditingController(text:'${payload is Map ? payload['walkDurationMinutes']??30 : 30}');
+    final effective=TextEditingController(text:DateTime.now().toIso8601String().substring(0,10));
+    final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>AlertDialog(
+      title:Text(_hi?'Standard Per-Walk Rate':'Standard Per-Walk Rate'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:rate,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:_hi?'प्रति वॉक दर ₹':'Rate per walk ₹')),
+        TextField(controller:duration,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:_hi?'Walk Duration मिनट':'Walk duration minutes')),
+        TextField(controller:effective,decoration:const InputDecoration(labelText:'Effective date YYYY-MM-DD')),
+      ]),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:Text(_hi?'रद्द':'Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:Text(_hi?'Preview':'Preview')),
+      ],
+    ));
+    if(confirmed!=true)return;
+    final amount=int.tryParse(rate.text.trim()),minutes=int.tryParse(duration.text.trim()),date=DateTime.tryParse(effective.text.trim());
+    if(amount==null||amount<0||minutes==null||minutes<=0||date==null){_message(_hi?'दर, अवधि या तारीख सही नहीं है।':'Enter a valid rate, duration and date.');return;}
+    final next=(_versions.where((v)=>v['pricing_scope']=='standard_rate').fold<int>(0,(m,v){final n=v['version_number'];return n is num&&n.toInt()>m?n.toInt():m;}))+1;
+    final oldRate=payload is Map?(payload['perWalkRate']??100):100;
+    final okay=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(_hi?'Confirm Update':'Confirm update'),
+      content:Text('Old: ${_money(oldRate)} • New: ${_money(amount)}\nDuration: $minutes min\nEffective: ${effective.text}'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(_hi?'वापस':'Back')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(_hi?'Publish':'Publish'))],
+    ));
+    if(okay!=true)return;
+    await _save(()async{
+      final draft=await _api.postAuthenticatedJson('/v1/pricing/drafts',{
+        'pricingScope':'standard_rate','versionNumber':next,
+        'effectiveAt':'${effective.text.trim()}T00:00:00+05:30',
+        'appliesTo':{'customers':'new_only'},
+        'payload':{'perWalkRate':amount,'walkDurationMinutes':minutes},
+      });
+      await _api.postAuthenticatedJson('/v1/pricing/${draft['id']}/publish',{'effectiveAt':'${effective.text.trim()}T00:00:00+05:30','reason':'Standard per-walk rate update'});
+    });
+  }
+
+  Future<void> _editSundayAddon() async {
+    final latest=_latestVersion('sunday_addon');
+    final payload=latest?['payload'];
+    String method=payload is Map&&payload['pricingMethod']=='fixed_monthly'?'fixed_monthly':'per_sunday';
+    final initial=payload is Map?(payload[method=='per_sunday'?'perSundayPrice':'fixedMonthlyPrice']??0):0;
+    final price=TextEditingController(text:'$initial');
+    final effective=TextEditingController(text:DateTime.now().toIso8601String().substring(0,10));
+    final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+      title:Text(_hi?'Sunday Add-on Price':'Sunday Add-on price'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        DropdownButtonFormField<String>(
+          value:method,
+          items:const[
+            DropdownMenuItem(value:'per_sunday',child:Text('Per Sunday')),
+            DropdownMenuItem(value:'fixed_monthly',child:Text('Fixed monthly')),
+          ],
+          onChanged:(value){if(value!=null)setDialog(()=>method=value);},
+        ),
+        TextField(controller:price,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:method=='per_sunday'?'Price per Sunday ₹':'Monthly add-on ₹')),
+        TextField(controller:effective,decoration:const InputDecoration(labelText:'Effective date YYYY-MM-DD')),
+        const SizedBox(height:8),
+        Text(_hi?'यह केवल opt-in Monthly Plans पर लागू होगा।':'This applies only to opted-in monthly plans.',style:Theme.of(ctx).textTheme.bodySmall),
+      ]),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:Text(_hi?'रद्द':'Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:Text(_hi?'Save':'Save')),
+      ],
+    )));
+    if(confirmed!=true)return;
+    final amount=int.tryParse(price.text.trim()),date=DateTime.tryParse(effective.text.trim());
+    if(amount==null||amount<0||date==null){_message(_hi?'Add-on राशि या तारीख सही नहीं है।':'Enter a valid add-on amount and date.');return;}
+    final next=(_versions.where((v)=>v['pricing_scope']=='sunday_addon').fold<int>(0,(m,v){final n=v['version_number'];return n is num&&n.toInt()>m?n.toInt():m;}))+1;
+    await _save(()async{
+      final draft=await _api.postAuthenticatedJson('/v1/pricing/drafts',{
+        'pricingScope':'sunday_addon','versionNumber':next,
+        'effectiveAt':'${effective.text.trim()}T00:00:00+05:30',
+        'appliesTo':{'customers':'new_only'},
+        'payload':{
+          'enabled':true,'pricingMethod':method,
+          if(method=='per_sunday')'perSundayPrice':amount,
+          if(method=='fixed_monthly')'fixedMonthlyPrice':amount,
+          'eligiblePlans':['monthly_once','monthly_both','monthly_triple','monthly_quad'],
+        },
+      });
+      await _api.postAuthenticatedJson('/v1/pricing/${draft['id']}/publish',{'effectiveAt':'${effective.text.trim()}T00:00:00+05:30','reason':'Sunday Add-on pricing update'});
+    });
+  }
+
   Future<void> _showInvoice(Map<String,dynamic> bill) async {
     try {
       final result=await _api.getAuthenticatedJson('/v1/billing/invoices/${Uri.encodeComponent(bill['id'].toString())}');
@@ -486,6 +574,8 @@ class _BillingManagementPageState extends State<BillingManagementPage>
       Wrap(spacing:8,runSpacing:8,children:[
         FilledButton.icon(onPressed:_saving?null:()=>_editPlanPrices('monthly'),icon:const Icon(Icons.calendar_month),label:Text(_hi?'Monthly Price':'Monthly plans')),
         FilledButton.icon(onPressed:_saving?null:()=>_editPlanPrices('temporary'),icon:const Icon(Icons.today),label:Text(_hi?'Temporary Price':'Temporary plans')),
+        FilledButton.icon(onPressed:_saving?null:_editStandardRate,icon:const Icon(Icons.payments_outlined),label:Text(_hi?'Per-Walk Rate':'Standard rate')),
+        FilledButton.icon(onPressed:_saving?null:_editSundayAddon,icon:const Icon(Icons.wb_sunny_outlined),label:Text(_hi?'Sunday Add-on':'Sunday Add-on')),
       ]),
       const SizedBox(height:12),
       for(final version in _versions)
