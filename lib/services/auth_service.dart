@@ -396,14 +396,10 @@ class AuthService {
 
   Future<Map<String, dynamic>> updateOwnerProfile({
     required String ownerName,
-    required String phone,
-    required String email,
     required String currentPassword,
   }) async =>
       (await postAuthenticatedJson('/v1/auth/profile', {
         'ownerName': ownerName.trim(),
-        'phone': phone.trim(),
-        'email': email.trim(),
         'currentPassword': currentPassword,
       }))['profile'] as Map<String, dynamic>;
 
