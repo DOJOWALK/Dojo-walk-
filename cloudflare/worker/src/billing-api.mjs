@@ -100,6 +100,11 @@ async function resolveDiscount(env,userId,body,customerId,planId,bookingType,bas
     const config=JSON.parse(row.payload);
     if(Array.isArray(config.bookingTypes)&&!config.bookingTypes.includes(bookingType))throw new Error("Discount is not eligible for this booking type");
     if(Array.isArray(config.planIds)&&!config.planIds.includes(planId))throw new Error("Discount is not eligible for this plan");
+    if(config.minimumBill!=null&&base<integer(config.minimumBill,"minimum bill"))throw new Error("Bill does not meet discount minimum");
+    if(config.firstTimeOnly===true){
+      const priorBills=await env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_bills WHERE user_id=? AND customer_id=? AND billing_status!='cancelled'").bind(userId,customerId).first();
+      if((priorBills?.count??0)>0)throw new Error("Discount is for first-time customers only");
+    }
     return {amount:discountValue(base,config),code:null};
   }
   if(body.couponCode){
@@ -615,6 +620,7 @@ async function handleDiscounts(request,env,userId,url){
     integer(config.discountValue,"discount value",1);
     if(config.discountType==="percentage"&&config.discountValue>10000)return json({error:"Discount percentage exceeds 100%"},400);
     if(config.maximumDiscount!=null)integer(config.maximumDiscount,"maximum discount");
+    if(config.minimumBill!=null)integer(config.minimumBill,"minimum bill");
     if(config.planIds!=null&&(!Array.isArray(config.planIds)||config.planIds.some(id=>typeof id!=="string")))return json({error:"Invalid eligible plans"},400);
     if(config.bookingTypes!=null&&(!Array.isArray(config.bookingTypes)||config.bookingTypes.some(type=>!["monthly","temporary"].includes(type))))return json({error:"Invalid eligible booking types"},400);
     const effectiveAt=new Date(body.effectiveAt??nowIso()),expiresAt=body.expiresAt?new Date(body.expiresAt):null;
