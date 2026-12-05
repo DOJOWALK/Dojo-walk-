@@ -109,6 +109,10 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     String selectedId = plans.first['id'].toString();
     final initialPlan = plans.first;
     final price = TextEditingController(text: '${initialPlan['price']}');
+    final planName = TextEditingController(text:initialPlan['name']?.toString()??'');
+    final walksPerDay = TextEditingController(text:'${initialPlan['walksPerDay']??1}');
+    final walkDuration = TextEditingController(text:'${initialPlan['walkDurationMinutes']??30}');
+    bool planActive=initialPlan['active']!=false;
     final effective = TextEditingController(
       text: DateTime.now().toIso8601String().substring(0, 10),
     );
@@ -128,16 +132,36 @@ class _BillingManagementPageState extends State<BillingManagementPage>
               )).toList(),
               onChanged: (value) {
                 if (value == null) return;
-                setDialog(() { selectedId = value; price.text = '${plans.firstWhere((item) => item['id'].toString() == value)['price']}'; });
+                setDialog(() {
+                  selectedId = value;
+                  final selectedPlan=plans.firstWhere((item)=>item['id'].toString()==value);
+                  price.text='${selectedPlan['price']}';
+                  planName.text=selectedPlan['name']?.toString()??'';
+                  walksPerDay.text='${selectedPlan['walksPerDay']??1}';
+                  walkDuration.text='${selectedPlan['walkDurationMinutes']??30}';
+                  planActive=selectedPlan['active']!=false;
+                });
               },
             ),
             const SizedBox(height: 12),
+            TextField(controller:planName,decoration:InputDecoration(labelText:_hi?'Plan Name':'Plan name')),
+            const SizedBox(height:8),
             TextField(
               controller: price,
               keyboardType: TextInputType.number,
               decoration: InputDecoration(labelText: _hi ? 'नई कीमत (₹)' : 'New price (₹)'),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height:8),
+            TextField(controller:walksPerDay,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:_hi?'Walks per day':'Walks per day')),
+            const SizedBox(height:8),
+            TextField(controller:walkDuration,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:_hi?'Walk Duration मिनट':'Walk duration minutes')),
+            CheckboxListTile(
+              contentPadding:EdgeInsets.zero,
+              value:planActive,
+              title:Text(_hi?'Plan Active':'Plan active'),
+              onChanged:(value)=>setDialog(()=>planActive=value??false),
+            ),
+            const SizedBox(height: 8),
             TextField(
               controller: effective,
               decoration: InputDecoration(labelText: _hi ? 'Effective Date (YYYY-MM-DD)' : 'Effective date (YYYY-MM-DD)'),
@@ -167,8 +191,11 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     );
     if (result != true || !mounted) return;
     final newPrice = int.tryParse(price.text.trim());
+    final newWalks=int.tryParse(walksPerDay.text.trim());
+    final newDuration=int.tryParse(walkDuration.text.trim());
+    final newName=planName.text.trim();
     final date = DateTime.tryParse(effective.text.trim());
-    if (newPrice == null || newPrice < 0 || date == null) {
+    if (newPrice == null || newPrice < 0 || newWalks==null || newWalks<1 || newWalks>4 || newDuration==null || newDuration<1 || newName.isEmpty || date == null) {
       _message(_hi ? 'कीमत या तारीख सही नहीं है।' : 'Enter a valid price and effective date.');
       return;
     }
@@ -177,7 +204,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_hi?'Publish से पहले पुष्टि':'Confirm pricing publish'),
-        content: Text('${plans.firstWhere((item)=>item['id'].toString()==selectedId)['name']}\nOld: ${_money(oldPrice)}  →  New: ${_money(newPrice)}\nEffective: ${effective.text}\nScope: $applyTo'),
+        content: Text('${plans.firstWhere((item)=>item['id'].toString()==selectedId)['name']}\nOld: ${_money(oldPrice)}  →  New: ${_money(newPrice)}\nPlan: $newName • $newWalks walks/day • $newDuration min • ${planActive?'Active':'Inactive'}\nEffective: ${effective.text}\nScope: $applyTo'),
         actions: [
           TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:Text(_hi?'वापस':'Back')),
           FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:Text(_hi?'Confirm':'Confirm')),
@@ -187,7 +214,13 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     if(confirmed!=true)return;
     final updatedPlans=plans.map((item)=>{
       ...item,
-      if(item['id'].toString()==selectedId)'price':newPrice,
+      if(item['id'].toString()==selectedId)...{
+        'name':newName,
+        'price':newPrice,
+        'walksPerDay':newWalks,
+        'walkDurationMinutes':newDuration,
+        'active':planActive,
+      },
     }).toList();
     final scopeVersions=_versions.where((item)=>item['pricing_scope']==scope||item['pricingScope']==scope);
     final nextVersion=scopeVersions.fold<int>(0,(max,item){
