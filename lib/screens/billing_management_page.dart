@@ -831,6 +831,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     final cash=TextEditingController();
     final upi=TextEditingController();
     final reference=TextEditingController();
+    final paymentDate=TextEditingController(text:DateTime.now().toIso8601String().substring(0,10));
     String method='cash';
     final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>StatefulBuilder(
       builder:(context,setDialog)=>AlertDialog(
@@ -838,6 +839,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
         content:Column(mainAxisSize:MainAxisSize.min,children:[
           Text('Outstanding: ${_money(bill['outstandingAmount'])}'),
           TextField(controller:amount,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:_hi?'प्राप्त राशि':'Amount received')),
+          TextField(controller:paymentDate,decoration:const InputDecoration(labelText:'Payment date YYYY-MM-DD')),
           DropdownButtonFormField<String>(
             value:method,
             items:const [
@@ -865,7 +867,8 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     final received=int.tryParse(amount.text.trim());
     final cashAmount=int.tryParse(cash.text.trim())??0;
     final upiAmount=int.tryParse(upi.text.trim())??0;
-    if(received==null||received<=0||(method=='cash_upi'&&cashAmount+upiAmount!=received)){
+    final paidDate=DateTime.tryParse(paymentDate.text.trim());
+    if(received==null||received<=0||paidDate==null||(method=='cash_upi'&&cashAmount+upiAmount!=received)){
       _message(_hi?'Payment राशि या Cash/UPI विभाजन सही नहीं है।':'Enter a valid amount and matching Cash/UPI split.');
       return;
     }
@@ -878,7 +881,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
         'upiAmount':method=='upi'?received:upiAmount,
         'idempotencyKey':'payment-${bill['id']}-${DateTime.now().microsecondsSinceEpoch}',
         if(reference.text.trim().isNotEmpty)'reference':reference.text.trim(),
-        'paidAt':DateTime.now().toIso8601String(),
+        'paidAt':paidDate.toIso8601String(),
       });
     });
   }
