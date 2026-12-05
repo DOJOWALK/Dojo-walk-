@@ -208,6 +208,8 @@ test("bill replay rejects changed coupon, discount and Sunday Add-on selection",
   assert.equal(billReplayMatches(replay, { ...request, couponCode: "SAVE20" }), false);
   assert.equal(billReplayMatches(replay, { ...request, discountConfigId: "discount-2", couponCode: null }), false);
   assert.equal(billReplayMatches(replay, { ...request, sundayAddonSelected: true }), false);
+  assert.equal(billReplayMatches(replay, { ...request, sundayAddonVersionId: "addon-v2" }), false);
+  assert.equal(billReplayMatches(replay, { ...request, expectedFinalAmount: 1234 }), false);
 });
 
 test("payment replay requires the same bill and immutable payment details", () => {
