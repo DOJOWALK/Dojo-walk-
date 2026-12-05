@@ -179,6 +179,10 @@ function dateOnly(value,label){
   if(Number.isNaN(date.getTime())||date.toISOString().slice(0,10)!==value)throw new Error(`Invalid ${label}`);
   return date;
 }
+function anchoredCycleDate(anchorDay,year,monthIndex){
+  const lastDay=new Date(Date.UTC(year,monthIndex+1,0)).getUTCDate();
+  return new Date(Date.UTC(year,monthIndex,Math.min(anchorDay,lastDay)));
+}
 function nextAnchoredDate(joiningDate,afterDate,anchor=joiningDate.getUTCDate()){
   let year=afterDate.getUTCFullYear(),month=afterDate.getUTCMonth();
   const make=(y,m)=>{
@@ -293,8 +297,9 @@ async function handleBills(request, env, userId, url) {
     const customerRow=await env.DB.prepare("SELECT id FROM cloud_customers WHERE user_id=? AND id=?").bind(userId,customerId).first();
     if(!customerRow)return json({error:"Customer not found in this owner account"},404);
     if(bookingId){
-      const bookingRow=await env.DB.prepare("SELECT id FROM cloud_bookings WHERE user_id=? AND id=? AND customer_id=?").bind(userId,bookingId,customerId).first();
+      const bookingRow=await env.DB.prepare("SELECT id,payload FROM cloud_bookings WHERE user_id=? AND id=? AND customer_id=?").bind(userId,bookingId,customerId).first();
       if(!bookingRow)return json({error:"Booking does not belong to this customer"},404);
+      var bookingPayload={};try{bookingPayload=JSON.parse(bookingRow.payload);}catch{}
     }
     const bookingType=required(body.bookingType,"booking type");
     if(!["monthly","temporary"].includes(bookingType))return json({error:"Unsupported booking type"},400);
@@ -312,6 +317,21 @@ async function handleBills(request, env, userId, url) {
     catch(error){return json({error:error instanceof Error?error.message:"Invalid billing dates"},400);}
     const invoiceDate=new Date(body.invoiceDate??nowIso()),dueDate=body.dueDate?new Date(body.dueDate):null;
     if([invoiceDate,...(dueDate?[dueDate]:[])].some(date=>Number.isNaN(date.getTime()))||end<start)return json({error:"Invalid billing dates"},400);
+    let monthlyProfile=null,joiningDate=null,anchorDay=null,nextRenewalDate=null;
+    if(bookingType==="monthly"){
+      if(!bookingId)return json({error:"Monthly bills must be linked to a booking"},400);
+      monthlyProfile=await env.DB.prepare("SELECT * FROM cloud_billing_profiles WHERE user_id=? AND booking_id=?").bind(userId,bookingId).first();
+      if(monthlyProfile&&monthlyProfile.status!=="active")return json({error:"Billing profile is not active"},409);
+      const bookingStart=Date.parse(bookingPayload.startDate??"");
+      joiningDate=monthlyProfile?dateOnly(monthlyProfile.joining_date,"joining date"):Number.isFinite(bookingStart)?dateOnly(new Date(bookingStart).toISOString().slice(0,10),"booking joining date"):start;
+      anchorDay=monthlyProfile?monthlyProfile.anchor_day:joiningDate.getUTCDate();
+      const expectedStart=monthlyProfile?.next_billing_date?dateOnly(monthlyProfile.next_billing_date,"next billing date"):joiningDate;
+      if(start.getTime()!==expectedStart.getTime())return json({error:"Monthly bill must start on the joining date or next renewal date"},409);
+      const nextMonth=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,1));
+      nextRenewalDate=anchoredCycleDate(anchorDay,nextMonth.getUTCFullYear(),nextMonth.getUTCMonth());
+      const expectedEnd=new Date(nextRenewalDate.getTime()-86400000);
+      if(end.getTime()!==expectedEnd.getTime())return json({error:"Monthly billing period must end one day before the anchored next renewal date"},400);
+    }
     const calendarDays=Math.floor((end-start)/86400000)+1;
     if(bookingType==="monthly"&&calendarDays>40)return json({error:"Monthly billing period exceeds the expected cycle length"},400);
     if(bookingType==="temporary"&&calendarDays>367)return json({error:"Temporary booking cannot exceed 367 calendar days"},400);
@@ -384,6 +404,18 @@ async function handleBills(request, env, userId, url) {
     if(discountResult.code){
       statements.push(env.DB.prepare("INSERT INTO cloud_coupon_redemptions (user_id,id,coupon_code,customer_id,bill_id,discount_rupees,redeemed_at) VALUES (?,?,?,?,?,?,?)")
         .bind(userId,safeId("redeem"),discountResult.code,customerId,id,discount,created));
+    }
+    if(bookingType==="monthly"&&bookingId){
+      const profileId=monthlyProfile?.id??safeId("billing_profile");
+      const profilePayload={pricingVersionId:versionId,planId,sundayAddonSelected:body.sundayAddonSelected===true};
+      const addonSnapshot={versionId:addonVersionId,amount:addon,selected:body.sundayAddonSelected===true};
+      if(monthlyProfile){
+        statements.push(env.DB.prepare("UPDATE cloud_billing_profiles SET next_billing_date=?,due_date=?,sunday_addon_enabled=?,sunday_addon_snapshot=?,payload=?,updated_at=? WHERE user_id=? AND booking_id=?")
+          .bind(nextRenewalDate.toISOString().slice(0,10),dueDate?.toISOString().slice(0,10)??monthlyProfile.due_date,body.sundayAddonSelected===true?1:0,JSON.stringify(addonSnapshot),JSON.stringify(profilePayload),created,userId,bookingId));
+      }else{
+        statements.push(env.DB.prepare("INSERT INTO cloud_billing_profiles (user_id,id,customer_id,booking_id,joining_date,anchor_day,billing_cycle,next_billing_date,due_arrangement,due_date,sunday_addon_enabled,sunday_addon_snapshot,status,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+          .bind(userId,profileId,customerId,bookingId,joiningDate.toISOString().slice(0,10),anchorDay,"monthly",nextRenewalDate.toISOString().slice(0,10),"custom",dueDate?.toISOString().slice(0,10)??null,body.sundayAddonSelected===true?1:0,JSON.stringify(addonSnapshot),"active",JSON.stringify(profilePayload),created,created));
+      }
     }
     try{await env.DB.batch(statements);}catch(error){return json({error:error instanceof Error?error.message:"Bill could not be created"},409);}
     return json({ok:true,id,invoiceNumber,billingStatus,paymentStatus:payment,originalAmount:original,sundayAddonAmount:addon,discountAmount:discount,finalAmount,receivedAmount:0,outstandingAmount:finalAmount,billableDays},201);
