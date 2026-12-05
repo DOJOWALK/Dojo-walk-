@@ -25,6 +25,8 @@ Authenticated API for the DOJO WALK D1 database. No R2 dependency.
 - `POST /v1/sync`: authenticated batch upsert of customers, bookings, walks, GPS points and finance data.
 - `GET /v1/sync/download`: authenticated paginated download of customers, bookings, walks, GPS route points, payments, expenses and deletion tombstones. Use the returned `nextCursor` values as query parameters until `nextCursor` is `null`.
 
+- `GET /v1/public/pricing`: public read-only website endpoint. It returns only the latest effective published pricing versions (monthly, temporary, standard rate and Sunday add-on), plus discounts explicitly marked for public website display. It requires exactly one owner account and returns no private customer, booking, payment or account data. It sends CORS headers for the public website.
+
 ## D1 schema and migration status
 The live `dojo-walk-main` database has the base schema and migrations `0002_auth.sql`, `0003_tenant_isolation.sql`, `0004_bookings.sql` and `0005_login_rate_limits.sql` applied. The `cloud_deletions` table from migration `0006_cloud_deletions.sql` was also verified in the live database. For a fresh database, apply the base schema and then all migrations in numeric order. `schema.sql` includes the full schema for fresh setup.
 
@@ -104,3 +106,10 @@ Authenticated Worker routes now exist in source:
 Bill generation resolves the selected plan from an effective published pricing version. Temporary billable days are calculated from the Admin-managed holiday calendar, retaining Sundays as billable days. Monthly Sunday Add-on prices are resolved from a separate published add-on version. Discount and coupon eligibility is checked server-side; discount stacking is disabled. Payments are posted as distinct idempotent records, including Cash+UPI split. Adjustments and refunds are recorded separately and update the outstanding/payment status without rewriting the original invoice price snapshot. Invoice detail includes the immutable bill snapshot, payment history and adjustment history.
 
 **Rollout status:** all of the above is source code only. Migration 0007 has NOT been applied to live D1; Worker routes have NOT been deployed; Flutter Admin screens have NOT yet been connected. Do not treat the new billing workflow as live. The next implementation step is Flutter integration, followed by explicit approval before applying D1 migration or deploying the Worker.
+
+
+## Public website pricing rollout
+
+The website reads `GET https://dojo-walk-api.dojowalkadmin.workers.dev/v1/public/pricing` and never contains its own price table. The endpoint is read-only and selects the sole owner account; it refuses to serve pricing if the database contains zero or multiple owner accounts. It exposes only effective published versions, not drafts or future scheduled prices. Public discount labels are returned only when an active discount payload explicitly sets `showOnWebsite: true` or `publiclyVisible: true`.
+
+Before deploying the Worker revision, apply and verify migration `0007_billing_pricing.sql` on the live D1 database using the normal reviewed migration process. Then deploy the Worker. The website build can use `--dart-define=DOJO_API_URL=https://dojo-walk-api.dojowalkadmin.workers.dev`; this URL is public and is not a secret. The website intentionally displays no cached/hardcoded fallback prices when the API is unavailable, to avoid advertising stale prices.
