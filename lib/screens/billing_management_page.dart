@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:cross_file/cross_file.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:share_plus/share_plus.dart';
 import '../services/auth_service.dart';
 
 const _orange = Color(0xFFF47B20);
@@ -297,7 +302,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
       final result=await _api.getAuthenticatedJson('/v1/billing/invoices/${Uri.encodeComponent(bill['id'].toString())}');
       if(!mounted)return;
       final invoice=Map<String,dynamic>.from(result['invoice'] as Map);
-      await showDialog<void>(context:context,builder:(dialogContext)=>AlertDialog(
+      final action=await showDialog<String>(context:context,builder:(dialogContext)=>AlertDialog(
         title:Text(invoice['invoiceNumber']?.toString()??'Invoice'),
         content:SingleChildScrollView(child:Column(
           crossAxisAlignment:CrossAxisAlignment.start,
@@ -327,8 +332,103 @@ class _BillingManagementPageState extends State<BillingManagementPage>
         )),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(dialogContext),child:Text(_hi?'बंद करें':'Close')),
+          OutlinedButton.icon(onPressed:()=>Navigator.pop(dialogContext,'save'),icon:const Icon(Icons.download_outlined),label:Text(_hi?'PDF सेव':'Save PDF')),
+          FilledButton.icon(onPressed:()=>Navigator.pop(dialogContext,'share'),icon:const Icon(Icons.share_outlined),label:Text(_hi?'शेयर':'Share')),
         ],
       ));
+      if(action!=null&&mounted)await _exportInvoice(invoice,action);
+    }catch(error){
+      _message(error.toString().replaceFirst('Exception: ',''));
+    }
+  }
+
+  Future<void> _exportInvoice(Map<String,dynamic> invoice,String action) async {
+    try{
+      final pdf=pw.Document();
+      final snapshot=invoice['snapshot'] is Map?Map<String,dynamic>.from(invoice['snapshot'] as Map):<String,dynamic>{};
+      final payments=_maps(invoice['payments']);
+      final adjustments=_maps(invoice['adjustments']);
+      pdf.addPage(pw.MultiPage(
+        pageFormat:PdfPageFormat.a4,
+        margin:const pw.EdgeInsets.all(30),
+        build:(_)=>[
+          pw.Container(
+            padding:const pw.EdgeInsets.all(18),
+            decoration:pw.BoxDecoration(
+              color:PdfColor.fromHex('#FFF0E2'),
+              border:pw.Border.all(color:PdfColor.fromHex('#F47B20')),
+              borderRadius:pw.BorderRadius.circular(10),
+            ),
+            child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[
+              pw.Text('DOJO WALK',style:pw.TextStyle(fontSize:24,fontWeight:pw.FontWeight.bold,color:PdfColor.fromHex('#F47B20'))),
+              pw.SizedBox(height:5),
+              pw.Text('INVOICE / RECEIPT',style:pw.TextStyle(fontSize:13,fontWeight:pw.FontWeight.bold)),
+              pw.SizedBox(height:8),
+              pw.Text(invoice['invoiceNumber']?.toString()??'',style:pw.TextStyle(fontSize:16,fontWeight:pw.FontWeight.bold)),
+              pw.Text('Customer ID: ${invoice['customerId']}'),
+              pw.Text('Booking ID: ${invoice['bookingId']??'—'}'),
+              pw.Text('Billing period: ${_date(invoice['billingPeriodStart'])} - ${_date(invoice['billingPeriodEnd'])}'),
+              pw.Text('Invoice date: ${_date(invoice['invoiceDate'])}   Due date: ${_date(invoice['dueDate'])}'),
+            ]),
+          ),
+          pw.SizedBox(height:16),
+          pw.Table.fromTextArray(
+            headers:['Description','Amount'],
+            data:[
+              [snapshot['planName']?.toString()??'Plan',_money(invoice['originalAmount'])],
+              ['Sunday Add-on',_money(invoice['sundayAddonAmount'])],
+              ['Discount','-${_money(invoice['discountAmount'])}'],
+              ['Final Bill',_money(invoice['finalAmount'])],
+              ['Amount Received',_money(invoice['receivedAmount'])],
+              ['Refunded',_money(invoice['refundedAmount'])],
+              ['Outstanding',_money(invoice['outstandingAmount'])],
+            ],
+            headerDecoration:pw.BoxDecoration(color:PdfColor.fromHex('#F47B20')),
+            headerStyle:pw.TextStyle(color:PdfColors.white,fontWeight:pw.FontWeight.bold),
+            cellStyle:const pw.TextStyle(fontSize:10),
+            cellPadding:const pw.EdgeInsets.all(7),
+            border:pw.TableBorder.all(color:PdfColor.fromHex('#E5E5E5'),width:.5),
+          ),
+          pw.SizedBox(height:16),
+          pw.Text('PAYMENT HISTORY',style:pw.TextStyle(fontSize:12,fontWeight:pw.FontWeight.bold,color:PdfColor.fromHex('#F47B20'))),
+          if(payments.isEmpty)pw.Text('No payment recorded.')
+          else pw.Table.fromTextArray(
+            headers:['Date','Method','Amount','Reference'],
+            data:payments.map((p)=>[_date(p['paidAt']),p['method']?.toString()??'',_money(p['amount']),p['reference']?.toString()??'—']).toList(),
+            headerDecoration:pw.BoxDecoration(color:PdfColor.fromHex('#475569')),
+            headerStyle:pw.TextStyle(color:PdfColors.white,fontWeight:pw.FontWeight.bold),
+            cellStyle:const pw.TextStyle(fontSize:9),
+            cellPadding:const pw.EdgeInsets.all(6),
+          ),
+          if(adjustments.isNotEmpty)...[
+            pw.SizedBox(height:16),
+            pw.Text('ADJUSTMENTS / REFUNDS',style:pw.TextStyle(fontSize:12,fontWeight:pw.FontWeight.bold,color:PdfColor.fromHex('#F47B20'))),
+            pw.Table.fromTextArray(
+              headers:['Type','Amount','Reason'],
+              data:adjustments.map((a)=>[a['type']?.toString()??'',_money(a['amount']),a['reason']?.toString()??'']).toList(),
+              cellStyle:const pw.TextStyle(fontSize:9),
+              cellPadding:const pw.EdgeInsets.all(6),
+            ),
+          ],
+          pw.SizedBox(height:20),
+          pw.Center(child:pw.Text('Thank you for choosing DOJO WALK!',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,color:PdfColor.fromHex('#F47B20')))),
+        ],
+      ));
+      final bytes=await pdf.save();
+      final safe=(invoice['invoiceNumber']?.toString()??'invoice').replaceAll(RegExp(r'[^A-Za-z0-9_-]'),'_');
+      final fileName='DOJO-WALK-$safe.pdf';
+      if(action=='save'){
+        final path=await FilePicker.platform.saveFile(
+          dialogTitle:_hi?'Invoice PDF फोन में सेव करें':'Save invoice PDF',
+          fileName:fileName,
+          type:FileType.custom,
+          allowedExtensions:['pdf'],
+          bytes:bytes,
+        );
+        if(path!=null&&mounted)_message(_hi?'Invoice PDF सेव हो गई।':'Invoice PDF saved.');
+      }else{
+        await Share.shareXFiles([XFile.fromData(bytes,mimeType:'application/pdf',name:fileName)],text:'DOJO WALK Invoice ${invoice['invoiceNumber']}',subject:'DOJO WALK Invoice');
+      }
     }catch(error){
       _message(error.toString().replaceFirst('Exception: ',''));
     }
