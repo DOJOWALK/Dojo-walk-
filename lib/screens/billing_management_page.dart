@@ -414,6 +414,49 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     });
   }
 
+  Map<String,int> _estimateBill({
+    required String bookingType,
+    required Map<String,dynamic> plan,
+    required DateTime start,
+    required DateTime end,
+    required bool sundayAddon,
+  }){
+    final unit=(plan['price'] as num?)?.toInt()??0;
+    if(bookingType=='monthly'){
+      var addon=0;
+      if(sundayAddon){
+        final version=_latestVersion('sunday_addon');
+        final payload=version?['payload'];
+        if(payload is Map&&payload['enabled']==true&&
+          (payload['eligiblePlans'] is List)&&
+          (payload['eligiblePlans'] as List).contains(plan['id'])){
+          if(payload['pricingMethod']=='per_sunday'){
+            var sundays=0;
+            for(var day=DateTime(start.year,start.month,start.day);!day.isAfter(end);day=day.add(const Duration(days:1))){
+              if(day.weekday==DateTime.sunday)sundays++;
+            }
+            addon=((payload['perSundayPrice'] as num?)?.toInt()??0)*sundays;
+          }else{
+            addon=(payload['fixedMonthlyPrice'] as num?)?.toInt()??0;
+          }
+        }
+      }
+      return {'planPrice':unit,'sundayAddon':addon,'billableDays':0,'finalEstimate':unit+addon};
+    }
+    final days=end.difference(DateTime(start.year,start.month,start.day)).inDays+1;
+    final excluded=<String>{};
+    for(final holiday in _holidays){
+      if(holiday['active']!=true||holiday['holidayType']!='additional'||holiday['isServiceDay']==true)continue;
+      final applicable=holiday['applicableBookingTypes'];
+      if(applicable is List&&!applicable.contains('temporary'))continue;
+      final date=DateTime.tryParse(holiday['date']?.toString()??'');
+      if(date==null||date.isBefore(DateTime(start.year,start.month,start.day))||date.isAfter(DateTime(end.year,end.month,end.day))||date.weekday==DateTime.sunday)continue;
+      excluded.add(_dateOnly(date));
+    }
+    final billable=(days-excluded.length).clamp(0,days);
+    return {'planPrice':unit,'sundayAddon':0,'billableDays':billable,'finalEstimate':billable*unit};
+  }
+
   Future<void> _createBill() async {
     if(widget.data.customers.isEmpty){_message(_hi?'पहले ग्राहक जोड़ें।':'Add a customer first.');return;}
     String bookingType='monthly';
@@ -531,8 +574,8 @@ class _BillingManagementPageState extends State<BillingManagementPage>
               onChanged:(value)=>setDialog(()=>planId=value??''),
             ),
             const SizedBox(height:8),
-            TextField(controller:start,decoration:InputDecoration(labelText:_hi?'Billing Start (YYYY-MM-DD)':'Billing start (YYYY-MM-DD)')),
-            TextField(controller:end,decoration:InputDecoration(labelText:_hi?'Billing End (YYYY-MM-DD)':'Billing end (YYYY-MM-DD)')),
+            TextField(controller:start,onChanged:(_)=>setDialog((){}),decoration:InputDecoration(labelText:_hi?'Billing Start (YYYY-MM-DD)':'Billing start (YYYY-MM-DD)')),
+            TextField(controller:end,onChanged:(_)=>setDialog((){}),decoration:InputDecoration(labelText:_hi?'Billing End (YYYY-MM-DD)':'Billing end (YYYY-MM-DD)')),
             TextField(controller:due,decoration:InputDecoration(labelText:_hi?'Payment Due Date (optional)':'Payment due date (optional)')),
             if(bookingType=='monthly')
               CheckboxListTile(
@@ -542,6 +585,27 @@ class _BillingManagementPageState extends State<BillingManagementPage>
                 onChanged:(value)=>setDialog(()=>sundayAddon=value??false),
               ),
             TextField(controller:coupon,decoration:InputDecoration(labelText:_hi?'Coupon Code (वैकल्पिक)':'Coupon code (optional)')),
+            if(plans.any((item)=>item['id'].toString()==planId)&&DateTime.tryParse(start.text)!=null&&DateTime.tryParse(end.text)!=null&&!DateTime.parse(end.text).isBefore(DateTime.parse(start.text)))
+              Builder(builder:(context){
+                final estimate=_estimateBill(
+                  bookingType:bookingType,
+                  plan:plans.firstWhere((item)=>item['id'].toString()==planId),
+                  start:DateTime.parse(start.text),
+                  end:DateTime.parse(end.text),
+                  sundayAddon:sundayAddon,
+                );
+                return Card(
+                  color:const Color(0xFFFFF0E2),
+                  child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+                    _invoiceRow('Plan price',_money(estimate['planPrice'])),
+                    if(bookingType=='temporary')_invoiceRow('Billable days',estimate['billableDays'].toString()),
+                    if(bookingType=='monthly'&&sundayAddon)_invoiceRow('Sunday Add-on (estimate)',_money(estimate['sundayAddon'])),
+                    const Divider(),
+                    _invoiceRow(_hi?'अनुमानित Bill':'Estimated bill',_money(estimate['finalEstimate'])),
+                    Text(_hi?'अंतिम कीमत Backend की Holiday और Discount जाँच के बाद Confirm होगी।':'Final amount is confirmed by the backend after holiday and discount validation.',style:Theme.of(ctx).textTheme.bodySmall),
+                  ])),
+                );
+              }),
             if(pricingVersionId==null)
               Padding(padding:const EdgeInsets.only(top:8),child:Text(_hi?'इस Booking Type के लिए Published Pricing Version नहीं है। पहले Plans में Price Publish करें।':'No published pricing version for this booking type. Publish a price in Plans first.',style:const TextStyle(color:Colors.red))),
             const SizedBox(height:8),
