@@ -911,9 +911,10 @@ async function handlePayments(request, env, userId, url) {
     if(!bill)return json({error:"Invoice not found"},404);
     const customerRow=await env.DB.prepare("SELECT payload FROM cloud_customers WHERE user_id=? AND id=?").bind(userId,bill.customer_id).first();
     let customer={};try{customer=customerRow?JSON.parse(customerRow.payload):{};}catch{}
-    const [payments,adjustments]=await Promise.all([
-      env.DB.prepare("SELECT id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,payload FROM cloud_billing_payments WHERE user_id=? AND bill_id=? ORDER BY paid_at").bind(userId,billId).all(),
-      env.DB.prepare("SELECT id,adjustment_type,amount_rupees,reason,created_at,payload FROM cloud_billing_adjustments WHERE user_id=? AND bill_id=? ORDER BY created_at").bind(userId,billId).all(),
+    const [payments,adjustments,auditEvents]=await Promise.all([
+      env.DB.prepare("SELECT id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,payload FROM cloud_billing_payments WHERE user_id=? AND bill_id=? ORDER BY paid_at,id").bind(userId,billId).all(),
+      env.DB.prepare("SELECT id,adjustment_type,amount_rupees,reason,created_at,payload FROM cloud_billing_adjustments WHERE user_id=? AND bill_id=? ORDER BY created_at,id").bind(userId,billId).all(),
+      env.DB.prepare("SELECT id,action,reason,before_payload,after_payload,occurred_at FROM cloud_admin_audit_events WHERE user_id=? AND entity_type='bill' AND entity_id=? ORDER BY occurred_at,id").bind(userId,billId).all(),
     ]);
     return json({ok:true,invoice:{
       id:bill.id,invoiceNumber:bill.invoice_number,customerId:bill.customer_id,customerName:customer.name??"",customerPhone:customer.phone??"",petName:customer.petName??"",bookingId:bill.booking_id,
@@ -927,6 +928,7 @@ async function handlePayments(request, env, userId, url) {
       snapshot:JSON.parse(bill.payload),
       payments:(payments.results??[]).map(row=>({id:row.id,amount:row.amount_rupees,method:row.payment_method,cashAmount:row.cash_amount_rupees,upiAmount:row.upi_amount_rupees,reference:row.reference,paidAt:row.paid_at,details:JSON.parse(row.payload)})),
       adjustments:(adjustments.results??[]).map(row=>({id:row.id,type:row.adjustment_type,amount:row.amount_rupees,reason:row.reason,createdAt:row.created_at,details:JSON.parse(row.payload)})),
+      auditEvents:(auditEvents.results??[]).map(row=>({id:row.id,action:row.action,reason:row.reason,occurredAt:row.occurred_at,before:row.before_payload?JSON.parse(row.before_payload):null,after:row.after_payload?JSON.parse(row.after_payload):null})),
     }});
   }
   if (request.method === "GET" && url.pathname === "/v1/billing/payments") {
