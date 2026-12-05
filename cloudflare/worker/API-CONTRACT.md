@@ -86,7 +86,7 @@ Authenticated `POST /v1/billing/bills` may include an optional `initialPayment` 
 }
 ```
 
-The Worker validates the payment amount, method, split and timestamp, then inserts the bill, immutable payment transaction, billing profile changes (for monthly bills), coupon redemption and audit records in one D1 batch. Any failed statement rolls back the batch. The bill's received/outstanding totals and billing/payment statuses are initialized from the actual submitted payment. Do not send `initialPayment` when no money has been received; omit it and the bill remains Generated/Pending and Unpaid. `receivedAmount` is not accepted as a substitute for a payment transaction.
+The Worker validates the payment amount, method, split and timestamp, then inserts the bill, immutable payment transaction, billing profile changes (for monthly bills), audit records in one D1 batch. Any failed statement rolls back the batch. The bill's received/outstanding totals and billing/payment statuses are initialized from the actual submitted payment. Do not send `initialPayment` when no money has been received; omit it and the bill remains Generated/Pending and Unpaid. `receivedAmount` is not accepted as a substitute for a payment transaction.
 
 The bill and payment have separate idempotency keys. Replaying the bill request with the same bill key and matching already-recorded initial payment returns the existing bill; it never inserts a second payment. If the bill already exists but the initial payment was not part of its original transaction, the Worker returns a conflict and the Admin must use the normal payment-recording endpoint. This endpoint operates on the Admin account's existing cloud customer and booking records; it does not create a customer-facing account or workflow.
 
@@ -111,3 +111,7 @@ The `cloud_deletions` table is present in the live D1 database. For a fresh data
 ## GPS route point validation
 
 The Worker rejects route points with non-finite or out-of-range latitude/longitude values. When an accuracy value is supplied, it must be a finite number from 0 through 100 metres. Accuracy remains optional for legacy clients. The Flutter tracker now accepts fresh fixes with accuracy up to 25 metres and rejects non-monotonic timestamps and implausible location jumps before adding points to a walk.
+
+## Discounts
+
+Discount rules are created and managed by the owner in Billing & Pricing → Plans. The Worker automatically selects the active rule matching the booking type and plan, validates its effective dates, minimum bill and first-time-customer restriction, and applies the discount to quotes and bills. Booking and quote requests must not include coupon codes or a caller-selected discount ID.
