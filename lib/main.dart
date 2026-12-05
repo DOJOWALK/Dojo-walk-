@@ -476,8 +476,13 @@ class _HomeShellState extends State<HomeShell> {
               child: ListView(
                 padding: EdgeInsets.zero,
                 children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(12, 12, 12, 4),
+                    child: OwnerProfileCard(),
+                  ),
+                  const Divider(height: 1),
                   Container(
-                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
                     color: brandOrange,
                     child: const Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -492,7 +497,7 @@ class _HomeShellState extends State<HomeShell> {
                   ListTile(
                     leading: const Icon(Icons.sell_outlined),
                     title: Text(t.locale.languageCode == 'hi' ? 'Pricing & Plans' : 'Pricing & Plans'),
-                    subtitle: Text(t.locale.languageCode == 'hi' ? 'Plans, rates और Sunday Add-on' : 'Plans, rates and Sunday Add-on'),
+                    subtitle: Text(t.locale.languageCode == 'hi' ? 'मास्टर Owner प्रोफाइल और निजी सुरक्षा सेटिंग्स' : 'Owner profile and private security settings'),
                     onTap: () { Navigator.pop(context); _openManageDestination(context, 'pricing'); },
                   ),
                   ListTile(
@@ -522,7 +527,7 @@ class _HomeShellState extends State<HomeShell> {
                   ),
                   ListTile(
                     leading: const Icon(Icons.settings_outlined),
-                    title: Text(t.locale.languageCode == 'hi' ? 'General Settings' : 'General Settings'),
+                    title: Text(t.locale.languageCode == 'hi' ? 'Security & Privacy' : 'Security & Privacy'),
                     onTap: () { Navigator.pop(context); _openManageDestination(context, 'settings'); },
                   ),
                   if (AuthService.instance.isConfigured)
