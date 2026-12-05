@@ -1612,8 +1612,32 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
                 thirdWalkTime.text.trim(),
                 if (quad) fourthWalkTime.text.trim(),
               ];
-              final validSlot = RegExp(
-                r'^([01]?[0-9]|2[0-3]):[0-5][0-9]            if (paymentIssue != null) {
+              bool validTime(String value) {
+                final parts = value.split(':');
+                if (parts.length != 2) return false;
+                final hour = int.tryParse(parts[0]);
+                final minute = int.tryParse(parts[1]);
+                return hour != null && hour >= 0 && hour <= 23 &&
+                    minute != null && minute >= 0 && minute <= 59;
+              }
+              if (slots.any((slot) => !validTime(slot)) ||
+                  slots.toSet().length != slots.length) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(hi
+                      ? 'हर वॉक के लिए सही और अलग समय दर्ज करें।'
+                      : 'Enter a valid, unique time for every walk.'),
+                ));
+                return;
+              }
+            }
+            final paymentIssue =
+                CustomerBookingEngine.rejoiningBookingPaymentIssue(
+              paymentStatus: bookingPaymentStatus,
+              received: received,
+              fee: fee,
+              temporary: temporary,
+            );
+            if (paymentIssue != null) {
               final message = paymentIssue == 'rejoining_paid_amount_mismatch'
                   ? (hi ? 'Paid के लिए पूरी फीस दर्ज करें।' : 'Enter the full plan fee for Paid.')
                   : (hi ? 'मिली हुई रकम दर्ज करें।' : 'Enter the amount received.');
