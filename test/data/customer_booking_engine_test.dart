@@ -170,6 +170,20 @@ void main() {
         ),
         'booking_time_invalid',
       );
+      expect(
+        CustomerBookingEngine.bookingTimeIssue(
+          time: '07:00', eveningTime: '18:00', walkSession: 'morning',
+          customTimes: ['07:00', '07:00', '13:00'],
+        ),
+        'booking_time_invalid',
+      );
+      expect(
+        CustomerBookingEngine.bookingTimeIssue(
+          time: 'invalid', eveningTime: 'invalid', walkSession: 'morning',
+          customTimes: ['06:30', '12:00', '18:30', '21:00'],
+        ),
+        isNull,
+      );
     });
 
     test('returns stable booking form issue codes', () {
