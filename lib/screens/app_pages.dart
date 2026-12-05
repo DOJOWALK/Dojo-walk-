@@ -1998,7 +1998,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
       final expectedCharge = selectedBillingPlan == 'temporary'
           ? 0
           : BookingLifecycleEngine.upgradePlanMonthlyCharge(selectedBillingPlan);
-      if (expectedCharge > 0 && !manualPaymentAmount &&
+      if (old != null && expectedCharge > 0 && !manualPaymentAmount &&
           !AppRepository.instance.isValidBookingPayment(
             amount: receivedAmount, due: expectedCharge,
             paymentStatus: initialPaymentStatus,
