@@ -1686,16 +1686,6 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
           ListTile(leading: const Icon(Icons.check_circle, color: Colors.green),
             title: Text(hi ? 'रविवार बिल योग्य दिन में शामिल है' : 'Sundays remain billable service days')),
         const SizedBox(height: 10),
-        TextField(
-          controller: rebookingCouponCode,
-          textCapitalization: TextCapitalization.characters,
-          onChanged: (_) => setState(_invalidateQuote),
-          decoration: InputDecoration(
-            labelText: hi ? 'कूपन कोड (वैकल्पिक)' : 'Coupon code (optional)',
-            helperText: hi ? 'कूपन की पात्रता सर्वर जाँचेगा।' : 'Coupon eligibility is verified by the server.',
-          ),
-        ),
-        const SizedBox(height: 10),
         OutlinedButton.icon(
           onPressed: quoteLoading ? null : () => _calculateQuote(
             walks: walks, duration: duration, temporary: temporary,
@@ -3035,7 +3025,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
 
   for (final c in [name, phone, addressFlat, addressSociety, addressCity, addressPin, pet, breed, age, time,
     eveningTime, thirdWalkTime, fourthWalkTime, fee, duration, notes, initialPaidAmount,
-    onboardingCouponCode, initialPaymentReference, ...extraPetNames]) { c.dispose(); }
+    initialPaymentReference, ...extraPetNames]) { c.dispose(); }
 }
 
 
