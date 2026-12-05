@@ -1483,7 +1483,6 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
   String bookingPaymentStatus = 'pay_later';
   String bookingPaymentMethod = 'cash';
   final TextEditingController bookingPaidAmount = TextEditingController();
-  final TextEditingController rebookingCouponCode = TextEditingController();
   Map<String, dynamic>? publishedQuote;
   String? quoteError;
   String? pendingBookingId;
@@ -1507,7 +1506,6 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
   @override
   void dispose() {
     bookingPaidAmount.dispose();
-    rebookingCouponCode.dispose();
     firstWalkTime.dispose();
     secondWalkTime.dispose();
     thirdWalkTime.dispose();
@@ -1558,8 +1556,6 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
           'billingPeriodStart': _dateKey(start),
           if (temporary) 'billingPeriodEnd': _dateKey(end),
           'sundayAddonSelected': !temporary && sundayEnabled,
-          if (rebookingCouponCode.text.trim().isNotEmpty)
-            'couponCode': rebookingCouponCode.text.trim(),
         },
       );
       if (!mounted) return;
@@ -1727,8 +1723,6 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
                 if ((quote['sundayAddonAmount'] as num? ?? 0) > 0)
                   Text('${hi ? 'Sunday Add-on' : 'Sunday Add-on'}: ₹${quote['sundayAddonAmount']}'),
                 Text('${hi ? 'छूट' : 'Discount'}: ₹${quote['discountAmount'] ?? 0}'),
-                if ((quote['couponCode'] as String?)?.isNotEmpty == true)
-                  Text('${hi ? 'कूपन लागू' : 'Coupon applied'}: ${quote['couponCode']}'),
                 const Divider(),
                 Text('${hi ? 'कुल देय' : 'Total payable'}: ₹${quote['finalAmount']}',
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
@@ -1833,7 +1827,6 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
                 billingPeriodEnd: periodEnd,
                 initialPaymentAmount: received,
                 initialPaymentMethod: bookingPaymentMethod,
-                couponCode: rebookingCouponCode.text.trim(),
                 sundayAddonSelected: !temporary && sundayEnabled,
                 sundayAddonVersionId: quote['sundayAddonVersionId']?.toString(),
                 expectedFinalAmount: quotedTotal,
@@ -1967,30 +1960,6 @@ class _AddCustomerSearchPageState extends State<AddCustomerSearchPage> {
 
 Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {String initialPhone = ''}) async {
   final hi = Localizations.localeOf(context).languageCode == 'hi';
-  // Fetch active owner-configured discounts for new-customer onboarding.
-  // The Worker remains authoritative for final eligibility and discount value.
-  var onboardingDiscounts = <Map<String, dynamic>>[];
-  if (old == null) {
-    try {
-      final response = await AuthService.instance.getAuthenticatedJson('/v1/billing/discounts');
-      final now = BusinessTime.now();
-      onboardingDiscounts = (response['discounts'] as List? ?? const [])
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .where((item) {
-            final status = item['status']?.toString();
-            final effective = DateTime.tryParse(item['effectiveAt']?.toString() ?? '');
-            final expiryRaw = item['expiresAt']?.toString();
-            final expiry = expiryRaw == null ? null : DateTime.tryParse(expiryRaw);
-            return ['active', 'scheduled'].contains(status) &&
-                effective != null && !effective.isAfter(now) &&
-                (expiry == null || !expiry.isBefore(now)) &&
-                item['config'] is Map;
-          }).toList();
-    } catch (_) {
-      // Onboarding remains available when discounts cannot be loaded.
-    }
-  }
   final name = TextEditingController(text: old?.name ?? '');
   final phone = TextEditingController(text: old?.phone ?? initialPhone);
   final addressFlat = TextEditingController(text: old?.addressFlat ?? '');
@@ -2018,8 +1987,6 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   int temporaryWalkCount = existingCustomerBooking?.customTimes.length == 4
       ? 4 : existingCustomerBooking?.customTimes.length == 3
           ? 3 : existingCustomerBooking?.walkSession == 'both' ? 2 : 1;
-  final onboardingCouponCode = TextEditingController();
-  String selectedOnboardingDiscountId = '';
   String initialPaymentStatus = 'pay_later';
   String initialPaymentMethod = 'cash';
   bool manualPaymentAmount = false;
@@ -2525,10 +2492,6 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                             'sundayAddonSelected': selectedBillingPlan != 'temporary' && selectedSundaySession != 'off',
                             if (selectedBillingPlan == 'temporary' && temporaryEndDate != null)
                               'billingPeriodEnd': '${temporaryEndDate!.year.toString().padLeft(4, '0')}-${temporaryEndDate!.month.toString().padLeft(2, '0')}-${temporaryEndDate!.day.toString().padLeft(2, '0')}',
-                            if (onboardingCouponCode.text.trim().isNotEmpty)
-                              'couponCode': onboardingCouponCode.text.trim().toUpperCase(),
-                            if (selectedOnboardingDiscountId.isNotEmpty)
-                              'discountConfigId': selectedOnboardingDiscountId,
                           };
                           final result = await AuthService.instance.postAuthenticatedJson(
                             '/v1/billing/quotes', request);
@@ -2599,70 +2562,6 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                   ]),
                   if (old == null) ...[
-                    TextField(
-                      controller: onboardingCouponCode,
-                      onChanged: (value) {
-                        refresh(() {
-                          onboardingQuote = null;
-                          if (value.trim().isNotEmpty && selectedOnboardingDiscountId.isNotEmpty) {
-                            selectedOnboardingDiscountId = '';
-                          }
-                        });
-                      },
-                      textCapitalization: TextCapitalization.characters,
-                      decoration: InputDecoration(
-                        labelText: hi ? 'कूपन कोड (वैकल्पिक)' : 'Coupon code (optional)',
-                        helperText: hi ? 'कूपन की पात्रता और अंतिम छूट Cloud पर जाँची जाएगी। Discount चुना हो तो कूपन खाली रखें।' : 'Coupon eligibility and final discount are validated by Cloud. Leave blank when a discount is selected.',
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Builder(builder: (context) {
-                      final bookingType = selectedBillingPlan == 'temporary' ? 'temporary' : 'monthly';
-                      final eligibleOptions = onboardingDiscounts.where((item) {
-                        final config = Map<String, dynamic>.from(item['config'] as Map);
-                        final types = config['bookingTypes'];
-                        return types is! List || types.isEmpty || types.contains(bookingType);
-                      }).toList();
-                      if (!eligibleOptions.any((item) => item['id'] == selectedOnboardingDiscountId)) {
-                        selectedOnboardingDiscountId = '';
-                      }
-                      String discountLabel(Map<String, dynamic> item) {
-                        final config = Map<String, dynamic>.from(item['config'] as Map);
-                        final type = config['discountType']?.toString();
-                        final value = (config['discountValue'] as num?)?.toDouble() ?? 0;
-                        final amount = type == 'percentage'
-                            ? '${(value / 100).toStringAsFixed(value % 100 == 0 ? 0 : 2)}%'
-                            : '₹${value.toStringAsFixed(0)}';
-                        final name = config['name']?.toString().trim();
-                        return '${name == null || name.isEmpty ? 'Discount' : name} • $amount';
-                      }
-                      return DropdownButtonFormField<String>(
-                        value: selectedOnboardingDiscountId,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: hi ? 'लागू Discount (वैकल्पिक)' : 'Apply discount (optional)',
-                          helperText: eligibleOptions.isEmpty
-                              ? (hi ? 'इस बुकिंग प्रकार के लिए कोई Active Discount उपलब्ध नहीं है।' : 'No active discount is available for this booking type.')
-                              : (hi ? 'अंतिम पात्रता और छूट Cloud पर जाँची जाएगी। Coupon के साथ लागू नहीं होगा।' : 'Final eligibility and amount are checked by Cloud. Cannot be combined with a coupon.'),
-                          border: const OutlineInputBorder(),
-                        ),
-                        items: [
-                          DropdownMenuItem(value: '', child: Text(hi ? 'कोई Discount नहीं' : 'No discount')),
-                          ...eligibleOptions.map((item) => DropdownMenuItem(
-                            value: item['id'].toString(),
-                            child: Text(discountLabel(item), overflow: TextOverflow.ellipsis),
-                          )),
-                        ],
-                        onChanged: (value) => refresh(() {
-                          onboardingQuote = null;
-                          selectedOnboardingDiscountId = value ?? '';
-                          if (selectedOnboardingDiscountId.isNotEmpty) onboardingCouponCode.clear();
-                          error = null;
-                        }),
-                      );
-                    }),
-                    const SizedBox(height: 12),
                   ],
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
@@ -3069,8 +2968,6 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
           booking: initialBooking,
           initialPaymentAmount: received,
           initialPaymentMethod: initialPaymentMethod,
-          couponCode: onboardingCouponCode.text.trim(),
-          discountConfigId: selectedOnboardingDiscountId,
           paymentReference: initialPaymentReference.text.trim(),
         );
       } else {
