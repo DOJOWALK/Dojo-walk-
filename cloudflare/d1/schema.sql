@@ -455,3 +455,22 @@ BEFORE DELETE ON cloud_admin_audit_events
 BEGIN
   SELECT RAISE(ABORT, 'Admin audit records are immutable');
 END;
+
+CREATE TABLE IF NOT EXISTS cloud_billing_holidays (
+  user_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  holiday_date TEXT NOT NULL,
+  name TEXT NOT NULL,
+  reason TEXT,
+  holiday_type TEXT NOT NULL CHECK (holiday_type IN ('additional', 'special_service')),
+  applicable_booking_types TEXT NOT NULL,
+  is_service_day INTEGER NOT NULL DEFAULT 0 CHECK (is_service_day IN (0, 1)),
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, id),
+  UNIQUE (user_id, holiday_date, holiday_type),
+  FOREIGN KEY (user_id) REFERENCES auth_users(id)
+);
+CREATE INDEX IF NOT EXISTS idx_cloud_billing_holidays_date
+  ON cloud_billing_holidays(user_id, holiday_date, active);
