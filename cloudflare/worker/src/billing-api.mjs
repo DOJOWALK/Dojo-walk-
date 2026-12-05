@@ -42,6 +42,80 @@ function paymentStatus(finalAmount, receivedAmount, refundedAmount = 0) {
   if (receivedAmount < finalAmount) return "partially_paid";
   return "paid";
 }
+function validatePricingPayload(scope, payload) {
+  object(payload,"pricing payload");
+  if(scope==="monthly"||scope==="temporary"){
+    if(!Array.isArray(payload.plans)||payload.plans.length<1||payload.plans.length>20)throw new Error("Pricing version must contain plans");
+    const ids=new Set();
+    for(const plan of payload.plans){
+      object(plan,"plan");
+      const id=required(plan.id,"plan id");
+      if(ids.has(id))throw new Error("Duplicate plan id");
+      ids.add(id);
+      integer(plan.price,"plan price");
+      integer(plan.walksPerDay,"walks per day",1);
+      integer(plan.walkDurationMinutes,"walk duration",1);
+    }
+  }else if(scope==="standard_rate"){
+    integer(payload.perWalkRate,"standard per-walk rate");
+    integer(payload.walkDurationMinutes,"standard walk duration",1);
+  }else if(scope==="sunday_addon"){
+    if(typeof payload.enabled!=="boolean")throw new Error("Sunday add-on enabled flag is required");
+    if(payload.enabled){
+      if(!["per_sunday","fixed_monthly"].includes(payload.pricingMethod))throw new Error("Invalid Sunday add-on pricing method");
+      if(payload.pricingMethod==="per_sunday")integer(payload.perSundayPrice,"per-Sunday price");
+      else integer(payload.fixedMonthlyPrice,"fixed monthly price");
+      if(!Array.isArray(payload.eligiblePlans)||payload.eligiblePlans.length===0)throw new Error("Sunday add-on eligible plans are required");
+    }
+  }
+  return payload;
+}
+function countSundays(start,end){
+  let count=0;
+  for(let day=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth(),start.getUTCDate()));day<=end;day.setUTCDate(day.getUTCDate()+1)){
+    if(day.getUTCDay()===0)count++;
+  }
+  return count;
+}
+function discountValue(base, config){
+  const value=integer(config.discountValue,"discount value",1);
+  let result=config.discountType==="percentage"
+    ? Math.floor((base*value+5000)/10000)
+    : config.discountType==="fixed" ? value : 0;
+  if(config.discountType!=="percentage"&&config.discountType!=="fixed")throw new Error("Unsupported discount type");
+  if(config.maximumDiscount!=null)result=Math.min(result,integer(config.maximumDiscount,"maximum discount"));
+  return Math.min(base,result);
+}
+async function resolveDiscount(env,userId,body,customerId,planId,bookingType,base){
+  if(body.discountConfigId&&body.couponCode)throw new Error("Discount stacking is disabled");
+  if(body.discountConfigId){
+    const row=await env.DB.prepare("SELECT status,effective_at,expires_at,payload FROM cloud_discount_configs WHERE user_id=? AND id=?").bind(userId,body.discountConfigId).first();
+    if(!row||row.status!=="active"||Date.parse(row.effective_at)>Date.now()||(row.expires_at&&Date.parse(row.expires_at)<Date.now()))throw new Error("Discount is not active");
+    const config=JSON.parse(row.payload);
+    if(Array.isArray(config.bookingTypes)&&!config.bookingTypes.includes(bookingType))throw new Error("Discount is not eligible for this booking type");
+    if(Array.isArray(config.planIds)&&!config.planIds.includes(planId))throw new Error("Discount is not eligible for this plan");
+    return discountValue(base,config);
+  }
+  if(body.couponCode){
+    const code=required(body.couponCode,"coupon code",48).toUpperCase();
+    const row=await env.DB.prepare("SELECT * FROM cloud_coupons WHERE user_id=? AND code=?").bind(userId,code).first();
+    const now=Date.now();
+    if(!row||row.status!=="active"||Date.parse(row.starts_at)>now||(row.expires_at&&Date.parse(row.expires_at)<now))throw new Error("Coupon is not active");
+    if(base<row.minimum_bill_rupees)throw new Error("Bill does not meet coupon minimum");
+    const eligibility=JSON.parse(row.eligibility_payload);
+    if(Array.isArray(eligibility.bookingTypes)&&!eligibility.bookingTypes.includes(bookingType))throw new Error("Coupon is not eligible for this booking type");
+    if(Array.isArray(eligibility.planIds)&&!eligibility.planIds.includes(planId))throw new Error("Coupon is not eligible for this plan");
+    const usage=await env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_coupon_redemptions WHERE user_id=? AND coupon_code=?").bind(userId,code).first();
+    if(row.usage_limit!=null&&usage.count>=row.usage_limit)throw new Error("Coupon usage limit reached");
+    if(row.per_customer_limit!=null){
+      const perCustomer=await env.DB.prepare("SELECT COUNT(*) AS count FROM cloud_coupon_redemptions WHERE user_id=? AND coupon_code=? AND customer_id=?").bind(userId,code,customerId).first();
+      if(perCustomer.count>=row.per_customer_limit)throw new Error("Customer coupon usage limit reached");
+    }
+    const config={discountType:row.discount_type,discountValue:row.discount_value,maximumDiscount:row.maximum_discount_rupees};
+    return {amount:discountValue(base,config),code};
+  }
+  return {amount:0,code:null};
+}
 async function latestPricing(env, userId, scope) {
   return env.DB.prepare(
     "SELECT id,version_number,pricing_scope,status,effective_at,applies_to,payload FROM cloud_pricing_versions WHERE user_id=? AND pricing_scope=? AND status='published' AND effective_at<=? ORDER BY effective_at DESC,version_number DESC LIMIT 1"
@@ -62,6 +136,7 @@ async function handlePricing(request, env, userId, url) {
       versionNumber: body.versionNumber, status: "draft",
       effectiveAt: body.effectiveAt, appliesTo: body.appliesTo, payload: body.payload,
     });
+    validatePricingPayload(item.scope,item.payload);
     const duplicate = await env.DB.prepare("SELECT 1 FROM cloud_pricing_versions WHERE user_id=? AND pricing_scope=? AND version_number=?")
       .bind(userId,item.scope,item.versionNumber).first();
     if (duplicate) return json({error:"Pricing version number already exists"},409);
@@ -83,6 +158,7 @@ async function handlePricing(request, env, userId, url) {
     if (Number.isNaN(Date.parse(effectiveAt))) return json({error:"Invalid effective date"},400);
     const payload = JSON.parse(draft.payload);
     const appliesTo = JSON.parse(draft.applies_to);
+    validatePricingPayload(draft.pricing_scope,payload);
     const published = nowIso();
     const nextStatus = Date.parse(effectiveAt) > Date.now() ? "scheduled" : "published";
     const statements = [
