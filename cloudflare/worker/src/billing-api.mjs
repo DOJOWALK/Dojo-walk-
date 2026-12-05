@@ -450,6 +450,7 @@ async function handleBills(request, env, userId, url) {
   }
   if(request.method==="POST"&&url.pathname==="/v1/billing/bills"){
     const body=await bodyJson(request);
+    if(Object.hasOwn(body,"couponCode")||Object.hasOwn(body,"discountConfigId"))return json({error:"Discount is configured in Pricing settings and cannot be selected during booking"},400);
     const customerId=required(body.customerId,"customer id"),bookingId=body.bookingId==null?null:required(body.bookingId,"booking id");
     if(!bookingId)return json({error:"A bill must be linked to a booking"},400);
     let candidateCustomer=null,candidateBooking=null,prefixStatements=[];
