@@ -361,6 +361,29 @@ async function handlePayments(request, env, userId, url) {
     const current=await env.DB.prepare("SELECT received_amount_rupees,outstanding_amount_rupees,payment_status FROM cloud_bills WHERE user_id=? AND id=?").bind(userId,billId).first();
     return json({ok:true,id,billId,receivedAmount:current.received_amount_rupees,outstandingAmount:current.outstanding_amount_rupees,paymentStatus:current.payment_status},201);
   }
+  if(request.method==="GET"&&url.pathname.startsWith("/v1/billing/invoices/")){
+    const billId=decodeURIComponent(url.pathname.slice("/v1/billing/invoices/".length));
+    if(!billId||billId.includes("/"))return json({error:"Invalid invoice id"},400);
+    const bill=await env.DB.prepare("SELECT * FROM cloud_bills WHERE user_id=? AND id=?").bind(userId,billId).first();
+    if(!bill)return json({error:"Invoice not found"},404);
+    const [payments,adjustments]=await Promise.all([
+      env.DB.prepare("SELECT id,amount_rupees,payment_method,cash_amount_rupees,upi_amount_rupees,reference,paid_at,payload FROM cloud_billing_payments WHERE user_id=? AND bill_id=? ORDER BY paid_at").bind(userId,billId).all(),
+      env.DB.prepare("SELECT id,adjustment_type,amount_rupees,reason,created_at,payload FROM cloud_billing_adjustments WHERE user_id=? AND bill_id=? ORDER BY created_at").bind(userId,billId).all(),
+    ]);
+    return json({ok:true,invoice:{
+      id:bill.id,invoiceNumber:bill.invoice_number,customerId:bill.customer_id,bookingId:bill.booking_id,
+      billingPeriodStart:bill.billing_period_start,billingPeriodEnd:bill.billing_period_end,
+      invoiceDate:bill.invoice_date,dueDate:bill.due_date,billingStatus:bill.billing_status,
+      paymentStatus:bill.payment_status,originalAmount:bill.original_amount_rupees,
+      sundayAddonAmount:bill.sunday_addon_rupees,discountAmount:bill.discount_rupees,
+      finalAmount:bill.final_amount_rupees,receivedAmount:bill.received_amount_rupees,
+      refundedAmount:bill.refunded_amount_rupees,adjustmentDelta:bill.adjustment_delta_rupees,
+      outstandingAmount:bill.outstanding_amount_rupees,pricingVersionId:bill.pricing_version_id,
+      snapshot:JSON.parse(bill.payload),
+      payments:(payments.results??[]).map(row=>({id:row.id,amount:row.amount_rupees,method:row.payment_method,cashAmount:row.cash_amount_rupees,upiAmount:row.upi_amount_rupees,reference:row.reference,paidAt:row.paid_at,details:JSON.parse(row.payload)})),
+      adjustments:(adjustments.results??[]).map(row=>({id:row.id,type:row.adjustment_type,amount:row.amount_rupees,reason:row.reason,createdAt:row.created_at,details:JSON.parse(row.payload)})),
+    }});
+  }
   if (request.method === "GET" && url.pathname === "/v1/billing/payments") {
     const billId = url.searchParams.get("billId");
     if (!billId) return json({error:"billId is required"},400);
