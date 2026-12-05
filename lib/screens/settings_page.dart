@@ -353,19 +353,20 @@ class _OwnerProfileCardState extends State<OwnerProfileCard> {
   }
 
   Future<void> _load() async {
-    final name = await AppRepository.instance.loadOwnerProfileName();
+    var displayName = await AppRepository.instance.loadOwnerProfileName();
     String email = '';
     try {
       final profile = await AuthService.instance.ownerProfile();
       email = (profile['email'] ?? '').toString();
       final cloudName = (profile['ownerName'] ?? '').toString().trim();
       if (cloudName.isNotEmpty) {
+        displayName = cloudName;
         await AppRepository.instance.saveOwnerProfileName(cloudName);
       }
     } catch (_) {}
     if (!mounted) return;
     setState(() {
-      _name = name;
+      _name = displayName;
       _email = email;
       _loading = false;
     });
@@ -382,12 +383,15 @@ class _OwnerProfileCardState extends State<OwnerProfileCard> {
       title: const Text('Owner Profile'),
       subtitle: Text(_loading
           ? _name
-          : _email.isEmpty ? _name : '$_name\\n$_email'),
+          : _email.isEmpty ? _name : '$_name\n$_email'),
       isThreeLine: !_loading && _email.isNotEmpty,
       trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => const OwnerProfilePage(),
-      )),
+      onTap: () async {
+        await Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => const OwnerProfilePage(),
+        ));
+        _load();
+      },
     ),
   );
 }
