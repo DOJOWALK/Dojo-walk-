@@ -196,7 +196,7 @@ function dateOnly(value,label){
   if(Number.isNaN(date.getTime())||date.toISOString().slice(0,10)!==value)throw new Error(`Invalid ${label}`);
   return date;
 }
-function anchoredCycleDate(anchorDay,year,monthIndex){
+export function anchoredCycleDate(anchorDay,year,monthIndex){
   const lastDay=new Date(Date.UTC(year,monthIndex+1,0)).getUTCDate();
   return new Date(Date.UTC(year,monthIndex,Math.min(anchorDay,lastDay)));
 }
