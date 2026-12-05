@@ -2386,8 +2386,11 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                     if (onboardingQuote != null) ...[
                       const Divider(height: 20),
                       Text('${onboardingQuote!['planName'] ?? ''} • ${onboardingQuote!['walksPerDay']} ${hi ? 'वॉक/दिन' : 'walks/day'} • ${onboardingQuote!['duration']} min'),
-                      if (onboardingQuote!['billableDays'] != null)
+                      if (onboardingQuote!['billableDays'] != null) ...[
+                        Text('${hi ? 'प्रति दिन पैकेज' : 'Daily package'}: ₹${onboardingQuote!['unitPrice']}'),
                         Text('${hi ? 'बिल योग्य दिन' : 'Billable days'}: ${onboardingQuote!['billableDays']}'),
+                        Text('${hi ? 'घटाई गई अतिरिक्त छुट्टियाँ' : 'Additional holidays excluded'}: ${(onboardingQuote!['holidayDates'] as List? ?? const []).length}'),
+                      ],
                       Text('${hi ? 'प्लान कीमत' : 'Plan price'}: ₹${onboardingQuote!['originalAmount']}'),
                       if ((onboardingQuote!['sundayAddonAmount'] as num? ?? 0) > 0)
                         Text('${hi ? 'Sunday Add-on' : 'Sunday Add-on'}: ₹${onboardingQuote!['sundayAddonAmount']}'),
