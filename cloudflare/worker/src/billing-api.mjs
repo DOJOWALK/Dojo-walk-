@@ -418,6 +418,9 @@ async function handleBills(request, env, userId, url) {
     const discount=discountResult.amount;
     const finalAmount=original+addon-discount;
     if((body.receivedAmount??0)!==0)return json({error:"Create the bill first, then record every payment as a separate transaction"},400);
+    const idempotencyKey=required(body.idempotencyKey??`bill:${bookingId}:${start.toISOString().slice(0,10)}:${end.toISOString().slice(0,10)}`,"bill idempotency key",180);
+    const replay=await env.DB.prepare("SELECT id,invoice_number,billing_status,payment_status,final_amount_rupees,received_amount_rupees,outstanding_amount_rupees FROM cloud_bills WHERE user_id=? AND idempotency_key=?").bind(userId,idempotencyKey).first();
+    if(replay)return json({ok:true,id:replay.id,invoiceNumber:replay.invoice_number,billingStatus:replay.billing_status,paymentStatus:replay.payment_status,finalAmount:replay.final_amount_rupees,receivedAmount:replay.received_amount_rupees,outstandingAmount:replay.outstanding_amount_rupees,idempotentReplay:true});
     const id=required(body.id??safeId("bill"),"bill id");
     const invoiceNumber=body.invoiceNumber?required(body.invoiceNumber,"invoice number",80):"DW-"+invoiceDate.toISOString().slice(0,10).replaceAll("-","")+"-"+id.slice(-8).toUpperCase();
     const billingStatus=body.billingStatus??"generated";
@@ -445,8 +448,8 @@ async function handleBills(request, env, userId, url) {
       additionalHolidayDates:bookingType==="temporary"?Array.from(holidays):[],
     };
     const statements=[
-      env.DB.prepare("INSERT INTO cloud_bills (user_id,id,customer_id,booking_id,invoice_number,billing_period_start,billing_period_end,invoice_date,due_date,billing_status,payment_status,original_amount_rupees,sunday_addon_rupees,discount_rupees,final_amount_rupees,received_amount_rupees,outstanding_amount_rupees,pricing_version_id,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-        .bind(userId,id,customerId,bookingId,invoiceNumber,start.toISOString(),end.toISOString(),invoiceDate.toISOString(),dueDate?.toISOString().slice(0,10)??null,billingStatus,payment,original,addon,discount,finalAmount,0,finalAmount,versionId,JSON.stringify(snapshot),created,created),
+      env.DB.prepare("INSERT INTO cloud_bills (user_id,id,customer_id,booking_id,invoice_number,idempotency_key,billing_period_start,billing_period_end,invoice_date,due_date,billing_status,payment_status,original_amount_rupees,sunday_addon_rupees,discount_rupees,final_amount_rupees,received_amount_rupees,outstanding_amount_rupees,pricing_version_id,payload,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(userId,id,customerId,bookingId,invoiceNumber,idempotencyKey,start.toISOString().slice(0,10),end.toISOString().slice(0,10),invoiceDate.toISOString(),dueDate?.toISOString().slice(0,10)??null,billingStatus,payment,original,addon,discount,finalAmount,0,finalAmount,versionId,JSON.stringify(snapshot),created,created),
       env.DB.prepare("INSERT INTO cloud_admin_audit_events (user_id,id,entity_type,entity_id,action,reason,before_payload,after_payload,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)")
         .bind(userId,safeId("audit"),"bill",id,"bill_generated",null,null,JSON.stringify(snapshot),created),
     ];
