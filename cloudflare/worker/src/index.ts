@@ -1,6 +1,7 @@
 import { validateFinanceRecord } from "./finance-validation.mjs";
 import { readSyncCollections } from "./sync-validation.mjs";
 import { validateRoutePoint } from "./route-validation.mjs";
+import { handleBillingRequest } from "./billing-api.mjs";
 const json = (value, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: {
     "content-type": "application/json; charset=utf-8", "cache-control": "no-store",
@@ -505,6 +506,11 @@ export default {
     if(request.method==="POST"&&url.pathname==="/v1/sync"){
       const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
       return syncData(request,env,session.user_id);
+    }
+    if(url.pathname.startsWith("/v1/pricing")||url.pathname.startsWith("/v1/billing")){
+      const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
+      const billingResponse=await handleBillingRequest(request,env,session,url);
+      if(billingResponse)return billingResponse;
     }
     return json({error:"Not found"},404);
   },
