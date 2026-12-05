@@ -405,6 +405,31 @@ export default {
       const session=await authenticated(request,env);
       return session?json({ok:true,user:{id:session.user_id,email:session.email},device:{id:session.device_id}}):json({error:"Unauthorized",code:"UNAUTHORIZED"},401);
     }
+    if(request.method==="GET"&&url.pathname==="/v1/auth/profile"){
+      const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
+      const profile=await env.DB.prepare("SELECT email,owner_name,phone FROM auth_users WHERE id=?").bind(session.user_id).first();
+      if(!profile)return json({error:"Owner account not found"},404);
+      return json({ok:true,profile:{email:profile.email,ownerName:profile.owner_name??"",phone:profile.phone??""}});
+    }
+    if(request.method==="POST"&&url.pathname==="/v1/auth/profile"){
+      const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
+      try{
+        const body=await request.json();if(!isRecord(body))return json({error:"Invalid payload"},400);
+        const ownerName=requiredString(body.ownerName,"owner name",100);
+        const phone=typeof body.phone==="string"?body.phone.trim():"";
+        const email=requiredString(body.email,"email",254).toLowerCase();
+        const currentPassword=requiredString(body.currentPassword,"current password",128);
+        if(!validEmail(email)||phone.length>20||!/^$|^[+0-9() -]{7,20}$/.test(phone))return json({error:"Enter a valid email and phone number"},400);
+        const user=await env.DB.prepare("SELECT email,password_salt,password_hash FROM auth_users WHERE id=?").bind(session.user_id).first();
+        if(!user)return json({error:"Owner account not found"},404);
+        const computed=await passwordHash(currentPassword,fromHex(user.password_salt));
+        const a=new TextEncoder().encode(computed),b=new TextEncoder().encode(user.password_hash);
+        let diff=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)diff|=(a[i]??0)^(b[i]??0);
+        if(diff!==0)return json({error:"Current password is incorrect"},403);
+        await env.DB.prepare("UPDATE auth_users SET email=?,owner_name=?,phone=? WHERE id=?").bind(email,ownerName,phone,session.user_id).run();
+        return json({ok:true,profile:{email,ownerName,phone}});
+      }catch(error){return json({error:error instanceof Error?error.message:"Profile update failed"},400);}
+    }
     if(request.method==="POST"&&url.pathname==="/v1/auth/logout"){
       const session=await authenticated(request,env);if(!session)return json({error:"Unauthorized"},401);
       await env.DB.prepare("UPDATE auth_sessions SET revoked_at=? WHERE id=?").bind(new Date().toISOString(),session.session_id).run();
