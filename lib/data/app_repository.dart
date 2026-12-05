@@ -215,7 +215,7 @@ class AppRepository {
       'cashAmount': initialPaymentMethod == 'cash' ? initialPaymentAmount : 0,
       'upiAmount': initialPaymentMethod == 'upi' ? initialPaymentAmount : 0,
       'paidAt': now.toIso8601String(),
-      if (paymentReference.trim().isNotEmpty) 'reference': paymentReference.trim(),
+      if (initialPaymentMethod == 'upi' && paymentReference.trim().isNotEmpty) 'reference': paymentReference.trim(),
     } : null;
     final response = await AuthService.instance.postAuthenticatedJson(
       '/v1/billing/bills',
