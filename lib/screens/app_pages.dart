@@ -1470,6 +1470,8 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
   String selectedPetId = '';
   String plan = 'monthly_both';
   String session = 'morning';
+  final firstWalkTime = TextEditingController();
+  final secondWalkTime = TextEditingController();
   final thirdWalkTime = TextEditingController(text: '13:00');
   final fourthWalkTime = TextEditingController(text: '19:00');
   DateTime startDate = BusinessTime.now();
@@ -1490,7 +1492,11 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
   void initState() {
     super.initState();
     selectedPetId = widget.customer.customerPets.first.id;
+    firstWalkTime.text = widget.customer.time;
+    secondWalkTime.text = widget.customer.eveningTime.isNotEmpty ? widget.customer.eveningTime : '18:00';
     final existingTimes = widget.customer.customTimes;
+    if (existingTimes.isNotEmpty) firstWalkTime.text = existingTimes[0];
+    if (existingTimes.length >= 2) secondWalkTime.text = existingTimes[1];
     if (existingTimes.length >= 3) thirdWalkTime.text = existingTimes[2];
     if (existingTimes.length >= 4) fourthWalkTime.text = existingTimes[3];
   }
@@ -1498,6 +1504,8 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
   @override
   void dispose() {
     bookingPaidAmount.dispose();
+    firstWalkTime.dispose();
+    secondWalkTime.dispose();
     thirdWalkTime.dispose();
     fourthWalkTime.dispose();
     super.dispose();
@@ -1619,17 +1627,22 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
             onChanged: (v) => setState(() { temporaryDuration = v ?? 30; _invalidateQuote(); }),
           ),
         ],
-        if (once) ...[
+        if (once || (temporary && walks == 1)) ...[
           const Divider(),
           Text(hi ? 'रोज़ का समय' : 'Daily session'),
           RadioListTile<String>(value: 'morning', groupValue: session, onChanged: (v) => setState(() { session = v!; _invalidateQuote(); }), title: Text(hi ? 'सुबह' : 'Morning')),
           RadioListTile<String>(value: 'evening', groupValue: session, onChanged: (v) => setState(() { session = v!; _invalidateQuote(); }), title: Text(hi ? 'शाम' : 'Evening')),
         ],
-        if (triple || quad || (temporary && walks >= 3)) ...[
+        if (temporary || triple || quad) ...[
           const Divider(),
           Text(hi ? 'हर वॉक का अलग समय (24 घंटे)' : 'Set each walk time (24-hour format)'),
-          TextField(controller: thirdWalkTime, onChanged: (_) => setState(_invalidateQuote), decoration: InputDecoration(labelText: hi ? 'तीसरी वॉक (HH:mm)' : 'Third walk (HH:mm)')),
-          if (quad || (temporary && walks >= 4))
+          if (temporary || walks >= 1)
+            TextField(controller: firstWalkTime, onChanged: (_) => setState(_invalidateQuote), decoration: InputDecoration(labelText: hi ? 'पहली वॉक (HH:mm)' : 'First walk (HH:mm)')),
+          if (temporary && walks >= 2)
+            TextField(controller: secondWalkTime, onChanged: (_) => setState(_invalidateQuote), decoration: InputDecoration(labelText: hi ? 'दूसरी वॉक (HH:mm)' : 'Second walk (HH:mm)')),
+          if (walks >= 3)
+            TextField(controller: thirdWalkTime, onChanged: (_) => setState(_invalidateQuote), decoration: InputDecoration(labelText: hi ? 'तीसरी वॉक (HH:mm)' : 'Third walk (HH:mm)')),
+          if (walks >= 4)
             TextField(controller: fourthWalkTime, onChanged: (_) => setState(_invalidateQuote), decoration: InputDecoration(labelText: hi ? 'चौथी वॉक (HH:mm)' : 'Fourth walk (HH:mm)')),
         ],
         ListTile(
@@ -1750,8 +1763,8 @@ class _RejoiningBookingPageState extends State<RejoiningBookingPage> {
               return;
             }
             final configuredTimes = <String>[
-              if (walks >= 1) (session == 'evening' && (once || (temporary && walks == 1)) && c.eveningTime.isNotEmpty ? c.eveningTime : c.time),
-              if (walks >= 2) (c.eveningTime.isNotEmpty ? c.eveningTime : '18:00'),
+              if (walks >= 1) (temporary ? firstWalkTime.text.trim() : (once && session == 'evening' ? (c.eveningTime.isNotEmpty ? c.eveningTime : c.time) : c.time)),
+              if (walks >= 2) (temporary ? secondWalkTime.text.trim() : (c.eveningTime.isNotEmpty ? c.eveningTime : '18:00')),
               if (walks >= 3) thirdWalkTime.text.trim(),
               if (walks >= 4) fourthWalkTime.text.trim(),
             ];
