@@ -111,7 +111,6 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(builder: (context, setDialog) {
-        final selected = plans.firstWhere((item) => item['id'].toString() == selectedId);
         return AlertDialog(
           title: Text(_hi ? 'Plan Price Update' : 'Update plan price'),
           content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -206,7 +205,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
   }
 
   Future<void> _showInvoice(Map<String,dynamic> bill) async {
-    await _save(() async {
+    try {
       final result=await _api.getAuthenticatedJson('/v1/billing/invoices/${Uri.encodeComponent(bill['id'].toString())}');
       if(!mounted)return;
       final invoice=Map<String,dynamic>.from(result['invoice'] as Map);
@@ -224,6 +223,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
             _invoiceRow('Discount','-${_money(invoice['discountAmount'])}'),
             _invoiceRow('Final Bill',_money(invoice['finalAmount'])),
             _invoiceRow('Received',_money(invoice['receivedAmount'])),
+            _invoiceRow('Refunded',_money(invoice['refundedAmount'])),
             _invoiceRow('Outstanding',_money(invoice['outstandingAmount'])),
             const Divider(),
             Text(_hi?'Payment History':'Payment history',style:const TextStyle(fontWeight:FontWeight.bold)),
@@ -239,10 +239,11 @@ class _BillingManagementPageState extends State<BillingManagementPage>
         )),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(dialogContext),child:Text(_hi?'बंद करें':'Close')),
-          FilledButton(onPressed:()=>Navigator.pop(dialogContext),child:Text(_hi?'ठीक है':'Done')),
         ],
       ));
-    });
+    }catch(error){
+      _message(error.toString().replaceFirst('Exception: ',''));
+    }
   }
 
   Widget _invoiceRow(String title,String value)=>Padding(
