@@ -2034,6 +2034,12 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
     return null;
   }
 
+  final onboardingCustomerId = old?.id ??
+      nextNumericId(NumericIdCategory.customer, AppRepository.instance.customerIds(data));
+  Map<String, dynamic>? onboardingQuote;
+  bool onboardingQuoteLoading = false;
+  String? onboardingQuoteError;
+
   final result = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -2196,6 +2202,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                 DropdownMenuItem(value: 'temporary', child: Text(hi ? 'टेम्पररी – 1 से 4 वॉक प्रतिदिन' : 'Temporary – 1–4 walks per day')),
               ],
               onChanged: (value) => refresh(() {
+                onboardingQuote = null;
                 selectedBillingPlan = value ?? 'monthly_both';
                 if (['monthly_both', 'monthly_triple', 'monthly_quad'].contains(selectedBillingPlan)) { selectedSession = 'both'; fee.text = BookingLifecycleEngine.upgradePlanFee(selectedBillingPlan).toString(); selectedDuration = 30; duration.text = '30'; }
                 if (selectedBillingPlan == 'monthly_once') { selectedSession = 'morning'; fee.text = BookingLifecycleEngine.upgradePlanFee(selectedBillingPlan).toString(); selectedDuration = 30; duration.text = '30'; }
@@ -2242,6 +2249,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                           context: context, initialDate: temporaryStartDate,
                           firstDate: DateTime(2020), lastDate: DateTime(2100));
                         if (picked != null) refresh(() {
+                          onboardingQuote = null;
                           temporaryStartDate = DateTime(picked.year, picked.month, picked.day);
                           if (temporaryEndDate != null && temporaryEndDate!.isBefore(temporaryStartDate)) {
                             temporaryEndDate = temporaryStartDate;
@@ -2263,6 +2271,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                           initialDate: temporaryEndDate ?? temporaryStartDate,
                           firstDate: temporaryStartDate, lastDate: DateTime(2100));
                         if (picked != null) refresh(() {
+                          onboardingQuote = null;
                           temporaryEndDate = DateTime(picked.year, picked.month, picked.day);
                           error = null;
                         });
@@ -2280,6 +2289,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                         child: Text('$count ${hi ? 'वॉक प्रतिदिन' : count == 1 ? 'walk per day' : 'walks per day'}'),
                       )).toList(),
                       onChanged: existingCustomerBooking == null ? (value) => refresh(() {
+                        onboardingQuote = null;
                         temporaryWalkCount = value ?? 2;
                         selectedSession = temporaryWalkCount >= 2 ? 'both' : 'morning';
                         error = null;
@@ -2310,9 +2320,93 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                       ? 'रविवार बिल योग्य रहेंगे; अतिरिक्त छुट्टियाँ बिल बनाते समय अलग से घटेंगी।'
                       : 'Sundays remain billable; additional holidays are excluded when the bill is calculated.',
                       style: Theme.of(context).textTheme.bodySmall),
+                    if (onboardingQuote != null && onboardingQuote!['bookingType'] == 'temporary')
+                      const SizedBox.shrink(),
                   ]),
                 ),
               ),
+            ],
+            if (old == null) ...[
+              Card(
+                elevation: 0,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(hi ? 'प्रकाशित कीमत का अनुमान' : 'Published price estimate',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 8),
+                    SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                      onPressed: onboardingQuoteLoading ? null : () async {
+                        refresh(() { onboardingQuoteLoading = true; onboardingQuoteError = null; });
+                        try {
+                          final walks = selectedBillingPlan == 'temporary'
+                              ? temporaryWalkCount
+                              : selectedBillingPlan == 'monthly_once' ? 1
+                              : selectedBillingPlan == 'monthly_both' ? 2
+                              : selectedBillingPlan == 'monthly_triple' ? 3 : 4;
+                          final start = selectedBillingPlan == 'temporary'
+                              ? temporaryStartDate : BusinessTime.now();
+                          final request = <String, dynamic>{
+                            'customerId': onboardingCustomerId,
+                            'bookingType': selectedBillingPlan == 'temporary' ? 'temporary' : 'monthly',
+                            'walksPerDay': walks,
+                            'walkDurationMinutes': int.tryParse(duration.text.trim()) ?? 30,
+                            'billingPeriodStart': '${start.year.toString().padLeft(4, '0')}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}',
+                            'sundayAddonSelected': selectedBillingPlan != 'temporary' && selectedSundaySession != 'off',
+                            if (selectedBillingPlan == 'temporary' && temporaryEndDate != null)
+                              'billingPeriodEnd': '${temporaryEndDate!.year.toString().padLeft(4, '0')}-${temporaryEndDate!.month.toString().padLeft(2, '0')}-${temporaryEndDate!.day.toString().padLeft(2, '0')}',
+                            if (onboardingCouponCode.text.trim().isNotEmpty)
+                              'couponCode': onboardingCouponCode.text.trim().toUpperCase(),
+                            if (selectedOnboardingDiscountId.isNotEmpty)
+                              'discountConfigId': selectedOnboardingDiscountId,
+                          };
+                          final result = await AuthService.instance.postAuthenticatedJson(
+                            '/v1/billing/quotes', request);
+                          refresh(() {
+                            onboardingQuote = Map<String, dynamic>.from(result);
+                            onboardingQuoteLoading = false;
+                          });
+                        } catch (e) {
+                          refresh(() {
+                            onboardingQuote = null;
+                            onboardingQuoteError = e.toString();
+                            onboardingQuoteLoading = false;
+                          });
+                        }
+                      },
+                      icon: onboardingQuoteLoading
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.calculate_outlined),
+                      label: Text(onboardingQuoteLoading
+                          ? (hi ? 'गणना हो रही है…' : 'Calculating…')
+                          : (hi ? 'प्रकाशित कीमत निकालें' : 'Calculate published price')),
+                    )),
+                    if (onboardingQuoteError != null) ...[
+                      const SizedBox(height: 8),
+                      Text(onboardingQuoteError!, style: const TextStyle(color: Colors.red)),
+                    ],
+                    if (onboardingQuote != null) ...[
+                      const Divider(height: 20),
+                      Text('${onboardingQuote!['planName'] ?? ''} • ${onboardingQuote!['walksPerDay']} ${hi ? 'वॉक/दिन' : 'walks/day'} • ${onboardingQuote!['duration']} min'),
+                      if (onboardingQuote!['billableDays'] != null)
+                        Text('${hi ? 'बिल योग्य दिन' : 'Billable days'}: ${onboardingQuote!['billableDays']}'),
+                      Text('${hi ? 'प्लान कीमत' : 'Plan price'}: ₹${onboardingQuote!['originalAmount']}'),
+                      if ((onboardingQuote!['sundayAddonAmount'] as num? ?? 0) > 0)
+                        Text('${hi ? 'Sunday Add-on' : 'Sunday Add-on'}: ₹${onboardingQuote!['sundayAddonAmount']}'),
+                      if ((onboardingQuote!['discountAmount'] as num? ?? 0) > 0)
+                        Text('${hi ? 'छूट' : 'Discount'}: −₹${onboardingQuote!['discountAmount']}'),
+                      const SizedBox(height: 4),
+                      Text('${hi ? 'अनुमानित कुल' : 'Estimated total'}: ₹${onboardingQuote!['finalAmount']}',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                      Text(hi
+                        ? 'यह Cloud की प्रकाशित pricing और छुट्टी नियमों से निकला अनुमान है। सेव करते समय बिल और छूट फिर से सत्यापित होंगे।'
+                        : 'Calculated from Cloud-published pricing and holiday rules. The bill and discount are validated again when saved.',
+                        style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 8),
             ],
             const SizedBox(height: 16),
             Card(
@@ -2385,6 +2479,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                           )),
                         ],
                         onChanged: (value) => refresh(() {
+                          onboardingQuote = null;
                           selectedOnboardingDiscountId = value ?? '';
                           if (selectedOnboardingDiscountId.isNotEmpty) onboardingCouponCode.clear();
                           error = null;
@@ -2557,7 +2652,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                 ),
               ],
               onChanged: selectedBillingPlan.startsWith('monthly_') ? null : (value) => refresh(() {
-                selectedDuration = value ?? 30;
+                onboardingQuote = null;
+                        selectedDuration = value ?? 30;
                 if (selectedDuration == customDurationValue) {
                   duration.clear();
                 } else {
@@ -2619,7 +2715,8 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                   DropdownMenuItem(value: 'both', child: Text(hi ? 'Morning + Evening' : 'Morning + Evening')),
                 ],
                 onChanged: selectedBillingPlan == 'temporary' ? null : (value) => refresh(() {
-                  selectedSundaySession = value ?? 'morning';
+                  onboardingQuote = null;
+                          selectedSundaySession = value ?? 'morning';
                   error = null;
                 }),
               ),
@@ -2687,7 +2784,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
   if (result == true) {
     final savedMorning = selectedSession == 'evening' ? eveningTime.text.trim() : time.text.trim();
     final savedEvening = selectedSession == 'both' ? eveningTime.text.trim() : '';
-    final savedCustomerId = old?.id ?? nextNumericId(NumericIdCategory.customer, AppRepository.instance.customerIds(data));
+    final savedCustomerId = onboardingCustomerId;
     final previousBookings = old == null
         ? <WalkBooking>[]
         : AppRepository.instance.bookingsForCustomer(data, savedCustomerId);
