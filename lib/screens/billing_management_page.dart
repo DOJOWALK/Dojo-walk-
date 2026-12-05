@@ -72,6 +72,11 @@ class _BillingManagementPageState extends State<BillingManagementPage>
   }
 
   String _money(dynamic value) => '₹${(value is num ? value.toInt() : 0)}';
+  String _discountLabel(dynamic type,dynamic value){
+    final amount=value is num?value.toInt():0;
+    if(type=='percentage')return '${(amount/100).toStringAsFixed(amount%100==0?0:2)}%';
+    return _money(amount);
+  }
   String _date(dynamic value) {
     if (value is! String || value.isEmpty) return '—';
     return value.length >= 10 ? value.substring(0, 10) : value;
@@ -1147,7 +1152,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
       FilledButton.icon(onPressed:_saving?null:_createDiscount,icon:const Icon(Icons.percent),label:Text(_hi?'Discount Rate जोड़ें':'Add discount rate')),
       for(final item in _discounts)
         Card(child:ListTile(
-          title:Text('${item['config']?['discountType']} • ${item['config']?['discountValue']}'),
+          title:Text(_discountLabel(item['config']?['discountType'],item['config']?['discountValue'])),
           subtitle:Text('${item['status']} • ${_date(item['effectiveAt'])}'),
           trailing:PopupMenuButton<String>(
             onSelected:(value)=>_changeStatus('/v1/billing/discounts',item['id'].toString(),value),
@@ -1162,7 +1167,7 @@ class _BillingManagementPageState extends State<BillingManagementPage>
       for(final item in _coupons)
         Card(child:ListTile(
           title:Text(item['code'].toString()),
-          subtitle:Text('${item['discountType']} • ${item['discountValue']} • ${item['status']}'),
+          subtitle:Text('${_discountLabel(item['discountType'],item['discountValue'])} • ${item['status']}'),
           trailing:PopupMenuButton<String>(
             onSelected:(value)=>_changeStatus('/v1/billing/coupons',item['id'].toString(),value),
             itemBuilder:(_)=>[
