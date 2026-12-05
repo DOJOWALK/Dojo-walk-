@@ -166,3 +166,70 @@ CREATE TABLE IF NOT EXISTS cloud_coupon_redemptions (
 
 CREATE INDEX IF NOT EXISTS idx_cloud_coupon_usage
   ON cloud_coupon_redemptions(user_id, coupon_code, redeemed_at);
+
+-- Customer/booking billing-cycle state is separate from immutable bill snapshots.
+CREATE TABLE IF NOT EXISTS cloud_billing_profiles (
+  user_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  customer_id TEXT NOT NULL,
+  booking_id TEXT NOT NULL,
+  joining_date TEXT NOT NULL,
+  anchor_day INTEGER NOT NULL CHECK (anchor_day BETWEEN 1 AND 31),
+  billing_cycle TEXT NOT NULL CHECK (billing_cycle IN ('monthly', 'one_time')),
+  next_billing_date TEXT,
+  due_arrangement TEXT NOT NULL DEFAULT 'custom',
+  due_date TEXT,
+  sunday_addon_enabled INTEGER NOT NULL DEFAULT 0 CHECK (sunday_addon_enabled IN (0, 1)),
+  sunday_addon_snapshot TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL CHECK (status IN ('active', 'paused', 'closed')),
+  payload TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, id),
+  UNIQUE (user_id, booking_id),
+  FOREIGN KEY (user_id) REFERENCES auth_users(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_cloud_billing_profiles_next_date
+  ON cloud_billing_profiles(user_id, status, next_billing_date);
+
+CREATE TABLE IF NOT EXISTS cloud_coupons (
+  user_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  code TEXT NOT NULL,
+  discount_type TEXT NOT NULL CHECK (discount_type IN ('percentage', 'fixed')),
+  discount_value INTEGER NOT NULL CHECK (discount_value > 0),
+  maximum_discount_rupees INTEGER CHECK (maximum_discount_rupees IS NULL OR maximum_discount_rupees >= 0),
+  minimum_bill_rupees INTEGER NOT NULL DEFAULT 0 CHECK (minimum_bill_rupees >= 0),
+  starts_at TEXT NOT NULL,
+  expires_at TEXT,
+  usage_limit INTEGER CHECK (usage_limit IS NULL OR usage_limit > 0),
+  per_customer_limit INTEGER CHECK (per_customer_limit IS NULL OR per_customer_limit > 0),
+  status TEXT NOT NULL CHECK (status IN ('draft', 'active', 'inactive', 'scheduled', 'expired')),
+  eligibility_payload TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, id),
+  UNIQUE (user_id, code),
+  FOREIGN KEY (user_id) REFERENCES auth_users(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_cloud_coupons_status_dates
+  ON cloud_coupons(user_id, status, starts_at, expires_at);
+
+CREATE TABLE IF NOT EXISTS cloud_admin_audit_events (
+  user_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  entity_type TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  reason TEXT,
+  before_payload TEXT,
+  after_payload TEXT,
+  occurred_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, id),
+  FOREIGN KEY (user_id) REFERENCES auth_users(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_cloud_admin_audit_entity
+  ON cloud_admin_audit_events(user_id, entity_type, entity_id, occurred_at);
