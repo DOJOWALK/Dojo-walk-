@@ -2262,7 +2262,12 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                     onChanged: (v) => refresh(() {
                       initialPaymentStatus = v ?? 'pay_later';
                       manualPaymentAmount = false;
-                      if (initialPaymentStatus == 'paid') {
+                      if (old == null) {
+                        // New-customer prices come from the published Worker
+                        // version, so never prefill a legacy hard-coded amount.
+                        manualPaymentAmount = true;
+                        initialPaidAmount.clear();
+                      } else if (initialPaymentStatus == 'paid') {
                         initialPaidAmount.text = BookingLifecycleEngine.upgradePlanFee(selectedBillingPlan).toString();
                       } else {
                         initialPaidAmount.clear();
@@ -2291,7 +2296,7 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                       onChanged: (v) => refresh(() => initialPaymentMethod = v ?? 'cash'),
                     ),
                     const SizedBox(height: 8),
-                    if (initialPaymentStatus == 'paid') ...[
+                    if (initialPaymentStatus == 'paid' && old != null) ...[
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
                         dense: true,
