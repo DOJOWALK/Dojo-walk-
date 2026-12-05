@@ -2320,8 +2320,6 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                       ? 'रविवार बिल योग्य रहेंगे; अतिरिक्त छुट्टियाँ बिल बनाते समय अलग से घटेंगी।'
                       : 'Sundays remain billable; additional holidays are excluded when the bill is calculated.',
                       style: Theme.of(context).textTheme.bodySmall),
-                    if (onboardingQuote != null && onboardingQuote!['bookingType'] == 'temporary')
-                      const SizedBox.shrink(),
                   ]),
                 ),
               ),
@@ -2429,9 +2427,12 @@ Future<void> _edit(BuildContext context, AppData data, WalkCustomer? old, {Strin
                     TextField(
                       controller: onboardingCouponCode,
                       onChanged: (value) {
-                        if (value.trim().isNotEmpty && selectedOnboardingDiscountId.isNotEmpty) {
-                          refresh(() => selectedOnboardingDiscountId = '');
-                        }
+                        refresh(() {
+                          onboardingQuote = null;
+                          if (value.trim().isNotEmpty && selectedOnboardingDiscountId.isNotEmpty) {
+                            selectedOnboardingDiscountId = '';
+                          }
+                        });
                       },
                       textCapitalization: TextCapitalization.characters,
                       decoration: InputDecoration(
