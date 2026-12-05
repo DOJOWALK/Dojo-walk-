@@ -747,24 +747,38 @@ class _BillingManagementPageState extends State<BillingManagementPage>
   Future<void> _createDiscount() async {
     final value=TextEditingController(text:'10');
     final max=TextEditingController();
+    final minimum=TextEditingController();
+    final expiry=TextEditingController();
     final id='discount-${DateTime.now().microsecondsSinceEpoch}';
-    String type='percentage';
-    String scope='temporary';
+    String type='percentage',scope='temporary',plan='all';
+    bool firstTimeOnly=false;
     final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>StatefulBuilder(
       builder:(context,setDialog)=>AlertDialog(
         title:Text(_hi?'Discount Rate जोड़ें':'Add discount rate'),
-        content:Column(mainAxisSize:MainAxisSize.min,children:[
+        content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
           DropdownButtonFormField<String>(value:scope,items:const[
             DropdownMenuItem(value:'monthly',child:Text('Monthly')),
             DropdownMenuItem(value:'temporary',child:Text('Temporary')),
-          ],onChanged:(v){if(v!=null)setDialog(()=>scope=v);}),
+          ],onChanged:(v){if(v!=null)setDialog(()=>{scope=v;plan='all';});}),
+          DropdownButtonFormField<String>(value:plan,items:[
+            DropdownMenuItem(value:'all',child:Text(_hi?'सभी Plans':'All plans')),
+            ..._defaultPlans(scope).map((item)=>DropdownMenuItem(value:item['id'].toString(),child:Text(item['name'].toString()))),
+          ],onChanged:(v){if(v!=null)setDialog(()=>plan=v);}),
           DropdownButtonFormField<String>(value:type,items:const[
             DropdownMenuItem(value:'percentage',child:Text('Percentage')),
             DropdownMenuItem(value:'fixed',child:Text('Fixed amount')),
           ],onChanged:(v){if(v!=null)setDialog(()=>type=v);}),
-          TextField(controller:value,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:type=='percentage'?'Discount % (basis points not used here)':'Discount amount ₹')),
+          TextField(controller:value,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:type=='percentage'?'Discount %':'Discount amount ₹')),
           TextField(controller:max,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Maximum discount ₹ (optional)')),
-        ]),
+          TextField(controller:minimum,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Minimum bill ₹ (optional)')),
+          TextField(controller:expiry,decoration:const InputDecoration(labelText:'Expiry date YYYY-MM-DD (optional)')),
+          CheckboxListTile(
+            contentPadding:EdgeInsets.zero,
+            value:firstTimeOnly,
+            title:Text(_hi?'केवल First-time Customer':'First-time customers only'),
+            onChanged:(v)=>setDialog(()=>firstTimeOnly=v??false),
+          ),
+        ])),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:Text(_hi?'रद्द':'Cancel')),
           FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:Text(_hi?'Save':'Save')),
@@ -774,19 +788,28 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     if(confirmed!=true)return;
     final entered=int.tryParse(value.text.trim());
     final maximum=max.text.trim().isEmpty?null:int.tryParse(max.text.trim());
-    if(entered==null||entered<=0||(type=='percentage'&&entered>100)||(max.text.trim().isNotEmpty&&(maximum==null||maximum<0))){
-      _message(_hi?'Discount value सही नहीं है।':'Invalid discount value.');
+    final minimumBill=minimum.text.trim().isEmpty?null:int.tryParse(minimum.text.trim());
+    final expiresAt=expiry.text.trim().isEmpty?null:DateTime.tryParse(expiry.text.trim());
+    if(entered==null||entered<=0||(type=='percentage'&&entered>100)||
+      (max.text.trim().isNotEmpty&&(maximum==null||maximum<0))||
+      (minimum.text.trim().isNotEmpty&&(minimumBill==null||minimumBill<0))||
+      (expiry.text.trim().isNotEmpty&&expiresAt==null)){
+      _message(_hi?'Discount value सही नहीं है।':'Invalid discount configuration.');
       return;
     }
     await _save(() async {
       await _api.postAuthenticatedJson('/v1/billing/discounts',{
         'id':id,'status':'active',
         'effectiveAt':DateTime.now().toIso8601String(),
+        if(expiresAt!=null)'expiresAt':'${_dateOnly(expiresAt)}T23:59:59+05:30',
         'config':{
           'discountType':type,
           'discountValue':type=='percentage'?entered*100:entered,
           'maximumDiscount':maximum,
+          'minimumBill':minimumBill,
           'bookingTypes':[scope],
+          if(plan!='all')'planIds':[plan],
+          'firstTimeOnly':firstTimeOnly,
         },
       });
     });
