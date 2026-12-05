@@ -691,6 +691,26 @@ class _BillingManagementPageState extends State<BillingManagementPage>
     child:Row(children:[Expanded(child:Text(title)),Text(value,style:const TextStyle(fontWeight:FontWeight.w600))]),
   );
 
+  Future<void> _cancelBill(Map<String,dynamic> bill) async {
+    final reason=TextEditingController();
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(_hi?'Bill Cancel करें':'Cancel bill'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text(_hi?'यह Bill Cancel हो जाएगा। यदि Payment मिला है तो पहले Refund दर्ज करें।':'This bill will be cancelled. If payment was received, record a refund first.'),
+        TextField(controller:reason,maxLines:2,decoration:InputDecoration(labelText:_hi?'कारण अनिवार्य':'Reason (required)')),
+      ]),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(_hi?'वापस':'Back')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(_hi?'Cancel Bill':'Cancel bill')),
+      ],
+    ));
+    if(confirmed!=true)return;
+    if(reason.text.trim().isEmpty){_message(_hi?'कारण दर्ज करें।':'Enter a cancellation reason.');return;}
+    await _save(()async{
+      await _api.postAuthenticatedJson('/v1/billing/bills/${Uri.encodeComponent(bill['id'].toString())}/cancel',{'reason':reason.text.trim()});
+    });
+  }
+
   Future<void> _recordAdjustment(Map<String,dynamic> bill) async {
     final amount=TextEditingController();
     final reason=TextEditingController();
@@ -1108,12 +1128,13 @@ class _BillingManagementPageState extends State<BillingManagementPage>
           isThreeLine:true,
           onTap:()=>_showInvoice(bill),
           trailing:PopupMenuButton<String>(
-            onSelected:(value){if(value=='invoice')_showInvoice(bill);if(value=='payment')_recordPayment(bill);if(value=='due_date')_changeDueDate(bill);if(value=='adjustment')_recordAdjustment(bill);},
+            onSelected:(value){if(value=='invoice')_showInvoice(bill);if(value=='payment')_recordPayment(bill);if(value=='due_date')_changeDueDate(bill);if(value=='adjustment')_recordAdjustment(bill);if(value=='cancel')_cancelBill(bill);},
             itemBuilder:(_)=>[
               PopupMenuItem(value:'invoice',child:Text(_hi?'Invoice देखें':'View invoice')),
               PopupMenuItem(value:'payment',child:Text(_hi?'Payment जोड़ें':'Record payment')),
               PopupMenuItem(value:'due_date',child:Text(_hi?'Due Date बदलें':'Change due date')),
               PopupMenuItem(value:'adjustment',child:Text(_hi?'Adjustment / Refund':'Adjustment / refund')),
+              PopupMenuItem(value:'cancel',child:Text(_hi?'Bill Cancel करें':'Cancel bill')),
             ],
           ),
         )),
